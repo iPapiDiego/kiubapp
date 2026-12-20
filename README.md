@@ -26,14 +26,15 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 - ✅ **Configuración base lista**: Bun + lockfile, Tailwind CSS v4, Tauri v2 (`src-tauri/`), capabilities mínimas, iconos macOS/Linux/Windows, tests base y documentación técnica.
 - ✅ **Backend inicial**: instancia única, caché en memoria con TTL y límite, limpieza de caché en disco, validación de URLs oficiales de WhatsApp Web y comandos IPC tipados.
 - ✅ **WhatsApp Web**: ventana nativa con sesión persistente, navegación restringida y enlaces externos en el navegador del sistema.
-- 🚧 **Próximos pasos**: tray, notificaciones nativas, llavero del SO y comando de cierre de sesión.
+- ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
+- 🚧 **Próximos pasos**: contador de no leídos, notificaciones nativas, llavero del SO y comando de cierre de sesión.
 
 ## ✨ Objetivos y Características
 
 - ⚡ **Alto rendimiento en Linux y macOS**: mínimo JavaScript en el cliente, comandos IPC asíncronos y optimizaciones específicas para **WebKitGTK** (Linux) y **WKWebView** (macOS).
 - 🚀 **Caché inteligente y arranque rápido**: caché persistente de recursos en `app_cache_dir()`, caché ligera en memoria en Rust (con límite y TTL) y precarga de configuración antes de mostrar la ventana.
 - 🔒 **Privacidad y seguridad local**: sesión de WhatsApp Web aislada en `app_data_dir()` (permisos `0700` en Unix), CSP estricta, permisos mínimos en Tauri v2 (`capabilities/`), navegación restringida a dominios oficiales y sin logs de datos sensibles.
-- 🧱 **Instancia única y ciclo de vida nativo**: pensado para trabajar con `tauri-plugin-single-instance`, bandeja del sistema (tray) y ocultación de ventana sin perder la sesión activa.
+- 🧱 **Instancia única y ciclo de vida nativo**: `tauri-plugin-single-instance`, bandeja del sistema con menú, ocultación de ventana al cerrar sin perder la sesión y salida real solo desde «Salir»/`Cmd/Ctrl+Q`.
 - 🧹 **Control de datos**: separación clara entre **limpiar caché** (sin cerrar sesión) y **cerrar sesión y borrar datos locales**.
 - 🧩 **Arquitectura modular**: separación estricta por capas y archivos mantenibles (objetivo 150–300 líneas, tope máximo 500 líneas).
 
@@ -88,8 +89,8 @@ whatsapp-app/
         ├── main.rs             # Entrypoint binario
         ├── lib.rs              # Builder de Tauri, plugins, setup y handlers
         ├── commands/           # Comandos #[tauri::command] (app, whatsapp)
-        ├── services/           # Estado, caché y notificaciones
-        ├── platform/           # Código específico por SO (macos.rs, linux.rs)
+        ├── services/           # Ventana, bandeja, navegación, caché y estado
+        ├── platform/           # Código específico por SO (Reopen en macOS, linux.rs)
         └── utils/              # Utilidades y errores tipados (error.rs)
 ```
 

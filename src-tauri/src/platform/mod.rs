@@ -24,6 +24,16 @@ pub fn apply_platform_setup(app: &App) -> Result<(), Box<dyn std::error::Error>>
     Ok(())
 }
 
+/// Atiende eventos del bucle principal que dependen del sistema operativo.
+pub fn handle_run_event(app: &tauri::AppHandle, event: &tauri::RunEvent) {
+    #[cfg(target_os = "macos")]
+    {
+        macos::handle_run_event(app, event);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, event);
+}
+
 /// Devuelve el identificador de la plataforma actual.
 pub fn current_platform() -> &'static str {
     if cfg!(target_os = "macos") {

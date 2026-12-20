@@ -14,7 +14,7 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
                                 │  invoke / listen (IPC tipado)
 ┌───────────────────────────────▼─────────────────────────────────────────────┐
 │                         Backend Tauri v2 (src-tauri/)                      │
-│  commands/{app,whatsapp}   services/{cache,notifications}                  │
+│  commands/{app,whatsapp}   services/{cache,navigation,window,notifications}│
 │  platform/{macos,linux}    utils/error.rs   capabilities/                  │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -43,14 +43,16 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | Archivo | Responsabilidad |
 | :--- | :--- |
 | `main.rs` | Entrypoint binario; llama a `whatsapp_app_lib::run()`. |
-| `lib.rs` | Builder de Tauri: `tauri-plugin-single-instance`, `MemoryCache` gestionado, `setup`, `invoke_handler`. |
+| `lib.rs` | Builder de Tauri: plugins (`single-instance`, `opener`, `notification`), `MemoryCache` gestionado, handlers de menú/ventana, `setup`, `invoke_handler` y bucle de eventos por plataforma. |
 | `commands/app.rs` | `get_app_info` (metadatos/plataforma) y `clear_app_cache` (limpia caché de memoria y disco). |
 | `commands/whatsapp.rs` | `get_whatsapp_config`, `is_allowed_whatsapp_url` y `validate_whatsapp_url` (lista blanca de dominios HTTPS oficiales). |
 | `services/cache.rs` | `MemoryCache` (capacidad máxima + TTL), `ensure_private_dir` (permisos `0700` en Unix) y `clear_disk_cache`. |
 | `services/navigation.rs` | Política de navegación principal, ventanas nuevas y user agent por plataforma. |
+| `services/window.rs` | Ventana `main` (UA, navegación restringida, `show_once` a los 4 s y `on_document_title_changed` para badge/tooltip/aviso), bandeja (`TRAY_ID`, Mostrar/Recargar/Salir), menú macOS (app + Edición con `PredefinedMenuItem`) y cierre = ocultar. |
+| `services/unread.rs` | `unread_from_title`, `should_notify` y `notification_body`: contador sin leer a partir del título y decisión de aviso genérico. |
 | `services/notifications.rs` | Placeholder de notificaciones nativas. |
-| `platform/mod.rs` | `apply_platform_setup` y `current_platform`. |
-| `platform/macos.rs` | Ajustes específicos de macOS (WKWebView, dock, menús, Keychain). |
+| `platform/mod.rs` | `apply_platform_setup`, `handle_run_event` y `current_platform`. |
+| `platform/macos.rs` | Ajustes específicos de macOS (WKWebView, dock, menús, Keychain) y `RunEvent::Reopen` para mostrar/enfocar la ventana. |
 | `platform/linux.rs` | Ajustes específicos de Linux (WebKitGTK, tray, Secret Service). |
 | `utils/error.rs` | `AppError` (`thiserror` + `Serialize`) y alias `AppResult<T>`. |
 
@@ -73,11 +75,13 @@ Reglas para nuevos comandos:
 
 ## Flujo de arranque
 
-1. `tauri-plugin-single-instance` enfoca la ventana principal si se intenta abrir una segunda instancia (evita escrituras concurrentes en sesión/caché).
-2. `lib.rs` registra `MemoryCache` (256 entradas, TTL 300 s) como estado gestionado.
-3. `setup` aplica ajustes de plataforma y crea la ventana `main` oculta con WhatsApp Web y navegación controlada.
-4. La ventana se muestra al finalizar la carga; Linux utiliza un perfil privado y macOS el almacén predeterminado de WKWebView.
-5. `invoke_handler` expone los comandos IPC.
+1. `tauri-plugin-single-instance` muestra y enfoca la ventana principal si se intenta abrir una segunda instancia (evita escrituras concurrentes en sesión/caché).
+2. `lib.rs` registra `MemoryCache` (256 entradas, TTL 300 s) como estado gestionado y los handlers globales de menú (`handle_menu_event`) y ventana (`handle_window_event`: `CloseRequested` se cancela y oculta la ventana).
+3. `setup` aplica ajustes de plataforma, asegura directorios privados (`0700`), registra el menú de app solo en macOS (submenú de app y submenú «Edición» con `PredefinedMenuItem` para Cmd+C/V/X/A/Z; atajos `Cmd+R` recarga, `Cmd+W` oculta, `Cmd+Q` sale), crea la ventana `main` oculta con WhatsApp Web y su política de navegación, y crea la bandeja (icono PNG/template, «Mostrar», «Recargar», «Salir»; clic izquierdo muestra/enfoca).
+4. La ventana se muestra al finalizar la carga o tras 4 s como respaldo; Linux usa un perfil privado dentro de `app_data_dir()` y macOS el almacén predeterminado de WKWebView.
+5. `on_document_title_changed` extrae el prefijo `(N)` del título, actualiza el badge del Dock (macOS) y el tooltip de la bandeja, y muestra un aviso nativo genérico (`tauri-plugin-notification`, solo en Rust) si el conteo sube y la ventana no tiene foco.
+6. Cerrar la ventana la oculta sin destruir la sesión; la salida real solo ocurre desde «Salir» de la bandeja/menú o `Cmd/Ctrl+Q`. En macOS, `RunEvent::Reopen` (`platform/macos.rs`) vuelve a mostrar y enfocar la ventana al pulsar el Dock.
+7. `invoke_handler` expone los comandos IPC.
 
 ## Configuración del proyecto
 
@@ -90,13 +94,13 @@ Reglas para nuevos comandos:
 ## Pruebas y verificación
 
 - Frontend/TS: `tests/unit/` y `tests/integration/` con `bun test`.
-- Backend Rust: pruebas unitarias inline con `#[cfg(test)]` en `commands/whatsapp.rs` y `services/cache.rs`; ejecutar `cargo test` dentro de `src-tauri/`.
+- Backend Rust: pruebas unitarias inline con `#[cfg(test)]` en `commands/whatsapp.rs`, `services/cache.rs` y `services/window.rs`; pruebas de integración en `tests/navigation_policy.rs`; ejecutar `cargo test` dentro de `src-tauri/`.
 - Antes de cerrar una tarea ejecutar el checklist de [`CLAUDE.md`](../CLAUDE.md) y re-indexar `codebase-memory-mcp`.
 
 ## Estado actual y pendientes
 
 Implementado: esqueleto completo, Tailwind, Tauri v2, instancia única, caché en memoria y limpieza de caché en disco, validación de URL de WhatsApp Web, comandos IPC base, iconos, tests y documentación.
 
-Implementado también: WebView de WhatsApp, navegación externa y bloqueo de popups.
+Implementado también: WebView de WhatsApp, navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, y reapertura desde el Dock en macOS.
 
-Pendiente para próximas iteraciones: tray y ocultación de ventana, notificaciones nativas, llavero del SO (`keyring`), bloqueo local opcional, comando separado para cerrar sesión y borrar datos locales, y actualizador firmado.
+Pendiente para próximas iteraciones: llavero del SO (`keyring`), bloqueo local opcional, comando separado para cerrar sesión y borrar datos locales, y actualizador firmado.
