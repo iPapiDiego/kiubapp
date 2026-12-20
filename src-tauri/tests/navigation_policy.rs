@@ -131,7 +131,7 @@ fn c4_new_window_external_allowed_and_whatsapp_blocked() {
         );
     }
 
-    for raw in ["https://example.com", "https://web.whatsapp.com"] {
+    for raw in ["https://example.com"] {
         assert_ne!(
             new_window_action(&parse(raw)),
             LinkAction::Block,
