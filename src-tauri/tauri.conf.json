@@ -10,18 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "WhatsApp App",
-        "width": 1200,
-        "height": 800,
-        "minWidth": 800,
-        "minHeight": 560,
-        "visible": false,
-        "resizable": true
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
     }

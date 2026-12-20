@@ -4,7 +4,7 @@ Guía de las medidas de seguridad, persistencia local y estrategia de caché de 
 
 ## Persistencia local y sesión
 
-- **Datos de sesión/WebView**: se almacenan en el directorio privado de la app (`app_data_dir()` de Tauri), nunca dentro del repositorio ni en rutas públicas o compartidas.
+- **Datos de sesión/WebView**: Linux usa un directorio privado `webview` dentro de `app_data_dir()`; macOS usa el almacén persistente predeterminado de WKWebView para mantener compatibilidad anterior a macOS 14, sin `profile_identifier`.
 - **Permisos en Unix (macOS/Linux)**: `services/cache.rs::ensure_private_dir` crea los directorios con `0700`. Se aplica a `app_data_dir()` y `app_cache_dir()` durante el `setup` de `lib.rs`.
 - **Secretos propios** (PIN/bloqueo local, tokens de integraciones futuras): usar el llavero del sistema operativo (macOS Keychain / Linux Secret Service vía `keyring`), nunca archivos en texto plano.
 - **Logs**: `src/lib/logger.ts` y los errores de Rust solo registran mensajes estáticos; nunca cookies, tokens, contenido de mensajes ni rutas privadas del usuario.
@@ -13,12 +13,12 @@ Guía de las medidas de seguridad, persistencia local y estrategia de caché de 
 
 Capas previstas y su estado actual:
 
-1. **Caché de recursos WebView** en `app_cache_dir()`: acelera arranques y recargas de WhatsApp Web (la gestiona el WebView; el comando `clear_app_cache` limpia su contenido en disco).
+1. **Caché de recursos WebView**: la gestiona el motor de la plataforma; no se ha conectado su limpieza a `clear_app_cache`, que limpia únicamente el directorio de caché de la aplicación.
 2. **Caché en memoria (Rust)**: `MemoryCache` en `src-tauri/src/services/cache.rs`.
    - Capacidad máxima y TTL configurados en `lib.rs`: `MEMORY_CACHE_CAPACITY = 256`, `MEMORY_CACHE_TTL = 300 s`.
    - Expiración perezosa al leer/escribir y límite de entradas con desalojo simple.
    - Uso previsto: estado, preferencias y metadatos frecuentes. **Nunca** almacenar cookies, tokens ni contenido de mensajes.
-3. **Arranque rápido**: la ventana principal se crea oculta (`visible: false`) y se muestra tras ejecutar el `setup` (ajustes de plataforma + directorios privados), evitando parpadeos. La precarga de configuración crítica se ampliará antes del trabajo pesado de la WebView.
+3. **Arranque rápido**: la ventana principal se crea oculta (`visible: false`) y se muestra al finalizar la carga de la página, evitando parpadeos. La precarga de configuración crítica se ampliará antes del trabajo pesado de la WebView.
 
 ### Control de datos: dos acciones separadas
 
@@ -59,10 +59,9 @@ Cualquier permiso nuevo debe justificarse y evitar wildcards.
 
 ### Navegación y URLs
 
-- Dominios permitidos (`commands/whatsapp.rs`): `web.whatsapp.com`, `www.whatsapp.com` y `faq.whatsapp.com`; además se exige esquema `https://`.
-- `validate_whatsapp_url` rechaza `http://`, dominios externos, hosts tipo `web.whatsapp.com.evil.com` y esquemas como `javascript:`.
-- El frontend puede consultar `isAllowedWhatsAppUrl(url)` antes de navegar internamente.
-- **Pendiente**: enganchar el manejo de navegación de la WebView para abrir enlaces externos en el navegador del sistema y bloquear popups no confiables.
+- La política de `services/navigation.rs` permite internamente solo HTTPS con host exacto `web.whatsapp.com` y `about:blank`; bloquea hosts similares y esquemas peligrosos.
+- HTTP, HTTPS externos y `mailto:` se abren fuera mediante `tauri-plugin-opener`; las ventanas nuevas se deniegan.
+- No hay capabilities remotas: WhatsApp Web no obtiene acceso IPC. La CSP local permanece intacta.
 
 ### Frontera IPC y errores
 
@@ -79,6 +78,6 @@ Cualquier permiso nuevo debe justificarse y evitar wildcards.
 ## Pendientes recomendados
 
 - Bloqueo local opcional al inicio/inactividad (PIN o biometría del SO).
-- Aislamiento real de la sesión de WhatsApp Web en la WebView y limpieza segura al cerrar sesión.
+- Limpieza segura de la sesión al cerrar sesión.
 - Notificaciones nativas reales (`services/notifications.rs` es placeholder) y bandeja del sistema.
 - Actualizador firmado para distribución.

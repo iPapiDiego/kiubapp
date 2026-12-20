@@ -25,7 +25,8 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 
 - ✅ **Configuración base lista**: Bun + lockfile, Tailwind CSS v4, Tauri v2 (`src-tauri/`), capabilities mínimas, iconos macOS/Linux/Windows, tests base y documentación técnica.
 - ✅ **Backend inicial**: instancia única, caché en memoria con TTL y límite, limpieza de caché en disco, validación de URLs oficiales de WhatsApp Web y comandos IPC tipados.
-- 🚧 **Próximos pasos**: integrar WhatsApp Web en la WebView con sesión aislada, manejo de navegación externa y popups, tray y notificaciones nativas, llavero del SO y comando de cierre de sesión.
+- ✅ **WhatsApp Web**: ventana nativa con sesión persistente, navegación restringida y enlaces externos en el navegador del sistema.
+- 🚧 **Próximos pasos**: tray, notificaciones nativas, llavero del SO y comando de cierre de sesión.
 
 ## ✨ Objetivos y Características
 
@@ -142,10 +143,10 @@ bun run build
 
 ## 🔐 Seguridad y Privacidad
 
-- La sesión de WhatsApp Web se almacena **localmente** en el directorio privado de la aplicación (`app_data_dir()`, permisos `0700` en Unix), nunca en el repositorio ni en carpetas públicas.
+- La sesión persiste en el perfil privado de `app_data_dir()` en Linux (`0700`) y en el almacén predeterminado de WKWebView en macOS.
 - Los secretos propios de la app (si se añaden, como PIN o tokens) se guardan en el **llavero del sistema** (macOS Keychain / Linux Secret Service vía `keyring`).
 - No se registran cookies, tokens, contenido de mensajes ni rutas privadas en logs.
-- La navegación interna se restringe a dominios oficiales HTTPS (`web.whatsapp.com`, `www.whatsapp.com`, `faq.whatsapp.com`); los enlaces externos se abren en el navegador del sistema y los popups no confiables se bloquean.
+- La navegación interna se restringe a el host HTTPS exacto `web.whatsapp.com`; los enlaces externos se abren en el navegador del sistema y los popups no confiables se bloquean.
 - CSP estricta y capabilities de mínimo privilegio en Tauri v2 (`src-tauri/capabilities/default.json`).
 
 ## 📐 Convenciones

@@ -47,6 +47,7 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | `commands/app.rs` | `get_app_info` (metadatos/plataforma) y `clear_app_cache` (limpia caché de memoria y disco). |
 | `commands/whatsapp.rs` | `get_whatsapp_config`, `is_allowed_whatsapp_url` y `validate_whatsapp_url` (lista blanca de dominios HTTPS oficiales). |
 | `services/cache.rs` | `MemoryCache` (capacidad máxima + TTL), `ensure_private_dir` (permisos `0700` en Unix) y `clear_disk_cache`. |
+| `services/navigation.rs` | Política de navegación principal, ventanas nuevas y user agent por plataforma. |
 | `services/notifications.rs` | Placeholder de notificaciones nativas. |
 | `platform/mod.rs` | `apply_platform_setup` y `current_platform`. |
 | `platform/macos.rs` | Ajustes específicos de macOS (WKWebView, dock, menús, Keychain). |
@@ -74,15 +75,15 @@ Reglas para nuevos comandos:
 
 1. `tauri-plugin-single-instance` enfoca la ventana principal si se intenta abrir una segunda instancia (evita escrituras concurrentes en sesión/caché).
 2. `lib.rs` registra `MemoryCache` (256 entradas, TTL 300 s) como estado gestionado.
-3. `setup`: aplica `platform::apply_platform_setup`, asegura `app_data_dir()` y `app_cache_dir()` con permisos privados y muestra la ventana principal.
-4. La ventana arranca oculta (`visible: false` en `tauri.conf.json`) para evitar parpadeos y se muestra tras completar el setup.
+3. `setup` aplica ajustes de plataforma y crea la ventana `main` oculta con WhatsApp Web y navegación controlada.
+4. La ventana se muestra al finalizar la carga; Linux utiliza un perfil privado y macOS el almacén predeterminado de WKWebView.
 5. `invoke_handler` expone los comandos IPC.
 
 ## Configuración del proyecto
 
 - `astro.config.mjs`: integra Tailwind CSS v4 mediante `@tailwindcss/vite`.
 - `package.json`: los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`); `bun test` ejecuta las pruebas y `cargo tauri` lanza la app de escritorio.
-- `src-tauri/tauri.conf.json`: ventana `main` (1200×800, mínima 800×560), CSP estricta, `devUrl` en `http://localhost:4321`, `frontendDist` en `../dist` e iconos para macOS/Linux/Windows.
+- `src-tauri/tauri.conf.json`: CSP estricta (la ventana `main` de 1200×800, mínima 800×560, se crea en Rust), `devUrl` en `http://localhost:4321`, `frontendDist` en `../dist` e iconos para macOS/Linux/Windows.
 - `src-tauri/capabilities/default.json`: permisos mínimos de Tauri v2 para la ventana principal.
 - `src-tauri/icons/`: iconos generados con `cargo tauri icon public/favicon.svg` (macOS `.icns`, Windows `.ico`, PNG y recursos de escritorio).
 
@@ -96,4 +97,6 @@ Reglas para nuevos comandos:
 
 Implementado: esqueleto completo, Tailwind, Tauri v2, instancia única, caché en memoria y limpieza de caché en disco, validación de URL de WhatsApp Web, comandos IPC base, iconos, tests y documentación.
 
-Pendiente para próximas iteraciones: incrustar WhatsApp Web en la WebView con sesión aislada, manejo de navegación externa/popups, tray y ocultación de ventana, notificaciones nativas, llavero del SO (`keyring`), bloqueo local opcional, comando separado para cerrar sesión y borrar datos locales, y actualizador firmado.
+Implementado también: WebView de WhatsApp, navegación externa y bloqueo de popups.
+
+Pendiente para próximas iteraciones: tray y ocultación de ventana, notificaciones nativas, llavero del SO (`keyring`), bloqueo local opcional, comando separado para cerrar sesión y borrar datos locales, y actualizador firmado.
