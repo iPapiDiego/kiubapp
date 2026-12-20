@@ -159,7 +159,10 @@ fn c5_user_agent_is_non_empty_and_brand_free() {
     let ua = webview_user_agent();
     assert!(!ua.trim().is_empty(), "el UA no puede estar vacío");
     let lower = ua.to_ascii_lowercase();
-    assert!(!lower.contains("tauri"), "el UA no debe contener Tauri: {ua}");
+    assert!(
+        !lower.contains("tauri"),
+        "el UA no debe contener Tauri: {ua}"
+    );
     assert!(!lower.contains("wry"), "el UA no debe contener wry: {ua}");
 }
 
