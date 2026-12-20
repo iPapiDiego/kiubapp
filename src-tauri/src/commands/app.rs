@@ -1,0 +1,59 @@
+//! Comandos generales de la aplicación: metadatos y gestión de caché.
+
+use crate::platform;
+use crate::services::cache::{clear_disk_cache, MemoryCache};
+use crate::utils::error::{AppError, AppResult};
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State};
+
+/// Información básica de la aplicación expuesta al frontend.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    /// Nombre del producto.
+    pub name: String,
+    /// Versión actual del paquete.
+    pub version: String,
+    /// Plataforma de ejecución (`macos`, `linux` u `other`).
+    pub platform: &'static str,
+}
+
+/// Resultado de limpiar la caché en memoria y en disco sin borrar la sesión.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearCacheResult {
+    /// Cantidad de entradas eliminadas de la caché en memoria.
+    pub memory_entries_cleared: usize,
+    /// Cantidad de archivos o carpetas eliminados de la caché en disco.
+    pub disk_entries_cleared: u64,
+}
+
+/// Devuelve información básica de la aplicación y la plataforma actual.
+#[tauri::command]
+pub fn get_app_info(app: AppHandle) -> AppInfo {
+    let package = app.package_info();
+    AppInfo {
+        name: package.name.clone(),
+        version: package.version.to_string(),
+        platform: platform::current_platform(),
+    }
+}
+
+/// Limpia la caché en memoria y en disco sin cerrar la sesión de WhatsApp Web.
+#[tauri::command]
+pub async fn clear_app_cache(
+    app: AppHandle,
+    cache: State<'_, MemoryCache>,
+) -> AppResult<ClearCacheResult> {
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|err| AppError::Internal(err.to_string()))?;
+    let memory_entries_cleared = cache.clear();
+    let disk_entries_cleared = clear_disk_cache(&cache_dir)?;
+
+    Ok(ClearCacheResult {
+        memory_entries_cleared,
+        disk_entries_cleared,
+    })
+}

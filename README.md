@@ -1,46 +1,159 @@
-# Astro Starter Kit: Basics
+<div align="center">
 
-```sh
-npm create astro@latest -- --template basics
-```
+# 💬 WhatsApp App
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+**Cliente de escritorio ligero, rápido y seguro para WhatsApp Web en Linux y macOS.**
 
-## 🚀 Project Structure
+Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript** y **Bun**.
 
-Inside of your Astro project, you'll see the following folders and files:
+![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-Backend-000000?style=flat-square&logo=rust&logoColor=white)
+![Astro](https://img.shields.io/badge/Astro-Frontend-FF5D01?style=flat-square&logo=astro&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-UI-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-Runtime_%26_Tests-FBF0DF?style=flat-square&logo=bun&logoColor=black)
+![Platforms](https://img.shields.io/badge/OS-macOS_%7C_Linux-4A5568?style=flat-square)
+
+</div>
+
+---
+
+> [!NOTE]
+> El esqueleto base ya está configurado: **Bun**, **Astro + Tailwind CSS v4**, **Tauri v2** con permisos mínimos, estructura de carpetas, tests y documentación en [`docs/`](./docs). Las reglas de desarrollo, seguridad, caché y rendimiento están en [`CLAUDE.md`](./CLAUDE.md) y [`AGENTS.md`](./AGENTS.md).
+
+## 🗺️ Estado del proyecto
+
+- ✅ **Configuración base lista**: Bun + lockfile, Tailwind CSS v4, Tauri v2 (`src-tauri/`), capabilities mínimas, iconos macOS/Linux/Windows, tests base y documentación técnica.
+- ✅ **Backend inicial**: instancia única, caché en memoria con TTL y límite, limpieza de caché en disco, validación de URLs oficiales de WhatsApp Web y comandos IPC tipados.
+- 🚧 **Próximos pasos**: integrar WhatsApp Web en la WebView con sesión aislada, manejo de navegación externa y popups, tray y notificaciones nativas, llavero del SO y comando de cierre de sesión.
+
+## ✨ Objetivos y Características
+
+- ⚡ **Alto rendimiento en Linux y macOS**: mínimo JavaScript en el cliente, comandos IPC asíncronos y optimizaciones específicas para **WebKitGTK** (Linux) y **WKWebView** (macOS).
+- 🚀 **Caché inteligente y arranque rápido**: caché persistente de recursos en `app_cache_dir()`, caché ligera en memoria en Rust (con límite y TTL) y precarga de configuración antes de mostrar la ventana.
+- 🔒 **Privacidad y seguridad local**: sesión de WhatsApp Web aislada en `app_data_dir()` (permisos `0700` en Unix), CSP estricta, permisos mínimos en Tauri v2 (`capabilities/`), navegación restringida a dominios oficiales y sin logs de datos sensibles.
+- 🧱 **Instancia única y ciclo de vida nativo**: pensado para trabajar con `tauri-plugin-single-instance`, bandeja del sistema (tray) y ocultación de ventana sin perder la sesión activa.
+- 🧹 **Control de datos**: separación clara entre **limpiar caché** (sin cerrar sesión) y **cerrar sesión y borrar datos locales**.
+- 🧩 **Arquitectura modular**: separación estricta por capas y archivos mantenibles (objetivo 150–300 líneas, tope máximo 500 líneas).
+
+## 🛠️ Stack Tecnológico
+
+| Capa | Tecnología |
+| :--- | :--- |
+| **Desktop / Core** | [Tauri v2](https://v2.tauri.app/) + **Rust** |
+| **Frontend** | [Astro](https://astro.build/) + [Tailwind CSS](https://tailwindcss.com/) + **TypeScript** |
+| **Integración** | **WhatsApp Web** (gestionado desde Tauri v2) |
+| **Runtime / Gestor / Tests** | [Bun](https://bun.sh/) (`bun test`) + `cargo test` |
+| **Plataformas objetivo** | **macOS** (WKWebView) y **Linux** (WebKitGTK) |
+
+## 📁 Arquitectura del Proyecto
 
 ```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
+whatsapp-app/
+├── CLAUDE.md                   # Reglas y arquitectura del proyecto
+├── AGENTS.md                   # Espejo de CLAUDE.md
+├── README.md                   # Este documento
+├── astro.config.mjs
+├── package.json
+├── tsconfig.json
+├── docs/                       # Documentación técnica
+│   ├── ARCHITECTURE.md         # Capas, módulos, IPC y flujo de arranque
+│   └── SECURITY_AND_CACHE.md   # Seguridad, privacidad y caché
+├── public/                     # Assets estáticos (iconos, favicons)
+├── src/                        # Frontend (Astro + Tailwind + TypeScript)
+│   ├── assets/                 # Imágenes/SVG procesados por Astro
+│   ├── components/
+│   │   ├── ui/                 # Botones, modales, inputs reutilizables
+│   │   └── whatsapp/           # Componentes del shell / WhatsApp Web
+│   ├── layouts/                # Layouts base de Astro
+│   ├── pages/                  # Rutas de Astro (index, settings, etc.)
+│   ├── scripts/                # Lógica cliente TS ligera (eventos, shortcuts)
+│   ├── lib/
+│   │   ├── tauri/              # Wrappers tipados sobre `invoke` y `listen`
+│   │   ├── platform.ts         # Detección y ajustes Linux / macOS
+│   │   └── logger.ts           # Logging ligero sin datos sensibles
+│   ├── styles/
+│   │   └── global.css          # Entrada de Tailwind y variables de tema
+│   └── types/                  # Tipos TypeScript compartidos
+├── tests/                      # Tests con `bun test`
+│   ├── unit/
+│   └── integration/
+└── src-tauri/                  # Backend Tauri v2 (Rust)
+    ├── Cargo.toml
+    ├── tauri.conf.json
+    ├── capabilities/           # Permisos Tauri v2 (mínimo privilegio)
+    ├── icons/                  # Iconos macOS (.icns), Windows (.ico) y PNG
+    └── src/
+        ├── main.rs             # Entrypoint binario
+        ├── lib.rs              # Builder de Tauri, plugins, setup y handlers
+        ├── commands/           # Comandos #[tauri::command] (app, whatsapp)
+        ├── services/           # Estado, caché y notificaciones
+        ├── platform/           # Código específico por SO (macos.rs, linux.rs)
+        └── utils/              # Utilidades y errores tipados (error.rs)
 ```
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
+## 📚 Documentación
 
-## 🧞 Commands
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — capas, módulos Rust/frontend, contratos IPC, flujo de arranque y pruebas.
+- [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md) — persistencia local, caché en memoria/disco, CSP, capabilities y navegación permitida.
+- [`CLAUDE.md`](./CLAUDE.md) y [`AGENTS.md`](./AGENTS.md) — reglas obligatorias de desarrollo, Git, UI (`ui-ux-pro-max`), modularidad y checklist de verificación.
 
-All commands are run from the root of the project, from a terminal:
+## 🚀 Primeros Pasos
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+### Prerrequisitos
 
-## 👀 Want to learn more?
+- [Bun](https://bun.sh/) (`>= 1.5`)
+- [Rust & Cargo](https://www.rust-lang.org/) + `cargo-tauri` v2 *(para `src-tauri/`)*
+- Dependencias del sistema para **Tauri v2** según tu SO ([guía oficial](https://v2.tauri.app/start/prerequisites/)).
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+### Instalación y desarrollo
+
+```bash
+# Instalar dependencias
+bun install
+
+# Levantar servidor de desarrollo de Astro
+bun run dev
+
+# Ejecutar la app de escritorio (Tauri v2 + frontend)
+bun run tauri dev
+
+# Compilar frontend para producción
+bun run build
+```
+
+> Los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`), por lo que no dependen de la versión de Node del sistema.
+
+## 🧪 Comandos Útiles
+
+| Comando | Descripción |
+| :--- | :--- |
+| `bun install` | Instala las dependencias del proyecto |
+| `bun run dev` | Inicia el servidor de desarrollo de Astro |
+| `bun run build` | Compila el frontend a `./dist/` |
+| `bun run preview` | Previsualiza el build de producción |
+| `bun run tauri dev` | Ejecuta la app de escritorio en modo desarrollo |
+| `bun run tauri build` | Compila la app de escritorio para distribución |
+| `bun test` | Ejecuta los tests de TypeScript/frontend |
+| `cargo check` | Verifica compilación de Rust *(en `src-tauri/`)* |
+| `cargo test` | Ejecuta los tests del backend Rust *(en `src-tauri/`)* |
+| `cargo fmt --check` | Comprueba formato de Rust *(en `src-tauri/`)* |
+| `cargo clippy -- -D warnings` | Lint estricto de Rust *(en `src-tauri/`)* |
+
+## 🔐 Seguridad y Privacidad
+
+- La sesión de WhatsApp Web se almacena **localmente** en el directorio privado de la aplicación (`app_data_dir()`, permisos `0700` en Unix), nunca en el repositorio ni en carpetas públicas.
+- Los secretos propios de la app (si se añaden, como PIN o tokens) se guardan en el **llavero del sistema** (macOS Keychain / Linux Secret Service vía `keyring`).
+- No se registran cookies, tokens, contenido de mensajes ni rutas privadas en logs.
+- La navegación interna se restringe a dominios oficiales HTTPS (`web.whatsapp.com`, `www.whatsapp.com`, `faq.whatsapp.com`); los enlaces externos se abren en el navegador del sistema y los popups no confiables se bloquean.
+- CSP estricta y capabilities de mínimo privilegio en Tauri v2 (`src-tauri/capabilities/default.json`).
+
+## 📐 Convenciones
+
+Las reglas completas de desarrollo, Git, modularidad, diseño UI (`ui-ux-pro-max`) y verificación están documentadas en [`CLAUDE.md`](./CLAUDE.md) y [`AGENTS.md`](./AGENTS.md).
+
+---
+
+<div align="center">
+  <sub>Hecho con cuidado para macOS y Linux • Rendimiento y privacidad primero</sub>
+</div>

@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --wa-accent: #128c7e;
+  --wa-accent-strong: #075e54;
+}
