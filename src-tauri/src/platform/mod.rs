@@ -44,3 +44,20 @@ pub fn current_platform() -> &'static str {
         "other"
     }
 }
+
+/// Solicita el borrado nativo y notifica su resultado al completarse.
+pub fn clear_webview_data(
+    webview: tauri::webview::PlatformWebview,
+    all: bool,
+    finished: impl FnOnce(bool) + Send + 'static,
+) {
+    #[cfg(target_os = "macos")]
+    macos::clear_webview_data(webview, all, finished);
+    #[cfg(target_os = "linux")]
+    linux::clear_webview_data(webview, all, finished);
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        let _ = (webview, all);
+        finished(false);
+    }
+}

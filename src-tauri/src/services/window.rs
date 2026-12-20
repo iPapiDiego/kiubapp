@@ -5,16 +5,17 @@ use crate::services::cache;
 use crate::services::navigation::{
     navigation_action, new_window_action, webview_user_agent, LinkAction,
 };
+use crate::services::tray::{
+    MENU_ID_CLEAR_CACHE, MENU_ID_LOGOUT, MENU_ID_QUIT, MENU_ID_RELOAD, MENU_ID_SHOW, TRAY_ID,
+};
 use crate::services::unread::{notification_body, should_notify, unread_from_title};
 use crate::utils::error::AppError;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuEvent, MenuItemBuilder};
 #[cfg(target_os = "macos")]
 use tauri::menu::{PredefinedMenuItem, SubmenuBuilder};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
@@ -23,22 +24,13 @@ use tauri_plugin_opener::OpenerExt;
 /// Etiqueta de la ventana principal.
 pub const MAIN_WINDOW_LABEL: &str = "main";
 
-/// Identificador de la bandeja del sistema.
-pub const TRAY_ID: &str = "main-tray";
-
 /// Nombre visible de la aplicación en ventana, bandeja y avisos.
 const APP_TITLE: &str = "WhatsApp App";
-
-/// Icono PNG de alta densidad para la bandeja.
-const TRAY_ICON_PNG: &[u8] = include_bytes!("../../icons/tray/tray@2x.png");
 
 /// Espera máxima antes de mostrar la ventana si la carga de la página no termina.
 const FIRST_SHOW_FALLBACK: Duration = Duration::from_secs(4);
 
-const MENU_ID_SHOW: &str = "tray-show";
 const MENU_ID_HIDE: &str = "window-hide";
-const MENU_ID_RELOAD: &str = "webview-reload";
-const MENU_ID_QUIT: &str = "app-quit";
 
 fn claim_first_show(shown: &AtomicBool) -> bool {
     !shown.swap(true, Ordering::AcqRel)
@@ -103,6 +95,9 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         })
         .on_page_load(move |window, payload| {
             if payload.event() == PageLoadEvent::Finished {
+                if payload.url().as_str() == "about:blank" {
+                    crate::services::session::blank_page_loaded(window.app_handle());
+                }
                 show_once(&window, &page_shown);
             }
         });
@@ -119,34 +114,6 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         std::thread::sleep(FIRST_SHOW_FALLBACK);
         show_once(&window, &shown);
     });
-    Ok(())
-}
-
-/// Crea la bandeja del sistema con su icono y el menú Mostrar / Recargar / Salir.
-pub fn create_tray(app: &App) -> tauri::Result<()> {
-    let show = MenuItemBuilder::with_id(MENU_ID_SHOW, "Mostrar").build(app)?;
-    let reload = MenuItemBuilder::with_id(MENU_ID_RELOAD, "Recargar").build(app)?;
-    let quit = MenuItemBuilder::with_id(MENU_ID_QUIT, "Salir").build(app)?;
-    let menu = MenuBuilder::new(app)
-        .items(&[&show, &reload, &quit])
-        .build()?;
-    let icon = Image::from_bytes(TRAY_ICON_PNG)?;
-    TrayIconBuilder::with_id(TRAY_ID)
-        .icon_templated(icon)
-        .tooltip(APP_TITLE)
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_main_window(tray.app_handle());
-            }
-        })
-        .build(app)?;
     Ok(())
 }
 
@@ -254,6 +221,29 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         MENU_ID_SHOW => show_main_window(app),
         MENU_ID_HIDE => hide_main_window(app),
         MENU_ID_RELOAD => reload_main_window(app),
+        MENU_ID_CLEAR_CACHE => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let cache = app.state::<crate::services::cache::MemoryCache>();
+                if crate::commands::app::clear_app_cache(app.clone(), cache)
+                    .await
+                    .is_err()
+                {
+                    eprintln!("No se pudo limpiar la caché");
+                }
+            });
+        }
+        MENU_ID_LOGOUT => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if crate::services::session::confirm_and_logout(app)
+                    .await
+                    .is_err()
+                {
+                    eprintln!("No se pudieron borrar los datos de sesión");
+                }
+            });
+        }
         MENU_ID_QUIT => app.exit(0),
         _ => {}
     }

@@ -13,7 +13,7 @@ Guía de las medidas de seguridad, persistencia local y estrategia de caché de 
 
 Capas previstas y su estado actual:
 
-1. **Caché de recursos WebView**: la gestiona el motor de la plataforma; no se ha conectado su limpieza a `clear_app_cache`, que limpia únicamente el directorio de caché de la aplicación.
+1. **Caché de recursos WebView**: se limpia mediante el almacén nativo de cada motor, seleccionando solo memoria, disco y caché de aplicación offline; no se seleccionan cookies ni IndexedDB.
 2. **Caché en memoria (Rust)**: `MemoryCache` en `src-tauri/src/services/cache.rs`.
    - Capacidad máxima y TTL configurados en `lib.rs`: `MEMORY_CACHE_CAPACITY = 256`, `MEMORY_CACHE_TTL = 300 s`.
    - Expiración perezosa al leer/escribir y límite de entradas con desalojo simple.
@@ -24,10 +24,10 @@ Capas previstas y su estado actual:
 
 | Acción | Comando | Efecto |
 | :--- | :--- | :--- |
-| **Limpiar caché** | `clear_app_cache` (`clearAppCache()`) | Vacía `MemoryCache` y elimina el contenido de `app_cache_dir()`. **No** borra la sesión ni `app_data_dir()`. Devuelve `ClearCacheResult` con los conteos. |
-| **Cerrar sesión y borrar datos locales** | *Pendiente* | Deberá eliminar sesión/WebView data en `app_data_dir()` y la caché en memoria; irá en un comando separado para no confundir ambas acciones. |
+| **Limpiar caché** | `clear_app_cache` (`clearAppCache()`) | Vacía `MemoryCache`, el contenido de `app_cache_dir()` y los tipos de caché de la WebView; recarga tras el callback nativo. No selecciona cookies ni IndexedDB. |
+| **Cerrar sesión y borrar datos locales** | `logout_and_clear_data` (`logoutAndClearData()`) | Pide confirmación, elimina todos los tipos del almacén WebView y navega a WhatsApp Web tras el callback; cancelar no modifica datos. |
 
-`clear_disk_cache` itera los hijos del directorio de caché y elimina archivos/carpetas, sin tocar el directorio raíz ni la sesión. `ensure_private_dir` mantiene los permisos `0700` en Unix.
+`clear_disk_cache` valida rutas canónicas y rechaza componentes ascendentes y enlaces simbólicos antes de eliminar archivos/carpetas en el directorio de caché. `ensure_private_dir` mantiene los permisos `0700` en Unix.
 
 ### Instancia única
 
@@ -85,5 +85,7 @@ Cualquier permiso nuevo debe justificarse y evitar wildcards.
 ## Pendientes recomendados
 
 - Bloqueo local opcional al inicio/inactividad (PIN o biometría del SO).
-- Limpieza segura de la sesión al cerrar sesión.
+- Verificar la implementación de WebKitGTK mediante compilación y pruebas en Linux.
 - Actualizador firmado para distribución.
+
+En macOS, WKWebsiteDataStore administra por separado los tipos de caché, cookies e IndexedDB; en Linux WebsiteDataManager los administra en el perfil WebKitGTK. El borrado de sesión usa la API nativa del almacén y no elimina el perfil Linux mientras está abierto. Para cerrar sesión, primero se descarga la página navegando a about:blank y se espera su carga; después se borra el almacén y se recarga tras el callback nativo. Los fallos o tiempos de espera se notifican sin confirmar el borrado; debe verificarse el flujo completo en una prueba de integración. El código Linux aún no se ha compilado en Linux.

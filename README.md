@@ -26,16 +26,16 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 - ✅ **Configuración base lista**: Bun + lockfile, Tailwind CSS v4, Tauri v2 (`src-tauri/`), capabilities mínimas, iconos macOS/Linux/Windows, tests base y documentación técnica.
 - ✅ **Backend inicial**: instancia única, caché en memoria con TTL y límite, limpieza de caché en disco, validación de URLs oficiales de WhatsApp Web y comandos IPC tipados.
 - ✅ **WhatsApp Web**: ventana nativa con sesión persistente, navegación restringida y enlaces externos en el navegador del sistema.
-- ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
-- 🚧 **Próximos pasos**: contador de no leídos, notificaciones nativas, llavero del SO y comando de cierre de sesión.
+- ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Limpiar caché/Cerrar sesión/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
+- 🚧 **Próximos pasos**: llavero del SO y actualización firmada.
 
 ## ✨ Objetivos y Características
 
 - ⚡ **Alto rendimiento en Linux y macOS**: mínimo JavaScript en el cliente, comandos IPC asíncronos y optimizaciones específicas para **WebKitGTK** (Linux) y **WKWebView** (macOS).
-- 🚀 **Caché inteligente y arranque rápido**: caché persistente de recursos en `app_cache_dir()`, caché ligera en memoria en Rust (con límite y TTL) y precarga de configuración antes de mostrar la ventana.
-- 🔒 **Privacidad y seguridad local**: sesión de WhatsApp Web aislada en `app_data_dir()` (permisos `0700` en Unix), CSP estricta, permisos mínimos en Tauri v2 (`capabilities/`), navegación restringida a dominios oficiales y sin logs de datos sensibles.
+- 🚀 **Caché inteligente y arranque rápido**: caché de recursos gestionada por la WebView, caché ligera en memoria en Rust (con límite y TTL) y precarga de configuración antes de mostrar la ventana.
+- 🔒 **Privacidad y seguridad local**: sesión persistente en el perfil privado de Linux o el almacén predeterminado de WKWebView en macOS, CSP estricta, permisos mínimos en Tauri v2 (`capabilities/`), navegación restringida a dominios oficiales y sin logs de datos sensibles.
 - 🧱 **Instancia única y ciclo de vida nativo**: `tauri-plugin-single-instance`, bandeja del sistema con menú, ocultación de ventana al cerrar sin perder la sesión y salida real solo desde «Salir»/`Cmd/Ctrl+Q`.
-- 🧹 **Control de datos**: separación clara entre **limpiar caché** (sin cerrar sesión) y **cerrar sesión y borrar datos locales**.
+- 🧹 **Control de datos**: la bandeja permite limpiar la caché sin cerrar sesión o borrar todos los datos de navegación tras confirmación nativa. La implementación de Linux no se ha compilado en Linux.
 - 🧩 **Arquitectura modular**: separación estricta por capas y archivos mantenibles (objetivo 150–300 líneas, tope máximo 500 líneas).
 
 ## 🛠️ Stack Tecnológico

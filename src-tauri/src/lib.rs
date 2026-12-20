@@ -26,7 +26,9 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(MemoryCache::new(MEMORY_CACHE_CAPACITY, MEMORY_CACHE_TTL))
+        .manage(services::session::ClearState::default())
         .on_menu_event(services::window::handle_menu_event)
         .on_window_event(services::window::handle_window_event)
         .setup(|app| {
@@ -40,12 +42,13 @@ pub fn run() {
             }
             services::window::create_app_menu(app)?;
             services::window::create_main_window(app)?;
-            services::window::create_tray(app)?;
+            services::tray::create_tray(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::app::get_app_info,
             commands::app::clear_app_cache,
+            commands::app::logout_and_clear_data,
             commands::whatsapp::get_whatsapp_config,
             commands::whatsapp::is_allowed_whatsapp_url,
         ]);

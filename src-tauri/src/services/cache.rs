@@ -3,7 +3,7 @@
 use crate::utils::error::AppResult;
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -86,25 +86,53 @@ pub fn ensure_private_dir(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
+/// Comprueba que una ruta existente esté dentro del directorio permitido,
+/// sin componentes ascendentes ni enlaces que apunten fuera de él.
+pub fn path_is_within_root(path: &Path, root: &Path) -> bool {
+    if path
+        .components()
+        .any(|component| component == Component::ParentDir)
+    {
+        return false;
+    }
+    match (path.canonicalize(), root.canonicalize()) {
+        (Ok(path), Ok(root)) => path.starts_with(&root) && path != root,
+        _ => false,
+    }
+}
+
+fn validate_cache_tree(path: &Path, root: &Path) -> AppResult<()> {
+    if !path_is_within_root(path, root) || fs::symlink_metadata(path)?.file_type().is_symlink() {
+        return Err(crate::utils::error::AppError::Internal(
+            "Ruta de caché no permitida".into(),
+        ));
+    }
+    if path.is_dir() {
+        for entry in fs::read_dir(path)? {
+            validate_cache_tree(&entry?.path(), root)?;
+        }
+    }
+    Ok(())
+}
+
 /// Limpia los archivos dentro del directorio de caché sin eliminar el directorio ni la sesión.
 pub fn clear_disk_cache(cache_dir: &Path) -> AppResult<u64> {
     if !cache_dir.exists() {
         return Ok(0);
     }
-
-    let mut removed_entries = 0_u64;
-    for entry in fs::read_dir(cache_dir)? {
-        let entry = entry?;
+    let entries = fs::read_dir(cache_dir)?.collect::<Result<Vec<_>, _>>()?;
+    for entry in &entries {
+        validate_cache_tree(&entry.path(), cache_dir)?;
+    }
+    for entry in &entries {
         let path = entry.path();
         if path.is_dir() {
             fs::remove_dir_all(&path)?;
         } else {
             fs::remove_file(&path)?;
         }
-        removed_entries += 1;
     }
-
-    Ok(removed_entries)
+    Ok(entries.len() as u64)
 }
 
 #[cfg(test)]

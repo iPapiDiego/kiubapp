@@ -14,3 +14,8 @@ export interface ClearCacheResult {
   memoryEntriesCleared: number;
   diskEntriesCleared: number;
 }
+
+/** Resultado del diálogo de cierre de sesión y borrado local. */
+export interface LogoutResult {
+  cleared: boolean;
+}

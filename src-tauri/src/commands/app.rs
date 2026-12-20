@@ -48,12 +48,23 @@ pub async fn clear_app_cache(
     let cache_dir = app
         .path()
         .app_cache_dir()
-        .map_err(|err| AppError::Internal(err.to_string()))?;
+        .map_err(|_| AppError::Internal("No se pudo acceder a la caché".into()))?;
     let memory_entries_cleared = cache.clear();
-    let disk_entries_cleared = clear_disk_cache(&cache_dir)?;
+    let disk_entries_cleared = clear_disk_cache(&cache_dir)
+        .map_err(|_| AppError::Internal("No se pudo limpiar la caché".into()))?;
+
+    crate::services::session::clear_webview(&app, false).await?;
 
     Ok(ClearCacheResult {
         memory_entries_cleared,
         disk_entries_cleared,
     })
+}
+
+/// Solicita confirmación y borra todos los datos locales de la sesión WebView.
+#[tauri::command]
+pub async fn logout_and_clear_data(
+    app: AppHandle,
+) -> AppResult<crate::services::session::LogoutResult> {
+    crate::services::session::confirm_and_logout(app).await
 }

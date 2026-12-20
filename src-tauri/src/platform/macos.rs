@@ -13,3 +13,52 @@ pub fn handle_run_event(app: &AppHandle, event: &RunEvent) {
         crate::services::window::show_main_window(app);
     }
 }
+
+/// Limpia los tipos solicitados en el almacén de WKWebView y avisa al terminar.
+pub fn clear_webview_data(
+    webview: tauri::webview::PlatformWebview,
+    all: bool,
+    finished: impl FnOnce(bool) + Send + 'static,
+) {
+    use block2::RcBlock;
+    use objc2::MainThreadMarker;
+    use objc2_foundation::{NSDate, NSSet};
+    use objc2_web_kit::{
+        WKWebView, WKWebsiteDataStore, WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache,
+        WKWebsiteDataTypeOfflineWebApplicationCache,
+    };
+    use std::sync::Mutex;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        finished(false);
+        return;
+    };
+    // Tauri garantiza que with_webview ejecuta este cierre en el hilo principal
+    // y entrega un WKWebView válido durante el cierre.
+    unsafe {
+        let Some(view) = (webview.inner() as *const WKWebView).as_ref() else {
+            finished(false);
+            return;
+        };
+        let store = view.configuration().websiteDataStore();
+        let types = if all {
+            WKWebsiteDataStore::allWebsiteDataTypes(mtm)
+        } else {
+            NSSet::from_slice(&[
+                WKWebsiteDataTypeDiskCache,
+                WKWebsiteDataTypeMemoryCache,
+                WKWebsiteDataTypeOfflineWebApplicationCache,
+            ])
+        };
+        let callback = Mutex::new(Some(finished));
+        let block = RcBlock::new(move || {
+            if let Ok(mut callback) = callback.lock() {
+                if let Some(callback) = callback.take() {
+                    callback(true);
+                }
+            }
+        });
+        let since = NSDate::dateWithTimeIntervalSince1970(0.0);
+        store.removeDataOfTypes_modifiedSince_completionHandler(&types, &since, &block);
+    }
+}

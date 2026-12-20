@@ -44,12 +44,14 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | :--- | :--- |
 | `main.rs` | Entrypoint binario; llama a `whatsapp_app_lib::run()`. |
 | `lib.rs` | Builder de Tauri: plugins (`single-instance`, `opener`, `notification`), `MemoryCache` gestionado, handlers de menú/ventana, `setup`, `invoke_handler` y bucle de eventos por plataforma. |
-| `commands/app.rs` | `get_app_info` (metadatos/plataforma) y `clear_app_cache` (limpia caché de memoria y disco). |
+| `commands/app.rs` | `get_app_info`, `clear_app_cache` y `logout_and_clear_data` (con confirmación). |
 | `commands/whatsapp.rs` | `get_whatsapp_config`, `is_allowed_whatsapp_url` y `validate_whatsapp_url` (lista blanca de dominios HTTPS oficiales). |
 | `services/cache.rs` | `MemoryCache` (capacidad máxima + TTL), `ensure_private_dir` (permisos `0700` en Unix) y `clear_disk_cache`. |
 | `services/navigation.rs` | Política de navegación principal, ventanas nuevas y user agent por plataforma. |
-| `services/window.rs` | Ventana `main` (UA, navegación restringida, `show_once` a los 4 s y `on_document_title_changed` para badge/tooltip/aviso), bandeja (`TRAY_ID`, Mostrar/Recargar/Salir), menú macOS (app + Edición con `PredefinedMenuItem`) y cierre = ocultar. |
+| `services/window.rs` | Ventana `main` (UA, navegación restringida, `show_once` a los 4 s y `on_document_title_changed` para badge/tooltip/aviso), menú macOS (app + Edición con `PredefinedMenuItem`) y cierre = ocultar. |
 | `services/unread.rs` | `unread_from_title`, `should_notify` y `notification_body`: contador sin leer a partir del título y decisión de aviso genérico. |
+| `services/tray.rs` | Bandeja y menú de acciones de ventana y datos. |
+| `services/session.rs` | Confirmación nativa y coordinación asíncrona del borrado y recarga. |
 | `services/notifications.rs` | Placeholder de notificaciones nativas. |
 | `platform/mod.rs` | `apply_platform_setup`, `handle_run_event` y `current_platform`. |
 | `platform/macos.rs` | Ajustes específicos de macOS (WKWebView, dock, menús, Keychain) y `RunEvent::Reopen` para mostrar/enfocar la ventana. |
@@ -62,6 +64,7 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | :--- | :--- | :--- | :--- |
 | `get_app_info` | `getAppInfo()` | `AppInfo` | Nombre, versión y plataforma actual. |
 | `clear_app_cache` | `clearAppCache()` | `ClearCacheResult` | Limpia caché en memoria y disco sin cerrar sesión. |
+| `logout_and_clear_data` | `logoutAndClearData()` | `LogoutResult` | Confirma y borra los datos de navegación. |
 | `get_whatsapp_config` | `getWhatsAppConfig()` | `WhatsAppConfig` | URL base y dominios permitidos de WhatsApp Web. |
 | `is_allowed_whatsapp_url(url)` | `isAllowedWhatsAppUrl(url)` | `boolean` | Valida si una URL es navegable internamente. |
 
@@ -103,4 +106,6 @@ Implementado: esqueleto completo, Tailwind, Tauri v2, instancia única, caché e
 
 Implementado también: WebView de WhatsApp, navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, y reapertura desde el Dock en macOS.
 
-Pendiente para próximas iteraciones: llavero del SO (`keyring`), bloqueo local opcional, comando separado para cerrar sesión y borrar datos locales, y actualizador firmado.
+Pendiente para próximas iteraciones: llavero del SO (`keyring`), bloqueo local opcional, y actualizador firmado.
+
+La limpieza de datos usa los callbacks de WKWebsiteDataStore (macOS) y WebsiteDataManager (Linux), con `tauri-plugin-dialog` para confirmación nativa. La implementación de Linux aún no se ha compilado en Linux.

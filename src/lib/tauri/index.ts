@@ -1,2 +1,2 @@
-export { clearAppCache, getAppInfo } from './app';
+export { clearAppCache, getAppInfo, logoutAndClearData } from './app';
 export { getWhatsAppConfig, isAllowedWhatsAppUrl } from './whatsapp';
