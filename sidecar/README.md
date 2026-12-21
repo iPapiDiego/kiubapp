@@ -1,6 +1,6 @@
 # Sidecar WhatsApp
 
-El protocolo NDJSON v1 expone `chats_list` y `chat_avatar`, además de los eventos `chat_upsert`, `chat_remove`, `presence` y `sync_progress`. La lista admite filtros, búsqueda por nombre sin distinguir mayúsculas ni acentos y paginación por cursor. Las vistas previas contienen hasta 120 caracteres o una etiqueta para archivos multimedia.
+El protocolo NDJSON v1 expone `chats_list` y `chat_avatar`, además de los eventos `chat_upsert`, `chat_remove`, `presence` y `sync_progress`. La lista admite filtros, búsqueda por nombre sin distinguir mayúsculas ni acentos y paginación por cursor. Los canales y difusiones sin mensajes guardados no salen de la lista normal; al buscar por nombre se devuelven sin `contact_only`, y los grupos siguen saliendo aunque no tengan mensajes. Las vistas previas contienen hasta 120 caracteres o una etiqueta para archivos multimedia.
 
 La base privada `chats.db` contiene resúmenes y hasta 2000 mensajes por chat. Los avatares se almacenan en `avatars/` como PNG de hasta 128 píxeles y caducan a las 24 horas. Cerrar sesión elimina estos datos; ambos almacenes están separados de la base de sesión.
 

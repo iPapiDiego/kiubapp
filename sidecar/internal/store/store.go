@@ -208,11 +208,15 @@ type cursor struct {
 }
 
 // IsRealChat indica si el chat tiene último mensaje o metadatos de chat real.
+// Los canales y difusiones solo son reales cuando tienen último mensaje.
 func IsRealChat(c Chat) bool {
 	if c.Kind == "status" {
 		return false
 	}
-	return c.Last != nil || c.Kind == "group" || c.Kind == "channel" || c.Kind == "broadcast" || c.Pinned || c.Archived || c.Muted ||
+	if c.Kind == "channel" || c.Kind == "broadcast" {
+		return c.Last != nil
+	}
+	return c.Last != nil || c.Kind == "group" || c.Pinned || c.Archived || c.Muted ||
 		c.Favorite || c.Unread > 0
 }
 
@@ -284,7 +288,13 @@ func (s *Store) List(q Query) (Page, error) {
 			}
 		}
 		contactOnly := !IsRealChat(c) && hasMessages == 0
-		if contactOnly {
+		if contactOnly && (c.Kind == "channel" || c.Kind == "broadcast") {
+			// Canales y difusiones sin mensajes no son contactos: solo salen al buscar por nombre.
+			if !searching || q.Archived {
+				continue
+			}
+			contactOnly = false
+		} else if contactOnly {
 			if !searching || q.Archived {
 				continue
 			}
