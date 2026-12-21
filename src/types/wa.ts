@@ -36,7 +36,7 @@ export interface SyncProgressEvent { percent: number }
 export interface Message {
   id: string; chat_jid: string; sender_jid: string; sender_name: string;
   from_me: boolean; timestamp: number;
-  kind: 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'contact' | 'poll' | 'deleted' | 'unsupported';
+  kind: 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'live_location' | 'contact' | 'poll' | 'group_invite' | 'ptv' | 'product' | 'order' | 'newsletter_invite' | 'event' | 'deleted' | 'unsupported';
   text: string | null; caption: string | null;
   media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean } | null;
   quoted: { id: string; sender_name: string; preview: string } | null;

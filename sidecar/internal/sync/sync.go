@@ -141,9 +141,16 @@ func (e *Engine) Handle(event any) {
 			}
 		}
 	case *events.ChatPresence:
+		jid := e.Canonical(v.Chat)
+		if jid.Server == types.NewsletterServer || jid.Server == types.BroadcastServer {
+			return
+		}
 		typing := v.State == types.ChatPresenceComposing
-		e.setPresence(e.Canonical(v.Chat).String(), &typing, nil)
+		e.setPresence(jid.String(), &typing, nil)
 	case *events.Presence:
+		if v.From.Server != types.DefaultUserServer && v.From.Server != types.HiddenUserServer {
+			return
+		}
 		online := !v.Unavailable
 		e.setPresence(e.Canonical(v.From).String(), nil, &online)
 	}
@@ -313,8 +320,7 @@ func (e *Engine) history(v *events.HistorySync) {
 					sender = parsed
 				}
 			}
-			payload, once := unwrapHistory(web.GetMessage())
-			if !e.persistMessage(types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: key.GetFromMe(), IsGroup: jid.Server == types.GroupServer}, ID: key.GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}, payload, once) {
+			if !e.persistMessage(types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: key.GetFromMe(), IsGroup: jid.Server == types.GroupServer}, ID: key.GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}, web.GetMessage()) {
 				successful = false
 			}
 			if web.Starred != nil {

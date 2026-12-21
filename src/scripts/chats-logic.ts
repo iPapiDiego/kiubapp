@@ -51,6 +51,16 @@ const MONTHS = [
   'dic',
 ];
 
+/** Solo los chats directos tienen presencia en línea; los grupos sí muestran escritura. */
+export function supportsOnlinePresence(kind: Chat['kind']): boolean {
+  return kind === 'direct';
+}
+
+/** Los eventos de presencia solo guardan estado en línea para usuarios directos/LID. */
+export function isDirectPresenceJid(jid: string): boolean {
+  return jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid');
+}
+
 /** Normaliza texto para búsquedas sin distinguir mayúsculas ni acentos. */
 export function normalizeSearch(value: string): string {
   return value

@@ -20,8 +20,15 @@ const KIND_LABEL: Record<Message['kind'], string> = {
   document: '📄 Documento',
   sticker: 'Sticker',
   location: '📍 Ubicación',
+  live_location: 'Ubicación en vivo',
   contact: 'Contacto',
   poll: 'Encuesta',
+  group_invite: 'Invitación a grupo',
+  ptv: 'Videomensaje',
+  product: 'Producto',
+  order: 'Pedido',
+  newsletter_invite: 'Invitación a canal',
+  event: 'Evento',
   deleted: 'Mensaje eliminado',
   unsupported: 'Mensaje no compatible',
 };
@@ -31,13 +38,13 @@ export function isReadOnlyKind(kind: Chat['kind']): boolean {
   return kind === 'channel' || kind === 'broadcast';
 }
 
-/** Texto de estado de la cabecera; los canales no muestran cifrado. */
+/** Texto de estado de la cabecera; solo directos muestran en línea y canales no cifran. */
 export function conversationStatusText(
   kind: Chat['kind'],
   presence: { typing: boolean; online: boolean | null },
 ): string {
   if (kind === 'channel') return '';
-  if (presence.online) return 'En línea · Cifrado de extremo a extremo';
+  if (kind === 'direct' && presence.online) return 'En línea · Cifrado de extremo a extremo';
   if (presence.typing) return 'Escribiendo…';
   return 'Cifrado de extremo a extremo';
 }

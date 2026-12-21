@@ -146,7 +146,10 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
     pinned: PINNED,
     presence: isReadOnlyKind(chat.kind)
       ? { typing: false, online: null }
-      : { typing: chat.kind !== 'group', online: true },
+      : {
+          typing: chat.kind !== 'group',
+          online: chat.kind === 'direct' ? true : null,
+        },
     nextBefore: null,
   };
 }

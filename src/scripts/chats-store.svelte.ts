@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, PresenceEvent, SyncProgressEvent } from '../types/wa';
-import { removeChat, upsertChat } from './chats-logic';
+import { isDirectPresenceJid, removeChat, upsertChat } from './chats-logic';
 import { fetchAllChats } from './chats-data';
 import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
 import {
@@ -156,9 +156,10 @@ export function createChatsStore(native: boolean) {
   }
 
   function updatePresence(event: PresenceEvent): void {
+    const online = isDirectPresenceJid(event.jid) ? (event.online ?? null) : null;
     presence = {
       ...presence,
-      [event.jid]: { typing: event.typing === true, online: event.online ?? null },
+      [event.jid]: { typing: event.typing === true, online },
     };
   }
 

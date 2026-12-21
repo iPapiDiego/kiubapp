@@ -20,24 +20,9 @@ func shortPreview(text string) string {
 	return string(r)
 }
 
-// PreviewMessage recalcula la vista previa a partir del mensaje guardado.
-func PreviewMessage(m Message) string {
-	if m.Kind == "deleted" {
-		return "Mensaje eliminado"
-	}
-	if m.Text != nil {
-		if text := shortPreview(*m.Text); text != "" {
-			return text
-		}
-	}
-	if m.Caption != nil {
-		if text := shortPreview(*m.Caption); text != "" {
-			return text
-		}
-	}
-	switch m.Kind {
-	case "text":
-		return UnsupportedPreview
+// KindLabel devuelve la etiqueta visible de un tipo de mensaje guardado.
+func KindLabel(kind string) string {
+	switch kind {
 	case "image":
 		return "📷 Foto"
 	case "video":
@@ -54,11 +39,43 @@ func PreviewMessage(m Message) string {
 		return "Contacto"
 	case "location":
 		return "Ubicación"
+	case "live_location":
+		return "Ubicación en vivo"
 	case "poll":
 		return "Encuesta"
+	case "group_invite":
+		return "Invitación a grupo"
+	case "ptv":
+		return "Videomensaje"
+	case "product":
+		return "Producto"
+	case "order":
+		return "Pedido"
+	case "newsletter_invite":
+		return "Invitación a canal"
+	case "event":
+		return "Evento"
 	default:
 		return UnsupportedPreview
 	}
+}
+
+// PreviewMessage recalcula la vista previa a partir del mensaje guardado.
+func PreviewMessage(m Message) string {
+	if m.Kind == "deleted" {
+		return "Mensaje eliminado"
+	}
+	if m.Text != nil {
+		if text := shortPreview(*m.Text); text != "" {
+			return text
+		}
+	}
+	if m.Caption != nil {
+		if text := shortPreview(*m.Caption); text != "" {
+			return text
+		}
+	}
+	return KindLabel(m.Kind)
 }
 
 func (s *Store) repairPreview(c *Chat) bool {

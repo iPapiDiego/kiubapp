@@ -3,7 +3,7 @@
   import type { Chat } from '../../types/wa';
   import { isTauriRuntime } from '../../lib/platform';
   import { loadChatAvatar } from '../../scripts/chat-avatar';
-  import { formatChatTime, formatUnread, initialsFor } from '../../scripts/chats-logic';
+  import { formatChatTime, formatUnread, initialsFor, supportsOnlinePresence } from '../../scripts/chats-logic';
 
   interface Props {
     chat: Chat;
@@ -70,6 +70,7 @@
   });
 
   const isUnread = $derived(chat.unread > 0);
+  const showOnline = $derived(online === true && supportsOnlinePresence(chat.kind));
   const initials = $derived(initialsFor(chat.name));
   const time = $derived(formatChatTime(chat.last?.timestamp ?? 0, now));
   const highlight = $derived(typing || isUnread);
@@ -128,7 +129,7 @@
         <span class="font-title text-title-md">{initials}</span>
       {/if}
     </div>
-    {#if online}
+    {#if showOnline}
       <span
         class="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-whatsapp-accent
           border-2 border-surface-container-lowest shadow-sm"

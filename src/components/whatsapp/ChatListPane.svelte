@@ -6,7 +6,8 @@
   import type { Chat } from '../../types/wa';
   import {
     applyChatsView, CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, formatUnread,
-    initialsFor, normalizeSearch, SEARCH_DEBOUNCE_MS, type ChatFilter, type ChatsViewParams,
+    initialsFor, normalizeSearch, SEARCH_DEBOUNCE_MS, supportsOnlinePresence, type ChatFilter,
+    type ChatsViewParams,
   } from '../../scripts/chats-logic';
   import { createChatsStore } from '../../scripts/chats-store.svelte';
   import { selectConversation } from '../../scripts/conversation-bus';
@@ -325,7 +326,9 @@
               <div class="shrink-0 pb-gutter-xs" style={`height: ${CHAT_ROW_HEIGHT}px`}>
                 <ChatRow {chat} active={selectedJid === chat.jid}
                   typing={store.presence[chat.jid]?.typing ?? false}
-                  online={store.presence[chat.jid]?.online ?? null} {now}
+                  online={supportsOnlinePresence(chat.kind)
+                    ? (store.presence[chat.jid]?.online ?? null)
+                    : null} {now}
                   optionId={`chat-option-${win.start + index}`} onselect={selectChat} />
               </div>
             {/each}

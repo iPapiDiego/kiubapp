@@ -8,7 +8,7 @@
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
   import { conversationStatusText, isReadOnlyKind } from '../../../scripts/conversation-logic';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
-  import { initialsFor } from '../../../scripts/chats-logic';
+  import { initialsFor, supportsOnlinePresence } from '../../../scripts/chats-logic';
   import Composer from './Composer.svelte';
   import MediaViewer from './MediaViewer.svelte';
   import MessageList from './MessageList.svelte';
@@ -84,7 +84,7 @@
                 <span class="font-title text-title-md">{initialsFor(chat.name)}</span>
               {/if}
             </div>
-            {#if store.presence.online && !readOnly}
+            {#if store.presence.online && supportsOnlinePresence(chat.kind)}
               <span
                 class="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-whatsapp-accent
                   border-2 border-surface-container-lowest"

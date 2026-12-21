@@ -96,7 +96,7 @@ export function createConversationController(native: boolean) {
       presence = demo.presence;
       return;
     }
-    if (!isReadOnlyKind(selection.kind)) {
+    if (selection.kind === 'direct') {
       void waSubscribePresence(selection.jid).catch(() => {});
     }
     markReadIfVisible();
@@ -273,7 +273,10 @@ export function createConversationController(native: boolean) {
         messages = applyReactionEvent(messages, id, reactions);
       },
       applyPresence: (event: PresenceEvent) => {
-        presence = { typing: event.typing === true, online: event.online ?? presence.online };
+        const online = chat?.kind === 'direct'
+          ? (event.online ?? presence.online)
+          : null;
+        presence = { typing: event.typing === true, online };
       },
     });
     const initial = currentConversation();

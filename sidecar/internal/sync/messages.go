@@ -30,57 +30,14 @@ func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Mess
 	if m == nil {
 		return out
 	}
-	var ctx *waE2E.ContextInfo
-	switch {
-	case m.GetConversation() != "":
-		out.Kind = "text"
-		v := limitText(m.GetConversation())
-		out.Text = &v
-	case m.GetExtendedTextMessage() != nil:
-		x := m.GetExtendedTextMessage()
-		out.Kind = "text"
-		v := limitText(x.GetText())
-		out.Text = &v
-		ctx = x.GetContextInfo()
-	case m.GetImageMessage() != nil:
-		x := m.GetImageMessage()
-		out.Kind = "image"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), HasThumb: len(x.GetJPEGThumbnail()) > 0}
-		out.Caption = optional(x.GetCaption())
-		ctx = x.GetContextInfo()
-	case m.GetVideoMessage() != nil:
-		x := m.GetVideoMessage()
-		out.Kind = "video"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds(), HasThumb: len(x.GetJPEGThumbnail()) > 0}
-		out.Caption = optional(x.GetCaption())
-		ctx = x.GetContextInfo()
-	case m.GetAudioMessage() != nil:
-		x := m.GetAudioMessage()
-		out.Kind = "audio"
-		if x.GetPTT() {
-			out.Kind = "voice"
-		}
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds()}
-		ctx = x.GetContextInfo()
-	case m.GetDocumentMessage() != nil:
-		x := m.GetDocumentMessage()
-		out.Kind = "document"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), FileName: x.GetFileName(), HasThumb: len(x.GetJPEGThumbnail()) > 0}
-		out.Caption = optional(x.GetCaption())
-		ctx = x.GetContextInfo()
-	case m.GetStickerMessage() != nil:
-		x := m.GetStickerMessage()
-		out.Kind = "sticker"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength()}
-		ctx = x.GetContextInfo()
-	case m.GetLocationMessage() != nil:
-		out.Kind = "location"
-	case m.GetContactMessage() != nil:
-		out.Kind = "contact"
-	case m.GetPollCreationMessage() != nil || m.GetPollCreationMessageV2() != nil || m.GetPollCreationMessageV3() != nil:
-		out.Kind = "poll"
+	classified := classifyMessage(m)
+	if classified.Kind != "" {
+		out.Kind = classified.Kind
 	}
-	if ctx != nil && ctx.GetStanzaID() != "" {
+	out.Text = classified.Text
+	out.Caption = classified.Caption
+	out.Media = classified.Media
+	if ctx := classified.Context; ctx != nil && ctx.GetStanzaID() != "" {
 		name := "Contacto sin nombre"
 		if jid, err := types.ParseJID(ctx.GetParticipant()); err == nil {
 			var resolved string
@@ -144,11 +101,12 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 	if m == nil {
 		return true
 	}
-	core, once := unwrapHistory(m)
+	classified := classifyMessage(m)
+	core := classified.Core
 	if core == nil {
 		return true
 	}
-	skip := once || (len(skipMedia) > 0 && skipMedia[0])
+	skip := classified.ViewOnce || (len(skipMedia) > 0 && skipMedia[0])
 	chat := info.Chat.ToNonAD().String()
 	if protocol := core.GetProtocolMessage(); protocol != nil {
 		switch protocol.GetType() {
@@ -197,6 +155,9 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 		if result, err := e.Store.React(chat, id, actor, reaction.GetText(), info.IsFromMe); err == nil {
 			e.Emit("reaction", map[string]any{"chat_jid": chat, "message_id": id, "reactions": result})
 		}
+		return true
+	}
+	if classified.Ignored {
 		return true
 	}
 	out := e.mapMessage(info, core)

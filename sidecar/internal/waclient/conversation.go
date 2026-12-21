@@ -43,9 +43,11 @@ func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) 
 		}
 		err = conn.client.SendChatPresence(ctx, jid, state, types.ChatPresenceMediaText)
 	case "subscribe_presence":
-		err = conn.client.SendPresence(ctx, types.PresenceAvailable)
-		if err == nil {
-			err = conn.client.SubscribePresence(ctx, jid)
+		if jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer {
+			err = conn.client.SendPresence(ctx, types.PresenceAvailable)
+			if err == nil {
+				err = conn.client.SubscribePresence(ctx, jid)
+			}
 		}
 	case "mark_read":
 		started := time.Now().Unix()

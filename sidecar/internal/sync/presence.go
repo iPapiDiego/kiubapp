@@ -1,6 +1,10 @@
 package sync
 
-import "time"
+import (
+	"time"
+
+	"go.mau.fi/whatsmeow/types"
+)
 
 type presenceState struct {
 	typing     bool
@@ -13,6 +17,14 @@ type presenceState struct {
 func (e *Engine) setPresence(jid string, typing, online *bool) {
 	if jid == "" {
 		return
+	}
+	if parsed, err := types.ParseJID(jid); err == nil {
+		switch parsed.Server {
+		case types.NewsletterServer, types.BroadcastServer:
+			return
+		case types.GroupServer:
+			online = nil
+		}
 	}
 	e.presenceMu.Lock()
 	defer e.presenceMu.Unlock()
@@ -47,7 +59,14 @@ func (e *Engine) setPresence(jid string, typing, online *bool) {
 	e.emitPresence(jid, p)
 }
 func (e *Engine) emitPresence(jid string, p *presenceState) {
-	e.Emit("presence", map[string]any{"jid": jid, "typing": p.typing, "online": p.online})
+	online := p.online
+	if parsed, err := types.ParseJID(jid); err == nil {
+		switch parsed.Server {
+		case types.GroupServer, types.NewsletterServer, types.BroadcastServer:
+			online = nil
+		}
+	}
+	e.Emit("presence", map[string]any{"jid": jid, "typing": p.typing, "online": online})
 }
 func (e *Engine) expireTyping(jid string, original *presenceState, generation uint64) {
 	e.presenceMu.Lock()
