@@ -195,8 +195,10 @@
         chatName={chat.name}
         typing={store.presence.typing}
         loading={store.loadingFirst}
+        loadError={store.loadError}
         loadingOlder={store.loadingOlder}
         hasMore={store.nextBefore !== null}
+        onretry={() => store.retryFirstPage()}
         onloadolder={() => void store.loadOlder()}
         onreact={(message, emoji) => store.react(message, emoji)}
         onreply={(message) => store.setReply(message)}

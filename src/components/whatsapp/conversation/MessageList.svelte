@@ -10,8 +10,10 @@
     chatName: string;
     typing?: boolean;
     loading?: boolean;
+    loadError?: boolean;
     loadingOlder?: boolean;
     hasMore?: boolean;
+    onretry?: () => void;
     onloadolder?: () => void;
     onreact: (message: Message, emoji: string) => void;
     onreply: (message: Message) => void;
@@ -23,8 +25,10 @@
     chatName,
     typing = false,
     loading = false,
+    loadError = false,
     loadingOlder = false,
     hasMore = false,
+    onretry,
     onloadolder,
     onreact,
     onreply,
@@ -231,6 +235,17 @@
             </div>
           </div>
         {/each}
+      </div>
+    {:else if rows.length === 0 && loadError}
+      <div role="alert" class="flex flex-col items-center gap-gutter-sm p-gutter-lg text-center">
+        <p class="font-body text-body-sm text-error">No se pudieron cargar los mensajes</p>
+        <button
+          type="button"
+          onclick={() => onretry?.()}
+          class="rounded-full border border-glass-specular/80 bg-surface-container-lowest/70
+            px-gutter-md py-gutter-xs font-label text-label-sm text-primary shadow-sm
+            hover:bg-surface-container-high"
+        >Reintentar</button>
       </div>
     {:else if rows.length === 0}
       <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">

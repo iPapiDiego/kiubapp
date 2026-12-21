@@ -26,6 +26,7 @@ type Presence = { typing: boolean; online: boolean | null };
 
 const OFFLINE_SEND_ERROR = 'Sin conexión. Conéctate a WhatsApp para enviar.';
 const SEND_FAILED_ERROR = 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
+const FIRST_PAGE_ATTEMPTS = 4;
 
 function mergeMessages(first: readonly Message[], second: readonly Message[]): Message[] {
   const merged = new Map<string, Message>();
@@ -41,6 +42,7 @@ export function createConversationController(native: boolean) {
   let nextBefore = $state<string | null>(null);
   let loadingOlder = $state(false);
   let loadingFirst = $state(false);
+  let loadError = $state(false);
   let replyTo = $state<Message | null>(null);
   let pinned = $state<string | null>(null);
   let presence = $state<Presence>({ typing: false, online: null });
@@ -65,7 +67,8 @@ export function createConversationController(native: boolean) {
     demoTimers.forEach((timer) => clearTimeout(timer));
     demoTimers = [];
     messages = []; nextBefore = null; replyTo = null;
-    pinned = null; loadingOlder = false; loadingFirst = false; actionError = '';
+    pinned = null; loadingOlder = false; loadingFirst = false; loadError = false;
+    actionError = '';
     clearMediaUi();
     presence = { typing: false, online: null };
     pendingRead = false;
@@ -105,17 +108,35 @@ export function createConversationController(native: boolean) {
     try {
       result = await retryUntil(
         () => waMessagesList({ chat_jid: active.jid, limit: 50, before: null }),
-        { isCancelled: () => current !== revision || locked },
+        {
+          isCancelled: () => current !== revision || locked,
+          maxAttempts: FIRST_PAGE_ATTEMPTS,
+        },
       );
     } catch {
+      if (current !== revision || chat?.jid !== active.jid) return;
+      if (loadingFirst) {
+        loadingFirst = false;
+        loadError = true;
+      }
       return;
     }
     if (current !== revision || chat?.jid !== active.jid) return;
     messages = result.messages;
     nextBefore = result.next_before;
     loadingFirst = false;
+    loadError = false;
     rememberActive();
     markReadIfVisible();
+  }
+
+  function retryFirstPage(): void {
+    if (!native || !chat || loadingFirst) return;
+    const active = chat;
+    loadError = false;
+    loadingFirst = true;
+    const current = revision;
+    void loadFirstPage(current, active);
   }
 
   function reportActiveChat(): void {
@@ -450,12 +471,14 @@ export function createConversationController(native: boolean) {
     get nextBefore() { return nextBefore; },
     get loadingOlder() { return loadingOlder; },
     get loadingFirst() { return loadingFirst; },
+    get loadError() { return loadError; },
     get actionError() { return actionError; },
     get replyTo() { return replyTo; },
     get pinned() { return pinned; },
     get presence() { return presence; },
     openSelection,
     loadOlder,
+    retryFirstPage,
     send,
     sendMedia,
     sendDropped,

@@ -11,6 +11,7 @@ export class LoadCancelledError extends Error {
 export interface RetryOptions {
   isCancelled?: () => boolean;
   shouldRetry?: (error: unknown) => boolean;
+  maxAttempts?: number;
   delays?: readonly number[];
   sleep?: (ms: number) => Promise<void>;
 }
@@ -38,8 +39,9 @@ export async function retryUntil<T>(
     } catch (error) {
       if (isCancelled()) throw new LoadCancelledError();
       if (options.shouldRetry && !options.shouldRetry(error)) throw error;
-      const delay = delays[Math.min(attempt, delays.length - 1)] ?? 100;
       attempt += 1;
+      if (options.maxAttempts !== undefined && attempt >= options.maxAttempts) throw error;
+      const delay = delays[Math.min(attempt - 1, delays.length - 1)] ?? 100;
       await sleep(delay);
     }
   }
