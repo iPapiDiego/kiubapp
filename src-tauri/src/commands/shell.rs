@@ -106,14 +106,48 @@ pub enum WindowMaterial {
 
 /// Cambia el material del shell local; Linux conserva su fondo sólido.
 #[tauri::command]
-pub fn set_window_material(webview: Webview, material: WindowMaterial) -> AppResult<()> {
+pub fn set_window_material(
+    webview: Webview,
+    material: WindowMaterial,
+    transparency: Option<u8>,
+) -> AppResult<()> {
     super::lock::authorize(&webview)?;
+    validate_transparency(transparency)?;
     #[cfg(target_os = "macos")]
-    crate::platform::apply_window_material(&webview.window(), material)
+    crate::platform::apply_window_material(&webview.window(), material, transparency)
         .map_err(|_| AppError::Internal("No se pudo aplicar el material".into()))?;
     #[cfg(not(target_os = "macos"))]
-    let _ = material;
+    let _ = (material, transparency);
     Ok(())
+}
+
+fn validate_transparency(value: Option<u8>) -> AppResult<()> {
+    if value.is_some_and(|value| value > 100) {
+        return Err(AppError::InvalidInput("Transparencia inválida".into()));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod transparency_tests {
+    use super::validate_transparency;
+    #[test]
+    fn validates_ipc_transparency() {
+        for value in [0, 25, 100] {
+            assert!(validate_transparency(Some(value)).is_ok());
+        }
+        assert!(validate_transparency(None).is_ok());
+        assert!(validate_transparency(Some(101)).is_err());
+        for value in [
+            serde_json::json!(-1),
+            serde_json::json!(1.2),
+            serde_json::json!("50"),
+            serde_json::json!(true),
+            serde_json::json!(256),
+        ] {
+            assert!(serde_json::from_value::<u8>(value).is_err());
+        }
+    }
 }
 
 #[cfg(test)]

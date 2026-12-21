@@ -204,6 +204,7 @@ function applyGlassPreference(): void {
   const toggle = document.getElementById('specular-toggle');
   if (toggle) toggle.setAttribute('aria-checked', String(specular));
   syncGlassControls();
+  window.dispatchEvent(new Event('wa-glass-change'));
 }
 
 function applyReadReceiptsPreference(): void {

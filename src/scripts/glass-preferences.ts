@@ -60,6 +60,16 @@ function write(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* El ajuste sigue activo en memoria. */ }
 }
 
+/** Réplica de la curva CSS efectiva y del desvanecimiento del material nativo. */
+export function effectiveGlassTransparency(value: number, style: string): number {
+  const bounded = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 60;
+  const offset = style === 'satin' ? -12 : style === 'arctic' ? 12 : 0;
+  return Math.round(Math.max(0, Math.min(100, bounded + offset * Math.max(0, Math.min(1, (100 - bounded) / 40)))));
+}
+export function nativeGlassAlpha(value: number): number {
+  return Math.max(0, Math.min(1, (100 - Math.max(0, Math.min(100, value))) / 75));
+}
+
 /** Conecta controles accesibles y aplica sus valores sin recargar la ventana. */
 export function setupGlassPreferences(): void {
   const section = document.getElementById('desktop-glass-controls');
@@ -77,6 +87,7 @@ export function setupGlassPreferences(): void {
   const applyTransparency = (value: number): void => {
     updateLabel(value);
     document.documentElement.style.setProperty('--glass-transparency', String(value / 100));
+    window.dispatchEvent(new Event('wa-glass-change'));
   };
   const stored = read(GLASS_TRANSPARENCY_KEY);
   const legacy = read(GLASS_INTENSITY_KEY);
@@ -101,6 +112,7 @@ export function setupGlassPreferences(): void {
     extreme = !extreme;
     write(GLASS_EXTREME_KEY, extreme ? 'on' : 'off');
     applyExtreme(extreme);
+    window.dispatchEvent(new Event('wa-glass-change'));
   });
   const syncVisibility = (): void => {
     section.hidden = document.documentElement.dataset.windowBackdrop !== 'desktop';

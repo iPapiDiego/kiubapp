@@ -98,15 +98,41 @@
       })
       .catch(function () {});
   }
+  // Mantener sincronizada con --desktop-effective-transparency en desktop-glass.css.
+  function effectiveTransparency(value, style) {
+    value = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 60;
+    var offset = style === 'satin' ? -12 : style === 'arctic' ? 12 : 0;
+    return Math.round(Math.max(0, Math.min(100, value + offset * Math.max(0, Math.min(1, (100 - value) / 40)))));
+  }
   function applyMaterial() {
     var bridge = window.__TAURI_INTERNALS__;
     if (!bridge || typeof bridge.invoke !== 'function' || !root.classList.contains('platform-macos') || typeof window.getComputedStyle !== 'function') return;
     var material = currentBackdrop === 'desktop' && materialPreference !== 'auto'
       ? materialPreference
       : window.getComputedStyle(root).getPropertyValue('--window-material').trim() || 'under-window';
+    var args = { material: material };
+    if (currentBackdrop === 'desktop') {
+      var value = Number.parseFloat(window.getComputedStyle(root).getPropertyValue('--glass-transparency'));
+      args.transparency = effectiveTransparency(Number.isFinite(value) ? value * 100 : transparency, readStored('glass'));
+    }
     nativeQueue = nativeQueue.catch(function () {}).then(function () {
-      return bridge.invoke('set_window_material', { material: material });
+      return bridge.invoke('set_window_material', args);
     }).catch(function () {});
+  }
+  // Como máximo una actualización por 33 ms y siempre se envía el último valor.
+  var pendingMaterialFrame = false;
+  var lastMaterialFrame = -Infinity;
+  function scheduleMaterial() {
+    if (!window.requestAnimationFrame) { applyMaterial(); return; }
+    if (pendingMaterialFrame) return;
+    pendingMaterialFrame = true;
+    function frame(now) {
+      if (now - lastMaterialFrame < 1000 / 30) { window.requestAnimationFrame(frame); return; }
+      pendingMaterialFrame = false;
+      lastMaterialFrame = now;
+      applyMaterial();
+    }
+    window.requestAnimationFrame(frame);
   }
   if (window.__TAURI_INTERNALS__ && window.navigator && /mac/i.test(window.navigator.userAgent)) {
     root.classList.add('platform-macos');
@@ -125,6 +151,7 @@
       currentBackdrop = backdropOf(resolve(event.detail, Boolean(darkQuery && darkQuery.matches)));
       applyNative(event.detail); applyMaterial();
     });
+    window.addEventListener('wa-glass-change', scheduleMaterial);
     window.addEventListener('wa-window-material', function (event) {
       materialPreference = validMaterial(event.detail);
       applyMaterial();

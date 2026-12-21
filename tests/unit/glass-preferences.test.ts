@@ -48,10 +48,10 @@ describe('transparencia y material del cristal', () => {
     expect(properties.get('--glass-transparency')).toBe('0.45');
     events.get('DOMContentLoaded')?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(calls.at(-1)).toEqual({ command: 'set_window_material', args: { material: 'none' } });
+    expect(calls.at(-1)).toEqual({ command: 'set_window_material', args: { material: 'none', transparency: 45 } });
     events.get('wa-window-material')?.({ detail: 'unknown' });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(calls.at(-1)).toEqual({ command: 'set_window_material', args: { material: 'sidebar' } });
+    expect(calls.at(-1)).toEqual({ command: 'set_window_material', args: { material: 'sidebar', transparency: 45 } });
   });
 
   test('persiste, actualiza el porcentaje y oculta el control en temas con prisma', () => {

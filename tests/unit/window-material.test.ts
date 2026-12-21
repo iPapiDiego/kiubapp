@@ -26,9 +26,9 @@ test('macOS sincroniza el token CSS tras cargar y al cambiar de tema', async () 
   events.get('DOMContentLoaded')?.();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(attrs['data-theme']).toBe('cristal-puro');
-  expect(calls).toContainEqual({ command: 'set_window_material', args: { material: 'none' } });
+  expect(calls).toContainEqual({ command: 'set_window_material', args: { material: 'none', transparency: 60 } });
   material = 'sidebar';
   events.get('wa-theme-preference')?.({ detail: 'macos' });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(calls.at(-1)).toEqual({ command: 'set_window_material', args: { material: 'sidebar' } });
+  expect(calls.at(-1)).toEqual({ command: 'set_window_material', args: { material: 'sidebar', transparency: 60 } });
 });

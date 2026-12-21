@@ -155,3 +155,5 @@ El modelo incluye un botón de cristal sobre un flotante y un reflejo máximo de
 ## Quitar o renombrar un tema
 
 Elimina su archivo, su entrada del registro y sus filas en `theme-init.js`. Si un usuario tenía guardado ese id, `parseTheme` y `theme-init.js` vuelven a `light` sin romper la UI; `settings.ts` reescribe la preferencia guardada al arrancar.
+
+En macOS, la transparencia efectiva también modula el material nativo: hasta 25 % su alpha es 1; desde ahí baja linealmente hasta 0 en 100 %. La transparencia efectiva aplica el desplazamiento del estilo (−12, 0 o +12 puntos), atenuado cerca de 100 %, igual que el CSS. Los temas Claro, Oscuro y Sistema mantienen alpha 1. El contraste depende del escritorio visible.

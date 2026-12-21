@@ -154,3 +154,5 @@ En el frontend, `scripts/voice-recorder.svelte.ts` solo usa los wrappers tipados
 `chats.db` emplea WAL con archivos auxiliares `-wal` y `-shm` privados (0600, como la base). Al borrar la cuenta se cierran las conexiones de lectura, se abandona WAL para consolidar los borrados y se eliminan ambos archivos auxiliares antes de habilitar de nuevo WAL para una cuenta futura. Los alias LID/número también se eliminan al cerrar sesión.
 
 El IPC `set_window_material` acepta únicamente el enum de materiales documentado en `THEMES.md` y exige la webview local autorizada; no recibe rutas ni código y en Linux no aplica efectos.
+
+El comando autorizado `set_window_material` valida `transparency` como entero opcional de 0 a 100; no amplía capacidades ni accede a datos de sesión. Los temas sin fondo de escritorio omiten el campo y restauran el alpha nativo a 1.

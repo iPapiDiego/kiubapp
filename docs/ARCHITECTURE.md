@@ -245,3 +245,5 @@ Versiones verificadas en crates.io y Context7: CPAL 0.17.3 (API ALSA/CoreAudio u
 El benchmark opcional `WA_SYNTH_BENCH=1 go test ./internal/store -run TestSyntheticHistoryLatency -count=1 -v` usa únicamente datos sintéticos y mide las latencias máximas durante 50.000 escrituras; el conjunto normal de tests lo omite.
 
 El arrastre nativo emite `wa://files-dropped` con índice, nombre y tipo por archivo, sin rutas. `wa_clear_dropped` descarta las rutas temporales y habilita la captura solo con una conversación escribible visible; `wa_send_dropped` conserva las fallidas para reintento.
+
+El IPC `set_window_material` admite `transparency` opcional, entero de 0 a 100. En macOS se localiza la vista de efecto de Tauri por su etiqueta, y se actualizan material y alpha en el hilo principal sin reemplazar la vista; el alpha vale 1 hasta 25 % y decrece linealmente a 0 en 100 %. El script inicial agrupa cambios del control mediante `requestAnimationFrame` a un máximo aproximado de 30 por segundo. Linux conserva su fondo sólido.

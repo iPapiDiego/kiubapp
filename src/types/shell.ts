@@ -7,3 +7,6 @@ export interface PanelChanged { panel: ShellPanel }
 export type WindowTheme = 'light' | 'dark' | 'system';
 /** Lista cerrada de materiales nativos de macOS. */
 export type WindowMaterial = 'none' | 'under-window' | 'sidebar' | 'hud' | 'popover' | 'menu' | 'under-page' | 'sheet' | 'titlebar' | 'window-background' | 'content-background' | 'tooltip' | 'full-screen-ui';
+
+/** Porcentaje entero validado por el backend, entre 0 y 100. */
+export type WindowTransparency = number;

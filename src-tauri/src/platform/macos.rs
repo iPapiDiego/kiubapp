@@ -120,10 +120,16 @@ fn native_material(
     }
 }
 
+/// Intensidad del efecto nativo: constante hasta 25 %, después lineal hasta cero.
+fn native_effect_alpha(transparency: f64) -> f64 {
+    ((100.0 - transparency.clamp(0.0, 100.0)) / 75.0).clamp(0.0, 1.0)
+}
+
 /// Cambia el material existente en el hilo principal; `None` oculta la vista de efecto.
 fn update_material_view(
     window: &Window,
     material: crate::commands::shell::WindowMaterial,
+    transparency: Option<u8>,
 ) -> Result<(), ()> {
     use objc2_app_kit::{NSView, NSVisualEffectState, NSVisualEffectView};
     let ptr = window.ns_view().map_err(|_| ())?;
@@ -133,6 +139,7 @@ fn update_material_view(
     let effect = view.viewWithTag(VIBRANCY_VIEW_TAG).ok_or(())?;
     let effect = effect.downcast::<NSVisualEffectView>().map_err(|_| ())?;
     let hidden = matches!(material, crate::commands::shell::WindowMaterial::None);
+    effect.setAlphaValue(native_effect_alpha(transparency.unwrap_or(0) as f64));
     effect.setHidden(hidden);
     if !hidden {
         effect.setState(NSVisualEffectState::Active);
@@ -145,15 +152,16 @@ fn update_material_view(
 pub(crate) fn apply_window_material(
     window: &Window,
     material: crate::commands::shell::WindowMaterial,
+    transparency: Option<u8>,
 ) -> Result<(), ()> {
     if objc2::MainThreadMarker::new().is_some() {
-        return update_material_view(window, material);
+        return update_material_view(window, material, transparency);
     }
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let target = window.clone();
     window
         .run_on_main_thread(move || {
-            let _ = tx.send(update_material_view(&target, material));
+            let _ = tx.send(update_material_view(&target, material, transparency));
         })
         .map_err(|_| ())?;
     rx.recv().map_err(|_| ())?
@@ -318,6 +326,18 @@ mod window_material_tests {
         let effects = window_effects();
         assert_eq!(effects.effects, vec![Effect::UnderWindowBackground]);
         assert_eq!(effects.state, Some(EffectState::Active));
+    }
+
+    #[test]
+    fn transparency_curve_is_bounded_and_monotone() {
+        assert_eq!(native_effect_alpha(-1.0), 1.0);
+        assert_eq!(native_effect_alpha(0.0), 1.0);
+        assert_eq!(native_effect_alpha(25.0), 1.0);
+        assert_eq!(native_effect_alpha(100.0), 0.0);
+        assert_eq!(native_effect_alpha(110.0), 0.0);
+        for value in 0..100 {
+            assert!(native_effect_alpha(value as f64) >= native_effect_alpha((value + 1) as f64));
+        }
     }
 
     #[test]
