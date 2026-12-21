@@ -232,8 +232,8 @@ html[data-window-backdrop='desktop'].platform-macos {
 html[data-window-backdrop='desktop'].platform-macos .glass-window {
   --adjusted-window-tint: rgb(var(--window-tint-rgb) / calc(var(--window-tint-o) * var(--glass-intensity-factor)));
   background-image: linear-gradient(var(--adjusted-window-tint), var(--adjusted-window-tint));
-  -webkit-backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
-  backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
+  -webkit-backdrop-filter: blur(min(var(--glass-blur-window), 20px)) saturate(var(--theme-glass-saturation)) brightness(var(--theme-glass-dim, 1));
+  backdrop-filter: blur(min(var(--glass-blur-window), 20px)) saturate(var(--theme-glass-saturation)) brightness(var(--theme-glass-dim, 1));
 }
 
 .glass-window {
@@ -313,6 +313,39 @@ html[data-window-backdrop='desktop'].platform-macos .glass-window {
   box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
 }
 
+/* Cristal de escritorio: dos capas interiores y un bisel especular de 1 px. */
+html[data-window-backdrop='desktop'] :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu) {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.32);
+  font-weight: 500;
+}
+html[data-window-backdrop='desktop'] :is(.glass-float, .glass-menu) {
+  -webkit-backdrop-filter: blur(min(var(--glass-blur-float), 16px)) saturate(var(--theme-glass-saturation));
+  backdrop-filter: blur(min(var(--glass-blur-float), 16px)) saturate(var(--theme-glass-saturation));
+}
+html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+  border-color: var(--theme-glass-specular-bottom);
+  background-image: linear-gradient(135deg, var(--theme-glass-reflection), transparent 48%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.12), 0 12px 28px rgb(0 0 0 / 0.14);
+}
+html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out):not(.fixed):not(.absolute):not(.relative) {
+  position: relative;
+}
+html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--theme-glass-specular-top), var(--theme-glass-specular-bottom)) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+html[data-window-backdrop='desktop'] :is(.glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass-window-o: 96%;
@@ -356,8 +389,12 @@ html[data-window-backdrop='desktop'].platform-macos .glass-window {
       var(--window-fallback, #0f1510) 94%,
       var(--color-surface-container-high)
     );
+    background-image: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+    background-image: none;
   }
   html[data-window-backdrop='desktop'].platform-macos .glass-window {
     -webkit-backdrop-filter: none;

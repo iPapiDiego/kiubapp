@@ -128,17 +128,17 @@ Radios, espaciado, tipografía y transiciones tampoco forman parte del contrato.
 
 ## Contraste del cristal
 
-La prueba `tests/unit/window-tint.test.ts` se actualizó por orden de Diego: antes suponía que el tinte de ventana aislado debía garantizar AA, lo que forzaba una ventana casi opaca. Ahora calcula blanco, negro y colores saturados → material con factor de paso **1,0** (caso conservador: no atenúa nada) → tinte → cada panel local (`rail`, lista, principal y burbujas). Comprueba texto normal ≥ 4,5:1 e iconos/contornos ≥ 3:1 en intensidad 50, y ambos ≥ 3:1 en intensidad 0. Es un modelo de peor caso, no una medición de pantalla ni una auditoría de todos los elementos y estados.
+La prueba `tests/unit/window-tint.test.ts` compone fondos blanco, negro y saturados → material → tinte → panel local. A intensidad 50 usa un **factor de paso supuesto de 0,6** para el material (aproximación de atenuación, no medición nativa); exige ≥ 4,5:1 para texto y ≥ 3:1 para iconos. A intensidad 0 usa paso **1,0** (sin atenuación) y exige ≥ 3:1 para ambos. El blanco es el peor caso de estos fondos. No incluye reflejos ni todas las capas o estados, y no sustituye la comprobación visual con el escritorio real.
 
-| Tema | Mínimo texto a 50 | Mínimo texto a 0 | Mínimo icono a 50 / 0 |
-| :--- | ---: | ---: | ---: |
-| Grafito oscuro | 5,97 | 4,30 | 5,95 / 4,29 |
-| OLED | 7,87 | 5,81 | 7,85 / 5,80 |
-| Cristal oscuro | 5,51 | 3,97 | 5,49 / 3,96 |
-| Cristal puro | 5,14 | 3,61 | 5,13 / 3,60 |
-| macOS | 5,33 | 3,77 | 5,31 / 3,76 |
+| Tema | Texto / icono a 50 | Texto / icono a 0 | Paneles | Flotantes / tarjetas | Burbuja entrante / saliente |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Grafito oscuro | 8,55 / 8,55 | 3,82 / 3,82 | 47 % | 50 % | 51 / 60 % |
+| OLED | 10,29 / 10,29 | 4,67 / 4,67 | 43 % | 48 % | 46 / 57 % |
+| Cristal oscuro | 8,16 / 8,16 | 3,66 / 3,66 | 49 % | 52 % | 53 / 62 % |
+| Cristal puro | 8,29 / 8,29 | 3,58 / 3,58 | 55 % | 55 % | 55 / 64 % |
+| macOS | 8,14 / 8,14 | 3,55 / 3,55 | 52 % | 53 % | 53 / 62 % |
 
-Los paneles principales usan 72 % de opacidad base; flotantes y tarjetas 75 %, burbuja entrante 78 % y saliente 85 %, con colores oscuros locales. La intensidad transforma esos valores al 85–115 % y los acota al 100 %. El contorno se aclara a `#becabd` en estos temas para conservar el contraste de iconos. Las comprobaciones de pares semánticos siguen vigentes; las cifras de esta tabla no sustituyen la revisión visual con materiales reales.
+El tinte y los alfas se multiplican por 0,85–1,15 según el control existente; no cambian las claves ni los valores guardados. Los textos e iconos se han aclarado para mantener legibilidad. El cristal añade bisel degradado, brillo superior, sombras suaves, reflexión en controles y saturación con desenfoque limitado; no añade animaciones. La preferencia de transparencia reducida conserva superficies sólidas y elimina los filtros y reflejos interiores. Los valores son orientativos y requieren validar los materiales y el deslizador sobre el escritorio real de macOS.
 
 ## Añadir un tema paso a paso
 
