@@ -1,0 +1,179 @@
+import type { Chat } from '../types/wa';
+
+/** Filtros disponibles en la cabecera de la lista de chats. */
+export type ChatFilter = 'all' | 'unread' | 'favorites' | 'groups';
+
+export interface ChatsViewParams {
+  filter: ChatFilter;
+  query: string;
+  archived: boolean;
+}
+
+export interface ChatFilterCounts {
+  all: number;
+  unread: number;
+  favorites: number;
+  groups: number;
+}
+
+export interface VirtualWindow {
+  start: number;
+  end: number;
+  offsetTop: number;
+  totalHeight: number;
+}
+
+export interface VirtualWindowInput {
+  scrollTop: number;
+  viewportHeight: number;
+  count: number;
+  rowHeight?: number;
+  overscan?: number;
+}
+
+export const CHAT_ROW_HEIGHT = 76;
+export const CHAT_OVERSCAN = 5;
+export const SEARCH_DEBOUNCE_MS = 150;
+export const CHATS_PAGE_LIMIT = 200;
+
+const MONTHS = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/** Normaliza texto para búsquedas sin distinguir mayúsculas ni acentos. */
+export function normalizeSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function matchesSearch(chat: Chat, query: string): boolean {
+  const needle = normalizeSearch(query);
+  return !needle || normalizeSearch(chat.name).includes(needle);
+}
+
+export function matchesFilter(chat: Chat, filter: ChatFilter): boolean {
+  if (filter === 'unread') return chat.unread > 0;
+  if (filter === 'favorites') return chat.favorite;
+  if (filter === 'groups') return chat.kind === 'group';
+  return true;
+}
+
+export function matchesView(chat: Chat, view: ChatsViewParams): boolean {
+  return (
+    chat.archived === view.archived &&
+    matchesFilter(chat, view.filter) &&
+    matchesSearch(chat, view.query)
+  );
+}
+
+function lastTimestamp(chat: Chat): number {
+  return chat.last?.timestamp ?? 0;
+}
+
+/** Fijados primero y, dentro de cada grupo, por último mensaje más reciente. */
+export function sortChats(chats: readonly Chat[]): Chat[] {
+  return [...chats].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      lastTimestamp(b) - lastTimestamp(a) ||
+      a.name.localeCompare(b.name, 'es'),
+  );
+}
+
+export function applyChatsView(chats: readonly Chat[], view: ChatsViewParams): Chat[] {
+  return sortChats(chats.filter((chat) => matchesView(chat, view)));
+}
+
+export function chatFilterCounts(chats: readonly Chat[]): ChatFilterCounts {
+  const active = chats.filter((chat) => !chat.archived);
+  return {
+    all: active.length,
+    unread: active.filter((chat) => chat.unread > 0).length,
+    favorites: active.filter((chat) => chat.favorite).length,
+    groups: active.filter((chat) => chat.kind === 'group').length,
+  };
+}
+
+/** Inserta o actualiza un chat y lo saca de la vista si deja de cumplirla. */
+export function upsertChat(
+  chats: readonly Chat[],
+  incoming: Chat,
+  view?: ChatsViewParams,
+): Chat[] {
+  const rest = chats.filter((chat) => chat.jid !== incoming.jid);
+  if (view && !matchesView(incoming, view)) return rest;
+  return sortChats([...rest, incoming]);
+}
+
+export function removeChat(chats: readonly Chat[], jid: string): Chat[] {
+  return chats.filter((chat) => chat.jid !== jid);
+}
+
+/** Hora relativa de la lista: hoy HH:MM, ayer «Ayer», resto «d mmm». */
+export function formatChatTime(timestamp: number, nowSeconds: number): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
+  const date = new Date(timestamp * 1000);
+  const now = new Date(nowSeconds * 1000);
+  const startOfDay = (value: Date) =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+  if (dayDiff <= 0) {
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes}`;
+  }
+  if (dayDiff === 1) return 'Ayer';
+  const day = date.getDate();
+  const month = MONTHS[date.getMonth()];
+  if (date.getFullYear() !== now.getFullYear()) {
+    return `${day} ${month} ${date.getFullYear()}`;
+  }
+  return `${day} ${month}`;
+}
+
+/** Iniciales del avatar: dos palabras, o las dos primeras letras si es una. */
+export function initialsFor(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
+}
+
+export function formatUnread(count: number): string {
+  return count > 99 ? '99+' : String(count);
+}
+
+/** Calcula la ventana visible de la lista virtualizada y sus espaciadores. */
+export function computeVirtualWindow(input: VirtualWindowInput): VirtualWindow {
+  const rowHeight = input.rowHeight ?? CHAT_ROW_HEIGHT;
+  const overscan = input.overscan ?? CHAT_OVERSCAN;
+  const count = Math.max(0, input.count);
+  const scrollTop = Math.max(0, input.scrollTop);
+  const viewportHeight = Math.max(0, input.viewportHeight);
+  const totalHeight = count * rowHeight;
+  if (count === 0 || rowHeight <= 0) {
+    return { start: 0, end: 0, offsetTop: 0, totalHeight };
+  }
+  const start = Math.min(
+    count,
+    Math.max(0, Math.floor(scrollTop / rowHeight) - overscan),
+  );
+  const visibleEnd = Math.ceil((scrollTop + viewportHeight) / rowHeight);
+  const end = Math.min(count, Math.max(start, visibleEnd + overscan));
+  return { start, end, offsetTop: start * rowHeight, totalHeight };
+}

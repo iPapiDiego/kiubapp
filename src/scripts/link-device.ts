@@ -11,6 +11,7 @@ import {
 } from './link-device-state';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const chatsView = document.querySelector<HTMLElement>('#chats-view');
 const states: WaState[] = ['starting', 'unpaired', 'pairing', 'connecting'];
 states.push('connected', 'disconnected', 'logged_out');
 const native = isTauriRuntime();
@@ -94,6 +95,7 @@ function showEngineError(): void {
   clearPairCode();
   $('link-device').hidden = false;
   $('connected-placeholder').hidden = true;
+  if (chatsView) chatsView.hidden = true;
   $('link-methods').hidden = true;
   $('engine-error').hidden = false;
   $<HTMLButtonElement>('engine-retry').disabled = false;
@@ -189,8 +191,14 @@ function handleState(next: WaState, reconnecting = false): void {
   const changed = next !== state;
   state = next;
   const sessionView = isSessionState(next);
+  const connected = next === 'connected';
+  document.documentElement.dataset.waState = next;
   $('link-device').hidden = sessionView;
-  $('connected-placeholder').hidden = !sessionView;
+  $('connected-placeholder').hidden = !sessionView || connected;
+  if (chatsView) chatsView.hidden = !connected;
+  window.dispatchEvent(
+    new CustomEvent('wa-state-change', { detail: { state: next, reconnecting } }),
+  );
   if (sessionView) {
     resetQrView();
     clearPairCode();
@@ -330,6 +338,13 @@ if (!native) {
   ids.forEach((id) => ($<HTMLButtonElement>(id).disabled = true));
   $('qr-placeholder').textContent = 'Disponible en la aplicación de escritorio.';
   setMessage('wa-status', 'Disponible en la aplicación de escritorio.');
+  $('link-device').hidden = true;
+  $('connected-placeholder').hidden = true;
+  if (chatsView) chatsView.hidden = false;
+  document.documentElement.dataset.waState = 'connected';
+  window.dispatchEvent(
+    new CustomEvent('wa-state-change', { detail: { state: 'connected', reconnecting: false } }),
+  );
 } else {
   const addListener = (unlisten: UnlistenFn): void => {
     if (disposed) unlisten();

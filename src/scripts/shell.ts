@@ -52,8 +52,10 @@ function renderPanel(value: string): void {
 function applyLockStatus(status: LockStatus): void {
   lockRevision += 1;
   locked = status.locked;
+  document.documentElement.dataset.locked = String(status.locked);
   updateSettings(status);
   updateLockScreen(status);
+  window.dispatchEvent(new CustomEvent('shell-lock-changed', { detail: status }));
 }
 
 function setUnlockMessage(text: string): void {
@@ -64,6 +66,7 @@ function setUnlockMessage(text: string): void {
 function enforceFailClosedLock(): void {
   if (lockCheckOutcome(null, true) === 'unlocked') return;
   locked = true;
+  document.documentElement.dataset.locked = 'true';
   const screen = document.querySelector<HTMLElement>('#lock-screen');
   if (screen) screen.hidden = false;
   if (appShell) appShell.inert = true;

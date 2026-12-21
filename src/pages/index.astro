@@ -6,6 +6,8 @@ import LockScreen from '../components/whatsapp/LockScreen.astro';
 import LinkDevice from '../components/whatsapp/LinkDevice.astro';
 import ConnectedPlaceholder from '../components/whatsapp/ConnectedPlaceholder.astro';
 import ComingSoon from '../components/whatsapp/ComingSoon.astro';
+import ChatListPane from '../components/whatsapp/ChatListPane.svelte';
+import EmptyConversation from '../components/whatsapp/EmptyConversation.astro';
 ---
 
 <AppShell>
@@ -13,6 +15,12 @@ import ComingSoon from '../components/whatsapp/ComingSoon.astro';
   <div id="shell-content-area" class="h-full min-h-0">
     <LinkDevice />
     <ConnectedPlaceholder />
+    <section id="chats-view" hidden class="h-full min-h-0">
+      <div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
+        <ChatListPane client:only="svelte" />
+        <EmptyConversation />
+      </div>
+    </section>
   </div>
   <ComingSoon />
   <SettingsPanel />
