@@ -39,3 +39,24 @@ pub fn clear_webview_data(
         move |result| finished(result.is_ok()),
     );
 }
+
+/// Elimina el perfil antiguo cuando no hay una WebView que lo esté usando.
+pub(crate) fn clear_legacy_store(root: &std::path::Path) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    let path = root.join("webview");
+    let metadata = match std::fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    if !metadata.is_dir()
+        || metadata.file_type().is_symlink()
+        || !crate::services::cache::path_is_within_root(&path, root)
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "Perfil anterior inválido",
+        ));
+    }
+    std::fs::remove_dir_all(path)
+}

@@ -1,11 +1,12 @@
 //! Supervises the sidecar and correlates bounded protocol requests and events.
+pub use super::wa_bridge_state::BridgeError;
 use super::{
     cache::ensure_private_dir,
+    wa_bridge_state::BridgeState,
     wa_protocol::{self, Request},
 };
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
     io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
     process::{ChildStdin, Command, Stdio},
@@ -17,24 +18,20 @@ use std::{
     thread,
     time::Duration,
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
-/// Error genérico del puente, sin datos del protocolo.
-#[derive(Debug)]
-pub struct BridgeError;
 #[derive(Clone, Copy)]
 enum Control {
     Closed,
     Stop,
 }
-type Pending = HashMap<String, Sender<Result<Value, BridgeError>>>;
 
 /// Shared bridge state; no sensitive messages are logged.
 #[derive(Default)]
 pub struct WaBridge {
     stdin: Mutex<Option<ChildStdin>>,
-    pending: Mutex<Pending>,
+    state: BridgeState,
     stopping: AtomicBool,
     active: Mutex<bool>,
     control: Mutex<Option<Sender<Control>>>,
@@ -121,16 +118,17 @@ impl WaBridge {
                         if let Ok(mut slot) = self.stdin.lock() {
                             *slot = None;
                         }
-                        if let Ok(mut pending) = self.pending.lock() {
-                            pending.clear();
-                        }
                     }
                 }
             }
             if self.stopping.load(Ordering::Acquire) {
                 break;
             }
-            let _ = app.emit_to("shell", "wa://state", json!({"state":"connecting"}));
+            let (event, healthy) = self.state.disconnect();
+            if healthy {
+                delay = 1;
+            }
+            let _ = app.emit_to("shell", "wa://state", event);
             thread::sleep(Duration::from_secs(delay));
             delay = (delay * 2).min(30);
         }
@@ -158,24 +156,15 @@ impl WaBridge {
             let Some(message) = wa_protocol::parse(&line) else {
                 continue;
             };
-            if let (Some(id), Some(ok)) = (message.id, message.ok) {
-                if let Ok(mut pending) = self.pending.lock() {
-                    if let Some(sender) = pending.remove(&id) {
-                        let _ = sender.send(if ok {
-                            Ok(message.data)
-                        } else {
-                            Err(BridgeError)
-                        });
+            if matches!(message.event.as_deref(), Some("qr" | "pair_code")) {
+                let lock = app.state::<crate::services::lock::LockService>();
+                let _ = lock.with_lock_state(|locked| {
+                    if let Some((topic, data)) = self.state.handle(message, locked) {
+                        let _ = app.emit_to("shell", topic, data);
                     }
-                }
-            } else if let Some(event) = message.event {
-                let topic = match event.as_str() {
-                    "state" => "wa://state",
-                    "qr" => "wa://qr",
-                    "pair_code" => "wa://pair-code",
-                    _ => continue,
-                };
-                let _ = app.emit_to("shell", topic, message.data);
+                });
+            } else if let Some((topic, data)) = self.state.handle(message, false) {
+                let _ = app.emit_to("shell", topic, data);
             }
         }
     }
@@ -189,28 +178,26 @@ impl WaBridge {
             cmd,
             args,
         })
-        .map_err(|_| BridgeError)?;
+        .map_err(|_| BridgeError::Unavailable)?;
         bytes.push(b'\n');
-        let (send, recv) = mpsc::channel();
-        self.pending
-            .lock()
-            .map_err(|_| BridgeError)?
-            .insert(id.clone(), send);
+        let recv = self.state.register(&id)?;
         let sent = self
             .stdin
             .lock()
             .ok()
             .and_then(|mut slot| slot.as_mut().map(|stdin| stdin.write_all(&bytes).is_ok()))
             .unwrap_or(false);
-        let result = if sent {
-            recv.recv_timeout(TIMEOUT).unwrap_or(Err(BridgeError))
+        if sent {
+            self.state.wait(&id, recv, TIMEOUT)
         } else {
-            Err(BridgeError)
-        };
-        if let Ok(mut pending) = self.pending.lock() {
-            pending.remove(&id);
+            self.state.remove(&id);
+            Err(BridgeError::Unavailable)
         }
-        result
+    }
+
+    /// Indicates a temporary reconnect after an established session.
+    pub fn reconnecting_status(&self) -> Option<Value> {
+        self.state.reconnecting_status()
     }
 
     /// Asks the sidecar to shut down and bounds the wait before forced termination.

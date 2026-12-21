@@ -259,6 +259,11 @@ impl LockService {
             .map(|i| Self::status_inner(&i))
             .map_err(|_| AppError::LockError)
     }
+    /// Ejecuta una operación sensible mientras el estado de bloqueo no puede cambiar.
+    pub(crate) fn with_lock_state<T>(&self, action: impl FnOnce(bool) -> T) -> AppResult<T> {
+        let inner = self.inner.lock().map_err(|_| AppError::LockError)?;
+        Ok(action(inner.locked))
+    }
     fn authenticate(&self, inner: &mut Inner, pin: &str) -> AppResult<()> {
         if inner.retry_at.is_some_and(|at| Instant::now() < at) {
             return Err(AppError::LockError);

@@ -1,0 +1,97 @@
+use super::*;
+use crate::services::wa_protocol;
+
+fn parse(line: &str) -> Message {
+    wa_protocol::parse(line.as_bytes()).unwrap()
+}
+
+#[test]
+fn correlates_responses_by_id_even_out_of_order() {
+    let bridge = BridgeState::default();
+    let first = bridge.register("first").unwrap();
+    let second = bridge.register("second").unwrap();
+    bridge.handle(
+        parse(r#"{"v":1,"id":"second","ok":true,"data":{"result":2}}"#),
+        false,
+    );
+    bridge.handle(
+        parse(r#"{"v":1,"id":"first","ok":true,"data":{"result":1}}"#),
+        false,
+    );
+    assert_eq!(
+        bridge
+            .wait("first", first, Duration::from_millis(20))
+            .unwrap(),
+        json!({"result":1})
+    );
+    assert_eq!(
+        bridge
+            .wait("second", second, Duration::from_millis(20))
+            .unwrap(),
+        json!({"result":2})
+    );
+}
+
+#[test]
+fn timeout_removes_waiter_and_disconnect_notifies_it() {
+    let bridge = BridgeState::default();
+    let receiver = bridge.register("lost").unwrap();
+    assert_eq!(
+        bridge.wait("lost", receiver, Duration::from_millis(1)),
+        Err(BridgeError::Timeout)
+    );
+    assert!(!bridge.pending.lock().unwrap().contains_key("lost"));
+    let receiver = bridge.register("closed").unwrap();
+    bridge.disconnect();
+    assert_eq!(
+        bridge.wait("closed", receiver, Duration::from_millis(20)),
+        Err(BridgeError::Unavailable)
+    );
+}
+
+#[test]
+fn parses_and_filters_sensitive_events_only_when_locked() {
+    let bridge = BridgeState::default();
+    for (event, topic) in [("qr", "wa://qr"), ("pair_code", "wa://pair-code")] {
+        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
+        assert!(bridge.handle(parse(&line), true).is_none());
+        assert_eq!(bridge.handle(parse(&line), false).unwrap().0, topic);
+    }
+    let line = r#"{"v":1,"event":"state","data":{"state":"connected"}}"#;
+    assert_eq!(
+        bridge.handle(parse(line), true).unwrap(),
+        ("wa://state", json!({"state":"connected"}))
+    );
+    assert!(wa_protocol::parse(br#"{"v":2,"event":"qr","data":{}}"#).is_none());
+}
+
+#[test]
+fn reconnect_event_and_backoff_reset_follow_healthy_connection() {
+    let bridge = BridgeState::default();
+    bridge.handle(
+        parse(r#"{"v":1,"event":"state","data":{"state":"connected"}}"#),
+        false,
+    );
+    bridge.connection.lock().unwrap().connected_since =
+        Some(Instant::now() - Duration::from_secs(61));
+    let (event, healthy) = bridge.disconnect();
+    assert!(healthy);
+    assert_eq!(event, json!({"state":"connecting","reconnecting":true}));
+    assert_eq!(bridge.reconnecting_status(), Some(event));
+    let starting = parse(r#"{"v":1,"event":"state","data":{"state":"starting"}}"#);
+    assert_eq!(
+        bridge.handle(starting, false).unwrap().1,
+        json!({"state":"connecting","reconnecting":true})
+    );
+    bridge.disconnect();
+    assert_eq!(bridge.reconnecting_status(), None);
+}
+
+#[test]
+fn sidecar_unavailable_has_stable_ipc_code() {
+    let error = crate::utils::error::AppError::SidecarUnavailable;
+    assert_eq!(
+        serde_json::to_value(error).unwrap(),
+        json!("sidecar_unavailable")
+    );
+}

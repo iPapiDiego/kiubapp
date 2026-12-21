@@ -82,3 +82,31 @@ pub fn clear_webview_data(
         store.removeDataOfTypes_modifiedSince_completionHandler(&types, &since, &block);
     }
 }
+
+/// Limpia el almacén WKWebView compartido sin crear la vista antigua.
+pub(crate) fn clear_legacy_store(finished: impl FnOnce(bool) + Send + 'static) {
+    use block2::RcBlock;
+    use objc2::MainThreadMarker;
+    use objc2_foundation::NSDate;
+    use objc2_web_kit::WKWebsiteDataStore;
+    use std::sync::Mutex;
+    let Some(mtm) = MainThreadMarker::new() else {
+        finished(false);
+        return;
+    };
+    // El llamador usa run_on_main_thread; el almacén predeterminado es el que usaba la vista antigua.
+    unsafe {
+        let store = WKWebsiteDataStore::defaultDataStore(mtm);
+        let types = WKWebsiteDataStore::allWebsiteDataTypes(mtm);
+        let callback = Mutex::new(Some(finished));
+        let block = RcBlock::new(move || {
+            if let Ok(mut callback) = callback.lock() {
+                if let Some(callback) = callback.take() {
+                    callback(true);
+                }
+            }
+        });
+        let since = NSDate::dateWithTimeIntervalSince1970(0.0);
+        store.removeDataOfTypes_modifiedSince_completionHandler(&types, &since, &block);
+    }
+}

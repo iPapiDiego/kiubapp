@@ -9,6 +9,9 @@ pub enum AppError {
     /// Generic lock error; never reveals PIN or platform details.
     #[error("No se pudo completar la operación de bloqueo")]
     LockError,
+    /// El proceso de vinculación no está disponible o dejó de responder.
+    #[error("sidecar_unavailable")]
+    SidecarUnavailable,
     /// Error de entrada/salida al gestionar caché o directorios locales.
     #[error("Error de almacenamiento local: {0}")]
     Io(#[from] std::io::Error),

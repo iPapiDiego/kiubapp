@@ -108,6 +108,42 @@ pub async fn clear_webview(app: &AppHandle, all: bool) -> AppResult<()> {
     Ok(())
 }
 
+/// Borra el almacén anterior aunque su WebView ya no esté creada.
+pub async fn clear_legacy_session(app: &AppHandle) -> AppResult<()> {
+    if app.get_webview("whatsapp").is_some() {
+        return clear_webview(app, true).await;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let (send, receive) = std::sync::mpsc::channel();
+        app.run_on_main_thread(move || {
+            crate::platform::clear_legacy_store(move |ok| {
+                let _ = send.send(ok);
+            })
+        })
+        .map_err(|_| error())?;
+        let cleared = tauri::async_runtime::spawn_blocking(move || {
+            receive
+                .recv_timeout(std::time::Duration::from_secs(30))
+                .unwrap_or(false)
+        })
+        .await
+        .map_err(|_| error())?;
+        if !cleared {
+            return Err(error());
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let root = app.path().app_data_dir().map_err(|_| error())?;
+        tauri::async_runtime::spawn_blocking(move || crate::platform::clear_legacy_store(&root))
+            .await
+            .map_err(|_| error())?
+            .map_err(|_| error())?;
+    }
+    Ok(())
+}
+
 /// Pide confirmación y borra toda la sesión si el usuario acepta.
 pub async fn confirm_and_logout(app: AppHandle) -> AppResult<LogoutResult> {
     let (send, receive) = std::sync::mpsc::channel();

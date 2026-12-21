@@ -1,6 +1,9 @@
 //! Trusted shell commands for sidecar connection and pairing.
 use crate::{
-    services::{lock::LockService, wa_bridge::WaBridge},
+    services::{
+        lock::LockService,
+        wa_bridge::{BridgeError, WaBridge},
+    },
     utils::error::{AppError, AppResult},
 };
 use serde_json::{json, Value};
@@ -28,9 +31,19 @@ fn error() -> AppError {
 #[tauri::command]
 pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
     authorize(&window, &app)?;
-    Ok(request(app, "status", json!({}))
+    let bridge = app.state::<Arc<WaBridge>>().inner().clone();
+    let worker = bridge.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || worker.request("status", json!({})))
         .await
-        .unwrap_or_else(|_| json!({"state":"connecting"})))
+        .map_err(|_| AppError::SidecarUnavailable)?;
+    match result {
+        Ok(data) => Ok(data),
+        Err(BridgeError::Rejected) => Err(error()),
+        Err(BridgeError::Timeout) => Err(AppError::SidecarUnavailable),
+        Err(BridgeError::Unavailable) => bridge
+            .reconnecting_status()
+            .ok_or(AppError::SidecarUnavailable),
+    }
 }
 /// Starts QR pairing.
 #[tauri::command]
@@ -78,6 +91,7 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
     if app.state::<LockService>().status()?.locked {
         return Err(AppError::LockError);
     }
-    request(app, "logout", json!({})).await?;
+    request(app.clone(), "logout", json!({})).await?;
+    crate::services::session::clear_legacy_session(&app).await?;
     Ok(true)
 }
