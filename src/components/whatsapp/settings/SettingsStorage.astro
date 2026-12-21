@@ -1,0 +1,39 @@
+---
+import ListRow from '../../ui/ListRow.astro';
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-storage"
+  data-settings-section="storage"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard
+    title="Datos locales"
+    description="Gestiona la caché y la sesión de esta aplicación"
+  >
+    <div class="settings-rows">
+      <ListRow title="Limpiar caché" description="Libera espacio sin cerrar tu sesión.">
+        <button
+          id="clear-cache"
+          type="button"
+          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
+            hover:bg-surface-container-high disabled:opacity-50"
+        >Limpiar caché</button>
+      </ListRow>
+      <ListRow
+        title="Cerrar sesión y borrar datos"
+        description="Elimina los datos locales de esta aplicación."
+      >
+        <button
+          id="logout"
+          type="button"
+          class="rounded-full border border-error px-gutter-lg py-gutter-md text-label-lg
+            text-error hover:bg-error-container disabled:opacity-50"
+        >Cerrar sesión</button>
+      </ListRow>
+    </div>
+    <p id="data-message" role="status" aria-live="polite" class="text-body-md"></p>
+  </SettingsCard>
+</section>

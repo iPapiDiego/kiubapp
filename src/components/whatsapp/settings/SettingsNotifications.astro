@@ -1,0 +1,25 @@
+---
+import SettingsCard from './SettingsCard.astro';
+import SettingsSwitch from './SettingsSwitch.astro';
+---
+
+<section
+  id="settings-section-notifications"
+  data-settings-section="notifications"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard title="Avisos" description="Sonidos y notificaciones de la aplicación">
+    <div class="settings-rows">
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Mostrar notificaciones</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Avisos de mensajes nuevos y llamadas
+          </p>
+        </div>
+        <SettingsSwitch id="notifications-toggle" label="Mostrar notificaciones" disabled soon />
+      </div>
+    </div>
+  </SettingsCard>
+</section>

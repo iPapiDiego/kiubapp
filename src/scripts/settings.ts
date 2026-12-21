@@ -1,7 +1,106 @@
 import { clearAppCache, getAppInfo, logoutAndClearData } from '../lib/tauri/app';
 import { changePin, disablePin, enablePin, lockNow, setLockTimeout } from '../lib/tauri/lock';
-import type { LockStatus } from '../types';
+import { detectPlatform, getPrimaryModifier } from '../lib/platform';
+import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
+import { sectionLabels } from './sections';
+import { shortcutSection } from './shortcuts';
+
+export type ThemePreference = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
+export type GlassStyle = 'satin' | 'translucent' | 'arctic';
+
+export const THEME_STORAGE_KEY = 'theme';
+export const GLASS_STORAGE_KEY = 'glass';
+export const SPECULAR_STORAGE_KEY = 'specular';
+
+const GLASS_BADGES: Record<GlassStyle, string> = {
+  satin: 'Cristal Satinado',
+  translucent: 'Cristal Translúcido',
+  arctic: 'Cristal Ártico',
+};
+const GLASS_NOTES: Record<GlassStyle, string> = {
+  satin: 'Blur suave',
+  translucent: 'Blur medio',
+  arctic: 'Alta claridad',
+};
+
+/** Devuelve una preferencia de tema válida; por defecto, claro. */
+export function parseTheme(value: string | null): ThemePreference {
+  return value === 'light' || value === 'dark' || value === 'system' ? value : 'light';
+}
+
+/** Devuelve un estilo de ventana válido; por defecto, translúcido. */
+export function parseGlass(value: string | null): GlassStyle {
+  return value === 'satin' || value === 'translucent' || value === 'arctic'
+    ? value
+    : 'translucent';
+}
+
+/** Resuelve el tema efectivo aplicando prefers-color-scheme si es «system». */
+export function resolveTheme(pref: ThemePreference, prefersDark: boolean): ResolvedTheme {
+  return pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;
+}
+
+/** Los reflejos especulares se guardan como "on"/"off" y están activos por defecto. */
+export function parseSpecular(value: string | null): boolean {
+  return value !== 'off';
+}
+
+/** Normaliza texto para búsquedas sin distinguir mayúsculas ni acentos. */
+export function matchesSearch(text: string, query: string): boolean {
+  const clean = (value: string): string =>
+    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const needle = clean(query.trim());
+  return needle === '' || clean(text).includes(needle);
+}
+
+export interface ShortcutEntry {
+  label: string;
+  keys: [string, string];
+}
+
+/** Genera la lista visible de atajos a partir de los atajos reales del shell. */
+export function shortcutHelp(platform: AppPlatform): ShortcutEntry[] {
+  const modifier = getPrimaryModifier(platform);
+  const mac = platform === 'macos';
+  const probe = (key: string) => ({
+    key,
+    metaKey: mac,
+    ctrlKey: !mac,
+    altKey: false,
+    shiftKey: false,
+  });
+  const entries: ShortcutEntry[] = [];
+  for (let key = 1; key <= 9; key += 1) {
+    const section = shortcutSection(probe(String(key)), platform);
+    if (!section || section === 'settings' || !Object.hasOwn(sectionLabels, section)) continue;
+    entries.push({
+      label: sectionLabels[section as keyof typeof sectionLabels],
+      keys: [modifier, String(key)],
+    });
+  }
+  if (shortcutSection(probe(','), platform) === 'settings') {
+    entries.push({ label: sectionLabels.settings, keys: [modifier, ','] });
+  }
+  return entries;
+}
+
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    return;
+  }
+}
 
 const get = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 let status: LockStatus = { enabled: false, locked: false, timeoutMinutes: 5, retryAfterSeconds: 0 };
@@ -11,6 +110,10 @@ let step = 0;
 let first = '';
 let old = '';
 let applyStatus: (status: LockStatus) => void = () => {};
+let themePref: ThemePreference = 'light';
+let glassStyle: GlassStyle = 'translucent';
+let specular = true;
+let darkMedia: MediaQueryList | null = null;
 
 /** Refleja el estado actual del bloqueo en los controles. */
 export function updateSettings(next: LockStatus): void {
@@ -51,10 +154,191 @@ function closePin(): void {
   get<HTMLInputElement>('settings-pin').value = '';
   get<HTMLDialogElement>('pin-dialog').close();
 }
+
+function syncThemeButtons(): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-option]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.themeOption === themePref));
+  });
+}
+
+function syncGlassControls(): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-glass-option]').forEach((button) => {
+    const option = parseGlass(button.dataset.glassOption ?? null);
+    const active = option === glassStyle;
+    button.setAttribute('aria-pressed', String(active));
+    const caption = button.querySelector<HTMLElement>('[data-glass-caption]');
+    if (caption) caption.textContent = active ? 'Activo' : GLASS_NOTES[option];
+  });
+  const badge = document.getElementById('glass-badge');
+  if (badge) badge.textContent = GLASS_BADGES[glassStyle];
+}
+
+function applyThemePreference(): void {
+  const prefersDark = darkMedia?.matches ?? false;
+  document.documentElement.dataset.theme = resolveTheme(themePref, prefersDark);
+  syncThemeButtons();
+}
+
+function applyGlassPreference(): void {
+  document.documentElement.dataset.glass = glassStyle;
+  document.documentElement.dataset.specular = specular ? 'on' : 'off';
+  const toggle = document.getElementById('specular-toggle');
+  if (toggle) toggle.setAttribute('aria-checked', String(specular));
+  syncGlassControls();
+}
+
+function setupPreferences(): void {
+  themePref = parseTheme(readStored(THEME_STORAGE_KEY));
+  glassStyle = parseGlass(readStored(GLASS_STORAGE_KEY));
+  specular = parseSpecular(readStored(SPECULAR_STORAGE_KEY));
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+    darkMedia.addEventListener('change', () => {
+      if (themePref === 'system') applyThemePreference();
+    });
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-option]').forEach((button) => {
+    button.addEventListener('click', () => {
+      themePref = parseTheme(button.dataset.themeOption ?? null);
+      writeStored(THEME_STORAGE_KEY, themePref);
+      applyThemePreference();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-glass-option]').forEach((button) => {
+    button.addEventListener('click', () => {
+      glassStyle = parseGlass(button.dataset.glassOption ?? null);
+      writeStored(GLASS_STORAGE_KEY, glassStyle);
+      applyGlassPreference();
+    });
+  });
+  get('specular-toggle').addEventListener('click', () => {
+    specular = !specular;
+    writeStored(SPECULAR_STORAGE_KEY, specular ? 'on' : 'off');
+    applyGlassPreference();
+  });
+  applyThemePreference();
+  applyGlassPreference();
+}
+
+function categoryButtons(): HTMLButtonElement[] {
+  return [...document.querySelectorAll<HTMLButtonElement>('[data-settings-category]')];
+}
+
+function visibleCategories(): HTMLButtonElement[] {
+  return categoryButtons().filter((button) => !button.hidden);
+}
+
+function selectCategory(id: string): void {
+  const buttons = categoryButtons();
+  const active = buttons.find((button) => button.dataset.settingsCategory === id);
+  if (!active) return;
+  buttons.forEach((button) => {
+    if (button === active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  document.querySelectorAll<HTMLElement>('[data-settings-section]').forEach((section) => {
+    section.hidden = section.dataset.settingsSection !== id;
+  });
+  const title = document.getElementById('settings-section-title');
+  const subtitle = document.getElementById('settings-section-subtitle');
+  if (title) title.textContent = active.dataset.title ?? '';
+  if (subtitle) subtitle.textContent = active.dataset.subtitle ?? '';
+  const scroll = document.getElementById('settings-scroll');
+  if (scroll) scroll.scrollTop = 0;
+}
+
+function setupCategories(): void {
+  categoryButtons().forEach((button) => {
+    button.addEventListener('click', () => selectCategory(button.dataset.settingsCategory ?? ''));
+  });
+  const list = document.getElementById('settings-categories');
+  if (!list) return;
+  list.addEventListener('keydown', (event) => {
+    if (!(event instanceof KeyboardEvent)) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const buttons = visibleCategories();
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0) return;
+    event.preventDefault();
+    const offset = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? buttons.length - 1
+          : (current + offset + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+  });
+}
+
+function setupSearch(): void {
+  const form = document.getElementById('settings-search-form');
+  const input = document.getElementById('settings-search') as HTMLInputElement | null;
+  if (!input) return;
+  const filter = (): void => {
+    let shown = 0;
+    categoryButtons().forEach((button) => {
+      const haystack = [
+        button.textContent ?? '',
+        button.dataset.title ?? '',
+        button.dataset.subtitle ?? '',
+      ].join(' ');
+      button.hidden = !matchesSearch(haystack, input.value);
+      if (!button.hidden) shown += 1;
+    });
+    const empty = document.getElementById('settings-no-results');
+    if (empty) empty.hidden = shown > 0;
+  };
+  input.addEventListener('input', filter);
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const firstVisible = visibleCategories()[0];
+    if (firstVisible) {
+      selectCategory(firstVisible.dataset.settingsCategory ?? '');
+      input.blur();
+    }
+  });
+}
+
+function renderShortcuts(): void {
+  const list = document.getElementById('shortcut-list');
+  if (!list) return;
+  const items = shortcutHelp(detectPlatform()).map((entry) => {
+    const item = document.createElement('li');
+    item.className = 'flex items-center justify-between gap-gutter-md py-gutter-md';
+    const label = document.createElement('span');
+    label.className = 'text-body-md text-on-surface';
+    label.textContent = entry.label;
+    const combo = document.createElement('span');
+    combo.className = 'flex items-center gap-gutter-xs';
+    entry.keys.forEach((key, index) => {
+      if (index > 0) {
+        const plus = document.createElement('span');
+        plus.className = 'text-body-sm text-on-surface-variant';
+        plus.textContent = '+';
+        combo.append(plus);
+      }
+      const kbd = document.createElement('kbd');
+      kbd.className =
+        'rounded-sm border border-outline-variant bg-surface-container-low px-gutter-sm ' +
+        'py-gutter-xs font-mono text-mono-sm text-on-surface-variant';
+      kbd.textContent = key;
+      combo.append(kbd);
+    });
+    item.append(label, combo);
+    return item;
+  });
+  list.replaceChildren(...items);
+}
+
 /** Conecta los controles locales con los comandos nativos. */
 export function setupSettings(native: boolean, onStatus: (status: LockStatus) => void): void {
   applyStatus = onStatus;
   updateSettings(status);
+  setupPreferences();
+  setupCategories();
+  setupSearch();
+  renderShortcuts();
   if (!native) {
     get('lock-settings-message').textContent = 'Disponible en la aplicación de escritorio.';
     ['pin-toggle', 'pin-change', 'lock-now', 'lock-timeout', 'clear-cache', 'logout'].forEach(

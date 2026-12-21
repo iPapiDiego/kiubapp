@@ -1,0 +1,111 @@
+---
+import SettingsCard from './SettingsCard.astro';
+import SettingsSwitch from './SettingsSwitch.astro';
+
+const themes = [
+  { value: 'light', label: 'Claro', note: 'Fondo claro y nítido' },
+  { value: 'dark', label: 'Oscuro', note: 'Superficie oscura' },
+  { value: 'system', label: 'Sistema', note: 'Sigue al sistema' },
+];
+const glasses = [
+  { value: 'satin', label: 'Satinado', note: 'Blur suave' },
+  { value: 'translucent', label: 'Translúcido', note: 'Blur medio' },
+  { value: 'arctic', label: 'Ártico', note: 'Alta claridad' },
+];
+---
+
+<section
+  id="settings-section-appearance"
+  data-settings-section="appearance"
+  aria-labelledby="settings-section-title"
+  class="flex flex-col gap-gutter-xl"
+>
+  <SettingsCard
+    title="Estilo de ventana"
+    description="Nivel de refracción y transparencia Liquid Glass"
+    badge="Cristal Translúcido"
+    badgeId="glass-badge"
+  >
+    <div class="grid grid-cols-3 gap-gutter-md" role="group" aria-label="Estilo de ventana">
+      {
+        glasses.map((glass) => (
+          <button
+            type="button"
+            data-glass-option={glass.value}
+            aria-pressed={glass.value === 'translucent' ? 'true' : 'false'}
+            class="settings-option rounded-xl p-gutter-md text-left"
+          >
+            <span class="settings-option-title block font-title text-title-md">
+              {glass.label}
+            </span>
+            <span data-glass-caption class="settings-option-note block text-body-sm">
+              {glass.value === 'translucent' ? 'Activo' : glass.note}
+            </span>
+          </button>
+        ))
+      }
+    </div>
+  </SettingsCard>
+  <SettingsCard title="Tema" description="Elige cómo se ve la aplicación">
+    <div class="grid grid-cols-3 gap-gutter-md" role="group" aria-label="Tema">
+      {
+        themes.map((theme) => (
+          <button
+            type="button"
+            data-theme-option={theme.value}
+            aria-pressed={theme.value === 'light' ? 'true' : 'false'}
+            class="settings-option rounded-xl p-gutter-md text-left"
+          >
+            <span class="settings-option-title block font-title text-title-md">
+              {theme.label}
+            </span>
+            <span class="settings-option-note block text-body-sm">{theme.note}</span>
+          </button>
+        ))
+      }
+    </div>
+  </SettingsCard>
+  <SettingsCard flush>
+    <div class="settings-rows">
+      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Reflejos especulares en bordes</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Realza los paneles flotantes con brillo estilo macOS
+          </p>
+        </div>
+        <SettingsSwitch id="specular-toggle" label="Reflejos especulares en bordes" checked />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">
+            Enviar fotos en calidad HD por defecto
+          </p>
+          <p class="text-body-sm text-on-surface-variant">
+            Conserva la resolución original en tus envíos
+          </p>
+        </div>
+        <SettingsSwitch
+          id="hd-toggle"
+          label="Enviar fotos en calidad HD por defecto"
+          disabled
+          soon
+        />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Confirmaciones de lectura</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Muestra el doble check verde al leer mensajes
+          </p>
+        </div>
+        <SettingsSwitch
+          id="receipts-toggle"
+          label="Confirmaciones de lectura"
+          disabled
+          soon
+        />
+      </div>
+    </div>
+  </SettingsCard>
+</section>

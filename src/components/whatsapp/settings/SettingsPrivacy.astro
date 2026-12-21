@@ -1,0 +1,55 @@
+---
+import ListRow from '../../ui/ListRow.astro';
+import Toggle from '../../ui/Toggle.astro';
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-privacy"
+  data-settings-section="privacy"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard title="Bloqueo con PIN" description="Protege la aplicación con un PIN local">
+    <div class="settings-rows">
+      <ListRow title="Proteger con PIN" description="Solicitar un PIN para abrir la aplicación.">
+        <Toggle id="pin-toggle" label="Activar bloqueo con PIN" />
+      </ListRow>
+      <ListRow title="Cambiar PIN">
+        <button
+          id="pin-change"
+          type="button"
+          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
+            hover:bg-surface-container-high disabled:opacity-50"
+        >Cambiar PIN</button>
+      </ListRow>
+      <ListRow
+        title="Bloquear por inactividad"
+        description="Tiempo de espera antes del bloqueo automático."
+      >
+        <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
+        <select
+          id="lock-timeout"
+          class="rounded-md border border-outline bg-surface-container-low px-gutter-md
+            py-gutter-md text-on-surface disabled:opacity-50"
+        >
+          {[1, 5, 15, 30, 60].map((m) => <option value={m}>{m} min</option>)}
+        </select>
+      </ListRow>
+      <ListRow title="Bloqueo inmediato">
+        <button
+          id="lock-now"
+          type="button"
+          class="rounded-full bg-primary px-gutter-lg py-gutter-md text-label-lg
+            text-on-primary disabled:opacity-50"
+        >Bloquear ahora</button>
+      </ListRow>
+    </div>
+    <p
+      id="lock-settings-message"
+      role="status"
+      aria-live="polite"
+      class="text-body-md text-error"
+    ></p>
+  </SettingsCard>
+</section>

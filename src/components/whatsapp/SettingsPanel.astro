@@ -1,109 +1,251 @@
 ---
-import SectionCard from '../ui/SectionCard.astro';
-import ListRow from '../ui/ListRow.astro';
-import Toggle from '../ui/Toggle.astro';
-import PinPad from '../ui/PinPad.astro';
+import SettingsCategoryList from './settings/SettingsCategoryList.astro';
+import SettingsAppearance from './settings/SettingsAppearance.astro';
+import SettingsPrivacy from './settings/SettingsPrivacy.astro';
+import SettingsNotifications from './settings/SettingsNotifications.astro';
+import SettingsStorage from './settings/SettingsStorage.astro';
+import SettingsShortcuts from './settings/SettingsShortcuts.astro';
+import SettingsAbout from './settings/SettingsAbout.astro';
+import SettingsPinDialog from './settings/SettingsPinDialog.astro';
 ---
 
 <div
   id="settings-panel"
   hidden
-  class="h-full overflow-y-auto bg-surface-container-low macos-glass p-page-margin text-on-surface"
+  class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)] overflow-hidden text-on-surface"
 >
-  <div class="mx-auto max-w-3xl space-y-section pb-section">
-    <header>
-      <p class="text-label-lg text-on-surface-variant">Tu aplicación</p>
-      <h1 class="mt-gutter-xs font-headline text-display-lg">Ajustes</h1>
-      <p class="mt-gutter-sm text-body-lg text-on-surface-variant">
-        Administra tu privacidad y tus datos locales.
-      </p>
+  <aside
+    aria-label="Categorías de ajustes"
+    class="settings-aside flex min-h-0 flex-col gap-gutter-md p-gutter-lg"
+  >
+    <SettingsCategoryList />
+  </aside>
+  <main class="settings-main flex min-h-0 min-w-0 flex-col">
+    <header
+      class="settings-header flex items-center justify-between gap-gutter-md px-gutter-xl
+        py-gutter-lg"
+    >
+      <div class="min-w-0">
+        <h2 id="settings-section-title" class="font-headline text-headline-md text-on-surface">
+          Apariencia y Cristal
+        </h2>
+        <p id="settings-section-subtitle" class="text-body-sm text-on-surface-variant">
+          Personaliza la transparencia, el fondo y el tamaño del texto
+        </p>
+      </div>
     </header>
-    <SectionCard title="Bloqueo con PIN">
-      <ListRow title="Proteger con PIN" description="Solicitar un PIN para abrir la aplicación.">
-        <Toggle id="pin-toggle" label="Activar bloqueo con PIN" />
-      </ListRow>
-      <ListRow title="Cambiar PIN">
-        <button
-          id="pin-change"
-          type="button"
-          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
-            hover:bg-surface-container-high"
-        >Cambiar PIN</button>
-      </ListRow>
-      <ListRow
-        title="Bloquear por inactividad"
-        description="Tiempo de espera antes del bloqueo automático."
-      >
-        <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
-        <select
-          id="lock-timeout"
-          class="rounded-md border border-outline bg-surface-container-low px-gutter-md
-            py-gutter-md text-on-surface"
-        >
-          {[1, 5, 15, 30, 60].map((m) => <option value={m}>{m} min</option>)}
-        </select>
-      </ListRow>
-      <ListRow title="Bloqueo inmediato">
-        <button
-          id="lock-now"
-          type="button"
-          class="rounded-full bg-primary px-gutter-lg py-gutter-md text-label-lg text-on-primary"
-        >Bloquear ahora</button>
-      </ListRow>
-      <p
-        id="lock-settings-message"
-        role="status"
-        aria-live="polite"
-        class="py-gutter-sm text-body-md text-error"
-      ></p>
-    </SectionCard>
-    <SectionCard title="Datos">
-      <ListRow title="Limpiar caché" description="Libera espacio sin cerrar tu sesión.">
-        <button
-          id="clear-cache"
-          type="button"
-          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
-            hover:bg-surface-container-high"
-        >Limpiar caché</button>
-      </ListRow>
-      <ListRow
-        title="Cerrar sesión y borrar datos"
-        description="Elimina los datos locales de esta aplicación."
-      >
-        <button
-          id="logout"
-          type="button"
-          class="rounded-full border border-error px-gutter-lg py-gutter-md text-label-lg
-            text-error hover:bg-error-container"
-        >Cerrar sesión</button>
-      </ListRow>
-      <p id="data-message" role="status" aria-live="polite" class="py-gutter-sm text-body-md"></p>
-    </SectionCard>
-    <SectionCard title="Acerca de">
-      <ListRow title="WhatsApp" description="Aplicación de escritorio">
-        <span id="app-version" class="text-body-md text-on-surface-variant"></span>
-      </ListRow>
-    </SectionCard>
-  </div>
-</div>
-<dialog
-  id="pin-dialog"
-  aria-labelledby="pin-dialog-title"
-  class="m-auto rounded-xl border border-outline-variant bg-surface-container-lowest
-    p-gutter-xl text-on-surface backdrop:bg-scrim/60"
->
-  <form id="pin-form" class="flex flex-col gap-gutter-md">
-    <h2 id="pin-dialog-title" class="font-headline text-headline-md">Configurar PIN</h2>
-    <PinPad id="settings-pin" label="PIN" />
-    <p id="pin-dialog-error" aria-live="polite" class="text-body-md text-error"></p>
-    <div class="flex justify-end gap-gutter-sm">
-      <button type="button" id="pin-cancel" class="rounded-full px-gutter-lg py-gutter-md">
-        Cancelar
-      </button>
-      <button
-        type="submit"
-        class="rounded-full bg-primary px-gutter-lg py-gutter-md text-on-primary"
-      >Continuar</button>
+    <div
+      id="settings-scroll"
+      class="flex min-h-0 flex-1 flex-col gap-gutter-xl overflow-y-auto p-gutter-xl"
+    >
+      <SettingsAppearance />
+      <SettingsPrivacy />
+      <SettingsNotifications />
+      <SettingsStorage />
+      <SettingsShortcuts />
+      <SettingsAbout />
     </div>
-  </form>
-</dialog>
+  </main>
+</div>
+
+<SettingsPinDialog />
+
+<style is:global>
+  #settings-panel {
+    --glass-aside: 30%;
+    --glass-main: 20%;
+    --glass-header: 45%;
+    --glass-card: 65%;
+    --glass-field: 55%;
+    --glass-elevated: 70%;
+    --glass-option: 75%;
+    --glass-blur-panel: 24px;
+    --glass-blur-main: 12px;
+    --glass-blur-card: 24px;
+    --specular-alpha: 90%;
+    --specular-divider-alpha: 50%;
+    --specular-border: color-mix(
+      in srgb,
+      var(--color-glass-specular) var(--specular-alpha),
+      transparent
+    );
+    --specular-divider: color-mix(
+      in srgb,
+      var(--color-glass-specular) var(--specular-divider-alpha),
+      transparent
+    );
+    --glass-shadow: 0 1px 2px color-mix(in srgb, var(--color-shadow) 10%, transparent);
+    --glass-ring: 0 0 0 1px color-mix(in srgb, var(--color-glass-specular) 50%, transparent);
+    --glass-highlight: inset 0 1px 0
+      color-mix(in srgb, var(--color-glass-specular) 55%, transparent);
+  }
+  html[data-glass='satin'] #settings-panel {
+    --glass-aside: 55%;
+    --glass-main: 55%;
+    --glass-header: 75%;
+    --glass-card: 85%;
+    --glass-field: 80%;
+    --glass-elevated: 90%;
+    --glass-option: 90%;
+    --glass-blur-panel: 10px;
+    --glass-blur-main: 6px;
+    --glass-blur-card: 8px;
+  }
+  html[data-glass='arctic'] #settings-panel {
+    --glass-aside: 18%;
+    --glass-main: 10%;
+    --glass-header: 30%;
+    --glass-card: 45%;
+    --glass-field: 40%;
+    --glass-elevated: 55%;
+    --glass-option: 60%;
+    --glass-blur-panel: 32px;
+    --glass-blur-main: 20px;
+    --glass-blur-card: 36px;
+  }
+  html[data-specular='off'] #settings-panel {
+    --specular-alpha: 0%;
+    --specular-divider-alpha: 0%;
+    --glass-ring: 0 0 0 0 transparent;
+    --glass-highlight: inset 0 1px 0 transparent;
+  }
+  #settings-panel .settings-aside {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-aside),
+      transparent
+    );
+    border-right: 1px solid var(--specular-border);
+    -webkit-backdrop-filter: blur(var(--glass-blur-panel));
+    backdrop-filter: blur(var(--glass-blur-panel));
+  }
+  #settings-panel .settings-main {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-main),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(var(--glass-blur-main));
+    backdrop-filter: blur(var(--glass-blur-main));
+  }
+  #settings-panel .settings-header {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-header),
+      transparent
+    );
+    border-bottom: 1px solid var(--specular-border);
+    -webkit-backdrop-filter: blur(var(--glass-blur-panel));
+    backdrop-filter: blur(var(--glass-blur-panel));
+  }
+  #settings-panel .settings-card {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-card),
+      transparent
+    );
+    border: 1px solid var(--specular-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    -webkit-backdrop-filter: blur(var(--glass-blur-card));
+    backdrop-filter: blur(var(--glass-blur-card));
+  }
+  #settings-panel .settings-field {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-field),
+      transparent
+    );
+    border: 1px solid var(--specular-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur-panel));
+    backdrop-filter: blur(var(--glass-blur-panel));
+  }
+  #settings-panel .settings-field:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  }
+  #settings-panel .settings-category {
+    border: 1px solid transparent;
+    transition: background-color var(--transition-duration-state-change) var(--ease-state-change);
+  }
+  #settings-panel .settings-category:hover:not([aria-current]) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-field),
+      transparent
+    );
+    border-color: var(--specular-border);
+  }
+  #settings-panel .settings-category[aria-current] {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-elevated),
+      transparent
+    );
+    border-color: var(--specular-border);
+    box-shadow: var(--glass-shadow), var(--glass-ring), var(--glass-highlight);
+    -webkit-backdrop-filter: blur(var(--glass-blur-card));
+    backdrop-filter: blur(var(--glass-blur-card));
+  }
+  #settings-panel .settings-category-icon {
+    background-color: var(--color-secondary-container);
+    color: var(--color-primary);
+  }
+  #settings-panel .settings-category-hint {
+    color: var(--color-on-surface-variant);
+  }
+  #settings-panel .settings-category[aria-current] .settings-category-icon {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  #settings-panel .settings-category[aria-current] .settings-category-hint {
+    color: var(--color-primary);
+  }
+  #settings-panel .settings-option {
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-container-lowest) var(--glass-option),
+      transparent
+    );
+    border: 2px solid var(--specular-border);
+    transition:
+      background-color var(--transition-duration-state-change) var(--ease-state-change),
+      border-color var(--transition-duration-state-change) var(--ease-state-change);
+  }
+  #settings-panel .settings-option-title {
+    color: var(--color-on-surface);
+  }
+  #settings-panel .settings-option-note {
+    color: var(--color-on-surface-variant);
+  }
+  #settings-panel .settings-option[aria-pressed='true'] {
+    background-color: var(--color-primary);
+    border-color: var(--specular-border);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+  }
+  #settings-panel .settings-option[aria-pressed='true'] .settings-option-title {
+    color: var(--color-on-primary);
+  }
+  #settings-panel .settings-option[aria-pressed='true'] .settings-option-note {
+    color: var(--color-on-primary);
+    opacity: 0.9;
+  }
+  #settings-panel .settings-switch {
+    justify-content: flex-start;
+    background-color: var(--color-surface-container-highest);
+  }
+  #settings-panel .settings-switch-thumb {
+    background-color: var(--color-on-surface-variant);
+  }
+  #settings-panel .settings-switch[aria-checked='true'] {
+    background-color: var(--color-primary);
+  }
+  #settings-panel .settings-switch[aria-checked='true'] .settings-switch-thumb {
+    background-color: var(--color-on-primary);
+    transform: translateX(20px);
+  }
+  #settings-panel .settings-rows > * + * {
+    border-top: 1px solid var(--specular-divider);
+  }
+</style>

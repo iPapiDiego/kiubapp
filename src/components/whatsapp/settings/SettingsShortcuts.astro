@@ -1,0 +1,18 @@
+---
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-shortcuts"
+  data-settings-section="shortcuts"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard title="Atajos de teclado" description="Navegación rápida por las secciones">
+    <ul id="shortcut-list" class="settings-rows flex flex-col" aria-label="Atajos de teclado">
+    </ul>
+    <p class="text-body-sm text-on-surface-variant">
+      Los atajos usan la tecla nativa de tu sistema.
+    </p>
+  </SettingsCard>
+</section>

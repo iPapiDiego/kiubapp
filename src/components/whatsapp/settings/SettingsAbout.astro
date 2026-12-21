@@ -1,0 +1,19 @@
+---
+import ListRow from '../../ui/ListRow.astro';
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-about"
+  data-settings-section="about"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard title="Acerca de" description="Información de la aplicación">
+    <div class="settings-rows">
+      <ListRow title="WhatsApp" description="Aplicación de escritorio">
+        <span id="app-version" class="text-body-md text-on-surface-variant">WhatsApp · 0.0.1</span>
+      </ListRow>
+    </div>
+  </SettingsCard>
+</section>
