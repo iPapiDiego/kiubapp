@@ -75,6 +75,8 @@ pub struct Message {
     pub v: u8,
     pub id: Option<String>,
     pub ok: Option<bool>,
+    #[serde(default)]
+    pub error: Value,
     pub event: Option<String>,
     #[serde(default)]
     pub data: Value,

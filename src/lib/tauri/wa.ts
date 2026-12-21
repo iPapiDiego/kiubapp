@@ -31,3 +31,19 @@ export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boole
 export const waOpenDocument = (chatJid: string, messageId: string): Promise<void> => invoke('wa_open_document', { chatJid, messageId });
 export const waPickAndSend = (chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message } | null> => invoke('wa_pick_and_send', { chatJid, kind, caption, replyTo, clientId });
 export const waSendDropped = (index: number, chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId });
+
+/** Perfil, estados, comunidades y llamadas del dispositivo vinculado. */
+export const waProfileGet = (): Promise<import('../../types/wa').WaProfile> => invoke('wa_profile_get');
+export const waProfileSetName = (name: string): Promise<Record<string, never> | null> => invoke('wa_profile_set_name', { name });
+export const waProfileSetAbout = (about: string): Promise<Record<string, never> | null> => invoke('wa_profile_set_about', { about });
+export const waProfileQr = (): Promise<{ png: string }> => invoke('wa_profile_qr');
+export const waProfileQrRevoke = (): Promise<{ png: string } | null> => invoke('wa_profile_qr_revoke');
+export const waPickProfilePhoto = (): Promise<never> => invoke('wa_pick_profile_photo');
+export const waStatusesList = (): Promise<import('../../types/wa').WaStatusGroup[]> => invoke('wa_statuses_list');
+export const waStatusSeen = (jid: string, id: string): Promise<Record<string, never>> => invoke('wa_status_seen', { jid, id });
+export const waStatusReply = (params: import('../../types/wa').WaStatusReply): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_status_reply', { params });
+export const waStatusPostText = (params: import('../../types/wa').WaStatusPost): Promise<Record<string, never> | null> => invoke('wa_status_post_text', { params });
+export const waCommunitiesList = (): Promise<import('../../types/wa').WaCommunity[]> => invoke('wa_communities_list');
+export const waCallsList = (params: import('../../types/wa').WaCallsParams): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_list', { params });
+export const waCallReject = (callId: string): Promise<Record<string, never>> => invoke('wa_call_reject', { callId });
+export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_official_call');

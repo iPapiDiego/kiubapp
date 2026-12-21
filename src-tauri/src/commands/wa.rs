@@ -23,7 +23,13 @@ pub(super) async fn request(app: AppHandle, cmd: &'static str, args: Value) -> A
     tauri::async_runtime::spawn_blocking(move || bridge.request(cmd, args))
         .await
         .map_err(|_| error())?
-        .map_err(|_| error())
+        .map_err(|e| {
+            if e == BridgeError::Unsupported {
+                AppError::Unsupported
+            } else {
+                error()
+            }
+        })
 }
 fn error() -> AppError {
     AppError::Internal("No se pudo comunicar con WhatsApp".into())
@@ -40,6 +46,7 @@ pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
     match result {
         Ok(data) => Ok(data),
         Err(BridgeError::Rejected) => Err(error()),
+        Err(BridgeError::Unsupported) => Err(AppError::Unsupported),
         Err(BridgeError::Timeout) => Err(AppError::SidecarUnavailable),
         Err(BridgeError::Unavailable) => bridge
             .reconnecting_status()

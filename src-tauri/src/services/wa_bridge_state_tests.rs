@@ -139,3 +139,21 @@ fn suppresses_conversation_content_when_locked() {
         assert!(bridge.handle(parse(&line), true).is_some());
     }
 }
+
+#[test]
+fn preserves_unsupported_error_code() {
+    let bridge = BridgeState::default();
+    let recv = bridge.register("unsupported").unwrap();
+    bridge.handle(parse(r#"{"v":1,"id":"unsupported","ok":false,"error":{"code":"unsupported","message":"Unsupported operation"}}"#),false);
+    assert_eq!(
+        bridge.wait("unsupported", recv, Duration::from_millis(20)),
+        Err(BridgeError::Unsupported)
+    );
+}
+#[test]
+fn suppresses_incoming_call_when_locked() {
+    let bridge = BridgeState::default();
+    let line = r#"{"v":1,"event":"call_incoming","data":{}}"#;
+    assert!(bridge.handle(parse(line), true).is_none());
+    assert!(bridge.handle(parse(line), false).is_some());
+}

@@ -6,6 +6,9 @@ use thiserror::Error;
 /// Error unificado de la aplicación expuesto hacia el frontend.
 #[derive(Debug, Error)]
 pub enum AppError {
+    /// Operación que no ofrece la biblioteca subyacente.
+    #[error("unsupported")]
+    Unsupported,
     /// Generic lock error; never reveals PIN or platform details.
     #[error("No se pudo completar la operación de bloqueo")]
     LockError,

@@ -71,6 +71,17 @@ func main() {
 					_ = w.Success(c.ID, data)
 				}
 			})
+		case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "call_reject":
+			c := command
+			client.BeginF5(c.Cmd, c.F5, func(data any, err error) {
+				if errors.Is(err, waclient.ErrUnsupported) {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "unsupported", Message: "Unsupported operation"})
+				} else if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
 		case "clear_media_cache":
 			if client.ClearMedia() != nil {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "cache_failed", Message: "Cache unavailable"})

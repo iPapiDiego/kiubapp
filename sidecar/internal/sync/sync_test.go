@@ -153,3 +153,29 @@ func TestCanonicalLIDEmitsRemoval(t *testing.T) {
 		t.Fatal("merge notification missing")
 	}
 }
+
+func TestCallsMapping(t *testing.T) {
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var incoming bool
+	e := Engine{Store: s, Emit: func(name string, _ any) {
+		if name == "call_incoming" {
+			incoming = true
+		}
+	}}
+	jid := types.NewJID("123", types.DefaultUserServer)
+	e.callOffer(types.BasicCallMeta{From: jid, CallID: "a", Timestamp: time.Unix(42, 0)}, true)
+	c, err := s.GetCall("a")
+	if err != nil || !incoming || c.Kind != "video" || c.Direction != "missed" || c.CallerJID != jid.String() {
+		t.Fatal("offer mapping")
+	}
+	r := &waSyncAction.CallLogRecord{CallID: proto.String("b"), CallCreatorJID: proto.String(jid.String()), IsIncoming: proto.Bool(true), IsVideo: proto.Bool(false), CallResult: waSyncAction.CallLogRecord_MISSED.Enum(), StartTime: proto.Int64(50)}
+	e.appCall(&events.AppState{SyncActionValue: &waSyncAction.SyncActionValue{CallLogAction: &waSyncAction.CallLogAction{CallLogRecord: r}}})
+	c, err = s.GetCall("b")
+	if err != nil || c.Direction != "missed" || c.Kind != "voice" {
+		t.Fatal("call log mapping")
+	}
+}

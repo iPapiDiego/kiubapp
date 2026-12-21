@@ -16,6 +16,7 @@ pub enum BridgeError {
     Unavailable,
     Timeout,
     Rejected,
+    Unsupported,
 }
 type Pending = HashMap<String, Sender<Result<Value, BridgeError>>>;
 
@@ -101,7 +102,15 @@ impl BridgeState {
                     let _ = sender.send(if ok {
                         Ok(message.data)
                     } else {
-                        Err(BridgeError::Rejected)
+                        Err(
+                            if message.error.get("code").and_then(Value::as_str)
+                                == Some("unsupported")
+                            {
+                                BridgeError::Unsupported
+                            } else {
+                                BridgeError::Rejected
+                            },
+                        )
                     });
                 }
             }
@@ -163,6 +172,9 @@ impl BridgeState {
             {
                 Some(("wa://presence", data))
             }
+            "call_incoming" if !locked => Some(("wa://call-incoming", data)),
+            "status_update" => Some(("wa://status-update", data)),
+            "profile_update" => Some(("wa://profile-update", data)),
             "media_progress" if !locked => Some(("wa://media-progress", data)),
             "message_upsert" if !locked => Some(("wa://message-upsert", data)),
             "reaction" if !locked => Some(("wa://reaction", data)),

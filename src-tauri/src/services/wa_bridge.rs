@@ -171,6 +171,7 @@ impl WaBridge {
                         | "message_upsert"
                         | "reaction"
                         | "media_progress"
+                        | "call_incoming"
                 )
             ) {
                 let lock = app.state::<crate::services::lock::LockService>();

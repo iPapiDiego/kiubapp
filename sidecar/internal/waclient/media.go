@@ -7,10 +7,12 @@ import (
 	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
 	"os"
 	"time"
 	"whatsapp-app/sidecar/internal/media"
 	"whatsapp-app/sidecar/internal/protocol"
+	"whatsapp-app/sidecar/internal/store"
 )
 
 // Media ejecuta operaciones de galería y multimedia sin registrar datos sensibles.
@@ -34,11 +36,27 @@ func (c *Client) Media(cmd string, a protocol.MediaArgs) (any, error) {
 		return c.sendMedia(jid, a)
 	}
 	m, err := c.chats.GetMessage(chat, *a.MessageID)
+	var statusSource []byte
 	if err != nil {
-		return nil, err
+		item, source, e := c.chats.Status(chat, *a.MessageID)
+		if e != nil {
+			return nil, err
+		}
+		m = store.Message{ID: item.ID, Media: item.Media}
+		statusSource = source
+	}
+	getSource := func() (*waE2E.Message, error) {
+		if len(statusSource) > 0 {
+			m := &waE2E.Message{}
+			if err := proto.Unmarshal(statusSource, m); err != nil {
+				return nil, err
+			}
+			return m, nil
+		}
+		return c.chats.Media(chat, m.ID)
 	}
 	if cmd == "message_thumb" {
-		source, err := c.chats.Media(chat, m.ID)
+		source, err := getSource()
 		if err != nil {
 			return map[string]any{"png": nil}, nil
 		}
@@ -80,7 +98,7 @@ func (c *Client) Media(cmd string, a protocol.MediaArgs) (any, error) {
 		if conn == nil || !conn.IsConnected() {
 			return nil, errors.New("unavailable")
 		}
-		source, err := c.chats.Media(chat, m.ID)
+		source, err := getSource()
 		if err != nil {
 			return nil, err
 		}

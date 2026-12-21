@@ -27,6 +27,7 @@ type Command struct {
 	JID          string          `json:"-"`
 	Conversation Conversation    `json:"-"`
 	Media        MediaArgs       `json:"-"`
+	F5           F5Args          `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -101,6 +102,12 @@ func Parse(line []byte) (Command, *Error) {
 	case "message_thumb", "media_download", "send_media", "gallery_list", "star", "starred_list":
 		var ok bool
 		c.Media, ok = parseMedia(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "call_reject":
+		var ok bool
+		c.F5, ok = parseF5(c.Cmd, c.Args)
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}

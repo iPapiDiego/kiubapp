@@ -7,8 +7,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    fs::{self, OpenOptions},
-    io::{Read, Write},
+    fs,
+    io::Read,
     path::{Component, Path, PathBuf},
 };
 use tauri::{AppHandle, Manager, Webview};
@@ -247,7 +247,7 @@ pub async fn wa_pick_and_send(
     let value=execute(&window,&app,"send_media",json!({"chat_jid":chat_jid,"path":path,"kind":kind,"caption":caption,"reply_to":reply_to,"client_id":client_id})).await?;
     Ok(Some(value))
 }
-fn checked_cache_file(path: &Path, root: &Path) -> AppResult<PathBuf> {
+pub(super) fn checked_cache_file(path: &Path, root: &Path) -> AppResult<PathBuf> {
     if path.components().any(|c| c == Component::ParentDir) {
         return Err(invalid());
     };
@@ -350,14 +350,12 @@ pub async fn wa_media_save_as(
     };
     authorize(&window, &app)?;
     let target = target.into_path().map_err(|_| invalid())?;
-    let mut dst = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(target)
-        .map_err(|_| invalid())?;
-    let mut src = fs::File::open(source).map_err(|_| invalid())?;
-    std::io::copy(&mut src, &mut dst).map_err(|_| invalid())?;
-    dst.flush().map_err(|_| invalid())?;
+    let cache_root = app
+        .path()
+        .app_cache_dir()
+        .map_err(|_| invalid())?
+        .join("wa-media");
+    super::wa_save::save_confirmed(&source, &target, &cache_root)?;
     Ok(true)
 }
 fn safe_document(path: &Path, mime: &str) -> bool {

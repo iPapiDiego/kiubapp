@@ -56,3 +56,15 @@ export interface StarredParams { before: string | null; limit: number }
 export interface GalleryResult { items: { message: Message }[]; next_before: string | null }
 export interface MediaProgressEvent { chat_jid: string; message_id: string; received: number; total: number }
 export interface MediaSource { url: string; mime: string }
+
+/** Información de perfil y contenidos efímeros de WhatsApp. */
+export interface WaProfile { name: string; about: string; phone_formatted: string; avatar: string | null }
+export interface WaStatusItem { id: string; kind: 'text' | 'image' | 'video'; text: string | null; background: string | null; timestamp: number; viewed: boolean }
+export interface WaStatusGroup { jid: string; name: string; items: WaStatusItem[] }
+export interface WaStatusReply { jid: string; id: string; text: string; client_id: string }
+export interface WaStatusPost { text: string; background: string; client_id: string }
+export interface WaCommunityGroup { jid: string; name: string; last: Chat['last']; is_announcement: boolean }
+export interface WaCommunity { jid: string; name: string; avatar_available: boolean; groups: WaCommunityGroup[]; member_count: number }
+export interface WaCall { id: string; chat_jid: string; name: string; direction: 'in' | 'out' | 'missed'; kind: 'voice' | 'video'; timestamp: number; duration_s: number | null }
+export interface WaCallsParams { before: string | null; limit: number }
+export interface WaIncomingCall { chat_jid: string; name: string; kind: 'voice' | 'video' }

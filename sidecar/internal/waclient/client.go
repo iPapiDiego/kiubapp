@@ -23,24 +23,25 @@ import (
 
 type Emit func(string, any)
 type Client struct {
-	mu         sync.Mutex
-	chats      *store.Store
-	syncer     *chatsync.Engine
-	dataDir    string
-	media      *media.Cache
-	state      string
-	pairing    bool
-	pairPhone  string
-	pairCancel context.CancelFunc
-	pairDone   chan struct{}
-	container  *sqlstore.Container
-	client     connection
-	loggingOut bool
-	db         *sql.DB
-	emit       Emit
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
+	mu          sync.Mutex
+	chats       *store.Store
+	syncer      *chatsync.Engine
+	dataDir     string
+	media       *media.Cache
+	state       string
+	profileName string
+	pairing     bool
+	pairPhone   string
+	pairCancel  context.CancelFunc
+	pairDone    chan struct{}
+	container   *sqlstore.Container
+	client      connection
+	loggingOut  bool
+	db          *sql.DB
+	emit        Emit
+	ctx         context.Context
+	cancel      context.CancelFunc
+	wg          sync.WaitGroup
 }
 
 // Open abre el almacén privado SQLite e inicializa el cliente.
@@ -106,6 +107,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	cli := whatsmeow.NewClient(device, nil)
 	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
 	c.chats = chats
+	c.profileName = device.PushName
 	c.media = mediaCache
 	c.dataDir = dir
 	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, OwnJID: func() types.JID {
@@ -160,6 +162,9 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 func (c *Client) setState(state string) {
 	c.mu.Lock()
 	c.state = state
+	if state == "logged_out" {
+		c.profileName = ""
+	}
 	c.mu.Unlock()
 	c.emit("state", map[string]any{"state": state})
 }
@@ -184,6 +189,11 @@ func (c *Client) Start() {
 	}()
 }
 func (c *Client) onEvent(event any) {
+	if v, ok := event.(*events.PushNameSetting); ok && v.Action != nil {
+		c.mu.Lock()
+		c.profileName = v.Action.GetName()
+		c.mu.Unlock()
+	}
 	if c.syncer != nil {
 		c.syncer.Handle(event)
 	}

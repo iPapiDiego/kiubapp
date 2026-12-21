@@ -79,9 +79,20 @@ func status(s string) *string { return &s }
 func (e *Engine) Handle(event any) {
 	switch v := event.(type) {
 	case *events.AppState:
+		e.appCall(v)
 		if len(v.Index) > 0 && v.Index[0] == appstate.IndexFavorites && v.SyncActionValue != nil && v.GetFavoritesAction() != nil {
 			e.favorites(v)
 		}
+	case *events.CallOffer:
+		video := false
+		if v.Data != nil {
+			_, video = v.Data.GetOptionalChildByTag("video")
+		}
+		e.callOffer(v.BasicCallMeta, video)
+	case *events.CallOfferNotice:
+		e.callOffer(v.BasicCallMeta, v.Media == "video")
+	case *events.PushNameSetting, *events.Picture:
+		e.Emit("profile_update", map[string]any{})
 	case *events.HistorySync:
 		e.history(v)
 	case *events.Message:
@@ -160,6 +171,10 @@ func (e *Engine) Handle(event any) {
 	}
 }
 func (e *Engine) message(v *events.Message) {
+	if v.Info.Chat == types.StatusBroadcastJID {
+		e.statusMessage(v.Info, v.Message, false, v.IsViewOnce)
+		return
+	}
 	jid := e.Canonical(v.Info.Chat)
 	v.Info.Chat = jid
 	if jid.IsEmpty() {
@@ -193,6 +208,15 @@ func (e *Engine) message(v *events.Message) {
 	})
 }
 func (e *Engine) receipt(v *events.Receipt) {
+	if v.Chat == types.StatusBroadcastJID {
+		if v.Type == types.ReceiptTypeReadSelf {
+			for _, id := range v.MessageIDs {
+				_ = e.Store.MarkStatusSeen(e.Canonical(v.Sender).String(), id)
+			}
+			e.Emit("status_update", map[string]any{})
+		}
+		return
+	}
 	jid := e.Canonical(v.Chat)
 	state := ""
 	switch v.Type {
@@ -243,6 +267,18 @@ func (e *Engine) receipt(v *events.Receipt) {
 func (e *Engine) history(v *events.HistorySync) {
 	if v.Data == nil {
 		return
+	}
+	for _, web := range v.Data.GetStatusV3Messages() {
+		sender, err := types.ParseJID(web.GetParticipant())
+		if (err != nil || sender.IsEmpty()) && web.GetKey().GetFromMe() && e.OwnJID != nil {
+			sender = e.OwnJID()
+			err = nil
+		}
+		if err != nil || sender.IsEmpty() {
+			continue
+		}
+		info := types.MessageInfo{MessageSource: types.MessageSource{Chat: types.StatusBroadcastJID, Sender: sender, IsFromMe: web.GetKey().GetFromMe()}, ID: web.GetKey().GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}
+		e.statusMessage(info, web.GetMessage(), web.GetStatusAlreadyViewed(), false)
 	}
 	for _, h := range v.Data.GetConversations() {
 		jid, err := types.ParseJID(h.GetID())
@@ -390,6 +426,9 @@ func (e *Engine) Canonical(jid types.JID) types.JID {
 	}
 	if lid.IsEmpty() || pn.IsEmpty() || pn.Server != types.DefaultUserServer || lid.Server != types.HiddenUserServer {
 		return jid
+	}
+	if moved, err := e.Store.MergeF5(lid.String(), pn.String()); err == nil && moved {
+		e.Emit("status_update", map[string]any{})
 	}
 	if moved, err := e.Store.MergeChat(lid.String(), pn.String()); err == nil && moved {
 		e.Emit("chat_remove", map[string]any{"jid": lid.String()})

@@ -84,6 +84,10 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = s.migrateF5(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	return s, nil
 }
 func (s *Store) Close() error { return s.db.Close() }
@@ -165,7 +169,7 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM statuses; DELETE FROM calls; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
 	return e
 }
 func folded(x string) string {

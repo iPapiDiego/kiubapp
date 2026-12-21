@@ -10,6 +10,8 @@ import (
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
+	"whatsapp-app/sidecar/internal/protocol"
+	"whatsapp-app/sidecar/internal/store"
 )
 
 type fakeConnection struct {
@@ -229,5 +231,22 @@ func TestResuelveLIDDesdeAlmacen(t *testing.T) {
 	}
 	if name := c.syncer.FallbackName(lid); name != "+51 912 942 303" {
 		t.Fatal("no se resolvió el LID")
+	}
+}
+
+func TestCommunityTree(t *testing.T) {
+	parent := &types.GroupInfo{JID: types.NewJID("123", types.GroupServer), GroupParent: types.GroupParent{IsParent: true}, GroupName: types.GroupName{Name: "Comunidad"}, ParticipantCount: 9}
+	child := &types.GroupLinkTarget{JID: types.NewJID("456", types.GroupServer), GroupName: types.GroupName{Name: "Anuncios"}, GroupIsDefaultSub: types.GroupIsDefaultSub{IsDefaultSubGroup: true}}
+	result := buildCommunity(parent, []*types.GroupLinkTarget{child}, map[types.JID]*types.GroupInfo{}, func(string) *store.Last { return nil })
+	if result.MemberCount != 9 || len(result.Groups) != 1 || !result.Groups[0].IsAnnouncement || result.Groups[0].Name != "Anuncios" {
+		t.Fatal("community mapping")
+	}
+}
+
+func TestPhotoUnsupported(t *testing.T) {
+	c := &Client{}
+	_, err := c.F5("profile_set_photo", protocol.F5Args{})
+	if !errors.Is(err, ErrUnsupported) {
+		t.Fatal("photo must be unsupported")
 	}
 }
