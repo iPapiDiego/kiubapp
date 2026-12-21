@@ -1,6 +1,6 @@
 ---
+import Toggle from '../../ui/Toggle.astro';
 import SettingsCard from './SettingsCard.astro';
-import SettingsSwitch from './SettingsSwitch.astro';
 ---
 
 <section
@@ -18,7 +18,7 @@ import SettingsSwitch from './SettingsSwitch.astro';
             Avisos de mensajes nuevos, también con la ventana oculta
           </p>
         </div>
-        <SettingsSwitch id="notifications-toggle" label="Mostrar notificaciones" />
+        <Toggle id="notifications-toggle" label="Mostrar notificaciones" />
       </div>
       <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
         <div class="min-w-0">
@@ -28,7 +28,7 @@ import SettingsSwitch from './SettingsSwitch.astro';
             siempre se muestran avisos genéricos
           </p>
         </div>
-        <SettingsSwitch id="notifications-content" label="Mostrar nombre y texto" />
+        <Toggle id="notifications-content" label="Mostrar nombre y texto" />
       </div>
       <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
         <div class="min-w-0">
@@ -37,14 +37,14 @@ import SettingsSwitch from './SettingsSwitch.astro';
             Reproduce un sonido al mostrar una notificación
           </p>
         </div>
-        <SettingsSwitch id="notifications-sound" label="Sonido" checked />
+        <Toggle id="notifications-sound" label="Sonido" checked />
       </div>
     </div>
     <p
       id="notifications-message"
       role="status"
       aria-live="polite"
-      class="text-body-md text-error"
+      class="text-body-md text-on-surface-variant"
     ></p>
   </SettingsCard>
 </section>

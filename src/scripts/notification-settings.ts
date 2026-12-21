@@ -32,17 +32,25 @@ function render(prefs: NotificationPreferences): void {
   }
 }
 
+/** Muestra un aviso neutro o de error en el pie de Notificaciones. */
+function setNotificationMessage(text: string, isError = false): void {
+  const message = document.getElementById('notifications-message');
+  if (!message) return;
+  message.textContent = text;
+  message.classList.toggle('text-error', isError);
+  message.classList.toggle('text-on-surface-variant', !isError);
+}
+
 /** Conecta los interruptores de Ajustes > Notificaciones con Rust. */
 export function setupNotificationSettings(native: boolean): void {
   let prefs = { ...DEFAULT_NOTIFICATION_PREFERENCES };
-  const message = document.getElementById('notifications-message');
   render(prefs);
   if (!native) {
     for (const [, id] of switches) {
       const control = get<HTMLButtonElement>(id);
       control.disabled = true;
     }
-    if (message) message.textContent = 'Disponible en la aplicación de escritorio.';
+    setNotificationMessage('Disponible en la aplicación de escritorio.');
     return;
   }
   const load = (): void => {
@@ -50,10 +58,10 @@ export function setupNotificationSettings(native: boolean): void {
       .then((loaded) => {
         prefs = { ...DEFAULT_NOTIFICATION_PREFERENCES, ...loaded };
         render(prefs);
-        if (message) message.textContent = '';
+        setNotificationMessage('');
       })
       .catch(() => {
-        if (message) message.textContent = 'No se pudieron cargar las preferencias.';
+        setNotificationMessage('No se pudieron cargar las preferencias.', true);
       });
   };
   const onLock = (event: Event): void => {
@@ -74,14 +82,14 @@ export function setupNotificationSettings(native: boolean): void {
         control.getAttribute('aria-checked') !== 'true',
       );
       render(next);
-      if (message) message.textContent = '';
+      setNotificationMessage('');
       try {
         const saved = await setNotificationPreferences(next);
         prefs = { ...DEFAULT_NOTIFICATION_PREFERENCES, ...saved };
         render(prefs);
       } catch {
         render(prefs);
-        if (message) message.textContent = 'No se pudo guardar la preferencia.';
+        setNotificationMessage('No se pudo guardar la preferencia.', true);
       }
     });
   }

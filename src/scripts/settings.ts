@@ -104,6 +104,14 @@ function writeStored(key: string, value: string): void {
 }
 
 const get = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+function setLockMessage(text: string, isError = false): void {
+  const message = get('lock-settings-message');
+  message.textContent = text;
+  message.classList.toggle('text-error', isError);
+  message.classList.toggle('text-on-surface-variant', !isError);
+}
+
 let status: LockStatus = { enabled: false, locked: false, timeoutMinutes: 5, retryAfterSeconds: 0 };
 type Mode = 'enable' | 'change' | 'disable';
 let mode: Mode = 'enable';
@@ -343,7 +351,7 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
   setupSearch();
   renderShortcuts();
   if (!native) {
-    get('lock-settings-message').textContent = 'Disponible en la aplicación de escritorio.';
+    setLockMessage('Disponible en la aplicación de escritorio.');
     ['pin-toggle', 'pin-change', 'lock-now', 'lock-timeout', 'clear-cache', 'logout'].forEach(
       (id) => {
         get<HTMLButtonElement>(id).disabled = true;
@@ -373,17 +381,17 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
   get<HTMLSelectElement>('lock-timeout').addEventListener('change', async (event) => {
     try {
       applyStatus(await setLockTimeout(Number((event.target as HTMLSelectElement).value)));
-      get('lock-settings-message').textContent = '';
+      setLockMessage('');
     } catch {
       get<HTMLSelectElement>('lock-timeout').value = String(status.timeoutMinutes);
-      get('lock-settings-message').textContent = 'No se pudo actualizar el tiempo de bloqueo.';
+      setLockMessage('No se pudo actualizar el tiempo de bloqueo.', true);
     }
   });
   get('lock-now').addEventListener('click', async () => {
     try {
       applyStatus(await lockNow());
     } catch {
-      get('lock-settings-message').textContent = 'No se pudo bloquear la aplicación.';
+      setLockMessage('No se pudo bloquear la aplicación.', true);
     }
   });
   get('clear-cache').addEventListener('click', async () => {
@@ -442,7 +450,7 @@ async function submitPin(): Promise<void> {
           : await enablePin(pin);
     closePin();
     applyStatus(next);
-    get('lock-settings-message').textContent = '';
+    setLockMessage('');
   } catch {
     get('pin-dialog-error').textContent =
       'No se pudo completar la operación. Comprueba el PIN e inténtalo de nuevo.';
