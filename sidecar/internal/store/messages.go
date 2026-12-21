@@ -54,7 +54,7 @@ type messageCursor struct {
 }
 
 func (s *Store) migrateMessages() error {
-	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS messages(chat_jid TEXT NOT NULL,id TEXT NOT NULL, timestamp INTEGER NOT NULL, client_id TEXT, data BLOB NOT NULL, PRIMARY KEY(chat_jid,id)); CREATE UNIQUE INDEX IF NOT EXISTS message_client_id ON messages(client_id) WHERE client_id IS NOT NULL AND client_id != ''; CREATE INDEX IF NOT EXISTS message_order ON messages(chat_jid,timestamp DESC,id DESC); CREATE TABLE IF NOT EXISTS media_sources(chat_jid TEXT NOT NULL,id TEXT NOT NULL,descriptor BLOB NOT NULL,PRIMARY KEY(chat_jid,id)); CREATE TABLE IF NOT EXISTS reactions(chat_jid TEXT NOT NULL,message_id TEXT NOT NULL,actor TEXT NOT NULL,emoji TEXT NOT NULL,from_me INTEGER NOT NULL,PRIMARY KEY(chat_jid,message_id,actor)); PRAGMA user_version=3;`)
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS chat_aliases(lid TEXT PRIMARY KEY, pn TEXT NOT NULL); CREATE TABLE IF NOT EXISTS messages(chat_jid TEXT NOT NULL,id TEXT NOT NULL, timestamp INTEGER NOT NULL, client_id TEXT, data BLOB NOT NULL, PRIMARY KEY(chat_jid,id)); CREATE UNIQUE INDEX IF NOT EXISTS message_client_id ON messages(client_id) WHERE client_id IS NOT NULL AND client_id != ''; CREATE INDEX IF NOT EXISTS message_order ON messages(chat_jid,timestamp DESC,id DESC); CREATE TABLE IF NOT EXISTS media_sources(chat_jid TEXT NOT NULL,id TEXT NOT NULL,descriptor BLOB NOT NULL,PRIMARY KEY(chat_jid,id)); CREATE TABLE IF NOT EXISTS reactions(chat_jid TEXT NOT NULL,message_id TEXT NOT NULL,actor TEXT NOT NULL,emoji TEXT NOT NULL,from_me INTEGER NOT NULL,PRIMARY KEY(chat_jid,message_id,actor)); PRAGMA user_version=3;`)
 	return err
 }
 
@@ -149,8 +149,8 @@ func (s *Store) FindClient(id string) (Message, error) {
 
 // ListMessages pagina de más reciente a más antiguo y devuelve cada página ascendente.
 func (s *Store) ListMessages(chat string, limit int, before *string) (MessagePage, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.readMu.RLock()
+	defer s.readMu.RUnlock()
 	out := MessagePage{Messages: []Message{}}
 	if limit < 1 || limit > 100 {
 		return out, errors.New("invalid limit")
@@ -162,7 +162,7 @@ func (s *Store) ListMessages(chat string, limit int, before *string) (MessagePag
 			return out, errors.New("invalid cursor")
 		}
 	}
-	rows, err := s.db.Query(`SELECT data FROM messages WHERE chat_jid=? AND (timestamp<? OR (timestamp=? AND id<?)) ORDER BY timestamp DESC,id DESC LIMIT ?`, chat, c.Timestamp, c.Timestamp, c.ID, limit+1)
+	rows, err := s.readDB.Query(`SELECT data FROM messages WHERE chat_jid=COALESCE((SELECT pn FROM chat_aliases WHERE lid=?),?) AND (timestamp<? OR (timestamp=? AND id<?)) ORDER BY timestamp DESC,id DESC LIMIT ?`, chat, chat, c.Timestamp, c.Timestamp, c.ID, limit+1)
 	if err != nil {
 		return out, err
 	}

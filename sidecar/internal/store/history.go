@@ -8,10 +8,10 @@ import (
 
 // HistoryState solo se marca completo al recibir la señal final de FULL.
 func (s *Store) HistoryState() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.readMu.RLock()
+	defer s.readMu.RUnlock()
 	var v string
-	if s.db.QueryRow(`SELECT value FROM app_metadata WHERE key='history'`).Scan(&v) != nil {
+	if s.readDB.QueryRow(`SELECT value FROM app_metadata WHERE key='history'`).Scan(&v) != nil {
 		return "missing"
 	}
 	if v != "complete" && v != "partial" {

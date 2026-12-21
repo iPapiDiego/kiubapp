@@ -13,7 +13,8 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 	defer s.mu.Unlock()
 	source, err := s.get(lid)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		_, err = s.db.Exec(`INSERT INTO chat_aliases(lid,pn) VALUES(?,?) ON CONFLICT(lid) DO UPDATE SET pn=excluded.pn WHERE pn!=excluded.pn`, lid, pn)
+		return false, err
 	}
 	if err != nil {
 		return false, err
@@ -63,6 +64,9 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		return false, err
 	}
 	defer tx.Rollback()
+	if _, err = tx.Exec(`INSERT INTO chat_aliases(lid,pn) VALUES(?,?) ON CONFLICT(lid) DO UPDATE SET pn=excluded.pn`, lid, pn); err != nil {
+		return false, err
+	}
 	_, err = tx.Exec(`INSERT INTO chats(jid,data) VALUES(?,?) ON CONFLICT(jid) DO UPDATE SET data=excluded.data`, pn, b)
 	if err != nil {
 		return false, err

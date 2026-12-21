@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
 	"strings"
 )
@@ -79,10 +80,19 @@ func PreviewMessage(m Message) string {
 }
 
 func (s *Store) repairPreview(c *Chat) bool {
+	return s.repairPreviewFrom(s.db, c)
+}
+
+func (s *Store) repairPreviewFrom(db *sql.DB, c *Chat) bool {
 	if c.Last == nil || c.Last.Preview != StalePreview || c.Last.ID == "" {
 		return false
 	}
-	m, err := s.getMessage(c.JID, c.Last.ID)
+	var data []byte
+	var m Message
+	err := db.QueryRow("SELECT data FROM messages WHERE chat_jid=? AND id=?", c.JID, c.Last.ID).Scan(&data)
+	if err == nil {
+		err = json.Unmarshal(data, &m)
+	}
 	if err != nil {
 		return false
 	}

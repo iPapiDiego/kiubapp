@@ -53,8 +53,12 @@ type Page struct {
 	NextCursor *string `json:"next_cursor"`
 }
 type Store struct {
-	db *sql.DB
-	mu sync.Mutex
+	db     *sql.DB
+	readDB *sql.DB
+	readMu sync.RWMutex
+	path   string
+	uri    string
+	mu     sync.Mutex
 }
 
 // Open crea una base privada y aplica las migraciones idempotentes.
@@ -78,12 +82,16 @@ func Open(dir string) (*Store, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
+	if _, e = db.Exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL`); e != nil {
+		db.Close()
+		return nil, e
+	}
 	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL); PRAGMA user_version=1;`)
 	if e != nil {
 		db.Close()
 		return nil, e
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, path: p, uri: uri}
 	if e = s.migrateMessages(); e != nil {
 		db.Close()
 		return nil, e
@@ -96,9 +104,24 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
+	readDB, e := sql.Open("sqlite", uri)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	readDB.SetMaxOpenConns(4)
+	s.readDB = readDB
 	return s, nil
 }
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	readErr := s.readDB.Close()
+	if err := s.db.Close(); err != nil {
+		return err
+	}
+	return readErr
+}
 func (s *Store) get(jid string) (Chat, error) {
 	var b []byte
 	var c Chat
@@ -187,8 +210,11 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
-	return e
+	_, e := s.db.Exec("DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
+	if e != nil {
+		return e
+	}
+	return s.resetWAL()
 }
 func folded(x string) string {
 	var b strings.Builder
@@ -244,8 +270,8 @@ func before(a, b Chat) bool {
 
 // List devuelve una página estable; los contactos sin chat real solo salen al buscar.
 func (s *Store) List(q Query) (Page, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.readMu.RLock()
+	defer s.readMu.RUnlock()
 	result := Page{Chats: []Chat{}}
 	var cur cursor
 	if q.Cursor != nil {
@@ -254,7 +280,7 @@ func (s *Store) List(q Query) (Page, error) {
 			return result, errors.New("invalid cursor")
 		}
 	}
-	rows, e := s.db.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),'') FROM chats c`)
+	rows, e := s.readDB.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),'') FROM chats c`)
 	if e != nil {
 		return result, e
 	}
@@ -317,9 +343,7 @@ func (s *Store) List(q Query) (Page, error) {
 		return result, e
 	}
 	for i := range all {
-		if s.repairPreview(&all[i]) {
-			_ = s.put(all[i])
-		}
+		s.repairPreviewFrom(s.readDB, &all[i])
 	}
 	sort.Slice(all, func(i, j int) bool { return before(all[i], all[j]) })
 	if q.Cursor != nil {
