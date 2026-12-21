@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/skip2/go-qrcode"
+	"go.mau.fi/whatsmeow"
 )
 
 // Pair inicia la vinculación y publica sus resultados mediante eventos.
@@ -76,9 +77,16 @@ func (c *Client) runPair(ctx context.Context, done chan struct{}) {
 		return
 	}
 	sentPhone := false
-	for item := range qr {
-		if ctx.Err() != nil {
+	for {
+		var item whatsmeow.QRChannelItem
+		select {
+		case <-ctx.Done():
 			return
+		case value, ok := <-qr:
+			if !ok {
+				return
+			}
+			item = value
 		}
 		if item.Event == "code" {
 			c.mu.Lock()

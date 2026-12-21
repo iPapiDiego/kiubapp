@@ -43,11 +43,11 @@ impl ChatsListParams {
             && self
                 .cursor
                 .as_ref()
-                .map_or(true, |cursor| cursor.chars().count() <= 256)
+                .map_or(true, |cursor| cursor.len() <= 2048)
     }
 }
 
-/// Accepts standard direct and group identifiers without device suffixes.
+/// Accepts standard direct, LID and group identifiers without device suffixes.
 pub fn valid_chat_jid(jid: &str) -> bool {
     let Some((user, domain)) = jid.split_once('@') else {
         return false;
@@ -56,7 +56,7 @@ pub fn valid_chat_jid(jid: &str) -> bool {
         return false;
     }
     match domain {
-        "s.whatsapp.net" => user.bytes().all(|c| c.is_ascii_digit()),
+        "s.whatsapp.net" | "lid" => user.bytes().all(|c| c.is_ascii_digit()),
         "g.us" => {
             let mut parts = user.split('-');
             parts
@@ -117,7 +117,7 @@ mod tests {
         let mut input = valid.clone();
         input["limit"] = json!(200);
         input["query"] = json!("é".repeat(100));
-        input["cursor"] = json!("a".repeat(256));
+        input["cursor"] = json!("a".repeat(2048));
         assert!(serde_json::from_value::<ChatsListParams>(input.clone())
             .unwrap()
             .valid());
@@ -126,7 +126,7 @@ mod tests {
             .unwrap()
             .valid());
         let mut input = valid;
-        input["cursor"] = json!("a".repeat(257));
+        input["cursor"] = json!("a".repeat(2049));
         assert!(!serde_json::from_value::<ChatsListParams>(input)
             .unwrap()
             .valid());
@@ -134,12 +134,13 @@ mod tests {
 
     #[test]
     fn validates_chat_identifiers() {
-        for jid in ["123@s.whatsapp.net", "123@g.us", "123-456@g.us"] {
+        for jid in ["123@s.whatsapp.net", "123@lid", "123@g.us", "123-456@g.us"] {
             assert!(valid_chat_jid(jid));
         }
         for jid in [
             "@g.us",
             "a@s.whatsapp.net",
+            "a@lid",
             "123:1@s.whatsapp.net",
             "123@@g.us",
             "123-@g.us",

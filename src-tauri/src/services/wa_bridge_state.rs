@@ -1,5 +1,5 @@
 //! Estado comprobable del puente, independiente del proceso y de Tauri.
-use super::wa_protocol::Message;
+use super::wa_protocol::{valid_chat_jid, Message};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -136,9 +136,33 @@ impl BridgeState {
                 }
                 Some(("wa://state", data))
             }
-            "chat_upsert" if !locked => Some(("wa://chat-upsert", data)),
-            "chat_remove" => Some(("wa://chat-remove", data)),
-            "presence" if !locked => Some(("wa://presence", data)),
+            "chat_upsert"
+                if !locked
+                    && data
+                        .get("chat")
+                        .and_then(|c| c.get("jid"))
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://chat-upsert", data))
+            }
+            "chat_remove"
+                if data
+                    .get("jid")
+                    .and_then(Value::as_str)
+                    .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://chat-remove", data))
+            }
+            "presence"
+                if !locked
+                    && data
+                        .get("jid")
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://presence", data))
+            }
             "sync_progress" => Some(("wa://sync-progress", data)),
             "qr" if !locked => Some(("wa://qr", data)),
             "pair_code" if !locked => Some(("wa://pair-code", data)),

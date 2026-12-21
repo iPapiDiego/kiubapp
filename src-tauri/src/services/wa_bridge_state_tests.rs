@@ -58,7 +58,9 @@ fn parses_and_filters_sensitive_events_only_when_locked() {
         ("chat_upsert", "wa://chat-upsert"),
         ("presence", "wa://presence"),
     ] {
-        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
+        let line = format!(
+            r#"{{"v":1,"event":"{event}","data":{{"jid":"123@lid","chat":{{"jid":"123@lid"}}}}}}"#
+        );
         assert!(bridge.handle(parse(&line), true).is_none());
         assert_eq!(bridge.handle(parse(&line), false).unwrap().0, topic);
     }
@@ -66,7 +68,9 @@ fn parses_and_filters_sensitive_events_only_when_locked() {
         ("chat_remove", "wa://chat-remove"),
         ("sync_progress", "wa://sync-progress"),
     ] {
-        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
+        let line = format!(
+            r#"{{"v":1,"event":"{event}","data":{{"jid":"123@lid","chat":{{"jid":"123@lid"}}}}}}"#
+        );
         assert_eq!(bridge.handle(parse(&line), true).unwrap().0, topic);
         assert_eq!(bridge.handle(parse(&line), false).unwrap().0, topic);
     }
@@ -107,4 +111,17 @@ fn sidecar_unavailable_has_stable_ipc_code() {
         serde_json::to_value(error).unwrap(),
         json!("sidecar_unavailable")
     );
+}
+
+#[test]
+fn validates_lid_event_identifiers() {
+    let bridge = BridgeState::default();
+    for event in ["chat_upsert", "chat_remove", "presence"] {
+        for (jid, accepted) in [("123@lid", true), ("bad@lid", false)] {
+            let line = format!(
+                r#"{{"v":1,"event":"{event}","data":{{"jid":"{jid}","chat":{{"jid":"{jid}"}}}}}}"#
+            );
+            assert_eq!(bridge.handle(parse(&line), false).is_some(), accepted);
+        }
+    }
 }

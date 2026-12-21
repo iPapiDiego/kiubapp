@@ -7,3 +7,7 @@ La base privada `chats.db` contiene únicamente los resúmenes y el último mens
 La sincronización utiliza HistorySync, mensajes, recibos y eventos de app state. Whatsmeow proporciona fijados, archivados y silenciados, y expone la lista de favoritos mediante el evento genérico `AppState` y `FavoritesAction`. La disponibilidad de presencia depende de las suscripciones y de la privacidad configurada en WhatsApp. La sincronización y la resolución de nombres están sujetas a los datos que WhatsApp entrega al dispositivo vinculado.
 
 Verificación sin red: `go vet ./...` y `go test -race ./...`. Desde la raíz del repositorio: `scripts/build-sidecar.sh`.
+
+Los identificadores LID se conservan como claves estables y se aceptan en avatares y eventos: el almacén de whatsmeow resuelve LID a número cuando existe la correspondencia. Si no existe, se muestra «Contacto sin nombre» hasta disponer de un nombre o número; los grupos sin nombre muestran «Grupo sin nombre». Los números se formatean con `libphonenumber` (dependencia `nyaruka/phonenumbers`), cuyos metadatos permiten aplicar formatos internacionales sin suponer un país.
+
+La presencia conserva por chat los últimos valores de conexión y escritura, y la escritura caduca tras diez segundos sin renovación. Los cursores tienen un límite de 2048 bytes en ambos extremos del protocolo.

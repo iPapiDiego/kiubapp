@@ -1,8 +1,10 @@
 package store
 
 import (
+	"go.mau.fi/whatsmeow/types"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -68,5 +70,50 @@ func TestList(t *testing.T) {
 	c, e := s.Get("a")
 	if e != nil || c.Name != "Nuevo" || c.Last.ID != "1" {
 		t.Fatal("upsert")
+	}
+}
+
+func TestFallbackNames(t *testing.T) {
+	for _, tc := range []struct{ jid, want string }{{"51912942303@s.whatsapp.net", "+51 912 942 303"}, {"123@g.us", "Grupo sin nombre"}, {"123@lid", "Contacto sin nombre"}} {
+		jid, err := types.ParseJID(tc.jid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FallbackName(jid); got != tc.want {
+			t.Fatal("fallback mismatch")
+		}
+	}
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	c, err := s.Update("123@g.us", func(c *Chat) { c.Name = c.JID })
+	if err != nil || c.Name != "Grupo sin nombre" {
+		t.Fatal("raw identifier was not replaced")
+	}
+}
+func TestCursorWithLongAccentedQuery(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	query := strings.Repeat("é", 100)
+	for _, id := range []string{"1@s.whatsapp.net", "2@s.whatsapp.net"} {
+		_, err = s.Update(id, func(c *Chat) { c.Name = query })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := Query{Filter: "all", Query: query, Limit: 1}
+	p, err := s.List(q)
+	if err != nil || p.NextCursor == nil || len(*p.NextCursor) > 2048 || len(*p.NextCursor) <= 256 {
+		t.Fatal("cursor length")
+	}
+	q.Cursor = p.NextCursor
+	p, err = s.List(q)
+	if err != nil || len(p.Chats) != 1 {
+		t.Fatal("cursor round trip")
 	}
 }

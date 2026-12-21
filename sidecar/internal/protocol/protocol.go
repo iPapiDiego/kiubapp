@@ -35,6 +35,8 @@ func (e *Error) Error() string          { return e.Message }
 func fault(code, message string) *Error { return &Error{code, message} }
 
 var phonePattern = regexp.MustCompile(`^[0-9]{8,15}$`)
+var directJIDUser = regexp.MustCompile(`^[0-9]+$`)
+var groupJIDUser = regexp.MustCompile(`^[0-9]+(-[0-9]+)?$`)
 
 // Parse validates an entire command without exposing the supplied data in errors.
 func Parse(line []byte) (Command, *Error) {
@@ -85,7 +87,7 @@ func Parse(line []byte) (Command, *Error) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 		jid, err := types.ParseJID(c.JID)
-		if err != nil || jid.User == "" || jid.Device != 0 || (jid.Server != types.DefaultUserServer && jid.Server != types.GroupServer && jid.Server != types.HiddenUserServer) || jid.String() != c.JID {
+		if err != nil || len(jid.User) > 128 || jid.Device != 0 || jid.String() != c.JID || ((jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer) && !directJIDUser.MatchString(jid.User)) || (jid.Server == types.GroupServer && !groupJIDUser.MatchString(jid.User)) || (jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer && jid.Server != types.GroupServer) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 	default:

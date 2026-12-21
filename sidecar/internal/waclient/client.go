@@ -93,15 +93,33 @@ func Open(dir string, emit Emit) (*Client, error) {
 	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
 	c.chats = chats
 	c.dataDir = dir
-	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, Name: func(jid types.JID) string {
-		info, err := device.Contacts.GetContact(ctx, jid)
+	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, ResolvePN: func(jid types.JID) types.JID {
+		pn, err := container.LIDMap.GetPNForLID(ctx, jid)
 		if err != nil {
-			return ""
+			return types.JID{}
 		}
-		if info.FullName != "" {
-			return info.FullName
+		return pn
+	}, Name: func(jid types.JID) string {
+		ids := []types.JID{jid}
+		if jid.Server == types.HiddenUserServer {
+			if pn, err := container.LIDMap.GetPNForLID(ctx, jid); err == nil && !pn.IsEmpty() {
+				ids = append(ids, pn)
+			}
 		}
-		return info.PushName
+		var push string
+		for _, id := range ids {
+			info, err := device.Contacts.GetContact(ctx, id)
+			if err != nil {
+				continue
+			}
+			if info.FullName != "" {
+				return info.FullName
+			}
+			if push == "" {
+				push = info.PushName
+			}
+		}
+		return push
 	}}
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
@@ -186,6 +204,9 @@ func (c *Client) BeginLogout(done func(error)) error {
 
 func (c *Client) logout(timeout time.Duration) error {
 	c.stopPair()
+	if c.syncer != nil {
+		c.syncer.ClearPresence()
+	}
 	if !c.client.hasDevice() {
 		c.client.disconnect()
 		if c.chats != nil {
@@ -234,8 +255,14 @@ func (c *Client) logout(timeout time.Duration) error {
 // Close cancela las operaciones y espera antes de cerrar SQLite.
 func (c *Client) Close() {
 	c.cancel()
+	if c.syncer != nil {
+		c.syncer.ClearPresence()
+	}
 	c.wg.Wait()
 	c.client.disconnect()
+	if c.syncer != nil {
+		c.syncer.ClearPresence()
+	}
 	_ = c.db.Close()
 	if c.chats != nil {
 		_ = c.chats.Close()
@@ -243,4 +270,18 @@ func (c *Client) Close() {
 }
 
 // Chats devuelve la página de chats almacenados localmente.
-func (c *Client) Chats(q store.Query) (store.Page, error) { return c.chats.List(q) }
+func (c *Client) Chats(q store.Query) (store.Page, error) {
+	p, err := c.chats.List(q)
+	if err != nil {
+		return p, err
+	}
+	for i := range p.Chats {
+		chat := &p.Chats[i]
+		if chat.Name == "" || chat.Name == chat.JID || chat.Name == "Contacto sin nombre" {
+			if jid, err := types.ParseJID(chat.JID); err == nil {
+				chat.Name = c.syncer.FallbackName(jid)
+			}
+		}
+	}
+	return p, nil
+}

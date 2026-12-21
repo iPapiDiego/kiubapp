@@ -14,6 +14,7 @@ import (
 	"sync"
 	"unicode"
 
+	"go.mau.fi/whatsmeow/types"
 	"golang.org/x/text/unicode/norm"
 	_ "modernc.org/sqlite"
 )
@@ -128,12 +129,17 @@ func (s *Store) Update(jid string, fn func(*Chat)) (Chat, error) {
 		return c, e
 	}
 	if errors.Is(e, sql.ErrNoRows) {
-		c = Chat{JID: jid, Name: jid, Kind: "direct"}
+		parsed, _ := types.ParseJID(jid)
+		c = Chat{JID: jid, Name: FallbackName(parsed), Kind: "direct"}
 		if strings.HasSuffix(jid, "@g.us") {
 			c.Kind = "group"
 		}
 	}
 	fn(&c)
+	if c.Name == "" || c.Name == c.JID {
+		parsed, _ := types.ParseJID(jid)
+		c.Name = FallbackName(parsed)
+	}
 	return c, s.put(c)
 }
 func (s *Store) Delete(jid string) error {
@@ -209,6 +215,11 @@ func (s *Store) List(q Query) (Page, error) {
 		if e != nil {
 			rows.Close()
 			return result, e
+		}
+		if c.Name == "" || c.Name == c.JID {
+			if jid, err := types.ParseJID(c.JID); err == nil {
+				c.Name = FallbackName(jid)
+			}
 		}
 		if c.Archived != q.Archived || !strings.Contains(folded(c.Name), folded(q.Query)) {
 			continue

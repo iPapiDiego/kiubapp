@@ -3,6 +3,7 @@ package sync
 
 import (
 	"strings"
+	stdsync "sync"
 	"time"
 
 	"go.mau.fi/whatsmeow/appstate"
@@ -13,16 +14,27 @@ import (
 )
 
 type Engine struct {
-	Store *store.Store
-	Emit  func(string, any)
-	Name  func(types.JID) string
+	Store       *store.Store
+	Emit        func(string, any)
+	Name        func(types.JID) string
+	ResolvePN   func(types.JID) types.JID
+	presenceMu  stdsync.Mutex
+	presence    map[string]*presenceState
+	presenceTTL time.Duration
 }
 
 func (e *Engine) update(jid types.JID, f func(*store.Chat)) {
 	if jid.IsEmpty() {
 		return
 	}
-	c, err := e.Store.Update(jid.ToNonAD().String(), f)
+	jid = jid.ToNonAD()
+	fallback := e.FallbackName(jid)
+	c, err := e.Store.Update(jid.String(), func(c *store.Chat) {
+		if c.Name == c.JID || c.Name == "" || c.Name == "Contacto sin nombre" {
+			c.Name = fallback
+		}
+		f(c)
+	})
 	if err == nil {
 		e.Emit("chat_upsert", map[string]any{"chat": c})
 	}
@@ -127,9 +139,11 @@ func (e *Engine) Handle(event any) {
 			e.update(v.JID, func(c *store.Chat) { c.Name = v.Name.Name })
 		}
 	case *events.ChatPresence:
-		e.Emit("presence", map[string]any{"jid": v.Chat.ToNonAD().String(), "typing": v.State == types.ChatPresenceComposing, "online": nil})
+		typing := v.State == types.ChatPresenceComposing
+		e.setPresence(v.Chat.ToNonAD().String(), &typing, nil)
 	case *events.Presence:
-		e.Emit("presence", map[string]any{"jid": v.From.ToNonAD().String(), "typing": false, "online": !v.Unavailable})
+		online := !v.Unavailable
+		e.setPresence(v.From.ToNonAD().String(), nil, &online)
 	}
 }
 func (e *Engine) message(v *events.Message) {
@@ -138,10 +152,13 @@ func (e *Engine) message(v *events.Message) {
 		return
 	}
 	e.update(jid, func(c *store.Chat) {
-		if c.Name == c.JID && e.Name != nil {
+		if (c.Name == e.FallbackName(jid) || c.Name == c.JID) && e.Name != nil {
 			if n := e.Name(jid); n != "" {
 				c.Name = n
 			}
+		}
+		if c.Name == e.FallbackName(jid) && !v.Info.IsGroup && v.Info.PushName != "" {
+			c.Name = v.Info.PushName
 		}
 		if c.Last == nil || v.Info.Timestamp.Unix() >= c.Last.Timestamp {
 			if c.Last != nil && c.Last.ID == v.Info.ID {
@@ -276,4 +293,14 @@ func (e *Engine) favorites(v *events.AppState) {
 	for _, jid := range wanted {
 		e.update(jid, func(c *store.Chat) { c.Favorite = true })
 	}
+}
+
+// FallbackName resuelve LID a número si existe una correspondencia local.
+func (e *Engine) FallbackName(jid types.JID) string {
+	if jid.Server == types.HiddenUserServer && e.ResolvePN != nil {
+		if pn := e.ResolvePN(jid); !pn.IsEmpty() {
+			jid = pn
+		}
+	}
+	return store.FallbackName(jid)
 }

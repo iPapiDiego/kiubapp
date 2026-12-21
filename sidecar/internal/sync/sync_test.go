@@ -58,3 +58,28 @@ func TestFavoritesAppState(t *testing.T) {
 		t.Fatal("favorite not removed")
 	}
 }
+
+func TestLIDNameResolution(t *testing.T) {
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	lid := types.NewJID("123", types.HiddenUserServer)
+	pn := types.NewJID("51912942303", types.DefaultUserServer)
+	en := Engine{Store: s, Emit: func(string, any) {}, ResolvePN: func(j types.JID) types.JID {
+		if j == lid {
+			return pn
+		}
+		return types.JID{}
+	}}
+	en.Handle(&events.Message{Info: types.MessageInfo{MessageSource: types.MessageSource{Chat: lid}, ID: "x", Timestamp: time.Unix(1, 0)}, Message: &waE2E.Message{Conversation: proto.String("hola")}})
+	c, err := s.Get(lid.String())
+	if err != nil || c.Name != "+51 912 942 303" || c.JID != lid.String() {
+		t.Fatal("LID resolution failed")
+	}
+	en.ResolvePN = func(types.JID) types.JID { return types.JID{} }
+	if en.FallbackName(lid) != "Contacto sin nombre" {
+		t.Fatal("unresolved LID fallback")
+	}
+}

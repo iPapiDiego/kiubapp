@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
 
@@ -119,7 +120,7 @@ func TestPairQRIdempotenteYRotacion(t *testing.T) {
 	if err := c.Pair(""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, func() bool { return f.channel(1) != nil })
+	waitFor(t, func() bool { connects, _ := f.counts(); return f.channel(1) != nil && connects == 2 })
 	if connects, _ := f.counts(); connects != 2 {
 		t.Fatalf("no se reinició tras el timeout: %d", connects)
 	}
@@ -213,4 +214,20 @@ func TestPairQRMantieneConexionDeTelefono(t *testing.T) {
 		t.Fatalf("se reinició la conexión: %d %d", connects, disconnects)
 	}
 	close(channel)
+}
+
+func TestResuelveLIDDesdeAlmacen(t *testing.T) {
+	c, err := Open(t.TempDir(), func(string, any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	lid := types.NewJID("123", types.HiddenUserServer)
+	pn := types.NewJID("51912942303", types.DefaultUserServer)
+	if err = c.container.LIDMap.PutLIDMapping(context.Background(), lid, pn); err != nil {
+		t.Fatal("no se pudo guardar correspondencia")
+	}
+	if name := c.syncer.FallbackName(lid); name != "+51 912 942 303" {
+		t.Fatal("no se resolvió el LID")
+	}
 }

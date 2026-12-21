@@ -93,3 +93,25 @@ func TestChatCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestChatCursorBounds(t *testing.T) {
+	command := func(cursor string, query string) []byte {
+		b, _ := json.Marshal(map[string]any{"v": 1, "id": "1", "cmd": "chats_list", "args": map[string]any{"filter": "all", "archived": false, "query": query, "limit": 1, "cursor": cursor}})
+		return b
+	}
+	if _, err := Parse(command(strings.Repeat("a", 2048), strings.Repeat("é", 100))); err != nil {
+		t.Fatal("valid cursor rejected")
+	}
+	if _, err := Parse(command(strings.Repeat("a", 2049), strings.Repeat("é", 100))); err == nil {
+		t.Fatal("oversize cursor accepted")
+	}
+	if _, err := Parse(command(strings.Repeat("é", 1025), "")); err == nil {
+		t.Fatal("cursor bound must be bytes")
+	}
+	if _, err := Parse([]byte(`{"v":1,"id":"1","cmd":"chat_avatar","args":{"jid":"123@lid"}}`)); err != nil {
+		t.Fatal("lid rejected")
+	}
+	if _, err := Parse([]byte(`{"v":1,"id":"1","cmd":"chat_avatar","args":{"jid":"abc@lid"}}`)); err == nil {
+		t.Fatal("invalid lid accepted")
+	}
+}
