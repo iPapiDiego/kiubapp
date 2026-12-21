@@ -10,6 +10,7 @@
     openMediaSource,
     saveMediaAs,
   } from '../../../scripts/media-data';
+  import { accountGeneration, revokeObjectUrl } from '../../../scripts/account-reset';
 
   import GalleryLightboxMedia from './GalleryLightboxMedia.svelte';
 
@@ -73,17 +74,37 @@
     const current = message;
     thumb = null;
     source = null;
+    busy = false;
     feedback = '';
     if (!current || !isTauriRuntime()) return;
     let active = true;
+    let loadedThumb: string | null = null;
+    let loadedUrl: string | null = null;
+    const generation = accountGeneration();
     void loadMessageThumb(current.chat_jid, current.id).then((png) => {
-      if (active && png) thumb = png;
+      if (!active || generation !== accountGeneration()) {
+        revokeObjectUrl(png);
+        return;
+      }
+      if (png) {
+        thumb = png;
+        loadedThumb = png;
+      }
     });
     void openMediaSource(current.chat_jid, current.id).then((next) => {
-      if (active && next) source = next;
+      if (!active || generation !== accountGeneration()) {
+        revokeObjectUrl(next?.url);
+        return;
+      }
+      if (next) {
+        source = next;
+        loadedUrl = next.url;
+      }
     });
     return () => {
       active = false;
+      revokeObjectUrl(loadedThumb);
+      revokeObjectUrl(loadedUrl);
     };
   });
 
@@ -121,7 +142,9 @@
     }
     busy = true;
     feedback = '';
+    const generation = accountGeneration();
     const ok = await saveMediaAs(current.chat_jid, current.id);
+    if (generation !== accountGeneration() || message?.id !== current.id) return;
     busy = false;
     feedback = ok ? 'Archivo guardado.' : 'No se pudo guardar el archivo.';
   }

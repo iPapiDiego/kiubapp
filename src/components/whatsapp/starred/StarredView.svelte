@@ -9,12 +9,14 @@
     starredTarget,
   } from '../../../scripts/starred-logic';
   import { SEARCH_DEBOUNCE_MS, initialsFor } from '../../../scripts/chats-logic';
+  import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import {
+    clearMediaCaches,
+    isShellReady,
     loadChatMeta,
     loadStarred,
     openChatInShell,
     setMessageStarred,
-    whenShellReady,
   } from '../../../scripts/media-data';
   import StarredCard from './StarredCard.svelte';
 
@@ -50,32 +52,63 @@
 
   onMount(() => {
     let active = true;
-    const stop = whenShellReady(() => {
-      void loadChatMeta().then((meta) => {
-        if (active) chats = meta;
+    let loadSeq = 0;
+
+    function clearView(): void {
+      loadSeq += 1;
+      messages = [];
+      chats = {};
+      loading = true;
+      senderJid = null;
+      inputQuery = '';
+      query = '';
+      removingIds = [];
+      status = '';
+    }
+
+    function loadData(force: boolean): void {
+      if (!active) return;
+      const generation = accountGeneration();
+      const seq = ++loadSeq;
+      if (messages.length === 0) loading = true;
+      void loadChatMeta(force).then((meta) => {
+        if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+        chats = meta;
       });
-      void loadStarred().then((list) => {
-        if (active) {
-          messages = list;
-          loading = false;
-        }
+      void loadStarred(force).then((list) => {
+        if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+        messages = list;
+        loading = false;
       });
+    }
+
+    const stopAccount = onAccountChange((change) => {
+      if (!active) return;
+      if (change.type === 'reset') {
+        clearMediaCaches();
+        clearView();
+        return;
+      }
+      if (isShellReady()) loadData(true);
     });
+    if (isShellReady()) loadData(false);
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
       active = false;
-      stop();
+      stopAccount();
       clearInterval(clock);
     };
   });
 
   async function removeStar(message: Message): Promise<void> {
     if (removingIds.includes(message.id)) return;
+    const generation = accountGeneration();
     removingIds = [...removingIds, message.id];
     status = '';
     const ok = await setMessageStarred(message.chat_jid, message.id, false);
+    if (generation !== accountGeneration()) return;
     removingIds = removingIds.filter((id) => id !== message.id);
     if (!ok) {
       status = 'No se pudo quitar la estrella.';

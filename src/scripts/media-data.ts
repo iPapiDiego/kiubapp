@@ -18,6 +18,7 @@ import type {
 } from '../types/wa';
 import type { ChatMeta } from './media-logic';
 import { normalizeChatKind } from './media-logic';
+import { accountGeneration, revokeObjectUrl } from './account-reset';
 
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 5;
@@ -31,11 +32,27 @@ const GALLERY_KINDS: MediaKind[] = [
 ];
 const THUMB_CACHE_LIMIT = 400;
 
-const galleryCache = new Map<boolean, Promise<Message[]>>();
-const starredCache = new Map<boolean, Promise<Message[]>>();
+let galleryCache: Promise<Message[]> | null = null;
+let starredCache: Promise<Message[]> | null = null;
 let chatMetaCache: Promise<Record<string, ChatMeta>> | null = null;
 const thumbCache = new Map<string, string | null>();
 const thumbPending = new Map<string, Promise<string | null>>();
+let cacheGeneration = accountGeneration();
+
+/** Vacía las cachés dependientes de la cuenta y revoca URLs de objeto guardadas. */
+export function clearMediaCaches(): void {
+  galleryCache = null;
+  starredCache = null;
+  chatMetaCache = null;
+  for (const value of thumbCache.values()) revokeObjectUrl(value);
+  thumbCache.clear();
+  thumbPending.clear();
+  cacheGeneration = accountGeneration();
+}
+
+function syncAccountCaches(): void {
+  if (cacheGeneration !== accountGeneration()) clearMediaCaches();
+}
 
 function parseJson(raw: unknown): unknown {
   if (typeof raw !== 'string') return raw;
@@ -114,23 +131,25 @@ async function fetchStarredNative(): Promise<Message[]> {
 
 /** Lista de multimedia para Galería; en demo se usan fixtures inventados. */
 export function loadGallery(force = false): Promise<Message[]> {
-  const cached = galleryCache.get(force);
-  if (cached) return cached;
-  const request = (isTauriRuntime() ? fetchGalleryNative() : demoFixture('gallery')).catch(
-    () => [],
-  );
-  galleryCache.set(force, request);
+  syncAccountCaches();
+  if (!force && galleryCache) return galleryCache;
+  const generation = accountGeneration();
+  const request = (isTauriRuntime() ? fetchGalleryNative() : demoFixture('gallery'))
+    .then((list) => (generation === accountGeneration() ? list : []))
+    .catch(() => []);
+  galleryCache = request;
   return request;
 }
 
 /** Lista de mensajes destacados; en demo se usan fixtures inventados. */
 export function loadStarred(force = false): Promise<Message[]> {
-  const cached = starredCache.get(force);
-  if (cached) return cached;
-  const request = (isTauriRuntime() ? fetchStarredNative() : demoFixture('starred')).catch(
-    () => [],
-  );
-  starredCache.set(force, request);
+  syncAccountCaches();
+  if (!force && starredCache) return starredCache;
+  const generation = accountGeneration();
+  const request = (isTauriRuntime() ? fetchStarredNative() : demoFixture('starred'))
+    .then((list) => (generation === accountGeneration() ? list : []))
+    .catch(() => []);
+  starredCache = request;
   return request;
 }
 
@@ -148,15 +167,19 @@ async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
 }
 
 /** Nombres de conversación para carpetas; caché compartida entre vistas. */
-export function loadChatMeta(): Promise<Record<string, ChatMeta>> {
-  if (chatMetaCache) return chatMetaCache;
+export function loadChatMeta(force = false): Promise<Record<string, ChatMeta>> {
+  syncAccountCaches();
+  if (!force && chatMetaCache) return chatMetaCache;
+  const generation = accountGeneration();
   const request = (
     isTauriRuntime()
       ? fetchChatMetaNative()
       : import('../../tests/fixtures/chats.json?raw').then((mod) =>
           readChatMeta((mod as { default?: unknown }).default ?? mod),
         )
-  ).catch((): Record<string, ChatMeta> => ({}));
+  )
+    .catch((): Record<string, ChatMeta> => ({}))
+    .then((meta) => (generation === accountGeneration() ? meta : {}));
   chatMetaCache = request;
   return request;
 }
@@ -164,7 +187,10 @@ export function loadChatMeta(): Promise<Record<string, ChatMeta>> {
 function rememberThumb(key: string, png: string | null): void {
   if (thumbCache.size >= THUMB_CACHE_LIMIT) {
     const oldest = thumbCache.keys().next().value;
-    if (oldest !== undefined) thumbCache.delete(oldest);
+    if (oldest !== undefined) {
+      revokeObjectUrl(thumbCache.get(oldest));
+      thumbCache.delete(oldest);
+    }
   }
   thumbCache.set(key, png);
 }
@@ -175,19 +201,24 @@ function validImageData(value: unknown): string | null {
 
 /** Pide la miniatura nativa una sola vez; en demo o error devuelve null. */
 export function loadMessageThumb(chatJid: string, messageId: string): Promise<string | null> {
+  syncAccountCaches();
   if (!isTauriRuntime()) return Promise.resolve(null);
   const key = `${chatJid}:${messageId}`;
   if (thumbCache.has(key)) return Promise.resolve(thumbCache.get(key) ?? null);
   const inFlight = thumbPending.get(key);
   if (inFlight) return inFlight;
+  const generation = accountGeneration();
   const request = waMessageThumb(chatJid, messageId)
     .then((result) => {
+      if (generation !== accountGeneration()) return null;
       const png = validImageData(result?.png);
       rememberThumb(key, png);
       return png;
     })
     .catch(() => null)
-    .finally(() => thumbPending.delete(key));
+    .finally(() => {
+      if (generation === accountGeneration()) thumbPending.delete(key);
+    });
   thumbPending.set(key, request);
   return request;
 }
@@ -233,26 +264,11 @@ export function openChatInShell(chatJid: string): void {
   window.dispatchEvent(new CustomEvent('wa-chat-open', { detail: { chatJid } }));
 }
 
-/** Ejecuta la carga cuando el shell está desbloqueado y conectado. */
-export function whenShellReady(load: () => void): () => void {
-  if (!isTauriRuntime()) {
-    load();
-    return () => {};
-  }
-  const ready = (): boolean =>
+/** Indica si el shell está desbloqueado y conectado. */
+export function isShellReady(): boolean {
+  if (!isTauriRuntime()) return true;
+  return (
     document.documentElement.dataset.locked === 'false' &&
-    document.documentElement.dataset.waState === 'connected';
-  if (ready()) {
-    load();
-    return () => {};
-  }
-  const onReady = (): void => {
-    if (ready()) load();
-  };
-  window.addEventListener('shell-lock-changed', onReady);
-  window.addEventListener('wa-state-change', onReady);
-  return () => {
-    window.removeEventListener('shell-lock-changed', onReady);
-    window.removeEventListener('wa-state-change', onReady);
-  };
+    document.documentElement.dataset.waState === 'connected'
+  );
 }

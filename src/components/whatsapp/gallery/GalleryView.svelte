@@ -4,7 +4,13 @@
   import type { ChatMeta, MediaFilter } from '../../../scripts/media-logic';
   import { buildGalleryFolders, filterGallery } from '../../../scripts/media-logic';
   import { SEARCH_DEBOUNCE_MS } from '../../../scripts/chats-logic';
-  import { loadChatMeta, loadGallery, whenShellReady } from '../../../scripts/media-data';
+  import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
+  import {
+    clearMediaCaches,
+    isShellReady,
+    loadChatMeta,
+    loadGallery,
+  } from '../../../scripts/media-data';
   import GalleryFolders from './GalleryFolders.svelte';
   import GalleryMediaPanel from './GalleryMediaPanel.svelte';
   import GalleryLightbox from './GalleryLightbox.svelte';
@@ -41,23 +47,54 @@
 
   onMount(() => {
     let active = true;
-    const stop = whenShellReady(() => {
-      void loadChatMeta().then((meta) => {
-        if (active) chats = meta;
+    let loadSeq = 0;
+
+    function clearView(): void {
+      loadSeq += 1;
+      messages = [];
+      chats = {};
+      loading = true;
+      filter = 'all';
+      chatJid = null;
+      inputQuery = '';
+      query = '';
+      selectionMode = false;
+      selectedIds = [];
+      lightboxIndex = null;
+    }
+
+    function loadData(force: boolean): void {
+      if (!active) return;
+      const generation = accountGeneration();
+      const seq = ++loadSeq;
+      if (messages.length === 0) loading = true;
+      void loadChatMeta(force).then((meta) => {
+        if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+        chats = meta;
       });
-      void loadGallery().then((list) => {
-        if (active) {
-          messages = list;
-          loading = false;
-        }
+      void loadGallery(force).then((list) => {
+        if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+        messages = list;
+        loading = false;
       });
+    }
+
+    const stopAccount = onAccountChange((change) => {
+      if (!active) return;
+      if (change.type === 'reset') {
+        clearMediaCaches();
+        clearView();
+        return;
+      }
+      if (isShellReady()) loadData(true);
     });
+    if (isShellReady()) loadData(false);
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
       active = false;
-      stop();
+      stopAccount();
       clearInterval(clock);
     };
   });

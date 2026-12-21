@@ -15,8 +15,12 @@
     onIncomingCall,
     openOfficialCall,
     rejectCall,
-    whenShellReady,
   } from '../../../scripts/f5-data';
+  import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
+  import {
+    clearMediaCaches,
+    isShellReady,
+  } from '../../../scripts/media-data';
   import CallsListPane from './CallsListPane.svelte';
   import CallDetail from './CallDetail.svelte';
 
@@ -33,6 +37,8 @@
   let now = $state(Math.floor(Date.now() / 1000));
   let incoming = $state<Incoming | null>(null);
   let rejecting = $state(false);
+  let alive = false;
+  let loadSeq = 0;
 
   const filtered = $derived(filterCalls(calls, filter, query));
   const groups = $derived(groupCallsByChat(filtered));
@@ -63,10 +69,48 @@
     return () => clearTimeout(timer);
   });
 
+  function clearView(): void {
+    loadSeq += 1;
+    calls = [];
+    loading = true;
+    error = '';
+    status = '';
+    filter = 'all';
+    inputQuery = '';
+    query = '';
+    selectedJid = null;
+    incoming = null;
+    rejecting = false;
+  }
+
+  function loadList(force: boolean): void {
+    if (!alive) return;
+    const generation = accountGeneration();
+    const seq = ++loadSeq;
+    const hadData = calls.length > 0;
+    if (!hadData) loading = true;
+    void loadCalls(force)
+      .then((list) => {
+        if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
+        calls = list;
+        error = '';
+      })
+      .catch(() => {
+        if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
+        if (!hadData) error = 'No se pudieron cargar las llamadas.';
+      })
+      .finally(() => {
+        if (alive && seq === loadSeq && generation === accountGeneration()) loading = false;
+      });
+  }
+
   function handleIncoming(payload: WaIncomingCall): void {
+    if (!alive || document.documentElement.dataset.waState !== 'connected') return;
+    const generation = accountGeneration();
     incoming = { ...payload, callId: null };
     void loadCalls(true)
       .then((list) => {
+        if (!alive || generation !== accountGeneration()) return;
         calls = list;
         const match = groupCallsByChat(list).find((g) => g.chatJid === payload.chat_jid)?.latest;
         if (incoming && incoming.chat_jid === payload.chat_jid && match) {
@@ -77,38 +121,39 @@
   }
 
   onMount(() => {
-    let active = true;
-    const stopReady = whenShellReady(() => {
-      void loadCalls(true)
-        .then((list) => {
-          if (active) calls = list;
-        })
-        .catch(() => {
-          if (active) error = 'No se pudieron cargar las llamadas.';
-        })
-        .finally(() => {
-          if (active) loading = false;
-        });
+    alive = true;
+    const stopAccount = onAccountChange((change) => {
+      if (!alive) return;
+      if (change.type === 'reset') {
+        clearMediaCaches();
+        clearView();
+        return;
+      }
+      if (isShellReady()) loadList(true);
     });
+    if (isShellReady()) loadList(false);
     const stopIncoming = onIncomingCall(handleIncoming);
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
-      active = false;
-      stopReady();
+      alive = false;
+      stopAccount();
       stopIncoming();
       clearInterval(clock);
     };
   });
 
   async function startCall(): Promise<void> {
+    const generation = accountGeneration();
     status = '';
     error = '';
     try {
       const opened = await openOfficialCall();
+      if (!alive || generation !== accountGeneration()) return;
       status = opened ? 'Se abrió WhatsApp oficial para llamar.' : 'Llamada cancelada.';
     } catch {
+      if (!alive || generation !== accountGeneration()) return;
       error = 'No se pudo abrir WhatsApp oficial.';
     }
   }
@@ -125,11 +170,13 @@
 
   async function reject(): Promise<void> {
     if (!incoming || rejecting) return;
+    const generation = accountGeneration();
     let callId = incoming.callId;
     rejecting = true;
     try {
       if (!callId) {
         const list = await loadCalls(true);
+        if (!alive || generation !== accountGeneration()) return;
         calls = list;
         callId =
           groupCallsByChat(list).find((g) => g.chatJid === incoming?.chat_jid)?.latest?.id ?? null;
@@ -139,12 +186,14 @@
         return;
       }
       await rejectCall(callId);
+      if (!alive || generation !== accountGeneration()) return;
       incoming = null;
       status = 'Llamada rechazada.';
     } catch {
+      if (!alive || generation !== accountGeneration()) return;
       error = 'No se pudo rechazar la llamada.';
     } finally {
-      rejecting = false;
+      if (alive && generation === accountGeneration()) rejecting = false;
     }
   }
 

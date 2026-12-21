@@ -14,7 +14,12 @@
     sortCommunities,
   } from '../../../scripts/communities-logic';
   import { selectConversation } from '../../../scripts/conversation-bus';
-  import { loadCommunities, whenShellReady } from '../../../scripts/f5-data';
+  import { loadCommunities } from '../../../scripts/f5-data';
+  import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
+  import {
+    clearMediaCaches,
+    isShellReady,
+  } from '../../../scripts/media-data';
   import { GROUP_ICONS, ICON, ICON_BUTTON } from './communities-icons';
   import CommunitiesList from './CommunitiesList.svelte';
   const demo = !isTauriRuntime();
@@ -41,24 +46,53 @@
 
   onMount(() => {
     let active = true;
-    const stopReady = whenShellReady(() => {
-      void loadCommunities(true)
+    let loadSeq = 0;
+
+    function clearView(): void {
+      loadSeq += 1;
+      communities = [];
+      loading = true;
+      error = '';
+      selectedJid = null;
+    }
+
+    function loadData(force: boolean): void {
+      if (!active) return;
+      const generation = accountGeneration();
+      const seq = ++loadSeq;
+      const hadData = communities.length > 0;
+      if (!hadData) loading = true;
+      void loadCommunities(force)
         .then((list) => {
-          if (active) communities = list;
+          if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+          communities = list;
+          error = '';
         })
         .catch(() => {
-          if (active) error = 'No se pudieron cargar las comunidades.';
+          if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+          if (!hadData) error = 'No se pudieron cargar las comunidades.';
         })
         .finally(() => {
-          if (active) loading = false;
+          if (active && seq === loadSeq && generation === accountGeneration()) loading = false;
         });
+    }
+
+    const stopAccount = onAccountChange((change) => {
+      if (!active) return;
+      if (change.type === 'reset') {
+        clearMediaCaches();
+        clearView();
+        return;
+      }
+      if (isShellReady()) loadData(true);
     });
+    if (isShellReady()) loadData(false);
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
       active = false;
-      stopReady();
+      stopAccount();
       clearInterval(clock);
     };
   });
