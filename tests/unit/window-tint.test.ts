@@ -18,8 +18,9 @@ function hexColor(css: string, token: string): number[] {
 function layers(transparency: number, block: number, pure = false) {
   const dense = clamp((0.6 - transparency) / 0.6);
   const fade = clamp((1 - transparency) / 0.4);
-  return { dense, tint: 0.15 * dense + (pure ? 0.16 : 0.45) * fade,
-    panel: 0.5 * dense + (pure ? 0.3 : 0.35) * fade, block: Math.min(0.9, 0.75 * dense + block * fade) };
+  const remaining = 1 - transparency;
+  return { dense, tint: 0,
+    panel: Math.min(0.9, 0.55 * remaining + 0.5 * remaining * remaining), block: Math.min(0.9, 0.75 * dense + block * fade) };
 }
 
 test('el deslizador atenúa todas las capas de forma continua y acotada hasta cero', () => {
@@ -77,10 +78,11 @@ test('el contraste modelado registra la excepción con halo en valores transpare
         const effective = clamp(step / 100 + offset);
         for (const block of [0.1, 0.12, 0.15]) {
           const opacity = layers(effective, block, pure);
-          const tintColor = style === 'arctic' ? mix(originalTint, [255, 255, 255], 0.75) : originalTint;
+          const tintColor = originalTint;
           // El panel y el tinte ahora están en la ventana: tinte sobre panel.
-          const window = mix(tintColor, mix(base, [153, 153, 153], opacity.panel), opacity.tint);
-          const veil = mix(base, hexColor(css, 'theme-desktop-veil'), clamp(opacity.dense * 5));
+          const panelColor = style === 'arctic' ? mix(base, [255, 255, 255], 0.75) : base;
+          const window = mix(tintColor, mix(panelColor, [153, 153, 153], opacity.panel), opacity.tint);
+          const veil = base;
           const surface = mix([255, 255, 255], mix(veil, window, opacity.block), 0.02);
           const backgrounds = block === 0.12 ? [surface, mix(veil, surface, layers(effective, 0.1, pure).block)] : [surface];
           for (const background of backgrounds) {
@@ -178,5 +180,23 @@ test('todos los estilos alcanzan transparencia total de fondo al 100 %', () => {
   }
   const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
   expect(desktop).toContain('var(--desktop-style-offset) * clamp(0, calc((1 - var(--glass-transparency)) / 0.4), 1)');
-  expect(desktop).toContain('blur(calc(var(--desktop-blur) * var(--desktop-fade)))');
+  expect(desktop).toContain('backdrop-filter: blur(20px)');
+});
+
+test('curva del fondo y contraste del menú sobre blanco directo', () => {
+  const css = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  expect(css).toContain('55% * (1 - var(--desktop-effective-transparency))');
+  expect(css).toContain('background-color: rgb(10 16 24 / 0.78)');
+  expect(css).toContain('backdrop-filter: blur(20px)');
+  for (const [value, expected] of [[0, 0.9], [0.25, 0.69375], [0.6, 0.3], [0.83, 0.10795], [1, 0]] as const) {
+    expect(layers(value, 0.12).panel).toBeCloseTo(expected, 5);
+  }
+  const background = mix([10, 16, 24], [255, 255, 255], 0.78);
+  for (const theme of themes) {
+    const themeCss = readFileSync(`src/styles/themes/${theme}.css`, 'utf8');
+    for (const token of ['color-on-surface', 'color-on-surface-variant']) {
+      const contrast = (luminance(hexColor(themeCss, token)) + 0.05) / (luminance(background) + 0.05);
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
