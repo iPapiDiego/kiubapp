@@ -31,7 +31,7 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 - ✅ **Shell local y bloqueo**: navegación local entre secciones, bloqueo opcional por PIN fail-closed y reconexión con «Reconectando…».
 - ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Limpiar caché/Cerrar sesión/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
 - ✅ **Fase 6 (primer bloque)**: notificaciones nativas generadas en Rust (también con la ventana oculta o bloqueada; con bloqueo siempre genéricas), ajustes reales de notificaciones con preferencias privadas, agrupación por chat cada 3 s y resumen al conectar o reconectar, contador de no leídos del sidecar en Dock/lanzador/bandeja sin silenciados ni archivados, y pantalla de aviso con Reintentar si el llavero del sistema no está disponible (fail-closed, sin arrancar el sidecar).
-- ✅ **Notas de voz (backend)**: captura nativa bajo demanda y envío Ogg/Opus PTT con pausa, cancelación y límite de 15 minutos; la integración del botón y los controles del compositor se realiza por separado.
+- ✅ **Notas de voz**: captura nativa bajo demanda y envío Ogg/Opus PTT con pausa, cancelación y límite de 15 minutos; el compositor alterna micrófono y enviar, muestra una barra de grabación con onda, duración y controles (Esc cancela, Enter envía, Espacio pausa/reanuda), envía de forma optimista y explica los errores; fuera de Tauri simula niveles sin pedir micrófono.
 - 🚧 **Próximos pasos**: cifrado local de las bases (resto de Fase 6), validación en Linux real y actualizador firmado.
 
 ## ✨ Objetivos y Características

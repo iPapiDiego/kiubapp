@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { isTauriRuntime } from '../../../lib/platform';
+  import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
   import callIcon from '../../../assets/icons/call.svg?raw';
   import searchIcon from '../../../assets/icons/search.svg?raw';
   import galleryIcon from '../../../assets/icons/perm_media.svg?raw';
@@ -9,6 +9,7 @@
   import { conversationStatusText, isReadOnlyKind } from '../../../scripts/conversation-logic';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { initialsFor, supportsOnlinePresence } from '../../../scripts/chats-logic';
+  import { createVoiceRecorder } from '../../../scripts/voice-recorder.svelte';
   import Composer from './Composer.svelte';
   import MediaViewer from './MediaViewer.svelte';
   import MessageList from './MessageList.svelte';
@@ -29,7 +30,17 @@
 
   const native = isTauriRuntime();
   const store = createConversationController(native);
+  const voice = createVoiceRecorder({
+    native,
+    platform: detectPlatform(),
+    getMessages: () => store.messages,
+    setMessages: (list) => store.setMessages(list),
+    getReply: () => store.replyTo,
+    clearReply: () => store.setReply(null),
+    scheduleDemo: (id, jid) => store.scheduleDemoVoice(id, jid),
+  });
   let avatar = $state<string | null>(null);
+  let lastVoiceJid: string | null = null;
 
   const chat = $derived(store.chat);
   const readOnly = $derived(chat !== null && isReadOnlyKind(chat.kind));
@@ -53,7 +64,21 @@
     if (empty) empty.hidden = chat !== null;
   });
 
-  onMount(() => store.start());
+  $effect(() => {
+    const jid = chat?.jid ?? null;
+    if (jid === lastVoiceJid) return;
+    lastVoiceJid = jid;
+    voice.onChatChange(jid);
+  });
+
+  onMount(() => {
+    const stopVoice = voice.attach();
+    const stopStore = store.start();
+    return () => {
+      stopVoice();
+      stopStore();
+    };
+  });
 </script>
 
 <main
@@ -189,6 +214,7 @@
           initialDraft={store.getDraft(chat.jid)}
           reply={store.replyTo}
           droppedCount={mediaUi.dropped}
+          {voice}
           onchange={(value) => store.setDraft(chat.jid, value)}
           onsend={(text) => void store.send(text)}
           onsendmedia={(kind) => store.sendMedia(kind)}

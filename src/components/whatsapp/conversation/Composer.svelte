@@ -1,17 +1,20 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { messagePreview } from '../../../scripts/conversation-logic';
   import { type SendKind } from '../../../scripts/conversation-media';
+  import type { VoiceRecorderController } from '../../../scripts/voice-recorder.svelte';
   import ComposerMenu from './ComposerMenu.svelte';
   import DroppedBar from './DroppedBar.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import QuotedPreview from './QuotedPreview.svelte';
+  import VoiceRecorder from './VoiceRecorder.svelte';
 
   interface Props {
     initialDraft?: string;
     reply?: Message | null;
     droppedCount?: number;
+    voice: VoiceRecorderController;
     onchange: (value: string) => void;
     onsend: (text: string) => void;
     onsendmedia: (kind: SendKind) => Promise<boolean>;
@@ -24,6 +27,7 @@
     initialDraft = '',
     reply = null,
     droppedCount = 0,
+    voice,
     onchange,
     onsend,
     onsendmedia,
@@ -73,6 +77,23 @@
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
   let typingSent = false;
+  let wasVoiceActive = false;
+
+  const hasText = $derived(text.trim().length > 0);
+
+  $effect(() => {
+    const active = voice.active;
+    if (wasVoiceActive && !active) {
+      wasVoiceActive = false;
+      emojiOpen = false;
+      mediaOpen = false;
+      void tick().then(() => {
+        if (!voice.active) textarea?.focus();
+      });
+      return;
+    }
+    wasVoiceActive = active;
+  });
 
   function resetTimers(): void {
     if (startTimer) clearTimeout(startTimer);
@@ -224,12 +245,39 @@
       </button>
     </div>
   {/if}
-  <form
-    onsubmit={(event) => { event.preventDefault(); submit(); }}
-    class="relative flex items-end gap-gutter-sm rounded-full border border-glass-specular
-      bg-surface-container-lowest/65 px-gutter-md py-gutter-sm shadow-lg
-      ring-1 ring-glass-specular/60 backdrop-blur-2xl"
-  >
+  {#if voice.errorMessage}
+    <div
+      role="alert"
+      class="mb-gutter-xs flex items-center justify-between gap-gutter-sm rounded-2xl border
+        border-error/40 bg-error-container/90 py-1 pl-gutter-md pr-gutter-xs
+        text-on-error-container shadow-sm backdrop-blur-xl"
+    >
+      <span class="min-w-0 flex-1 font-body text-body-sm text-pretty">{voice.errorMessage}</span>
+      {#if voice.canDismissError}
+        <button
+          type="button"
+          aria-label="Descartar aviso"
+          title="Descartar aviso"
+          onclick={() => voice.dismissError()}
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full
+            text-on-error-container transition-colors duration-state-change hover:bg-error/15"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={ICON.close} />
+          </svg>
+        </button>
+      {/if}
+    </div>
+  {/if}
+  {#if voice.active}
+    <VoiceRecorder {voice} />
+  {:else}
+    <form
+      onsubmit={(event) => { event.preventDefault(); submit(); }}
+      class="relative flex items-end gap-gutter-sm rounded-full border border-glass-specular
+        bg-surface-container-lowest/65 px-gutter-md py-gutter-sm shadow-lg
+        ring-1 ring-glass-specular/60 backdrop-blur-2xl"
+    >
     {#if emojiOpen}
       <EmojiPicker onpick={insertEmoji} onclose={() => (emojiOpen = false)} />
     {/if}
@@ -274,17 +322,24 @@
       <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d={ICON.camera} /></svg>
     </button>
-    <button type="button" disabled title="Próximamente" aria-label="Grabar nota de voz"
-      class={DISABLED}>
-      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON.mic} /></svg>
-    </button>
-    <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje"
-      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary
-        text-on-primary shadow-md ring-1 ring-glass-specular/60 transition-transform
-        duration-state-change active:scale-95">
-      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON.send} /></svg>
-    </button>
+    {#if hasText}
+      <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje"
+        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary
+          text-on-primary shadow-md ring-1 ring-glass-specular/60 transition-transform
+          duration-state-change active:scale-95">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d={ICON.send} /></svg>
+      </button>
+    {:else}
+      <button type="button" aria-label="Grabar nota de voz" title="Grabar nota de voz"
+        onclick={() => void voice.start()}
+        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary
+          text-on-primary shadow-md ring-1 ring-glass-specular/60 transition-transform
+          duration-state-change active:scale-95">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d={ICON.mic} /></svg>
+      </button>
+    {/if}
   </form>
+  {/if}
 </footer>

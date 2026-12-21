@@ -220,6 +220,9 @@ export function createConversationController(native: boolean) {
     return sendDroppedAction(mediaHost, kind);
   }
 
+  function setMessages(list: Message[]): void { messages = list; }
+  function scheduleDemoVoice(id: string, jid: string): void { finishDemo(id, jid); }
+
   function toggleStar(message: Message): void {
     if (chat && !isReadOnlyKind(chat.kind)) toggleStarAction(mediaHost, message);
   }
@@ -354,6 +357,8 @@ export function createConversationController(native: boolean) {
     send,
     sendMedia,
     sendDropped,
+    setMessages,
+    scheduleDemoVoice,
     toggleStar,
     react,
     setReply,
