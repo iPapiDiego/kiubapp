@@ -77,3 +77,32 @@ func TestMergeLID(t *testing.T) {
 		t.Fatal("lid remains")
 	}
 }
+
+func TestGalleryCursor(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for i := 0; i < 4; i++ {
+		m := Message{ID: fmt.Sprint(i), ChatJID: "1@s.whatsapp.net", Timestamp: int64(i), Kind: "image", Starred: i%2 == 0}
+		if err = s.PutMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := s.Gallery([]string{"image"}, nil, false, 2, nil)
+	if err != nil || len(p.Items) != 2 || p.NextBefore == nil || p.Items[0].Message.ID != "3" {
+		t.Fatal("gallery page")
+	}
+	q, err := s.Gallery([]string{"image"}, nil, false, 2, p.NextBefore)
+	if err != nil || len(q.Items) != 2 || q.Items[0].Message.ID != "1" || q.NextBefore != nil {
+		t.Fatal("gallery cursor")
+	}
+	if _, err = s.Gallery([]string{"video"}, nil, false, 2, p.NextBefore); err == nil {
+		t.Fatal("cursor filter")
+	}
+	q, err = s.Gallery(nil, nil, true, 10, nil)
+	if err != nil || len(q.Items) != 2 {
+		t.Fatal("starred")
+	}
+}

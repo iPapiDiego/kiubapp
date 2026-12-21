@@ -7,3 +7,5 @@ pub mod wa;
 pub mod whatsapp;
 
 pub mod wa_conversation;
+
+pub mod wa_media;

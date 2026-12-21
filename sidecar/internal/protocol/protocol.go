@@ -26,6 +26,7 @@ type Command struct {
 	List         store.Query     `json:"-"`
 	JID          string          `json:"-"`
 	Conversation Conversation    `json:"-"`
+	Media        MediaArgs       `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -61,7 +62,7 @@ func Parse(line []byte) (Command, *Error) {
 		return c, fault("invalid_args", "Invalid command arguments")
 	}
 	switch c.Cmd {
-	case "status", "pair_qr", "logout", "shutdown":
+	case "status", "pair_qr", "logout", "shutdown", "clear_media_cache":
 		if len(args) != 0 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
@@ -94,6 +95,12 @@ func Parse(line []byte) (Command, *Error) {
 	case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
 		var ok bool
 		c.Conversation, ok = parseConversation(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "message_thumb", "media_download", "send_media", "gallery_list", "star", "starred_list":
+		var ok bool
+		c.Media, ok = parseMedia(c.Cmd, c.Args)
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}

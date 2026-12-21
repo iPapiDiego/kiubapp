@@ -13,9 +13,10 @@ import (
 
 func main() {
 	dir := flag.String("data-dir", "", "private session directory")
+	cacheDir := flag.String("cache-dir", "", "private media cache")
 	flag.Parse()
 	w := protocol.NewWriter(os.Stdout)
-	client, err := waclient.Open(*dir, func(event string, data any) { _ = w.Event(event, data) })
+	client, err := waclient.OpenWithCache(*dir, *cacheDir, func(event string, data any) { _ = w.Event(event, data) })
 	if err != nil {
 		logTechnical("error", "Could not initialize session store")
 		os.Exit(1)
@@ -61,6 +62,21 @@ func main() {
 					_ = w.Success(c.ID, data)
 				}
 			})
+		case "message_thumb", "media_download", "send_media", "gallery_list", "star", "starred_list":
+			c := command
+			client.BeginMedia(c.Cmd, c.Media, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
+		case "clear_media_cache":
+			if client.ClearMedia() != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "cache_failed", Message: "Cache unavailable"})
+			} else {
+				_ = w.Success(command.ID, empty)
+			}
 		case "logout":
 			err := client.BeginLogout(func(err error) {
 				switch {

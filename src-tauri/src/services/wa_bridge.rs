@@ -66,11 +66,17 @@ impl WaBridge {
     fn supervise(self: Arc<Self>, app: AppHandle, data_dir: PathBuf) {
         let mut delay = 1;
         while !self.stopping.load(Ordering::Acquire) {
-            if ensure_private_dir(&data_dir).is_ok() {
+            let media_dir = app.path().app_cache_dir().ok().map(|p| p.join("wa-media"));
+            if let Some(media_dir) = media_dir
+                .filter(|p| ensure_private_dir(p).is_ok())
+                .filter(|_| ensure_private_dir(&data_dir).is_ok())
+            {
                 if let Some(binary) = Self::binary() {
                     if let Ok(mut child) = Command::new(binary)
                         .arg("--data-dir")
                         .arg(&data_dir)
+                        .arg("--cache-dir")
+                        .arg(&media_dir)
                         .stdin(Stdio::piped())
                         .stdout(Stdio::piped())
                         .stderr(Stdio::null())
@@ -159,7 +165,12 @@ impl WaBridge {
             if matches!(
                 message.event.as_deref(),
                 Some(
-                    "qr" | "pair_code" | "chat_upsert" | "presence" | "message_upsert" | "reaction"
+                    "qr" | "pair_code"
+                        | "chat_upsert"
+                        | "presence"
+                        | "message_upsert"
+                        | "reaction"
+                        | "media_progress"
                 )
             ) {
                 let lock = app.state::<crate::services::lock::LockService>();
@@ -193,7 +204,15 @@ impl WaBridge {
             .and_then(|mut slot| slot.as_mut().map(|stdin| stdin.write_all(&bytes).is_ok()))
             .unwrap_or(false);
         if sent {
-            self.state.wait(&id, recv, TIMEOUT)
+            self.state.wait(
+                &id,
+                recv,
+                if matches!(cmd, "media_download" | "send_media") {
+                    Duration::from_secs(180)
+                } else {
+                    TIMEOUT
+                },
+            )
         } else {
             self.state.remove(&id);
             Err(BridgeError::Unavailable)

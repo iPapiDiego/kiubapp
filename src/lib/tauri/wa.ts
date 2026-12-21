@@ -20,3 +20,14 @@ export const waMarkRead = (chatJid: string): Promise<Record<string, never>> => i
 export const waSetTyping = (chatJid: string, typing: boolean): Promise<Record<string, never>> => invoke('wa_set_typing', { chatJid, typing });
 export const waSubscribePresence = (chatJid: string): Promise<Record<string, never>> => invoke('wa_subscribe_presence', { chatJid });
 export const waOpenLink = (url: string): Promise<void> => invoke('wa_open_link', { url });
+
+/** Multimedia se selecciona de forma nativa; las rutas permanecen en Rust. */
+export const waMessageThumb = (chatJid: string, messageId: string): Promise<{ png: string | null }> => invoke('wa_message_thumb', { chatJid, messageId });
+export const waGalleryList = (params: import('../../types/wa').GalleryParams): Promise<import('../../types/wa').GalleryResult> => invoke('wa_gallery_list', { params });
+export const waStarredList = (params: import('../../types/wa').StarredParams): Promise<import('../../types/wa').GalleryResult> => invoke('wa_starred_list', { params });
+export const waStar = (chatJid: string, messageId: string, starred: boolean): Promise<Record<string, never>> => invoke('wa_star', { chatJid, messageId, starred });
+export const waMediaOpen = (chatJid: string, messageId: string): Promise<import('../../types/wa').MediaSource> => invoke('wa_media_open', { chatJid, messageId });
+export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boolean> => invoke('wa_media_save_as', { chatJid, messageId });
+export const waOpenDocument = (chatJid: string, messageId: string): Promise<void> => invoke('wa_open_document', { chatJid, messageId });
+export const waPickAndSend = (chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message } | null> => invoke('wa_pick_and_send', { chatJid, kind, caption, replyTo, clientId });
+export const waSendDropped = (index: number, chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId });

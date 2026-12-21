@@ -48,3 +48,11 @@ export interface ReactionParams { chat_jid: string; message_id: string; emoji: s
 export interface MessageStatusEvent { chat_jid: string; ids: string[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' }
 export interface MessageDeletedEvent { chat_jid: string; id: string }
 export interface ReactionEvent { chat_jid: string; message_id: string; reactions: Reaction[] }
+
+/** Filtros y resultados de galería y mensajes destacados. */
+export type MediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker';
+export interface GalleryParams { kinds: MediaKind[]; chat_jid: string | null; before: string | null; limit: number }
+export interface StarredParams { before: string | null; limit: number }
+export interface GalleryResult { items: { message: Message }[]; next_before: string | null }
+export interface MediaProgressEvent { chat_jid: string; message_id: string; received: number; total: number }
+export interface MediaSource { url: string; mime: string }

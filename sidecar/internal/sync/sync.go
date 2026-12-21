@@ -165,7 +165,7 @@ func (e *Engine) message(v *events.Message) {
 	if jid.IsEmpty() {
 		return
 	}
-	e.persistMessage(v.Info, v.Message)
+	e.persistMessage(v.Info, v.Message, v.IsViewOnce)
 	if v.Message != nil && (v.Message.GetReactionMessage() != nil || v.Message.GetProtocolMessage() != nil) {
 		return
 	}

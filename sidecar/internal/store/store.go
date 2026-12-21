@@ -155,7 +155,7 @@ func (s *Store) Delete(jid string) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, q := range []string{"DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
+	for _, q := range []string{"DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
 		if _, err = tx.Exec(q, jid); err != nil {
 			return err
 		}
@@ -165,7 +165,7 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
 	return e
 }
 func folded(x string) string {

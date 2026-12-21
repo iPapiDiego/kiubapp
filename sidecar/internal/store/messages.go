@@ -54,7 +54,7 @@ type messageCursor struct {
 }
 
 func (s *Store) migrateMessages() error {
-	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS messages(chat_jid TEXT NOT NULL,id TEXT NOT NULL, timestamp INTEGER NOT NULL, client_id TEXT, data BLOB NOT NULL, PRIMARY KEY(chat_jid,id)); CREATE UNIQUE INDEX IF NOT EXISTS message_client_id ON messages(client_id) WHERE client_id IS NOT NULL AND client_id != ''; CREATE INDEX IF NOT EXISTS message_order ON messages(chat_jid,timestamp DESC,id DESC); CREATE TABLE IF NOT EXISTS reactions(chat_jid TEXT NOT NULL,message_id TEXT NOT NULL,actor TEXT NOT NULL,emoji TEXT NOT NULL,from_me INTEGER NOT NULL,PRIMARY KEY(chat_jid,message_id,actor)); PRAGMA user_version=2;`)
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS messages(chat_jid TEXT NOT NULL,id TEXT NOT NULL, timestamp INTEGER NOT NULL, client_id TEXT, data BLOB NOT NULL, PRIMARY KEY(chat_jid,id)); CREATE UNIQUE INDEX IF NOT EXISTS message_client_id ON messages(client_id) WHERE client_id IS NOT NULL AND client_id != ''; CREATE INDEX IF NOT EXISTS message_order ON messages(chat_jid,timestamp DESC,id DESC); CREATE TABLE IF NOT EXISTS media_sources(chat_jid TEXT NOT NULL,id TEXT NOT NULL,descriptor BLOB NOT NULL,PRIMARY KEY(chat_jid,id)); CREATE TABLE IF NOT EXISTS reactions(chat_jid TEXT NOT NULL,message_id TEXT NOT NULL,actor TEXT NOT NULL,emoji TEXT NOT NULL,from_me INTEGER NOT NULL,PRIMARY KEY(chat_jid,message_id,actor)); PRAGMA user_version=3;`)
 	return err
 }
 
@@ -85,6 +85,9 @@ func (s *Store) PutMessage(m Message) error {
 	}
 	_, err = tx.Exec(`DELETE FROM messages WHERE chat_jid=? AND id IN (SELECT id FROM messages WHERE chat_jid=? ORDER BY timestamp DESC,id DESC LIMIT -1 OFFSET 2000)`, m.ChatJID, m.ChatJID)
 	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM media_sources WHERE chat_jid=? AND NOT EXISTS (SELECT 1 FROM messages WHERE messages.chat_jid=media_sources.chat_jid AND messages.id=media_sources.id)`, m.ChatJID); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(`DELETE FROM reactions WHERE chat_jid=? AND NOT EXISTS (SELECT 1 FROM messages WHERE messages.chat_jid=reactions.chat_jid AND messages.id=reactions.message_id)`, m.ChatJID); err != nil {

@@ -1,0 +1,72 @@
+package protocol
+
+import (
+	"bytes"
+	"encoding/json"
+	"github.com/google/uuid"
+	"strings"
+	"unicode/utf8"
+)
+
+type MediaArgs struct {
+	ChatJID   *string  `json:"chat_jid"`
+	MessageID *string  `json:"message_id"`
+	Path      *string  `json:"path"`
+	Kind      *string  `json:"kind"`
+	Caption   *string  `json:"caption"`
+	ReplyTo   *string  `json:"reply_to"`
+	ClientID  *string  `json:"client_id"`
+	Kinds     []string `json:"kinds"`
+	Before    *string  `json:"before"`
+	Limit     *int     `json:"limit"`
+	Starred   *bool    `json:"starred"`
+}
+
+func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
+	var a MediaArgs
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&a) != nil {
+		return a, false
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return a, false
+	}
+	chat := a.ChatJID != nil && validJID(*a.ChatJID)
+	id := a.MessageID != nil && validID(*a.MessageID)
+	switch cmd {
+	case "message_thumb", "media_download":
+		return a, len(fields) == 2 && chat && id
+	case "star":
+		return a, len(fields) == 3 && chat && id && a.Starred != nil
+	case "send_media":
+		if len(fields) != 6 || !chat || a.Path == nil || len(*a.Path) > 4096 || !strings.HasPrefix(*a.Path, "/") || a.Kind == nil || a.ClientID == nil || a.Caption != nil && utf8.RuneCountInString(*a.Caption) > 65536 || a.ReplyTo != nil && !validID(*a.ReplyTo) {
+			return a, false
+		}
+		if *a.Kind != "image" && *a.Kind != "video" && *a.Kind != "audio" && *a.Kind != "document" {
+			return a, false
+		}
+		u, err := uuid.Parse(*a.ClientID)
+		return a, err == nil && u.String() == *a.ClientID
+	case "starred_list", "gallery_list":
+		if a.Limit == nil || *a.Limit < 1 || *a.Limit > 100 || a.Before != nil && len(*a.Before) > 2048 {
+			return a, false
+		}
+		if cmd == "starred_list" {
+			return a, len(fields) == 2
+		}
+		if len(fields) != 4 || a.Kinds == nil || len(a.Kinds) == 0 || len(a.Kinds) > 6 || a.ChatJID != nil && !chat {
+			return a, false
+		}
+		seen := map[string]bool{}
+		for _, k := range a.Kinds {
+			if seen[k] || k != "image" && k != "video" && k != "audio" && k != "voice" && k != "document" && k != "sticker" {
+				return a, false
+			}
+			seen[k] = true
+		}
+		return a, true
+	}
+	return a, false
+}

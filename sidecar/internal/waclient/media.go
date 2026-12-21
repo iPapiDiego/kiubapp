@@ -1,0 +1,146 @@
+package waclient
+
+import (
+	"context"
+	"errors"
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/appstate"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"os"
+	"time"
+	"whatsapp-app/sidecar/internal/media"
+	"whatsapp-app/sidecar/internal/protocol"
+)
+
+// Media ejecuta operaciones de galería y multimedia sin registrar datos sensibles.
+func (c *Client) Media(cmd string, a protocol.MediaArgs) (any, error) {
+	if cmd == "gallery_list" || cmd == "starred_list" {
+		var chat *string
+		if a.ChatJID != nil {
+			jid, _ := types.ParseJID(*a.ChatJID)
+			value := c.syncer.Canonical(jid).String()
+			chat = &value
+		}
+		return c.chats.Gallery(a.Kinds, chat, cmd == "starred_list", *a.Limit, a.Before)
+	}
+	jid, err := types.ParseJID(*a.ChatJID)
+	if err != nil {
+		return nil, err
+	}
+	jid = c.syncer.Canonical(jid)
+	chat := jid.String()
+	if cmd == "send_media" {
+		return c.sendMedia(jid, a)
+	}
+	m, err := c.chats.GetMessage(chat, *a.MessageID)
+	if err != nil {
+		return nil, err
+	}
+	if cmd == "message_thumb" {
+		source, err := c.chats.Media(chat, m.ID)
+		if err != nil {
+			return map[string]any{"png": nil}, nil
+		}
+		return map[string]any{"png": media.Thumbnail(thumbnail(source))}, nil
+	}
+	conn := c.currentWA()
+	if conn == nil || !conn.IsConnected() {
+		if cmd != "media_download" {
+			return nil, errors.New("unavailable")
+		}
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, 3*time.Minute)
+	defer cancel()
+	switch cmd {
+	case "star":
+		sender, err := types.ParseJID(m.SenderJID)
+		if err != nil {
+			return nil, err
+		}
+		if err = conn.SendAppState(ctx, appstate.BuildStar(jid, sender, m.ID, m.FromMe, *a.Starred)); err != nil {
+			return nil, err
+		}
+		m.Starred = *a.Starred
+		if err = c.chats.PutMessage(m); err == nil {
+			c.emit("message_upsert", map[string]any{"message": m})
+		}
+		return map[string]any{}, err
+	case "media_download":
+		if m.Media == nil || m.Media.Size > uint64(media.MaxBytes-64) {
+			return nil, errors.New("invalid media")
+		}
+		if path, ok := c.media.Get(chat, m.ID, m.Media.MIME); ok {
+			info, err := os.Stat(path)
+			if err != nil {
+				return nil, errors.New("cache unavailable")
+			}
+			return map[string]any{"path": path, "mime": m.Media.MIME, "size": info.Size()}, nil
+		}
+		if conn == nil || !conn.IsConnected() {
+			return nil, errors.New("unavailable")
+		}
+		source, err := c.chats.Media(chat, m.ID)
+		if err != nil {
+			return nil, err
+		}
+		file := downloadable(source)
+		if file == nil {
+			return nil, errors.New("unavailable")
+		}
+		last := int64(-1)
+		progress := func(n int64) {
+			if n < 0 {
+				return
+			}
+			if m.Media.Size > 0 && uint64(n) > m.Media.Size {
+				n = int64(m.Media.Size)
+			}
+			if n == last || n-last < 256*1024 {
+				return
+			}
+			last = n
+			c.emit("media_progress", map[string]any{"chat_jid": chat, "message_id": m.ID, "received": n, "total": m.Media.Size})
+		}
+		path, size, err := c.media.Download(chat, m.ID, m.Media.MIME, int64(m.Media.Size), func(f *media.LimitedFile) error { return conn.DownloadToFile(ctx, file, f) }, progress)
+		if err != nil {
+			return nil, err
+		}
+		c.emit("media_progress", map[string]any{"chat_jid": chat, "message_id": m.ID, "received": size, "total": size})
+		return map[string]any{"path": path, "mime": m.Media.MIME, "size": size}, nil
+	}
+	return nil, errors.New("unknown command")
+}
+func thumbnail(m *waE2E.Message) []byte {
+	switch {
+	case m.GetImageMessage() != nil:
+		return m.GetImageMessage().GetJPEGThumbnail()
+	case m.GetVideoMessage() != nil:
+		return m.GetVideoMessage().GetJPEGThumbnail()
+	case m.GetDocumentMessage() != nil:
+		return m.GetDocumentMessage().GetJPEGThumbnail()
+	}
+	return nil
+}
+func downloadable(m *waE2E.Message) whatsmeow.DownloadableMessage {
+	switch {
+	case m.GetImageMessage() != nil:
+		return m.GetImageMessage()
+	case m.GetVideoMessage() != nil:
+		return m.GetVideoMessage()
+	case m.GetAudioMessage() != nil:
+		return m.GetAudioMessage()
+	case m.GetDocumentMessage() != nil:
+		return m.GetDocumentMessage()
+	case m.GetStickerMessage() != nil:
+		return m.GetStickerMessage()
+	}
+	return nil
+}
+func (c *Client) BeginMedia(cmd string, args protocol.MediaArgs, done func(any, error)) {
+	c.wg.Add(1)
+	go func() { defer c.wg.Done(); v, err := c.Media(cmd, args); done(v, err) }()
+}
+
+// ClearMedia vacía la caché sin tocar los datos de sesión.
+func (c *Client) ClearMedia() error { return c.media.Clear() }

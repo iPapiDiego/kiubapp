@@ -163,6 +163,7 @@ impl BridgeState {
             {
                 Some(("wa://presence", data))
             }
+            "media_progress" if !locked => Some(("wa://media-progress", data)),
             "message_upsert" if !locked => Some(("wa://message-upsert", data)),
             "reaction" if !locked => Some(("wa://reaction", data)),
             "message_status" => Some(("wa://message-status", data)),

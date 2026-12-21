@@ -49,6 +49,22 @@ pub async fn clear_app_cache(
         .path()
         .app_cache_dir()
         .map_err(|_| AppError::Internal("No se pudo acceder a la caché".into()))?;
+    let bridge = app
+        .state::<std::sync::Arc<crate::services::wa_bridge::WaBridge>>()
+        .inner()
+        .clone();
+    let clear = tauri::async_runtime::spawn_blocking(move || {
+        bridge.request("clear_media_cache", serde_json::json!({}))
+    })
+    .await
+    .map_err(|_| AppError::Internal("No se pudo limpiar la caché".into()))?;
+    if matches!(
+        clear,
+        Err(crate::services::wa_bridge::BridgeError::Timeout
+            | crate::services::wa_bridge::BridgeError::Rejected)
+    ) {
+        return Err(AppError::Internal("No se pudo limpiar la caché".into()));
+    }
     let memory_entries_cleared = cache.clear();
     let disk_entries_cleared = clear_disk_cache(&cache_dir)
         .map_err(|_| AppError::Internal("No se pudo limpiar la caché".into()))?;

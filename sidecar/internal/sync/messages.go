@@ -103,7 +103,7 @@ func optional(s string) *string {
 	v := limitText(s)
 	return &v
 }
-func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message) {
+func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMedia ...bool) {
 	if m == nil {
 		return
 	}
@@ -130,6 +130,7 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message) {
 			old.Caption = nil
 			old.Media = nil
 			old.Quoted = nil
+			_ = e.Store.DeleteMedia(chat, id)
 			_ = e.Store.PutMessage(old)
 			e.update(info.Chat, func(c *store.Chat) {
 				if c.Last != nil && c.Last.ID == id {
@@ -160,6 +161,9 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message) {
 		}
 	}
 	if e.Store.PutMessage(out) == nil {
+		if out.Media != nil && (len(skipMedia) == 0 || !skipMedia[0]) {
+			_ = e.Store.SaveMedia(chat, out.ID, m)
+		}
 		e.Emit("message_upsert", map[string]any{"message": out})
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	_ "modernc.org/sqlite"
+	"whatsapp-app/sidecar/internal/media"
 	"whatsapp-app/sidecar/internal/store"
 	chatsync "whatsapp-app/sidecar/internal/sync"
 )
@@ -26,6 +27,7 @@ type Client struct {
 	chats      *store.Store
 	syncer     *chatsync.Engine
 	dataDir    string
+	media      *media.Cache
 	state      string
 	pairing    bool
 	pairPhone  string
@@ -43,6 +45,11 @@ type Client struct {
 
 // Open abre el almacén privado SQLite e inicializa el cliente.
 func Open(dir string, emit Emit) (*Client, error) {
+	return OpenWithCache(dir, filepath.Join(dir, "media-cache"), emit)
+}
+
+// OpenWithCache separa la caché de multimedia de los datos de sesión.
+func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	if dir == "" {
 		return nil, errors.New("data directory required")
 	}
@@ -89,9 +96,17 @@ func Open(dir string, emit Emit) (*Client, error) {
 		db.Close()
 		return nil, err
 	}
+	mediaCache, err := media.Open(cacheDir)
+	if err != nil {
+		chats.Close()
+		cancel()
+		db.Close()
+		return nil, err
+	}
 	cli := whatsmeow.NewClient(device, nil)
 	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
 	c.chats = chats
+	c.media = mediaCache
 	c.dataDir = dir
 	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, OwnJID: func() types.JID {
 		if current := c.currentWA(); current != nil {
@@ -232,6 +247,11 @@ func (c *Client) logout(timeout time.Duration) error {
 				return ErrLocalDelete
 			}
 		}
+		if c.media != nil {
+			if err := c.media.Clear(); err != nil {
+				return ErrLocalDelete
+			}
+		}
 		c.setState("logged_out")
 		return nil
 	}
@@ -256,6 +276,11 @@ func (c *Client) logout(timeout time.Duration) error {
 			return ErrLocalDelete
 		}
 		if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
+			return ErrLocalDelete
+		}
+	}
+	if c.media != nil {
+		if err := c.media.Clear(); err != nil {
 			return ErrLocalDelete
 		}
 	}

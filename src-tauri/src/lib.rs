@@ -30,6 +30,8 @@ pub fn run() {
         .manage(MemoryCache::new(MEMORY_CACHE_CAPACITY, MEMORY_CACHE_TTL))
         .manage(services::session::ClearState::default())
         .manage(services::shell::PanelState::default())
+        .manage(commands::wa_media::DroppedFiles::default())
+        .on_webview_event(commands::wa_media::capture_drop)
         .on_menu_event(services::window::handle_menu_event)
         .on_window_event(services::window::handle_window_event)
         .setup(|app| {
@@ -63,6 +65,15 @@ pub fn run() {
             commands::wa::wa_logout,
             commands::wa::wa_chats_list,
             commands::wa::wa_chat_avatar,
+            commands::wa_media::wa_message_thumb,
+            commands::wa_media::wa_gallery_list,
+            commands::wa_media::wa_starred_list,
+            commands::wa_media::wa_star,
+            commands::wa_media::wa_pick_and_send,
+            commands::wa_media::wa_send_dropped,
+            commands::wa_media::wa_media_open,
+            commands::wa_media::wa_media_save_as,
+            commands::wa_media::wa_open_document,
             commands::wa_conversation::wa_messages_list,
             commands::wa_conversation::wa_send_text,
             commands::wa_conversation::wa_react,
