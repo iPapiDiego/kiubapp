@@ -54,8 +54,8 @@ func TestControlMessagesKeepGroupPreviewAndOrder(t *testing.T) {
 	e.Handle(&events.Message{Info: types.MessageInfo{MessageSource: types.MessageSource{Chat: group, Sender: sender, IsGroup: true}, ID: "r2", Timestamp: time.Unix(500, 0)}, Message: ephemeral})
 	e.Handle(&events.Message{Info: types.MessageInfo{MessageSource: types.MessageSource{Chat: group, Sender: sender, IsGroup: true}, ID: "p", Timestamp: time.Unix(600, 0)}, Message: &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{Type: waE2E.ProtocolMessage_EPHEMERAL_SETTING.Enum()}}})
 	after, err := s.Get(group.String())
-	if err != nil || after.Last == nil || after.Last.Preview != "hola grupo" || after.Last.Timestamp != 100 || after.Unread != 1 {
-		t.Fatal("control messages changed preview, order or unread")
+	if err != nil || after.Last == nil || after.Last.Preview != "texto editado" || after.Last.Timestamp != 100 || after.Unread != 1 {
+		t.Fatal("edit last changed timestamp, order or unread")
 	}
 	msg, err := s.GetMessage(group.String(), "real-1")
 	if err != nil || msg.Text == nil || *msg.Text != "texto editado" {

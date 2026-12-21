@@ -99,6 +99,33 @@ func optional(s string) *string {
 	v := limitText(s)
 	return &v
 }
+func (e *Engine) updateLastPreview(jid types.JID, id, previewText string) {
+	jid = e.Canonical(jid)
+	if current, err := e.Store.Get(jid.String()); err != nil ||
+		current.Last == nil || current.Last.ID != id {
+		return
+	}
+	e.update(jid, func(c *store.Chat) {
+		if c.Last != nil && c.Last.ID == id {
+			c.Last.Preview = previewText
+		}
+	})
+}
+
+func previewStored(m store.Message, fallback string) string {
+	if m.Kind == "deleted" {
+		return "Mensaje eliminado"
+	}
+	if m.Edited && m.Text != nil {
+		r := []rune(strings.TrimSpace(*m.Text))
+		if len(r) > 120 {
+			r = r[:120]
+		}
+		return string(r)
+	}
+	return fallback
+}
+
 func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMedia ...bool) bool {
 	if m == nil {
 		return true
@@ -113,6 +140,7 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 		switch protocol.GetType() {
 		case waE2E.ProtocolMessage_MESSAGE_EDIT:
 			id := protocol.GetKey().GetID()
+			editedPreview := preview(protocol.GetEditedMessage())
 			if old, err := e.Store.GetMessage(chat, id); err == nil {
 				updated := e.mapMessage(info, protocol.GetEditedMessage())
 				old.Text = updated.Text
@@ -120,8 +148,11 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 				old.Kind = updated.Kind
 				old.Edited = true
 				if e.Store.PutMessage(old) == nil {
+					e.updateLastPreview(info.Chat, id, editedPreview)
 					e.Emit("message_upsert", map[string]any{"message": old})
 				}
+			} else {
+				e.updateLastPreview(info.Chat, id, editedPreview)
 			}
 		case waE2E.ProtocolMessage_REVOKE:
 			id := protocol.GetKey().GetID()
@@ -133,7 +164,10 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 				old.Quoted = nil
 				_ = e.Store.DeleteMedia(chat, id)
 				_ = e.Store.PutMessage(old)
+				e.updateLastPreview(info.Chat, id, "Mensaje eliminado")
 				e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
+			} else {
+				e.updateLastPreview(info.Chat, id, "Mensaje eliminado")
 			}
 		}
 		return true

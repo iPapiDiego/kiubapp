@@ -313,6 +313,13 @@ func (e *Engine) history(v *events.HistorySync) {
 				}
 			}
 		}
+		current, _ := e.Store.Get(jid.String())
+		candidate := historyLast(h, current.Last)
+		if candidate != nil {
+			if stored, err := e.Store.GetMessage(jid.String(), candidate.ID); err == nil {
+				candidate.Preview = previewStored(stored, candidate.Preview)
+			}
+		}
 		if !e.update(jid, func(c *store.Chat) {
 			var resolved string
 			if e.Name != nil {
@@ -334,24 +341,8 @@ func (e *Engine) history(v *events.HistorySync) {
 			if h.MuteEndTime != nil {
 				c.Muted = h.GetMuteEndTime() > uint64(time.Now().Unix())
 			}
-			for _, hm := range h.GetMessages() {
-				m := hm.GetMessage()
-				if m == nil || m.GetMessage() == nil || isControlMessage(m.GetMessage()) {
-					continue
-				}
-				key := m.GetKey()
-				if key.GetID() == "" {
-					continue
-				}
-				t := int64(m.GetMessageTimestamp())
-				if c.Last != nil && c.Last.Timestamp >= t {
-					continue
-				}
-				last := &store.Last{Preview: preview(m.GetMessage()), Timestamp: t, FromMe: key.GetFromMe(), ID: key.GetID()}
-				if last.FromMe {
-					last.Status = status("sent")
-				}
-				c.Last = last
+			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {
+				c.Last = candidate
 			}
 		}) {
 			successful = false
@@ -371,6 +362,33 @@ func (e *Engine) history(v *events.HistorySync) {
 		p = 100
 	}
 	e.Emit("sync_progress", map[string]any{"percent": p})
+}
+
+// historyLast elige el último mensaje real del historial más reciente que el actual.
+func historyLast(h *waHistorySync.Conversation, current *store.Last) *store.Last {
+	var candidate *store.Last
+	latest := current
+	for _, hm := range h.GetMessages() {
+		m := hm.GetMessage()
+		if m == nil || m.GetMessage() == nil || isControlMessage(m.GetMessage()) {
+			continue
+		}
+		key := m.GetKey()
+		if key.GetID() == "" {
+			continue
+		}
+		t := int64(m.GetMessageTimestamp())
+		if latest != nil && latest.Timestamp >= t {
+			continue
+		}
+		last := &store.Last{Preview: preview(m.GetMessage()), Timestamp: t, FromMe: key.GetFromMe(), ID: key.GetID()}
+		if last.FromMe {
+			last.Status = status("sent")
+		}
+		candidate = last
+		latest = last
+	}
+	return candidate
 }
 
 // favorites aplica la lista completa publicada por app state.
