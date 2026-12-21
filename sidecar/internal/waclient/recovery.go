@@ -10,22 +10,26 @@ import (
 
 // startRecovery rellena metadatos y solicita historia únicamente si hay anclas.
 func (c *Client) startRecovery() {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return
+	}
 	c.mu.Lock()
 	if c.recoveryRunning || c.closing {
 		c.mu.Unlock()
+		finish()
 		return
 	}
 	c.recoveryRunning = true
-	c.wg.Add(1)
 	c.mu.Unlock()
 	go func() {
-		defer c.wg.Done()
+		defer finish()
 		defer func() { c.mu.Lock(); c.recoveryRunning = false; c.mu.Unlock() }()
 		cli := c.currentWA()
 		if cli == nil {
 			return
 		}
-		ctx, cancel := context.WithTimeout(c.ctx, 45*time.Second)
+		ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 		defer cancel()
 		groupsCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 		c.reconcileGroups(groupsCtx, cli)

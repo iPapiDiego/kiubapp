@@ -129,20 +129,18 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 		case waE2E.ProtocolMessage_REVOKE:
 			id := protocol.GetKey().GetID()
 			old, err := e.Store.GetMessage(chat, id)
-			// En grupos también podría borrar un administrador, pero el sidecar no mantiene
-			// la lista de administradores (solo nombres) y no bloquea el evento en red: se exige autoría.
-			if err != nil || !e.senderMatchesAuthor(info, old) {
+			if err != nil {
 				return true
 			}
-			old.Kind = "deleted"
-			old.Text = nil
-			old.Caption = nil
-			old.Media = nil
-			old.Quoted = nil
-			_ = e.Store.DeleteMedia(chat, id)
-			_ = e.Store.PutMessage(old)
-			e.updateLastPreview(info.Chat, id, "Mensaje eliminado")
-			e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
+			if e.senderMatchesAuthor(info, old) {
+				e.applyRevoke(info.Chat, id)
+			} else if info.Chat.Server == types.GroupServer && e.VerifyGroupAdmin != nil {
+				e.VerifyGroupAdmin(info, func(allowed bool) {
+					if allowed {
+						e.applyRevoke(info.Chat, id)
+					}
+				})
+			}
 		}
 		return true
 	}
@@ -181,4 +179,25 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 	}
 	e.Emit("message_upsert", map[string]any{"message": out})
 	return true
+}
+
+func (e *Engine) applyRevoke(jid types.JID, id string) {
+	chat := jid.ToNonAD().String()
+	old, err := e.Store.GetMessage(chat, id)
+	if err != nil {
+		return
+	}
+	old.Kind = "deleted"
+	old.Text = nil
+	old.Caption = nil
+	old.Media = nil
+	old.Quoted = nil
+	if err = e.Store.DeleteMedia(chat, id); err != nil {
+		return
+	}
+	if err = e.Store.PutMessage(old); err != nil {
+		return
+	}
+	e.updateLastPreview(jid, id, "Mensaje eliminado")
+	e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
 }

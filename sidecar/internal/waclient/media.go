@@ -17,6 +17,14 @@ import (
 
 // Media ejecuta operaciones de galería y multimedia sin registrar datos sensibles.
 func (c *Client) Media(cmd string, a protocol.MediaArgs) (any, error) {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return nil, errors.New("operation unavailable")
+	}
+	defer finish()
+	return c.mediaOperation(parent, cmd, a)
+}
+func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.MediaArgs) (any, error) {
 	if cmd == "gallery_list" || cmd == "starred_list" {
 		var chat *string
 		if a.ChatJID != nil {
@@ -33,7 +41,7 @@ func (c *Client) Media(cmd string, a protocol.MediaArgs) (any, error) {
 	jid = c.syncer.Canonical(jid)
 	chat := jid.String()
 	if cmd == "send_media" {
-		return c.sendMedia(jid, a)
+		return c.sendMedia(parent, jid, a)
 	}
 	m, err := c.chats.GetMessage(chat, *a.MessageID)
 	var statusSource []byte
@@ -68,7 +76,7 @@ func (c *Client) Media(cmd string, a protocol.MediaArgs) (any, error) {
 			return nil, errors.New("unavailable")
 		}
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 3*time.Minute)
+	ctx, cancel := context.WithTimeout(parent, 3*time.Minute)
 	defer cancel()
 	switch cmd {
 	case "star":
@@ -156,9 +164,20 @@ func downloadable(m *waE2E.Message) whatsmeow.DownloadableMessage {
 	return nil
 }
 func (c *Client) BeginMedia(cmd string, args protocol.MediaArgs, done func(any, error)) {
-	c.wg.Add(1)
-	go func() { defer c.wg.Done(); v, err := c.Media(cmd, args); done(v, err) }()
+	ctx, finish, ok := c.startOperation()
+	if !ok {
+		done(nil, errors.New("operation unavailable"))
+		return
+	}
+	go func() { defer finish(); v, err := c.mediaOperation(ctx, cmd, args); done(v, err) }()
 }
 
 // ClearMedia vacía la caché sin tocar los datos de sesión.
-func (c *Client) ClearMedia() error { return c.media.Clear() }
+func (c *Client) ClearMedia() error {
+	_, finish, ok := c.startOperation()
+	if !ok {
+		return errors.New("operation unavailable")
+	}
+	defer finish()
+	return c.media.Clear()
+}

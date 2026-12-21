@@ -16,7 +16,7 @@ import (
 	"whatsapp-app/sidecar/internal/store"
 )
 
-func (c *Client) sendMedia(jid types.JID, a protocol.MediaArgs) (any, error) {
+func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.MediaArgs) (any, error) {
 	if old, err := c.chats.FindClient(*a.ClientID); err == nil {
 		return map[string]any{"message": old}, nil
 	}
@@ -28,7 +28,7 @@ func (c *Client) sendMedia(jid types.JID, a protocol.MediaArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 3*time.Minute)
+	ctx, cancel := context.WithTimeout(parent, 3*time.Minute)
 	defer cancel()
 	kind := map[string]whatsmeow.MediaType{"image": whatsmeow.MediaImage, "video": whatsmeow.MediaVideo, "audio": whatsmeow.MediaAudio, "document": whatsmeow.MediaDocument}[*a.Kind]
 	upload, err := cli.Upload(ctx, data, kind)

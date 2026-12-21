@@ -22,6 +22,11 @@ import (
 
 // Avatar devuelve una miniatura privada y reutiliza la caché durante 24 horas.
 func (c *Client) Avatar(raw string) (*string, error) {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return nil, errors.New("operation unavailable")
+	}
+	defer finish()
 	sum := sha256.Sum256([]byte(raw))
 	dir := filepath.Join(c.dataDir, "avatars")
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -45,7 +50,7 @@ func (c *Client) Avatar(raw string) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	info, err := conn.client.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{Preview: true})
 	if err != nil {

@@ -15,6 +15,14 @@ import (
 
 // Conversation ejecuta órdenes validadas sin registrar sus contenidos.
 func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return nil, errors.New("operation unavailable")
+	}
+	defer finish()
+	return c.conversation(parent, cmd, a)
+}
+func (c *Client) conversation(parent context.Context, cmd string, a protocol.Conversation) (any, error) {
 	jid, err := types.ParseJID(a.ChatJID)
 	if err != nil {
 		return nil, err
@@ -25,7 +33,7 @@ func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) 
 		return c.chats.ListMessages(chat, *a.Limit, a.Before)
 	}
 	if cmd == "mark_read" {
-		return c.markReadChat(jid)
+		return c.markReadChat(parent, jid)
 	}
 	c.mu.Lock()
 	current := c.client
@@ -34,7 +42,7 @@ func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) 
 	if !ok || !conn.client.IsConnected() {
 		return nil, errors.New("unavailable")
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 25*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 	defer cancel()
 	switch cmd {
 	case "send_text":
@@ -125,8 +133,12 @@ func (c *Client) sendText(ctx context.Context, cli *whatsmeow.Client, jid types.
 
 // BeginConversation mantiene las operaciones de red fuera del lector NDJSON.
 func (c *Client) BeginConversation(cmd string, args protocol.Conversation, done func(any, error)) {
-	c.wg.Add(1)
-	go func() { defer c.wg.Done(); result, err := c.Conversation(cmd, args); done(result, err) }()
+	ctx, finish, ok := c.startOperation()
+	if !ok {
+		done(nil, errors.New("operation unavailable"))
+		return
+	}
+	go func() { defer finish(); result, err := c.conversation(ctx, cmd, args); done(result, err) }()
 }
 
 type readBatch struct {
@@ -136,7 +148,7 @@ type readBatch struct {
 }
 
 // markReadChat envía recibos solo de los mensajes entrantes no leídos más recientes.
-func (c *Client) markReadChat(jid types.JID) (any, error) {
+func (c *Client) markReadChat(parent context.Context, jid types.JID) (any, error) {
 	chat, err := c.chats.Get(jid.String())
 	if err != nil || chat.Unread <= 0 {
 		return map[string]any{}, nil
@@ -148,7 +160,7 @@ func (c *Client) markReadChat(jid types.JID) (any, error) {
 	if !ok || !conn.client.IsConnected() {
 		return nil, errors.New("unavailable")
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 25*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 	defer cancel()
 	started := time.Now().Unix()
 	batches, marked, exhausted, err := c.unreadBatches(jid, chat.Unread)

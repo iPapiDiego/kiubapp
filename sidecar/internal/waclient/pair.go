@@ -27,23 +27,38 @@ func (c *Client) Pair(phone string) error {
 	}
 	c.stopPair()
 	if c.State() == "logged_out" {
-		c.client.disconnect()
-		c.client = newConnection(c.container, c.onEvent)
+		completed := make(chan error, 1)
+		if err := c.beginLogout(true, func(err error) { completed <- err }); err != nil {
+			return err
+		}
+		if err := <-completed; err != nil {
+			return err
+		}
+	}
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return errors.New("logout in progress")
 	}
 	if c.client.hasDevice() {
+		finish()
 		return errors.New("pairing unavailable")
 	}
-	ctx, cancel := context.WithCancel(c.ctx)
+	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
 	c.mu.Lock()
+	if ctx.Err() != nil || c.closing {
+		c.mu.Unlock()
+		cancel()
+		finish()
+		return errors.New("logout in progress")
+	}
 	c.pairing = true
 	c.pairPhone = phone
 	c.pairCancel = cancel
 	c.pairDone = done
-	c.wg.Add(1)
 	c.mu.Unlock()
 	c.setState("pairing")
-	go c.runPair(ctx, done)
+	go c.runPair(ctx, done, finish)
 	return nil
 }
 func (c *Client) stopPair() {
@@ -63,8 +78,8 @@ func (c *Client) stopPair() {
 		}
 	}
 }
-func (c *Client) runPair(ctx context.Context, done chan struct{}) {
-	defer c.wg.Done()
+func (c *Client) runPair(ctx context.Context, done chan struct{}, finish func()) {
+	defer finish()
 	defer close(done)
 	defer func() { c.mu.Lock(); c.pairing = false; c.pairPhone = ""; c.mu.Unlock() }()
 	qr, err := c.client.qrChannel(ctx)

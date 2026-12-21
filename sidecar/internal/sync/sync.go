@@ -13,18 +13,19 @@ import (
 )
 
 type Engine struct {
-	Store          *store.Store
-	Emit           func(string, any)
-	Name           func(types.JID) string
-	ResolvePN      func(types.JID) types.JID
-	ResolveLID     func(types.JID) types.JID
-	OwnJID         func() types.JID
-	presenceMu     stdsync.Mutex
-	presence       map[string]*presenceState
-	presenceTTL    time.Duration
-	historyMu      stdsync.Mutex
-	historyFailed  bool
-	historyStarted bool
+	Store            *store.Store
+	Emit             func(string, any)
+	Name             func(types.JID) string
+	ResolvePN        func(types.JID) types.JID
+	ResolveLID       func(types.JID) types.JID
+	OwnJID           func() types.JID
+	VerifyGroupAdmin func(types.MessageInfo, func(bool))
+	presenceMu       stdsync.Mutex
+	presence         map[string]*presenceState
+	presenceTTL      time.Duration
+	historyMu        stdsync.Mutex
+	historyFailed    bool
+	historyStarted   bool
 }
 
 func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
@@ -49,6 +50,16 @@ func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
 	return false
 }
 func status(s string) *string { return &s }
+
+// ResetAccount drops in-memory synchronization state after account removal.
+func (e *Engine) ResetAccount() {
+	e.ClearPresence()
+	e.historyMu.Lock()
+	e.historyFailed = false
+	e.historyStarted = false
+	e.historyMu.Unlock()
+}
+
 func (e *Engine) Handle(event any) {
 	switch v := event.(type) {
 	case *events.AppState:

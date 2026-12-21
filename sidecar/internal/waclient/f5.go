@@ -36,6 +36,17 @@ type communityGroup struct {
 
 // F5 implementa las operaciones disponibles del perfil y estados.
 func (c *Client) F5(cmd string, a protocol.F5Args) (any, error) {
+	if cmd == "profile_set_photo" {
+		return nil, ErrUnsupported
+	}
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return nil, errors.New("operation unavailable")
+	}
+	defer finish()
+	return c.f5Operation(parent, cmd, a)
+}
+func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Args) (any, error) {
 	switch cmd {
 	case "profile_set_photo":
 		return nil, ErrUnsupported
@@ -48,7 +59,7 @@ func (c *Client) F5(cmd string, a protocol.F5Args) (any, error) {
 	if cli == nil || !cli.IsConnected() {
 		return nil, errors.New("unavailable")
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 25*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 	defer cancel()
 	own := cli.Store.GetJID().ToNonAD()
 	empty := map[string]any{}
@@ -251,8 +262,12 @@ func (c *Client) postStatus(ctx context.Context, cli *whatsmeow.Client, own type
 	return map[string]any{}, nil
 }
 func (c *Client) BeginF5(cmd string, a protocol.F5Args, done func(any, error)) {
-	c.wg.Add(1)
-	go func() { defer c.wg.Done(); v, err := c.F5(cmd, a); done(v, err) }()
+	ctx, finish, ok := c.startOperation()
+	if !ok {
+		done(nil, errors.New("operation unavailable"))
+		return
+	}
+	go func() { defer finish(); v, err := c.f5Operation(ctx, cmd, a); done(v, err) }()
 }
 
 var _ = fmt.Sprint

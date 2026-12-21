@@ -131,3 +131,5 @@ El filtro de eventos durante el bloqueo deja pasar únicamente el estado de cone
 El puente limita la memoria dedicada a cada línea y descarta líneas excesivas sin dejar de procesar las siguientes.
 
 El borrado de sesión vacía todas las tablas de datos de whatsmeow, incluidas las tablas sin clave foránea de LID y tokens de privacidad, y conserva solamente la versión del esquema.
+
+Los envíos, descargas, eventos y recuperación de cuenta admitidos se cancelan y agotan antes de eliminar datos. La desvinculación remota confirmada borra chats, historial, avatares, medios, identidad y datos de sesión; los fallos de conexión sin una razón de desvinculación no activan ese borrado. Si no es posible agotar el trabajo dentro del plazo, se mantiene bloqueada la admisión y no se declara completada la limpieza.

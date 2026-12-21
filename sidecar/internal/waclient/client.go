@@ -23,6 +23,8 @@ import (
 
 type Emit func(string, any)
 type Client struct {
+	operations           *operationGate
+	groupAdmins          *groupAdminVerifier
 	mu                   sync.Mutex
 	presenceMu           sync.Mutex
 	chats                *store.Store
@@ -110,7 +112,14 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return nil, err
 	}
 	cli := whatsmeow.NewClient(device, nil)
-	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
+	c := &Client{operations: newOperationGate(ctx), state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
+	c.groupAdmins = newGroupAdminVerifier(func(ctx context.Context, group types.JID) (*types.GroupInfo, error) {
+		cli := c.currentWA()
+		if cli == nil || !cli.IsConnected() {
+			return nil, errors.New("unavailable")
+		}
+		return cli.GetGroupInfo(ctx, group)
+	})
 	c.chats = chats
 	c.profileName = device.PushName
 	c.media = mediaCache
@@ -142,6 +151,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		}
 		return c.contactName(ctx, current, jid)
 	}}
+	c.syncer.VerifyGroupAdmin = c.verifyGroupAdmin
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
@@ -164,27 +174,49 @@ func (c *Client) State() string { c.mu.Lock(); defer c.mu.Unlock(); return c.sta
 
 // Start publica el estado inicial y reconecta una sesión existente.
 func (c *Client) Start() {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return
+	}
 	c.setState("starting")
 	if !c.client.hasDevice() {
 		c.setState("unpaired")
+		finish()
 		return
 	}
 	c.setState("connecting")
-	c.wg.Add(1)
 	initialClient := c.client
 	go func() {
-		defer c.wg.Done()
-		if initialClient.connect(c.ctx) != nil && c.ctx.Err() == nil {
+		defer finish()
+		if initialClient.connect(parent) != nil && parent.Err() == nil {
 			c.setState("disconnected")
 			c.emitError("connect_failed", "Connection failed")
 		}
 	}()
 }
 func (c *Client) onEvent(event any) {
+	if loggedOut, ok := event.(*events.LoggedOut); ok {
+		if !loggedOut.OnConnect || loggedOut.Reason.IsLoggedOut() {
+			if c.beginLogout(true, func(error) {}) == nil {
+				c.setState("logged_out")
+			}
+		} else {
+			c.setState("disconnected")
+		}
+		return
+	}
+	_, finish, ok := c.operations.start()
+	if !ok {
+		return
+	}
+	defer finish()
 	if v, ok := event.(*events.PushNameSetting); ok && v.Action != nil {
 		c.mu.Lock()
 		c.profileName = v.Action.GetName()
 		c.mu.Unlock()
+	}
+	if info, ok := event.(*events.GroupInfo); ok && c.groupAdmins != nil {
+		c.groupAdmins.invalidate(info.JID)
 	}
 	if c.syncer != nil {
 		c.syncer.Handle(event)
@@ -197,8 +229,6 @@ func (c *Client) onEvent(event any) {
 		c.setState(c.State())
 	case *events.Disconnected:
 		c.setState("disconnected")
-	case *events.LoggedOut:
-		c.setState("logged_out")
 	case *events.PairSuccess:
 		c.emit("paired", map[string]any{})
 		c.setState("connecting")
@@ -218,22 +248,75 @@ const localDeleteTimeout = 5 * time.Second
 
 // BeginLogout ejecuta el cierre sin bloquear el lector de órdenes.
 func (c *Client) BeginLogout(done func(error)) error {
+	return c.beginLogout(false, done)
+}
+func (c *Client) beginLogout(remote bool, done func(error)) error {
 	c.mu.Lock()
-	if c.loggingOut {
+	if c.loggingOut || c.closing {
 		c.mu.Unlock()
 		return ErrLogoutBusy
 	}
 	c.loggingOut = true
+	c.operations.block()
 	c.wg.Add(1)
 	c.mu.Unlock()
 	go func() {
 		defer c.wg.Done()
-		err := c.logout(logoutTimeout)
+		err := c.operations.stop(localDeleteTimeout)
+		if err == nil {
+			c.stopPair()
+			if remote {
+				err = c.remoteLogout()
+			} else {
+				err = c.logout(logoutTimeout)
+			}
+		} else {
+			err = ErrLocalDelete
+		}
+		if err == nil || errors.Is(err, ErrLogoutTimeout) {
+			c.operations.reset()
+		}
 		c.mu.Lock()
 		c.loggingOut = false
 		c.mu.Unlock()
 		done(err)
 	}()
+	return nil
+}
+
+// remoteLogout handles a confirmed revocation without attempting another network logout.
+func (c *Client) remoteLogout() error {
+	c.client.disconnect()
+	if err := c.clearSessionData(); err != nil {
+		return ErrLocalDelete
+	}
+	if c.chats != nil {
+		if err := c.chats.Clear(); err != nil {
+			return ErrLocalDelete
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
+		return ErrLocalDelete
+	}
+	if c.media != nil {
+		if err := c.media.Clear(); err != nil {
+			return ErrLocalDelete
+		}
+	}
+	if c.groupAdmins != nil {
+		c.groupAdmins.clear()
+	}
+	if c.syncer != nil {
+		c.syncer.ResetAccount()
+	}
+	next := newConnection(c.container, c.onEvent)
+	c.mu.Lock()
+	c.client = next
+	c.profileName = ""
+	c.historyRequested = false
+	c.newslettersRequested = false
+	c.mu.Unlock()
+	c.setState("logged_out")
 	return nil
 }
 
@@ -260,6 +343,7 @@ func (c *Client) logout(timeout time.Duration) error {
 				return ErrLocalDelete
 			}
 		}
+		c.resetAccountMemory()
 		c.setState("logged_out")
 		return nil
 	}
@@ -300,6 +384,7 @@ func (c *Client) logout(timeout time.Duration) error {
 	c.mu.Lock()
 	c.client = next
 	c.mu.Unlock()
+	c.resetAccountMemory()
 	c.setState("logged_out")
 	if timedOut {
 		return ErrLogoutTimeout
@@ -312,7 +397,9 @@ func (c *Client) Close() {
 	c.mu.Lock()
 	c.closing = true
 	c.mu.Unlock()
+	c.operations.block()
 	c.cancel()
+	<-c.operations.block()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()
 	}
@@ -329,6 +416,11 @@ func (c *Client) Close() {
 
 // Chats devuelve la página de chats almacenados localmente.
 func (c *Client) Chats(q store.Query) (store.Page, error) {
+	_, finish, ok := c.startOperation()
+	if !ok {
+		return store.Page{}, errors.New("operation unavailable")
+	}
+	defer finish()
 	if ids, err := c.chats.LIDChats(); err == nil {
 		for _, id := range ids {
 			if jid, err := types.ParseJID(id); err == nil {
@@ -374,4 +466,18 @@ func (c *Client) HistoryState() string {
 		return "missing"
 	}
 	return c.chats.HistoryState()
+}
+
+func (c *Client) resetAccountMemory() {
+	if c.groupAdmins != nil {
+		c.groupAdmins.clear()
+	}
+	if c.syncer != nil {
+		c.syncer.ResetAccount()
+	}
+	c.mu.Lock()
+	c.profileName = ""
+	c.historyRequested = false
+	c.newslettersRequested = false
+	c.mu.Unlock()
 }

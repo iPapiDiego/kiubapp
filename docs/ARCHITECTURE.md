@@ -165,3 +165,7 @@ La caché multimedia coordina las descargas simultáneas de un mismo archivo sin
 Los comandos de información y limpieza exigen la webview local autorizada; la limpieza también exige desbloqueo, incluido el acceso desde el menú nativo. El puente filtra los eventos bajo el mismo bloqueo del estado de privacidad y, mientras la app está bloqueada, solo comunica el estado de conexión sin identificadores.
 
 El lector de protocolo descarta tramas sobredimensionadas por bloques y continúa con la siguiente línea. Los estados de salida se actualizan condicionalmente en SQLite para conservar los recibos más avanzados, incluidos los recibos tardíos tras un fallo de envío. Si no quedan mensajes entrantes guardados, marcar el chat como leído limpia el contador de la instantánea sin enviar recibos.
+
+El sidecar mantiene una barrera de operaciones de cuenta: al iniciar el cierre de sesión cancela el trabajo admitido, rechaza nuevas operaciones y espera su terminación antes de borrar datos; si vence el plazo, informa del error y mantiene cerrada la barrera. La desvinculación confirmada por whatsmeow usa el mismo borrado local y la revinculación desde `logged_out` lo repite antes de iniciar el emparejamiento.
+
+Los REVOKE de grupo ajenos al autor se comprueban de forma asíncrona contra los administradores obtenidos de `GetGroupInfo`; la verificación usa una caché de cinco segundos, invalidación ante cambios de grupo y límites de concurrencia y frecuencia. Las ediciones siguen exigiendo al autor.

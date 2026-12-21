@@ -9,6 +9,14 @@ import (
 
 // SetPresence publica la disponibilidad propia solo cuando la app lo decide.
 func (c *Client) SetPresence(available bool) error {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return errors.New("operation unavailable")
+	}
+	defer finish()
+	return c.setPresence(parent, available)
+}
+func (c *Client) setPresence(parent context.Context, available bool) error {
 	c.mu.Lock()
 	current := c.client
 	c.mu.Unlock()
@@ -20,7 +28,7 @@ func (c *Client) SetPresence(available bool) error {
 	if available {
 		state = types.PresenceAvailable
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 15*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
 	defer cancel()
 	c.presenceMu.Lock()
 	defer c.presenceMu.Unlock()
@@ -29,9 +37,10 @@ func (c *Client) SetPresence(available bool) error {
 
 // BeginSetPresence mantiene la red fuera del lector NDJSON.
 func (c *Client) BeginSetPresence(available bool, done func(error)) {
-	c.wg.Add(1)
-	go func() {
-		defer c.wg.Done()
-		done(c.SetPresence(available))
-	}()
+	ctx, finish, ok := c.startOperation()
+	if !ok {
+		done(errors.New("operation unavailable"))
+		return
+	}
+	go func() { defer finish(); done(c.setPresence(ctx, available)) }()
 }
