@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
+
   interface Props {
     open: boolean;
     png: string | null;
@@ -10,13 +12,6 @@
   }
 
   let { open, png, busy, feedback, error, onrevoke, onclose }: Props = $props();
-
-  const ICON = {
-    close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 '
-      + '17.59 19 19 17.59 13.41 12z',
-    qr: 'M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4z'
-      + 'm-6 6h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm0 4h2v-2h-2v2zm2-2h2v2h-2v-2z',
-  };
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let previousFocus: HTMLElement | null = null;
@@ -50,8 +45,7 @@
   onclick={(event) => {
     if (event.target === dialogEl) onclose();
   }}
-  class="m-auto w-full max-w-sm rounded-2xl border border-glass-specular/90 bg-surface-container-lowest
-    p-0 text-on-surface shadow-2xl backdrop:bg-scrim/60"
+  class="glass-float m-auto w-full max-w-sm rounded-2xl p-0 text-on-surface backdrop:bg-scrim/60"
 >
   {#if open}
     <div class="flex flex-col gap-gutter-md p-gutter-lg">
@@ -61,20 +55,16 @@
           type="button"
           aria-label="Cerrar código QR"
           onclick={onclose}
-          class="inline-flex h-9 w-9 items-center justify-center rounded-full border
-            border-outline-variant text-on-surface hover:bg-surface-container-high"
+          class="glass-button inline-flex h-9 w-9 items-center justify-center rounded-full text-on-surface"
         >
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.close} />
-          </svg>
+          <Icon name="close" class="h-5 w-5" />
         </button>
       </header>
       <p class="text-body-sm text-on-surface-variant">
         Comparte este código para que tus contactos te añadan en WhatsApp.
       </p>
       <div
-        class="flex aspect-square w-full items-center justify-center rounded-xl border
-          border-glass-specular/85 bg-surface-container-low p-gutter-md"
+        class="glass-field flex aspect-square w-full items-center justify-center rounded-xl p-gutter-md"
       >
         {#if error}
           <p role="alert" class="px-gutter-md text-center text-body-sm text-error">{error}</p>
@@ -90,9 +80,7 @@
           />
         {:else}
           <span class="text-primary" aria-hidden="true">
-            <svg class="h-12 w-12" viewBox="0 0 24 24" fill="currentColor">
-              <path d={ICON.qr} />
-            </svg>
+            <Icon name="qr_code" class="h-12 w-12" />
           </span>
         {/if}
       </div>
@@ -104,9 +92,8 @@
           type="button"
           onclick={onrevoke}
           disabled={busy}
-          class="inline-flex min-h-9 items-center rounded-full border border-outline
-            px-gutter-lg py-gutter-xs font-label text-label-lg text-on-surface
-            hover:bg-surface-container-high disabled:opacity-50"
+          class="glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg py-gutter-xs
+            font-label text-label-lg text-on-surface disabled:opacity-50"
         >
           {busy ? 'Generando…' : 'Revocar y generar otro'}
         </button>

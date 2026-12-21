@@ -2,7 +2,7 @@
   import type { WaCommunity } from '../../../types/wa';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { communityActivityTime, communityListSummary } from '../../../scripts/communities-logic';
-  import { ICON, ICON_BUTTON } from './communities-icons';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     ordered: WaCommunity[];
@@ -15,22 +15,21 @@
 
   let { ordered, selected, loading, error, now, onselect }: Props = $props();
 
+  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-colors duration-state-change disabled:opacity-50';
+
   function rowClass(active: boolean): string {
-    const base = 'flex w-full shrink-0 items-center gap-gutter-md rounded-lg p-gutter-md '
-      + 'text-left transition-all duration-state-change';
-    if (active) {
-      return `${base} border border-glass-specular bg-surface-container-lowest/70 shadow-md `
-        + 'ring-1 ring-glass-specular/50 backdrop-blur-xl';
-    }
-    return `${base} border border-transparent `
-      + 'hover:border-glass-specular/70 hover:bg-surface-container-lowest/50';
+    const base = 'flex w-full shrink-0 items-center gap-gutter-md rounded-lg border p-gutter-md '
+      + 'text-left transition-colors duration-state-change';
+    if (active) return `${base} glass-row-active ring-1 ring-glass-specular/50`;
+    return `${base} border-transparent hover:border-glass-specular/70 `
+      + 'hover:bg-surface-container-lowest/50';
   }
 </script>
 
   <aside
     aria-label="Lista de comunidades"
-    class="flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r
-      border-glass-specular/60 bg-surface-container-lowest/30 p-gutter-lg backdrop-blur-xl"
+    class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
   >
     <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
       <div class="flex min-w-0 items-center gap-gutter-sm">
@@ -49,9 +48,7 @@
         disabled
         class={ICON_BUTTON}
       >
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.groupAdd} />
-        </svg>
+        <Icon name="group_add" class="h-[18px] w-[18px]" />
       </button>
     </header>
 
@@ -60,18 +57,15 @@
       disabled
       title="Próximamente"
       aria-label="Nueva comunidad (próximamente)"
-      class="flex w-full shrink-0 items-center gap-gutter-md rounded-xl border
-        border-glass-specular/85 bg-surface-container-lowest/55 p-gutter-md text-left shadow-sm
-        backdrop-blur-xl disabled:opacity-70"
+      class="glass-card flex w-full shrink-0 items-center gap-gutter-md rounded-xl p-gutter-md
+        text-left transition-colors duration-state-change disabled:opacity-70"
     >
       <span
         class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2
           border-glass-specular bg-primary text-on-primary shadow-sm"
         aria-hidden="true"
       >
-        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.groups} />
-        </svg>
+        <Icon name="groups" class="h-6 w-6" />
       </span>
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate font-title text-title-md text-on-surface">Nueva comunidad</span>

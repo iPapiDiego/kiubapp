@@ -10,7 +10,12 @@ const { title, description, badge, badgeId, flush = false } = Astro.props;
 const hasHeader = Boolean(title || description || badge);
 ---
 
-<section class:list={['settings-card flex flex-col', flush ? '' : 'gap-gutter-md p-gutter-lg']}>
+<section
+  class:list={[
+    'glass-card flex flex-col rounded-2xl',
+    flush ? '' : 'gap-gutter-md p-gutter-lg',
+  ]}
+>
   {
     hasHeader && (
       <div

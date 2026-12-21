@@ -33,7 +33,7 @@ const glasses = [
             type="button"
             data-glass-option={glass.value}
             aria-pressed={glass.value === 'translucent' ? 'true' : 'false'}
-            class="settings-option rounded-xl p-gutter-md text-left"
+            class="settings-option glass-card rounded-xl p-gutter-md text-left"
           >
             <span class="settings-option-title block font-title text-title-md">
               {glass.label}
@@ -54,7 +54,7 @@ const glasses = [
             type="button"
             data-theme-option={theme.value}
             aria-pressed={theme.value === 'light' ? 'true' : 'false'}
-            class="settings-option rounded-xl p-gutter-md text-left"
+            class="settings-option glass-card rounded-xl p-gutter-md text-left"
           >
             <span class="settings-option-title block font-title text-title-md">
               {theme.label}

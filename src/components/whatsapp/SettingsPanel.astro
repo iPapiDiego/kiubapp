@@ -16,14 +16,14 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
 >
   <aside
     aria-label="Categorías de ajustes"
-    class="settings-aside flex min-h-0 flex-col gap-gutter-md p-gutter-lg"
+    class="glass-panel flex min-h-0 flex-col gap-gutter-md border-r p-gutter-lg"
   >
     <SettingsCategoryList />
   </aside>
-  <main class="settings-main flex min-h-0 min-w-0 flex-col">
+  <main class="glass-main flex min-h-0 min-w-0 flex-col">
     <header
-      class="settings-header flex items-center justify-between gap-gutter-md px-gutter-xl
-        py-gutter-lg"
+      class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
+        bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
     >
       <div class="min-w-0">
         <h2 id="settings-section-title" class="font-headline text-headline-md text-on-surface">
@@ -36,7 +36,7 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     </header>
     <div
       id="settings-scroll"
-      class="flex min-h-0 flex-1 flex-col gap-gutter-xl overflow-y-auto p-gutter-xl"
+      class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xl overflow-y-auto p-gutter-xl"
     >
       <SettingsAppearance />
       <SettingsPrivacy />
@@ -51,142 +51,10 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
 <SettingsPinDialog />
 
 <style is:global>
-  #settings-panel {
-    --glass-aside: 30%;
-    --glass-main: 20%;
-    --glass-header: 45%;
-    --glass-card: 65%;
-    --glass-field: 55%;
-    --glass-elevated: 70%;
-    --glass-option: 75%;
-    --glass-blur-panel: 24px;
-    --glass-blur-main: 12px;
-    --glass-blur-card: 24px;
-    --specular-alpha: 90%;
-    --specular-divider-alpha: 50%;
-    --specular-border: color-mix(
-      in srgb,
-      var(--color-glass-specular) var(--specular-alpha),
-      transparent
-    );
-    --specular-divider: color-mix(
-      in srgb,
-      var(--color-glass-specular) var(--specular-divider-alpha),
-      transparent
-    );
-    --glass-shadow: 0 1px 2px color-mix(in srgb, var(--color-shadow) 10%, transparent);
-    --glass-ring: 0 0 0 1px color-mix(in srgb, var(--color-glass-specular) 50%, transparent);
-    --glass-highlight: inset 0 1px 0
-      color-mix(in srgb, var(--color-glass-specular) 55%, transparent);
-  }
-  html[data-glass='satin'] #settings-panel {
-    --glass-aside: 55%;
-    --glass-main: 55%;
-    --glass-header: 75%;
-    --glass-card: 85%;
-    --glass-field: 80%;
-    --glass-elevated: 90%;
-    --glass-option: 90%;
-    --glass-blur-panel: 10px;
-    --glass-blur-main: 6px;
-    --glass-blur-card: 8px;
-  }
-  html[data-glass='arctic'] #settings-panel {
-    --glass-aside: 18%;
-    --glass-main: 10%;
-    --glass-header: 30%;
-    --glass-card: 45%;
-    --glass-field: 40%;
-    --glass-elevated: 55%;
-    --glass-option: 60%;
-    --glass-blur-panel: 32px;
-    --glass-blur-main: 20px;
-    --glass-blur-card: 36px;
-  }
-  html[data-specular='off'] #settings-panel {
-    --specular-alpha: 0%;
-    --specular-divider-alpha: 0%;
-    --glass-ring: 0 0 0 0 transparent;
-    --glass-highlight: inset 0 1px 0 transparent;
-  }
-  #settings-panel .settings-aside {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-aside),
-      transparent
-    );
-    border-right: 1px solid var(--specular-border);
-    -webkit-backdrop-filter: blur(var(--glass-blur-panel));
-    backdrop-filter: blur(var(--glass-blur-panel));
-  }
-  #settings-panel .settings-main {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-main),
-      transparent
-    );
-    -webkit-backdrop-filter: blur(var(--glass-blur-main));
-    backdrop-filter: blur(var(--glass-blur-main));
-  }
-  #settings-panel .settings-header {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-header),
-      transparent
-    );
-    border-bottom: 1px solid var(--specular-border);
-    -webkit-backdrop-filter: blur(var(--glass-blur-panel));
-    backdrop-filter: blur(var(--glass-blur-panel));
-  }
-  #settings-panel .settings-card {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-card),
-      transparent
-    );
-    border: 1px solid var(--specular-border);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--glass-shadow), var(--glass-highlight);
-    -webkit-backdrop-filter: blur(var(--glass-blur-card));
-    backdrop-filter: blur(var(--glass-blur-card));
-  }
-  #settings-panel .settings-field {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-field),
-      transparent
-    );
-    border: 1px solid var(--specular-border);
-    box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(var(--glass-blur-panel));
-    backdrop-filter: blur(var(--glass-blur-panel));
-  }
-  #settings-panel .settings-field:focus-within {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 35%, transparent);
-  }
-  #settings-panel .settings-category {
-    border: 1px solid transparent;
-    transition: background-color var(--transition-duration-state-change) var(--ease-state-change);
-  }
-  #settings-panel .settings-category:hover:not([aria-current]) {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-field),
-      transparent
-    );
-    border-color: var(--specular-border);
-  }
   #settings-panel .settings-category[aria-current] {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-elevated),
-      transparent
-    );
-    border-color: var(--specular-border);
-    box-shadow: var(--glass-shadow), var(--glass-ring), var(--glass-highlight);
-    -webkit-backdrop-filter: blur(var(--glass-blur-card));
-    backdrop-filter: blur(var(--glass-blur-card));
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-row-o), transparent);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
   }
   #settings-panel .settings-category-icon {
     background-color: var(--color-secondary-container);
@@ -203,15 +71,7 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     color: var(--color-primary);
   }
   #settings-panel .settings-option {
-    background-color: color-mix(
-      in srgb,
-      var(--color-surface-container-lowest) var(--glass-option),
-      transparent
-    );
-    border: 2px solid var(--specular-border);
-    transition:
-      background-color var(--transition-duration-state-change) var(--ease-state-change),
-      border-color var(--transition-duration-state-change) var(--ease-state-change);
+    border-width: 2px;
   }
   #settings-panel .settings-option-title {
     color: var(--color-on-surface);
@@ -221,8 +81,8 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
   }
   #settings-panel .settings-option[aria-pressed='true'] {
     background-color: var(--color-primary);
-    border-color: var(--specular-border);
-    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
   }
   #settings-panel .settings-option[aria-pressed='true'] .settings-option-title {
     color: var(--color-on-primary);
@@ -246,6 +106,10 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     transform: translateX(20px);
   }
   #settings-panel .settings-rows > * + * {
-    border-top: 1px solid var(--specular-divider);
+    border-top: 1px solid var(--glass-divider);
+  }
+  #settings-panel #shortcut-list kbd {
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-o), transparent);
+    border-color: var(--glass-border);
   }
 </style>

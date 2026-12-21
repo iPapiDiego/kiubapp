@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { WaProfile } from '../../../types/wa';
   import type { ProfileField } from '../../../scripts/profile-logic';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     profile: WaProfile;
@@ -36,19 +37,13 @@
     demo = false,
   }: Props = $props();
 
-  const ICON = {
-    check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
-    edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 '
-      + '0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-  };
-  const CARD = 'flex items-center justify-between gap-gutter-md rounded-2xl border '
-    + 'border-glass-specular/90 bg-surface-container-lowest/65 p-gutter-lg shadow-sm '
-    + 'backdrop-blur-xl';
-  const EDIT_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
-    + 'border border-glass-specular/85 bg-surface-container-lowest/60 text-on-surface shadow-sm '
-    + 'backdrop-blur-xl transition-colors duration-state-change hover:bg-surface-container-high';
-  const INPUT = 'mt-gutter-xs w-full rounded-lg border border-outline bg-surface-container-low '
-    + 'px-gutter-md py-gutter-xs font-title text-title-lg text-on-surface';
+  const CARD = 'glass-card flex items-center justify-between gap-gutter-md rounded-2xl p-gutter-lg';
+  const EDIT_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-colors duration-state-change';
+  const CANCEL_BUTTON = 'glass-button shrink-0 rounded-full px-gutter-md py-gutter-xs '
+    + 'font-label text-label-md text-on-surface';
+  const INPUT = 'glass-field mt-gutter-xs w-full rounded-lg px-gutter-md py-gutter-xs '
+    + 'font-title text-title-lg text-on-surface';
 
   let nameEl = $state<HTMLInputElement | null>(null);
   let aboutEl = $state<HTMLInputElement | null>(null);
@@ -69,10 +64,10 @@
   }
 </script>
 
-<main class="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-lowest/20 backdrop-blur-md">
+<main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
     class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-      bg-surface-container-lowest/45 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+      bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
   >
     <div class="min-w-0">
       <h2 class="font-headline text-headline-md text-on-surface">Información personal</h2>
@@ -88,9 +83,7 @@
         px-gutter-lg py-gutter-xs font-label text-label-md text-on-primary shadow-sm
         transition-opacity hover:opacity-95 disabled:opacity-50"
     >
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON.check} />
-      </svg>
+      <Icon name="check" class="h-4 w-4" />
       <span>{saving ? 'Guardando…' : 'Guardar'}</span>
     </button>
   </header>
@@ -105,8 +98,7 @@
       <p
         role="status"
         aria-live="polite"
-        class="rounded-xl border border-glass-specular/80 bg-surface-container-lowest/60
-          px-gutter-md py-gutter-sm text-body-sm text-primary shadow-sm"
+        class="glass-field rounded-xl px-gutter-md py-gutter-sm text-body-sm text-primary"
       >
         {status}
       </p>
@@ -131,9 +123,7 @@
           />
           <div class="mt-gutter-xs flex items-start justify-between gap-gutter-sm">
             <p id="profile-name-error" class="text-body-sm text-error">{nameError}</p>
-            <button type="button" onclick={() => oncancel('name')}
-              class="shrink-0 rounded-full border border-outline px-gutter-md py-gutter-xs
-                font-label text-label-md text-on-surface hover:bg-surface-container-high">
+            <button type="button" onclick={() => oncancel('name')} class={CANCEL_BUTTON}>
               Cancelar
             </button>
           </div>
@@ -152,9 +142,7 @@
           onclick={() => onedit('name')}
           class={EDIT_BUTTON}
         >
-          <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.edit} />
-          </svg>
+          <Icon name="edit" class="h-[18px] w-[18px]" />
         </button>
       {/if}
     </section>
@@ -178,9 +166,7 @@
           />
           <div class="mt-gutter-xs flex items-start justify-between gap-gutter-sm">
             <p id="profile-about-error" class="text-body-sm text-error">{aboutError}</p>
-            <button type="button" onclick={() => oncancel('about')}
-              class="shrink-0 rounded-full border border-outline px-gutter-md py-gutter-xs
-                font-label text-label-md text-on-surface hover:bg-surface-container-high">
+            <button type="button" onclick={() => oncancel('about')} class={CANCEL_BUTTON}>
               Cancelar
             </button>
           </div>
@@ -198,9 +184,7 @@
           onclick={() => onedit('about')}
           class={EDIT_BUTTON}
         >
-          <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.edit} />
-          </svg>
+          <Icon name="edit" class="h-[18px] w-[18px]" />
         </button>
       {/if}
     </section>
@@ -208,7 +192,7 @@
     <section class={CARD}>
       <div class="min-w-0">
         <p class="font-label text-label-md text-primary">Teléfono</p>
-        <p class="font-title text-title-lg text-on-surface">{profile.phone_formatted}</p>
+        <p class="font-mono text-title-lg tabular-nums text-on-surface">{profile.phone_formatted}</p>
       </div>
       {#if demo}
         <span

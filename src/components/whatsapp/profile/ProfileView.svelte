@@ -173,7 +173,7 @@
 <div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
   <ProfileAside {profile} {demo} onopenqr={openQr} onphoto={photoHint} />
   {#if loading}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">Cargando perfil…</p>
     </main>
   {:else}

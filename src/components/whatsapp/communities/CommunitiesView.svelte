@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
+  import type { IconName } from '../../../lib/icons';
   import type { WaCommunity, WaCommunityGroup } from '../../../types/wa';
   import { initialsFor } from '../../../scripts/chats-logic';
   import {
@@ -21,9 +22,14 @@
     isShellReady,
   } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
-  import { GROUP_ICONS, ICON, ICON_BUTTON } from './communities-icons';
+  import Icon from '../../ui/Icon.svelte';
   import CommunitiesList from './CommunitiesList.svelte';
+
   const demo = !isTauriRuntime();
+  const GROUP_ICONS: IconName[] = ['beach_access', 'restaurant', 'directions_car', 'groups'];
+  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-colors duration-state-change disabled:opacity-50';
+
   let communities = $state<WaCommunity[]>([]);
   let loading = $state(true);
   let error = $state('');
@@ -124,15 +130,15 @@
     }}
   />
 
-  <main class="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-lowest/20 backdrop-blur-md">
+  <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
     {#if selected}
       <header
         class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-          bg-surface-container-lowest/45 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+          bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
       >
         <div class="flex min-w-0 items-center gap-gutter-md">
           <span
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2
               border-glass-specular/90 bg-primary-container font-title text-title-md
               text-on-primary-container shadow-sm"
             aria-hidden="true">{initialsFor(selected.name)}</span
@@ -150,9 +156,7 @@
             disabled
             class={ICON_BUTTON}
           >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d={ICON.plus} />
-            </svg>
+            <Icon name="add" class="h-[18px] w-[18px]" />
           </button>
           <button
             type="button"
@@ -161,9 +165,7 @@
             disabled
             class={ICON_BUTTON}
           >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d={ICON.info} />
-            </svg>
+            <Icon name="info" class="h-[18px] w-[18px]" />
           </button>
         </div>
       </header>
@@ -176,23 +178,20 @@
           }}
           disabled={!announcement}
           aria-label={`Avisos de la comunidad: ${announcementPreview(selected)}`}
-          class="flex w-full items-center justify-between gap-gutter-md rounded-2xl border
-            border-glass-specular bg-surface-container-lowest/70 p-gutter-lg text-left shadow-md
-            backdrop-blur-xl disabled:cursor-default"
+          class="glass-card flex w-full items-center justify-between gap-gutter-md rounded-2xl
+            p-gutter-lg text-left disabled:cursor-default"
         >
           <span class="flex min-w-0 items-center gap-gutter-md">
             <span
-              class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full
+              class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl
                 bg-primary text-on-primary shadow-sm"
               aria-hidden="true"
             >
-              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d={ICON.campaign} />
-              </svg>
+              <Icon name="campaign" class="h-6 w-6" />
             </span>
             <span class="flex min-w-0 flex-col gap-0.5">
               <span class="flex items-center gap-gutter-sm">
-                <span class="font-title text-title-md text-on-surface">Avisos de la comunidad</span>
+                <span class="font-title text-title-lg text-on-surface">Avisos de la comunidad</span>
                 {#if demo}
                   <span
                     class="shrink-0 rounded-full bg-secondary-container px-gutter-sm py-gutter-xs
@@ -201,7 +200,7 @@
                   >
                 {/if}
               </span>
-              <span class="truncate text-body-sm text-on-surface-variant">
+              <span class="truncate text-body-md text-on-surface-variant">
                 {announcementPreview(selected)}
               </span>
             </span>
@@ -217,9 +216,8 @@
             <p class="text-body-sm text-on-surface-variant">Esta comunidad no tiene grupos.</p>
           {:else}
             <div
-              class="flex flex-col divide-y divide-glass-specular/50 rounded-2xl border
-                border-glass-specular/90 bg-surface-container-lowest/65 px-gutter-lg shadow-sm
-                backdrop-blur-xl"
+              class="glass-card flex flex-col divide-y divide-glass-specular/60 rounded-2xl
+                px-gutter-lg"
             >
               {#each groups as group, index (group.jid)}
                 <button
@@ -234,9 +232,7 @@
                         bg-secondary-container text-primary"
                       aria-hidden="true"
                     >
-                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d={GROUP_ICONS[index % GROUP_ICONS.length]} />
-                      </svg>
+                      <Icon name={GROUP_ICONS[index % GROUP_ICONS.length]} class="h-5 w-5" />
                     </span>
                     <span class="flex min-w-0 flex-col">
                       <span class="truncate font-title text-title-md text-on-surface">

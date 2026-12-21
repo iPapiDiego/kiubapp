@@ -1,14 +1,21 @@
 ---
-import { SETTINGS_ICONS } from './icons';
+import { ICONS, type IconName } from '../../../lib/icons';
 
-const categories = [
+const categories: {
+  id: string;
+  label: string;
+  hint: string;
+  title: string;
+  panelSubtitle: string;
+  icon: IconName;
+}[] = [
   {
     id: 'appearance',
     label: 'Apariencia y Cristal',
     hint: 'Tema Liquid Glass',
     title: 'Apariencia y Cristal',
     panelSubtitle: 'Personaliza la transparencia, el fondo y el tamaño del texto',
-    icon: SETTINGS_ICONS.palette,
+    icon: 'palette',
   },
   {
     id: 'privacy',
@@ -16,7 +23,7 @@ const categories = [
     hint: 'Bloqueo, última vez',
     title: 'Privacidad',
     panelSubtitle: 'Protege la aplicación con PIN y controla el bloqueo automático',
-    icon: SETTINGS_ICONS.lock,
+    icon: 'lock',
   },
   {
     id: 'notifications',
@@ -24,7 +31,7 @@ const categories = [
     hint: 'Sonidos y avisos',
     title: 'Notificaciones',
     panelSubtitle: 'Configura los avisos de la aplicación',
-    icon: SETTINGS_ICONS.notifications,
+    icon: 'notifications',
   },
   {
     id: 'storage',
@@ -32,7 +39,7 @@ const categories = [
     hint: 'Descarga automática HD',
     title: 'Almacenamiento y datos',
     panelSubtitle: 'Libera espacio o elimina los datos locales',
-    icon: SETTINGS_ICONS.storage,
+    icon: 'storage',
   },
   {
     id: 'shortcuts',
@@ -40,7 +47,7 @@ const categories = [
     hint: 'Navegación rápida',
     title: 'Atajos de teclado',
     panelSubtitle: 'Muévete por las secciones con el teclado',
-    icon: SETTINGS_ICONS.keyboard,
+    icon: 'keyboard',
   },
   {
     id: 'about',
@@ -48,7 +55,7 @@ const categories = [
     hint: 'Información y versión',
     title: 'Acerca de',
     panelSubtitle: 'Información de la aplicación',
-    icon: SETTINGS_ICONS.info,
+    icon: 'info',
   },
 ];
 ---
@@ -60,15 +67,15 @@ const categories = [
 <form
   id="settings-search-form"
   role="search"
-  class="settings-field flex w-full items-center gap-gutter-sm rounded-full px-gutter-lg
-    py-gutter-sm"
+  class="glass-field flex w-full items-center gap-gutter-sm rounded-full px-gutter-lg
+    py-gutter-sm transition-colors duration-state-change"
 >
   <span
-    class="inline-flex h-5 w-5 shrink-0 items-center justify-center text-on-surface-variant
+    class="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center text-on-surface-variant
       [&>svg]:h-full [&>svg]:w-full"
     aria-hidden="true"
+    set:html={ICONS.search}
   >
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d={SETTINGS_ICONS.search} /></svg>
   </span>
   <input
     id="settings-search"
@@ -83,7 +90,7 @@ const categories = [
 
 <div
   id="settings-categories"
-  class="flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5"
+  class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5"
 >
   {
     categories.map((category, index) => (
@@ -94,17 +101,19 @@ const categories = [
         data-subtitle={category.panelSubtitle}
         aria-controls={`settings-section-${category.id}`}
         aria-current={index === 0 ? 'page' : undefined}
-        class="settings-category flex w-full items-center gap-gutter-md rounded-lg p-gutter-md
-          text-left"
+        class="settings-category flex w-full items-center gap-gutter-md rounded-lg border
+          border-transparent p-gutter-md text-left transition-colors duration-state-change
+          hover:border-glass-specular/70 hover:bg-surface-container-lowest/50"
       >
         <span
           class="settings-category-icon flex h-10 w-10 shrink-0 items-center justify-center
             rounded-full"
           aria-hidden="true"
         >
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d={category.icon} />
-          </svg>
+          <span
+            class="inline-flex h-5 w-5 [&>svg]:h-full [&>svg]:w-full"
+            set:html={ICONS[category.icon]}
+          ></span>
         </span>
         <span class="min-w-0">
           <span class="block truncate font-title text-title-md text-on-surface">

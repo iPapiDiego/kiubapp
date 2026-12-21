@@ -19,8 +19,8 @@ import SettingsCard from './SettingsCard.astro';
         <button
           id="pin-change"
           type="button"
-          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
-            hover:bg-surface-container-high disabled:opacity-50"
+          class="glass-button rounded-full px-gutter-lg py-gutter-md font-label text-label-lg
+            text-on-surface disabled:opacity-50"
         >Cambiar PIN</button>
       </ListRow>
       <ListRow
@@ -30,8 +30,7 @@ import SettingsCard from './SettingsCard.astro';
         <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
         <select
           id="lock-timeout"
-          class="rounded-md border border-outline bg-surface-container-low px-gutter-md
-            py-gutter-md text-on-surface disabled:opacity-50"
+          class="glass-field rounded-lg px-gutter-md py-gutter-md text-on-surface disabled:opacity-50"
         >
           {[1, 5, 15, 30, 60].map((m) => <option value={m}>{m} min</option>)}
         </select>
@@ -40,8 +39,8 @@ import SettingsCard from './SettingsCard.astro';
         <button
           id="lock-now"
           type="button"
-          class="rounded-full bg-primary px-gutter-lg py-gutter-md text-label-lg
-            text-on-primary disabled:opacity-50"
+          class="rounded-full bg-primary px-gutter-lg py-gutter-md font-label text-label-lg
+            text-on-primary shadow-sm transition-opacity hover:opacity-95 disabled:opacity-50"
         >Bloquear ahora</button>
       </ListRow>
     </div>
