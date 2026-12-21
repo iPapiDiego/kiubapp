@@ -1,12 +1,15 @@
 //! Comandos de conversación disponibles únicamente desde el shell desbloqueado.
 use crate::{
     commands::wa::{authorize, request},
-    services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
+    services::{
+        lock::LockService,
+        wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
+    },
     utils::error::{AppError, AppResult},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Webview};
+use tauri::{AppHandle, Manager, Webview};
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize, Deserialize)]
@@ -122,6 +125,15 @@ pub async fn wa_subscribe_presence(
         json!({"chat_jid":chat_jid}),
     )
     .await
+}
+/// Publica la disponibilidad propia; apagarla se permite con la app bloqueada.
+#[tauri::command]
+pub async fn wa_set_presence(window: Webview, app: AppHandle, available: bool) -> AppResult<Value> {
+    crate::commands::lock::authorize(&window)?;
+    if available && app.state::<LockService>().status()?.locked {
+        return Err(AppError::LockError);
+    }
+    request(app, "set_presence", json!({"available":available})).await
 }
 #[tauri::command]
 pub async fn wa_set_typing(

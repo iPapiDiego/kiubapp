@@ -93,6 +93,7 @@ pub fn run() {
             commands::wa_conversation::wa_react,
             commands::wa_conversation::wa_mark_read,
             commands::wa_conversation::wa_subscribe_presence,
+            commands::wa_conversation::wa_set_presence,
             commands::wa_conversation::wa_set_typing,
             commands::wa_conversation::wa_open_link,
             commands::shell::whatsapp_navigate,

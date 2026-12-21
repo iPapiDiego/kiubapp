@@ -18,6 +18,7 @@ type Conversation struct {
 	MessageID *string `json:"message_id"`
 	Emoji     *string `json:"emoji"`
 	Typing    *bool   `json:"typing"`
+	Available *bool   `json:"available"`
 }
 
 func validJIDWith(raw string, writable bool) bool {
@@ -73,6 +74,8 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 		return v, write && len(fields) == 2 && v.Typing != nil
 	case "subscribe_presence":
 		return v, write && len(fields) == 1
+	case "set_presence":
+		return v, len(fields) == 1 && v.Available != nil
 	}
 	return v, false
 }

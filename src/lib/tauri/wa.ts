@@ -19,6 +19,8 @@ export const waReact = (params: import('../../types/wa').ReactionParams): Promis
 export const waMarkRead = (chatJid: string): Promise<Record<string, never>> => invoke('wa_mark_read', { chatJid });
 export const waSetTyping = (chatJid: string, typing: boolean): Promise<Record<string, never>> => invoke('wa_set_typing', { chatJid, typing });
 export const waSubscribePresence = (chatJid: string): Promise<Record<string, never>> => invoke('wa_subscribe_presence', { chatJid });
+/** Publica disponibilidad propia; false también se acepta con la app bloqueada. */
+export const waSetPresence = (available: boolean): Promise<Record<string, never>> => invoke('wa_set_presence', { available });
 export const waOpenLink = (url: string): Promise<void> => invoke('wa_open_link', { url });
 
 /** Multimedia se selecciona de forma nativa; las rutas permanecen en Rust. */

@@ -88,7 +88,7 @@ func Parse(line []byte) (Command, *Error) {
 		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil || !validJID(c.JID) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
+	case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence":
 		var ok bool
 		c.Conversation, ok = parseConversation(c.Cmd, c.Args)
 		if !ok {

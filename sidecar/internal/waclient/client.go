@@ -24,6 +24,7 @@ import (
 type Emit func(string, any)
 type Client struct {
 	mu                   sync.Mutex
+	presenceMu           sync.Mutex
 	chats                *store.Store
 	syncer               *chatsync.Engine
 	dataDir              string
