@@ -39,7 +39,9 @@
   });
 
   const preview = $derived(previewFor(message, thumb, !isTauriRuntime()));
-  const isHD = $derived(message.kind === 'image' && (message.media?.size ?? 0) >= 1_000_000);
+  const isHD = $derived(
+    isTauriRuntime() && message.kind === 'image' && (message.media?.size ?? 0) >= 1_000_000,
+  );
   const isVideo = $derived(message.kind === 'video');
   const isAudio = $derived(message.kind === 'audio' || message.kind === 'voice');
   const time = $derived(formatMediaTime(message.timestamp, now));

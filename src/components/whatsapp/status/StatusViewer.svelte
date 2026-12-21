@@ -62,6 +62,7 @@
   let avatar = $state<string | null>(null);
   let videoEl = $state<HTMLVideoElement | null>(null);
   let muted = $state(false);
+  let mediaAspect = $state(0);
 
   const isText = $derived(item.kind === 'text');
   const caption = $derived(item.text ?? '');
@@ -71,6 +72,8 @@
     item.kind === 'image' ? (native ? mediaUrl : (mediaUrl ?? demoPreview)) : null,
   );
   const downloadPercent = $derived(mediaUi.progress[item.id]?.percent ?? 0);
+  const mediaRatio = $derived(mediaAspect > 0 ? mediaAspect : 4 / 3);
+  const mediaCardStyle = $derived(`width: min(100%, calc(52vh * ${mediaRatio} + 26px));`);
 
   $effect(() => {
     const jid = group.jid;
@@ -87,6 +90,7 @@
   $effect(() => {
     void item.id;
     muted = false;
+    mediaAspect = 0;
   });
 
   $effect(() => {
@@ -121,11 +125,29 @@
     void startPlayback(el);
   });
 
+  function setMediaSize(width: number, height: number): void {
+    if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+      mediaAspect = width / height;
+    }
+  }
+
   function handleMetadata(): void {
     const duration = videoEl?.duration;
     if (Number.isFinite(duration) && duration && duration > 0) {
       onduration(Math.round(duration * 1000));
     }
+    setMediaSize(videoEl?.videoWidth ?? 0, videoEl?.videoHeight ?? 0);
+  }
+
+  function handleImageLoad(event: Event): void {
+    const element = event.currentTarget as HTMLImageElement | null;
+    if (element) setMediaSize(element.naturalWidth, element.naturalHeight);
+    onready();
+  }
+
+  function handleDemoImageLoad(event: Event): void {
+    const element = event.currentTarget as HTMLImageElement | null;
+    if (element) setMediaSize(element.naturalWidth, element.naturalHeight);
   }
 
   function handleTimeUpdate(): void {
@@ -254,10 +276,13 @@
         >Reintentar</button>
       </div>
     {:else}
-      <div class="glass-card flex max-h-full w-full max-w-[640px] flex-col p-gutter-md">
+      <div
+        class="glass-card flex max-h-full flex-col rounded-2xl p-gutter-md"
+        style={mediaCardStyle}
+      >
         <div
-          class="relative flex min-h-0 w-full items-center justify-center overflow-hidden
-            rounded-xl border border-glass-specular/80 bg-scrim/5"
+          class="relative flex w-full items-center justify-center overflow-hidden rounded-xl
+            border border-glass-specular/80 {phase !== 'ready' ? 'min-h-56' : ''}"
         >
           {#if item.kind === 'video' && native && mediaUrl}
             <video
@@ -280,7 +305,7 @@
             <img
               src={imageSource}
               alt={caption || 'Estado'}
-              onload={() => onready()}
+              onload={handleImageLoad}
               onerror={() => onerror()}
               class="max-h-[52vh] w-full rounded-xl object-contain
                 {phase === 'ready' ? 'opacity-100' : 'opacity-0'}"
@@ -289,6 +314,7 @@
             <img
               src={demoPreview}
               alt={caption || 'Estado'}
+              onload={handleDemoImageLoad}
               class="max-h-[52vh] w-full rounded-xl object-contain"
             />
             {#if item.kind === 'video'}
@@ -308,8 +334,8 @@
                 src={mediaThumb}
                 alt=""
                 aria-hidden="true"
-                class="pointer-events-none absolute inset-0 m-auto max-h-[52vh] w-full scale-105
-                  rounded-xl object-contain opacity-60 blur-2xl"
+                class="pointer-events-none absolute inset-0 m-auto max-h-[52vh] max-w-full
+                  scale-105 rounded-xl object-contain opacity-60 blur-2xl"
               />
             {:else}
               <div
@@ -341,7 +367,8 @@
           {/if}
         </div>
         <div
-          class="flex items-center justify-between gap-gutter-md px-gutter-sm pb-gutter-xs pt-gutter-md"
+          class="flex w-full items-center justify-between gap-gutter-md px-gutter-sm
+            pb-gutter-xs pt-gutter-md"
         >
           <p class="min-w-0 break-words font-body text-body-lg text-on-surface">{caption}</p>
           <span class="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface-variant">
