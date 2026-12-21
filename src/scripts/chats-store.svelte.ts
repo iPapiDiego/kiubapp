@@ -1,14 +1,17 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { Chat, PresenceEvent, SyncProgressEvent } from '../types/wa';
-import { isDirectPresenceJid, removeChat, upsertChat } from './chats-logic';
-import { fetchAllChats } from './chats-data';
+import type { Chat, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
+import { isDirectPresenceJid, removeChat, sortChats, upsertChat } from './chats-logic';
+import { fetchChatsPage } from './chats-data';
 import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
 import {
   normalizeHistoryStatus, readHistoryDismissed, shouldResetDismissalOnState,
   shouldShowHistoryNotice, writeHistoryDismissed, type HistoryStatus,
 } from './history-notice';
+import { canShowData, showsConnectingNotice } from './data-state';
+import { retryUntil } from './retry';
 
 type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
+const MAX_CHAT_PAGES = 50;
 
 /** Estado reactivo y eventos de la lista; separado de la vista para mantenerla corta. */
 export function createChatsStore(native: boolean) {
@@ -17,14 +20,17 @@ export function createChatsStore(native: boolean) {
   let contactResults = $state<Chat[]>([]);
   let presence = $state<PresenceMap>({});
   let syncPercent = $state<number | null>(null);
-  let connected = $state(!native);
-  let locked = $state(false);
+  let waState = $state<string | null>(native ? null : 'connected');
+  let locked = $state(native);
   let loaded = $state(false);
+  let archivedLoaded = $state(false);
   let history = $state<HistoryStatus | null>(null);
   let historyDismissed = $state(readHistoryDismissed());
   let revision = 0;
   let contactRevision = 0;
 
+  const connected = $derived(waState === 'connected');
+  const connecting = $derived(showsConnectingNotice(waState));
   const unreadTotal = $derived(
     activeChats.reduce((sum, chat) => sum + (chat.unread || 0), 0),
   );
@@ -115,31 +121,65 @@ export function createChatsStore(native: boolean) {
     presence = {};
     syncPercent = null;
     loaded = false;
+    archivedLoaded = false;
+  }
+
+  function canLoad(current: number): boolean {
+    return current === revision && !locked && (!native || canShowData(waState));
+  }
+
+  async function loadList(
+    archived: boolean,
+    current: number,
+    previous: readonly Chat[],
+  ): Promise<void> {
+    const collected: Chat[] = [];
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    for (let page = 0; page < MAX_CHAT_PAGES; page += 1) {
+      let result: ChatsListResult;
+      try {
+        result = await retryUntil(() => fetchChatsPage(archived, cursor), {
+          isCancelled: () => !canLoad(current),
+        });
+      } catch {
+        return;
+      }
+      if (!canLoad(current)) return;
+      for (const chat of result.chats) {
+        if (!chat || typeof chat.jid !== 'string' || seen.has(chat.jid)) continue;
+        seen.add(chat.jid);
+        collected.push(chat);
+      }
+      const hasNext = Boolean(result.next_cursor && result.next_cursor !== cursor);
+      let next = sortChats(collected);
+      if (hasNext && previous.length > 0) {
+        const rest = previous.filter((chat) => !seen.has(chat.jid));
+        next = sortChats([...collected, ...rest]);
+      }
+      if (archived) {
+        archivedChats = next;
+        if (!archivedLoaded) archivedLoaded = true;
+      } else {
+        const firstLoad = !loaded;
+        activeChats = next;
+        loaded = true;
+        if (firstLoad && native && waState === 'connected') loadHistoryStatus();
+      }
+      if (!hasNext) break;
+      cursor = result.next_cursor;
+    }
   }
 
   async function refresh(): Promise<void> {
-    if (locked || (native && !connected)) return;
+    if (locked || (native && !canShowData(waState))) return;
     const current = ++revision;
-    loaded = false;
-    try {
-      const [active, archived] = await Promise.all([
-        fetchAllChats(false),
-        fetchAllChats(true),
-      ]);
-      if (current !== revision) return;
-      activeChats = active;
-      archivedChats = archived;
-    } catch {
-      if (current === revision) {
-        activeChats = [];
-        archivedChats = [];
-      }
-    } finally {
-      if (current === revision) {
-        loaded = true;
-        if (native && connected && !locked) loadHistoryStatus();
-      }
-    }
+    const previousActive = activeChats;
+    const previousArchived = archivedChats;
+    await Promise.allSettled([
+      loadList(false, current, previousActive),
+      loadList(true, current, previousArchived),
+    ]);
   }
 
   function applyUpsert(chat: Chat): void {
@@ -170,10 +210,10 @@ export function createChatsStore(native: boolean) {
 
   function start(): () => void {
     if (native) {
-      connected = document.documentElement.dataset.waState === 'connected';
+      waState = document.documentElement.dataset.waState ?? null;
       locked = document.documentElement.dataset.locked !== 'false';
     } else {
-      connected = true;
+      waState = 'connected';
       locked = false;
     }
     const onState = (event: Event): void => {
@@ -186,23 +226,36 @@ export function createChatsStore(native: boolean) {
         writeHistoryDismissed(false);
         if (state !== 'connected') history = null;
       }
-      const next = state === 'connected';
-      if (native && next && !connected) loadHistoryStatus();
-      if (next === connected) return;
-      connected = next;
-      if (connected) void refresh();
-      else clearData();
+      if (!native || typeof state !== 'string' || state === waState) return;
+      const previous = waState;
+      waState = state;
+      if (!canShowData(state)) {
+        clearData();
+        return;
+      }
+      if (!canShowData(previous)) {
+        void refresh();
+        return;
+      }
+      if (state === 'connected' && previous !== 'connected') {
+        if (!locked) {
+          void refresh();
+          loadHistoryStatus();
+        }
+      }
     };
     const onLock = (event: Event): void => {
       const detail = (event as CustomEvent<{ locked?: boolean }>).detail;
       const nextLocked = detail?.locked !== false;
       if (nextLocked === locked) return;
       locked = nextLocked;
-      if (locked) clearData();
-      else {
-        void refresh();
-        loadHistoryStatus();
+      if (locked) {
+        clearData();
+        return;
       }
+      if (native && !canShowData(waState)) return;
+      void refresh();
+      loadHistoryStatus();
     };
     window.addEventListener('wa-state-change', onState);
     window.addEventListener('shell-lock-changed', onLock);
@@ -213,7 +266,7 @@ export function createChatsStore(native: boolean) {
       else listeners.push(fn);
     };
     if (native) {
-      const blocked = (): boolean => locked || !connected;
+      const blocked = (): boolean => locked || !canShowData(waState);
       void Promise.all([
         listen<{ chat?: Chat }>('wa://chat-upsert', ({ payload }) => {
           if (blocked() || !payload?.chat || typeof payload.chat.jid !== 'string') return;
@@ -235,10 +288,17 @@ export function createChatsStore(native: boolean) {
         .then((fns) => fns.forEach(addListener))
         .catch(() => {});
     }
-    if (native && connected && !locked) loadHistoryStatus();
-    void refresh();
+    if (native) {
+      if (!locked && canShowData(waState)) {
+        loadHistoryStatus();
+        void refresh();
+      }
+    } else {
+      void refresh();
+    }
     return () => {
       disposed = true;
+      revision += 1;
       window.removeEventListener('wa-state-change', onState);
       window.removeEventListener('shell-lock-changed', onLock);
       listeners.forEach((unlisten) => unlisten());
@@ -251,6 +311,9 @@ export function createChatsStore(native: boolean) {
     },
     get archivedChats() {
       return archivedChats;
+    },
+    get archivedLoaded() {
+      return archivedLoaded;
     },
     get contactResults() {
       return contactResults;
@@ -266,6 +329,9 @@ export function createChatsStore(native: boolean) {
     },
     get loaded() {
       return loaded;
+    },
+    get connecting() {
+      return connecting;
     },
     get historyNoticeVisible() {
       return historyNoticeVisible;

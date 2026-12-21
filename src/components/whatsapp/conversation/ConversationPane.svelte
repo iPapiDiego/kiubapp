@@ -23,6 +23,9 @@
     video:
       'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 '
       + '1-.45 1-1v-3.5l4 4v-11l-4 4z',
+    close:
+      'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 '
+      + '17.59 19 19 17.59 13.41 12z',
   };
   const ACTION_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
     + 'border border-glass-specular/90 bg-surface-container-lowest/65 text-on-surface shadow-sm '
@@ -191,6 +194,7 @@
         messages={store.messages}
         chatName={chat.name}
         typing={store.presence.typing}
+        loading={store.loadingFirst}
         loadingOlder={store.loadingOlder}
         hasMore={store.nextBefore !== null}
         onloadolder={() => void store.loadOlder()}
@@ -199,6 +203,29 @@
         onstar={(message) => store.toggleStar(message)}
         {readOnly}
       />
+      {#if store.actionError}
+        <div
+          role="alert"
+          class="mx-gutter-lg mb-gutter-xs flex items-center justify-between gap-gutter-sm
+            rounded-2xl border border-error/40 bg-error-container/90 py-1 pl-gutter-md
+            pr-gutter-xs text-on-error-container shadow-sm backdrop-blur-xl"
+        >
+          <span class="min-w-0 flex-1 font-body text-body-sm text-pretty">
+            {store.actionError}
+          </span>
+          <button
+            type="button"
+            aria-label="Descartar aviso"
+            onclick={() => store.clearActionError()}
+            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full
+              text-on-error-container transition-colors duration-state-change hover:bg-error/15"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={ICON.close} />
+            </svg>
+          </button>
+        </div>
+      {/if}
       {#if readOnly}
         <footer class="z-20 mx-gutter-lg mb-gutter-lg">
           <p

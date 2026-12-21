@@ -7,11 +7,12 @@
 
   interface Props {
     chats: Chat[];
+    loaded?: boolean;
     now: number;
     onback: () => void;
   }
 
-  let { chats, now, onback }: Props = $props();
+  let { chats, loaded = true, now, onback }: Props = $props();
 
   const ICON = {
     back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
@@ -138,7 +139,11 @@
     onkeydown={handleKey}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary"
   >
-    {#if chats.length === 0}
+    {#if !loaded && chats.length === 0}
+      <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
+        Cargando chats…
+      </p>
+    {:else if chats.length === 0}
       <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
         No hay chats archivados
       </p>

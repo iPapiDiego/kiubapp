@@ -1,5 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../lib/platform';
+import { canShowData, shellReady as shellDataReady } from './data-state';
 
 export type AccountChange =
   | { type: 'reset'; generation: number }
@@ -46,7 +47,7 @@ export function stepAccountTracker(
     const state = input.state;
     const previous = tracker.state;
     next.state = state;
-    if (isAccountResetState(state)) {
+    if (!canShowData(state)) {
       if (previous === state) {
         return { tracker: next, reset: false, reconnect: false, historyDone: false };
       }
@@ -111,10 +112,8 @@ export function accountGeneration(): number {
 function shellReady(): boolean {
   if (typeof document === 'undefined') return false;
   if (!isTauriRuntime()) return true;
-  return (
-    document.documentElement.dataset.locked === 'false' &&
-    document.documentElement.dataset.waState === 'connected'
-  );
+  const data = document.documentElement.dataset;
+  return shellDataReady(data.locked, data.waState);
 }
 
 function notify(change: AccountChange): void {

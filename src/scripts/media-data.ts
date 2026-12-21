@@ -19,6 +19,8 @@ import type {
 import type { ChatMeta } from './media-logic';
 import { normalizeChatKind } from './media-logic';
 import { accountGeneration, revokeObjectUrl } from './account-reset';
+import { shellReady } from './data-state';
+import { retryUntil } from './retry';
 
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 5;
@@ -134,9 +136,14 @@ export function loadGallery(force = false): Promise<Message[]> {
   syncAccountCaches();
   if (!force && galleryCache) return galleryCache;
   const generation = accountGeneration();
-  const request = (isTauriRuntime() ? fetchGalleryNative() : demoFixture('gallery'))
-    .then((list) => (generation === accountGeneration() ? list : []))
-    .catch(() => []);
+  const load = () => (isTauriRuntime() ? fetchGalleryNative() : demoFixture('gallery'));
+  let request: Promise<Message[]>;
+  request = retryUntil(load, {
+    isCancelled: () => generation !== accountGeneration() || !isShellReady(),
+  }).catch((): Message[] => {
+    if (galleryCache === request) galleryCache = null;
+    return [];
+  });
   galleryCache = request;
   return request;
 }
@@ -146,9 +153,14 @@ export function loadStarred(force = false): Promise<Message[]> {
   syncAccountCaches();
   if (!force && starredCache) return starredCache;
   const generation = accountGeneration();
-  const request = (isTauriRuntime() ? fetchStarredNative() : demoFixture('starred'))
-    .then((list) => (generation === accountGeneration() ? list : []))
-    .catch(() => []);
+  const load = () => (isTauriRuntime() ? fetchStarredNative() : demoFixture('starred'));
+  let request: Promise<Message[]>;
+  request = retryUntil(load, {
+    isCancelled: () => generation !== accountGeneration() || !isShellReady(),
+  }).catch((): Message[] => {
+    if (starredCache === request) starredCache = null;
+    return [];
+  });
   starredCache = request;
   return request;
 }
@@ -156,7 +168,7 @@ export function loadStarred(force = false): Promise<Message[]> {
 async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
   const map: Record<string, ChatMeta> = {};
   const requests = [false, true].map((archived) =>
-    waChatsList({ filter: 'all', archived, query: '', limit: 200, cursor: null }).catch(() => null),
+    waChatsList({ filter: 'all', archived, query: '', limit: 200, cursor: null }),
   );
   for (const result of await Promise.all(requests)) {
     for (const chat of result?.chats ?? []) {
@@ -171,15 +183,19 @@ export function loadChatMeta(force = false): Promise<Record<string, ChatMeta>> {
   syncAccountCaches();
   if (!force && chatMetaCache) return chatMetaCache;
   const generation = accountGeneration();
-  const request = (
+  const load = (): Promise<Record<string, ChatMeta>> =>
     isTauriRuntime()
       ? fetchChatMetaNative()
       : import('../../tests/fixtures/chats.json?raw').then((mod) =>
           readChatMeta((mod as { default?: unknown }).default ?? mod),
-        )
-  )
-    .catch((): Record<string, ChatMeta> => ({}))
-    .then((meta) => (generation === accountGeneration() ? meta : {}));
+        );
+  let request: Promise<Record<string, ChatMeta>>;
+  request = retryUntil(load, {
+    isCancelled: () => generation !== accountGeneration() || !isShellReady(),
+  }).catch((): Record<string, ChatMeta> => {
+    if (chatMetaCache === request) chatMetaCache = null;
+    return {};
+  });
   chatMetaCache = request;
   return request;
 }
@@ -264,11 +280,9 @@ export function openChatInShell(chatJid: string): void {
   window.dispatchEvent(new CustomEvent('wa-chat-open', { detail: { chatJid } }));
 }
 
-/** Indica si el shell está desbloqueado y conectado. */
+/** Indica si el shell está desbloqueado y puede mostrar datos locales. */
 export function isShellReady(): boolean {
   if (!isTauriRuntime()) return true;
-  return (
-    document.documentElement.dataset.locked === 'false' &&
-    document.documentElement.dataset.waState === 'connected'
-  );
+  const data = document.documentElement.dataset;
+  return shellReady(data.locked, data.waState);
 }

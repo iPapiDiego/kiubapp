@@ -16,6 +16,8 @@
     saveProfileField,
     whenShellReady,
   } from '../../../scripts/f5-data';
+  import { isShellReady } from '../../../scripts/media-data';
+  import { retryUntil } from '../../../scripts/retry';
   import ProfileAside from './ProfileAside.svelte';
   import ProfileInfo from './ProfileInfo.svelte';
   import ProfileQrDialog from './ProfileQrDialog.svelte';
@@ -36,6 +38,7 @@
   let qrBusy = $state(false);
   let qrFeedback = $state('');
   let qrError = $state('');
+  let mounted = false;
 
   const nameError = $derived(profileNameError(draftName));
   const aboutError = $derived(profileAboutError(draftAbout));
@@ -52,18 +55,23 @@
 
   async function refresh(force: boolean, keepDraft: boolean): Promise<void> {
     try {
-      const next = await loadProfile(force);
+      const next = await retryUntil(() => loadProfile(force), {
+        isCancelled: () => !mounted || !isShellReady(),
+      });
+      if (!mounted) return;
+      error = '';
       if (keepDraft && editing) profile = next;
       else applyProfile(next);
     } catch {
-      error = 'No se pudo cargar el perfil.';
+      if (mounted && isShellReady()) error = 'No se pudo cargar el perfil.';
     } finally {
-      loading = false;
+      if (mounted && isShellReady()) loading = false;
     }
   }
 
   onMount(() => {
     let active = true;
+    mounted = true;
     const stopReady = whenShellReady(() => {
       void refresh(true, false).then(() => {
         if (!active) return;
@@ -74,6 +82,7 @@
     });
     return () => {
       active = false;
+      mounted = false;
       stopReady();
       stopUpdates();
     };

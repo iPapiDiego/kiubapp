@@ -16,6 +16,7 @@
   } from '../../../scripts/account-reset';
   import { observeStatusViewerGate } from '../../../scripts/status-viewer-gate';
   import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
+  import { retryUntil } from '../../../scripts/retry';
   import StatusListPane from './StatusListPane.svelte';
   import StatusViewer from './StatusViewer.svelte';
   import StatusComposer from './StatusComposer.svelte';
@@ -171,18 +172,24 @@
     const seq = ++loadSeq;
     const hadData = groups.length > 0;
     if (!hadData) loading = true;
-    void loadStatuses(force)
+    void retryUntil(() => loadStatuses(force), {
+      isCancelled: () => !alive || seq !== loadSeq || generation !== accountGeneration()
+        || !isShellReady(),
+    })
       .then((list) => {
         if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
         groups = list;
         error = '';
       })
       .catch(() => {
-        if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
-        if (!hadData) error = 'No se pudieron cargar los estados.';
+        // Cancelado por bloqueo o cambio de cuenta: se recargará al volver.
       })
       .finally(() => {
-        if (alive && seq === loadSeq && generation === accountGeneration()) loading = false;
+        if (
+          alive && seq === loadSeq && generation === accountGeneration() && isShellReady()
+        ) {
+          loading = false;
+        }
       });
   }
   onMount(() => {

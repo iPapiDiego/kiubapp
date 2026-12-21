@@ -242,12 +242,31 @@
   {/if}
 
   {#if panelView === 'archived'}
-    <ArchivedPane chats={store.archivedChats} {now} onback={() => (panelView = 'list')} />
+    <ArchivedPane
+      chats={store.archivedChats}
+      loaded={store.archivedLoaded}
+      {now}
+      onback={() => (panelView = 'list')}
+    />
   {:else}
     <header class="relative flex items-center justify-between gap-gutter-sm px-gutter-xs"
       onkeydown={(event) => { if (event.key === 'Escape') menuOpen = false; }}>
       <div class="flex min-w-0 items-center gap-gutter-sm">
-        <h1 class="font-headline text-headline-lg text-on-surface">Chats</h1>
+        <h1 class="shrink-0 font-headline text-headline-lg text-on-surface">Chats</h1>
+        {#if store.connecting}
+          <span
+            role="status"
+            aria-live="polite"
+            class="inline-flex min-w-0 items-center gap-gutter-xs font-label text-label-sm
+              text-on-surface-variant"
+          >
+            <span
+              class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary motion-safe:animate-pulse"
+              aria-hidden="true"
+            ></span>
+            <span class="truncate">Conectando…</span>
+          </span>
+        {/if}
         {#if store.unreadTotal > 0}
           <span
             class="shrink-0 rounded-full border border-glass-specular/80

@@ -37,7 +37,7 @@ Capas previstas y su estado actual:
 
 ### Reconexión y errores del puente
 
-`WaBridge` supervisa el sidecar con espera creciente (1–30 s; vuelve a 1 s si el proceso fue estable ≥60 s). Al morir el proceso tras una conexión previa emite `wa://state` con `{"state":"connecting","reconnecting":true}`; si el puente no está disponible o agota el plazo de la operación, devuelve `AppError::SidecarUnavailable`, serializado como `sidecar_unavailable` sin detalles internos. La UI muestra «Reconectando…» con `reconnecting: true` y «No se pudo iniciar el motor de WhatsApp» con Reintentar ante `sidecar_unavailable`.
+`WaBridge` supervisa el sidecar con espera creciente (1–30 s; vuelve a 1 s si el proceso fue estable ≥60 s). Al morir el proceso tras una conexión previa emite `wa://state` con `{"state":"connecting","reconnecting":true}`; si el puente no está disponible o agota el plazo de la operación, devuelve `AppError::SidecarUnavailable`, serializado como `sidecar_unavailable` sin detalles internos. La interfaz local muestra los datos guardados sin esperar conexión (con aviso «Conectando…» si se pierde), reintenta `wa_status` con esperas cortas ante `sidecar_unavailable` y muestra el error de motor con Reintentar si el estado falla por otra causa.
 
 ## Seguridad en runtime
 

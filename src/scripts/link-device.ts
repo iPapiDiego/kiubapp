@@ -1,17 +1,13 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../lib/platform';
-import { waLogout, waPairPhone, waPairQr, waStatus } from '../lib/tauri/wa';
+import { waPairPhone, waPairQr, waStatus } from '../lib/tauri/wa';
 import type { WaPairCodeEvent, WaQrEvent, WaState, WaStateEvent } from '../types/wa';
 import { formatCountdown, formatPairCode, normalizePhone } from './pairing';
-import {
-  isSessionState,
-  isSidecarUnavailable,
-  QR_REFRESH_FALLBACK_MS,
-  sessionStatusText,
-} from './link-device-state';
+import { canShowData } from './data-state';
+import { isSidecarUnavailable, QR_REFRESH_FALLBACK_MS } from './link-device-state';
+import { retryUntil } from './retry';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const chatsView = document.querySelector<HTMLElement>('#chats-view');
 const states: WaState[] = ['starting', 'unpaired', 'pairing', 'connecting'];
 states.push('connected', 'disconnected', 'logged_out');
 const native = isTauriRuntime();
@@ -26,6 +22,7 @@ let qrFallback: ReturnType<typeof setTimeout> | undefined;
 let qrAwaiting = false;
 let qrRequested = false;
 let statusBusy = false;
+let statusToken = 0;
 let pairCode = '';
 let disposed = false;
 const listeners: UnlistenFn[] = [];
@@ -38,7 +35,7 @@ function appLocked(): boolean {
   return document.documentElement.dataset.locked !== 'false';
 }
 
-function setMessage(id: 'wa-status' | 'connected-status', text: string, error = false): void {
+function setMessage(id: 'wa-status', text: string, error = false): void {
   const node = $<HTMLElement>(id);
   node.textContent = text;
   node.classList.toggle('text-error', error);
@@ -69,7 +66,7 @@ function armQrFallback(): void {
   stopQrFallback();
   qrFallback = setTimeout(() => {
     qrFallback = undefined;
-    if (qrVisible || isSessionState(state)) return;
+    if (qrVisible || canShowData(state)) return;
     void requestQr('Actualizando código…');
   }, QR_REFRESH_FALLBACK_MS);
 }
@@ -94,12 +91,22 @@ function resetQrView(): void {
   showQrPlaceholder('Generando código…');
 }
 
+function hideDataViews(): void {
+  document
+    .querySelectorAll<HTMLElement>(
+      '#chats-view, #gallery-view, #starred-view, #profile-view, #calls-view, ' +
+        '#status-view, #communities-view, #settings-panel',
+    )
+    .forEach((view) => {
+      view.hidden = true;
+    });
+}
+
 function showEngineError(): void {
   resetQrView();
   clearPairCode();
   $('link-device').hidden = false;
-  $('connected-placeholder').hidden = true;
-  if (chatsView) chatsView.hidden = true;
+  hideDataViews();
   $('link-methods').hidden = true;
   $('engine-error').hidden = false;
   $<HTMLButtonElement>('engine-retry').disabled = false;
@@ -136,7 +143,7 @@ function tick(): void {
 }
 
 async function requestQr(placeholderText = 'Generando código…'): Promise<void> {
-  if (!native || qrBusy || isSessionState(state) || appLocked()) return;
+  if (!native || qrBusy || canShowData(state) || appLocked()) return;
   qrBusy = true;
   qrRequested = true;
   const retry = $<HTMLButtonElement>('qr-retry');
@@ -145,7 +152,7 @@ async function requestQr(placeholderText = 'Generando código…'): Promise<void
   try {
     await waPairQr();
   } catch {
-    if (!isSessionState(state)) {
+    if (!canShowData(state)) {
       resetQrView();
       $('qr-placeholder').textContent = 'No se pudo generar el código.';
       retry.hidden = false;
@@ -159,7 +166,7 @@ async function requestQr(placeholderText = 'Generando código…'): Promise<void
 function handleQr(payload: WaQrEvent): void {
   if (!payload || typeof payload.png !== 'string') return;
   if (!payload.png.startsWith('data:image/png;base64,')) return;
-  if (isSessionState(state)) return;
+  if (canShowData(state)) return;
   stopQrFallback();
   qrAwaiting = false;
   qrRequested = false;
@@ -194,23 +201,18 @@ function handleState(next: WaState, reconnecting = false, history?: WaStateEvent
   hideEngineError();
   const changed = next !== state;
   state = next;
-  const sessionView = isSessionState(next);
-  const connected = next === 'connected';
+  const showData = canShowData(next);
   document.documentElement.dataset.waState = next;
-  $('link-device').hidden = sessionView;
-  $('connected-placeholder').hidden = !sessionView || connected;
-  if (chatsView) chatsView.hidden = !connected;
+  $('link-device').hidden = showData;
   window.dispatchEvent(
     new CustomEvent('wa-state-change', { detail: { state: next, reconnecting, history } }),
   );
-  if (sessionView) {
+  if (showData) {
     resetQrView();
     clearPairCode();
     setMessage('wa-status', '');
-    setMessage('connected-status', sessionStatusText(next, reconnecting));
     return;
   }
-  setMessage('connected-status', '');
   syncQrFlow(changed);
 }
 
@@ -238,10 +240,11 @@ function onLockChanged(event: Event): void {
   const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
   if (nextLocked || !native) return;
   if (state === null) {
+    $('link-device').hidden = true;
     void checkStatus();
     return;
   }
-  if (isSessionState(state)) return;
+  if (canShowData(state)) return;
   if (!qrVisible) resetQrView();
   syncQrFlow(false);
 }
@@ -283,30 +286,21 @@ async function copyCode(): Promise<void> {
   }
 }
 
-async function logout(): Promise<void> {
-  if (!native) return;
-  const button = $<HTMLButtonElement>('wa-logout');
-  button.disabled = true;
-  setMessage('connected-status', '');
-  try {
-    if (!(await waLogout())) setMessage('connected-status', 'Operación cancelada.');
-  } catch {
-    setMessage('connected-status', 'No se pudo cerrar la sesión. Inténtalo de nuevo.', true);
-  } finally {
-    button.disabled = false;
-  }
-}
-
 async function checkStatus(): Promise<void> {
+  const token = ++statusToken;
   try {
-    const event = await waStatus();
+    const event = await retryUntil(() => waStatus(), {
+      isCancelled: () => disposed || appLocked() || token !== statusToken,
+      shouldRetry: (error) => isSidecarUnavailable(error),
+    });
+    if (token !== statusToken || appLocked()) return;
     if (event && isWaState(event.state)) {
       handleState(event.state, event.reconnecting === true, event.history);
     }
   } catch (error) {
-    if (appLocked()) return;
-    if (isSidecarUnavailable(error)) showEngineError();
-    else setMessage('wa-status', 'No se pudo consultar el estado.', true);
+    if (token !== statusToken || disposed || appLocked()) return;
+    if (isSidecarUnavailable(error) || state !== null) return;
+    showEngineError();
   }
 }
 
@@ -344,7 +338,6 @@ $('phone-input').addEventListener('input', () => {
 });
 $('copy-code').addEventListener('click', () => void copyCode());
 $('qr-retry').addEventListener('click', () => void requestQr());
-$('wa-logout').addEventListener('click', () => void logout());
 $('engine-retry').addEventListener('click', () => {
   if (statusBusy) return;
   statusBusy = true;
@@ -357,13 +350,11 @@ $('engine-retry').addEventListener('click', () => {
 });
 
 if (!native) {
-  const ids = ['phone-submit', 'qr-retry', 'copy-code', 'wa-logout', 'engine-retry'];
+  const ids = ['phone-submit', 'qr-retry', 'copy-code', 'engine-retry'];
   ids.forEach((id) => ($<HTMLButtonElement>(id).disabled = true));
   $('qr-placeholder').textContent = 'Disponible en la aplicación de escritorio.';
   setMessage('wa-status', 'Disponible en la aplicación de escritorio.');
   $('link-device').hidden = true;
-  $('connected-placeholder').hidden = true;
-  if (chatsView) chatsView.hidden = false;
   document.documentElement.dataset.waState = 'connected';
   window.dispatchEvent(
     new CustomEvent('wa-state-change', { detail: { state: 'connected', reconnecting: false } }),

@@ -9,6 +9,7 @@ import { setupSettings, updateSettings } from './settings';
 import { setupLockScreen, updateLockScreen } from './lock-screen';
 import { LOCK_STATUS_TIMEOUT_MS, lockCheckOutcome } from './lock-state';
 import { sectionView } from './sections';
+import { canShowData } from './data-state';
 
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
@@ -33,24 +34,28 @@ let statusTimer: ReturnType<typeof setTimeout> | undefined;
 
 if (appShell) appShell.inert = true;
 
-/** Muestra solo la vista de la sección activa dentro del área de contenido. */
+/** Muestra solo la vista de la sección activa cuando hay datos visibles y la app está desbloqueada. */
 function syncSectionViews(): void {
-  const connected = document.documentElement.dataset.waState === 'connected';
-  if (chatsView) chatsView.hidden = !connected || currentSection !== 'chats';
-  if (galleryView) galleryView.hidden = !connected || currentSection !== 'media';
-  if (starredView) starredView.hidden = !connected || currentSection !== 'starred';
-  if (profileView) profileView.hidden = !connected || currentSection !== 'profile';
-  if (callsView) callsView.hidden = !connected || currentSection !== 'calls';
-  if (statusView) statusView.hidden = !connected || currentSection !== 'status';
-  if (communitiesView) communitiesView.hidden = !connected || currentSection !== 'communities';
+  const data = document.documentElement.dataset;
+  const visible = data.locked === 'false' && canShowData(data.waState);
+  if (chatsView) chatsView.hidden = !visible || currentSection !== 'chats';
+  if (galleryView) galleryView.hidden = !visible || currentSection !== 'media';
+  if (starredView) starredView.hidden = !visible || currentSection !== 'starred';
+  if (profileView) profileView.hidden = !visible || currentSection !== 'profile';
+  if (callsView) callsView.hidden = !visible || currentSection !== 'calls';
+  if (statusView) statusView.hidden = !visible || currentSection !== 'status';
+  if (communitiesView) communitiesView.hidden = !visible || currentSection !== 'communities';
 }
 
 function renderPanel(value: string): void {
   visiblePanel = value;
+  const data = document.documentElement.dataset;
+  const unlocked = data.locked === 'false';
   const view = sectionView(currentSection);
-  const showSettings = value === 'settings';
-  const showComingSoon = !showSettings && view.kind === 'coming-soon';
-  const showContent = !showSettings && view.kind === 'content';
+  const dataVisible = unlocked && canShowData(data.waState);
+  const showSettings = unlocked && value === 'settings' && dataVisible;
+  const showComingSoon = !showSettings && view.kind === 'coming-soon' && dataVisible;
+  const showContent = unlocked && !showSettings && (view.kind === 'content' || !dataVisible);
   panel.hidden = !showSettings;
   if (content) content.hidden = !showContent;
   syncSectionViews();
@@ -158,6 +163,7 @@ if (native && detectPlatform() === 'macos') {
 }
 window.addEventListener('chats-unread-total', updateRailUnread);
 window.addEventListener('wa-state-change', () => renderPanel(visiblePanel));
+window.addEventListener('shell-lock-changed', () => renderPanel(visiblePanel));
 window.addEventListener('shell-navigate', (event) => {
   const section = (event as CustomEvent<{ section?: string }>).detail?.section;
   if (typeof section === 'string') void navigate(section);

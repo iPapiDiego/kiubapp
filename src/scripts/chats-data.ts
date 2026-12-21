@@ -1,9 +1,8 @@
 import { isTauriRuntime } from '../lib/platform';
 import { waChatsList } from '../lib/tauri/wa';
-import type { Chat } from '../types/wa';
+import type { Chat, ChatsListResult } from '../types/wa';
 import { CHATS_PAGE_LIMIT, sortChats } from './chats-logic';
 
-const MAX_PAGES = 50;
 const demoCache = new Map<boolean, Promise<Chat[]>>();
 
 function readFixture(raw: unknown): Chat[] {
@@ -28,32 +27,21 @@ function loadDemoChats(archived: boolean): Promise<Chat[]> {
   return request;
 }
 
-/** Recorre las páginas del sidecar hasta agotar `next_cursor` (tope de seguridad). */
-async function loadAllFromSidecar(archived: boolean): Promise<Chat[]> {
-  const chats: Chat[] = [];
-  const seen = new Set<string>();
-  let cursor: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await waChatsList({
-      filter: 'all',
-      archived,
-      query: '',
-      limit: CHATS_PAGE_LIMIT,
-      cursor,
-    });
-    for (const chat of result.chats) {
-      if (seen.has(chat.jid)) continue;
-      seen.add(chat.jid);
-      chats.push(chat);
-    }
-    if (!result.next_cursor || result.next_cursor === cursor) break;
-    cursor = result.next_cursor;
+/** Página local de chats activos o archivados, ya ordenada según el contrato. */
+export async function fetchChatsPage(
+  archived: boolean,
+  cursor: string | null,
+): Promise<ChatsListResult> {
+  if (!isTauriRuntime()) {
+    if (cursor) return { chats: [], next_cursor: null };
+    const chats = await loadDemoChats(archived);
+    return { chats, next_cursor: null };
   }
-  return sortChats(chats);
-}
-
-/** Lista completa de activos o archivados, ya ordenada según el contrato. */
-export function fetchAllChats(archived: boolean): Promise<Chat[]> {
-  if (!isTauriRuntime()) return loadDemoChats(archived);
-  return loadAllFromSidecar(archived);
+  return waChatsList({
+    filter: 'all',
+    archived,
+    query: '',
+    limit: CHATS_PAGE_LIMIT,
+    cursor,
+  });
 }

@@ -21,6 +21,7 @@
     clearMediaCaches,
     isShellReady,
   } from '../../../scripts/media-data';
+  import { retryUntil } from '../../../scripts/retry';
   import CallsListPane from './CallsListPane.svelte';
   import CallDetail from './CallDetail.svelte';
 
@@ -89,18 +90,24 @@
     const seq = ++loadSeq;
     const hadData = calls.length > 0;
     if (!hadData) loading = true;
-    void loadCalls(force)
+    void retryUntil(() => loadCalls(force), {
+      isCancelled: () => !alive || seq !== loadSeq || generation !== accountGeneration()
+        || !isShellReady(),
+    })
       .then((list) => {
         if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
         calls = list;
         error = '';
       })
       .catch(() => {
-        if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
-        if (!hadData) error = 'No se pudieron cargar las llamadas.';
+        // Cancelado por bloqueo o cambio de cuenta: se recargará al volver.
       })
       .finally(() => {
-        if (alive && seq === loadSeq && generation === accountGeneration()) loading = false;
+        if (
+          alive && seq === loadSeq && generation === accountGeneration() && isShellReady()
+        ) {
+          loading = false;
+        }
       });
   }
 

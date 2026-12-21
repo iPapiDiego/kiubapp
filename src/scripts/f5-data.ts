@@ -1,5 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../lib/platform';
+import { shellReady } from './data-state';
 import {
   waCallReject,
   waCallsList,
@@ -102,15 +103,16 @@ export function onProfileUpdate(callback: () => void): () => void {
   };
 }
 
-/** Ejecuta la carga cada vez que el shell pasa a desbloqueado y conectado. */
+/** Ejecuta la carga cada vez que el shell pasa a desbloqueado con datos visibles. */
 export function whenShellReady(load: () => void): () => void {
   if (!isTauriRuntime()) {
     load();
     return () => {};
   }
-  const ready = (): boolean =>
-    document.documentElement.dataset.locked === 'false' &&
-    document.documentElement.dataset.waState === 'connected';
+  const ready = (): boolean => {
+    const data = document.documentElement.dataset;
+    return shellReady(data.locked, data.waState);
+  };
   let wasReady = ready();
   if (wasReady) load();
   const onReady = (): void => {

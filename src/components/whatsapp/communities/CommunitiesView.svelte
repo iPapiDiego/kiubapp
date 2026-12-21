@@ -20,6 +20,7 @@
     clearMediaCaches,
     isShellReady,
   } from '../../../scripts/media-data';
+  import { retryUntil } from '../../../scripts/retry';
   import { GROUP_ICONS, ICON, ICON_BUTTON } from './communities-icons';
   import CommunitiesList from './CommunitiesList.svelte';
   const demo = !isTauriRuntime();
@@ -62,18 +63,24 @@
       const seq = ++loadSeq;
       const hadData = communities.length > 0;
       if (!hadData) loading = true;
-      void loadCommunities(force)
+      void retryUntil(() => loadCommunities(force), {
+        isCancelled: () => !active || seq !== loadSeq || generation !== accountGeneration()
+          || !isShellReady(),
+      })
         .then((list) => {
           if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
           communities = list;
           error = '';
         })
         .catch(() => {
-          if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
-          if (!hadData) error = 'No se pudieron cargar las comunidades.';
+          // Cancelado por bloqueo o cambio de cuenta: se recargará al volver.
         })
         .finally(() => {
-          if (active && seq === loadSeq && generation === accountGeneration()) loading = false;
+          if (
+            active && seq === loadSeq && generation === accountGeneration() && isShellReady()
+          ) {
+            loading = false;
+          }
         });
     }
 

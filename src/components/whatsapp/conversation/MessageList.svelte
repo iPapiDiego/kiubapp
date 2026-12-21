@@ -9,6 +9,7 @@
     messages: Message[];
     chatName: string;
     typing?: boolean;
+    loading?: boolean;
     loadingOlder?: boolean;
     hasMore?: boolean;
     onloadolder?: () => void;
@@ -21,6 +22,7 @@
     messages,
     chatName,
     typing = false,
+    loading = false,
     loadingOlder = false,
     hasMore = false,
     onloadolder,
@@ -206,10 +208,31 @@
     role="log"
     aria-label="Mensajes"
     aria-live="polite"
+    aria-busy={loading}
     onscroll={handleScroll}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto px-gutter-xl py-gutter-md"
   >
-    {#if rows.length === 0}
+    {#if rows.length === 0 && loading}
+      <div
+        role="status"
+        aria-label="Cargando mensajes"
+        class="flex flex-col gap-gutter-md py-gutter-sm"
+      >
+        {#each ['w-44', 'w-56', 'w-36', 'w-52', 'w-48'] as width, i (i)}
+          <div class="flex {i % 2 === 0 ? 'justify-start' : 'justify-end'}">
+            <div
+              class="flex {width} max-w-[72%] flex-col gap-gutter-xs rounded-xl border
+                border-glass-specular/70 bg-surface-container-lowest/55 p-gutter-md shadow-sm
+                backdrop-blur-xl motion-safe:animate-pulse"
+            >
+              <span class="h-3 w-full rounded-full bg-surface-container-high"></span>
+              <span class="h-3 w-2/3 rounded-full bg-surface-container-high/70"></span>
+              <span class="mt-1 h-2 w-12 self-end rounded-full bg-surface-container-high/60"></span>
+            </div>
+          </div>
+        {/each}
+      </div>
+    {:else if rows.length === 0}
       <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
         Aún no hay mensajes
       </p>
