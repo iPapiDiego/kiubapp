@@ -91,6 +91,7 @@ const calls: WaCall[] = [
   },
 ];
 
+const NOW_FIXTURE = Math.floor(Date.now() / 1000);
 const statuses: WaStatusGroup[] = [
   {
     jid: '34600000001@s.whatsapp.net',
@@ -109,7 +110,7 @@ const statuses: WaStatusGroup[] = [
         kind: 'image',
         text: 'Cala Sa Tuna',
         background: null,
-        timestamp: at(DEC, 20, 14, 10),
+        timestamp: NOW_FIXTURE - 18 * 60,
         viewed: false,
       },
     ],
@@ -123,7 +124,7 @@ const statuses: WaStatusGroup[] = [
         kind: 'text',
         text: '¿Nos vemos a las 6 para el café?',
         background: '#0f7b45',
-        timestamp: at(DEC, 20, 13, 10),
+        timestamp: NOW_FIXTURE - 45 * 60,
         viewed: false,
       },
     ],

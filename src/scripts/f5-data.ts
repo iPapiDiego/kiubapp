@@ -3,14 +3,27 @@ import { isTauriRuntime } from '../lib/platform';
 import {
   waCallReject,
   waCallsList,
+  waMediaOpen,
+  waMessageThumb,
   waOpenOfficialCall,
   waProfileGet,
   waProfileQr,
   waProfileQrRevoke,
   waProfileSetAbout,
   waProfileSetName,
+  waStatusesList,
+  waStatusPostText,
+  waStatusReply,
+  waStatusSeen,
 } from '../lib/tauri/wa';
-import type { WaCall, WaIncomingCall, WaProfile } from '../types/wa';
+import type {
+  WaCall,
+  WaIncomingCall,
+  WaProfile,
+  WaStatusGroup,
+  WaStatusPost,
+  WaStatusReply,
+} from '../types/wa';
 import { demoQrDataUrl, type ProfileField } from './profile-logic';
 
 const EMPTY_PROFILE: WaProfile = { name: '', about: '', phone_formatted: '', avatar: null };
@@ -156,6 +169,85 @@ export function onIncomingCall(callback: (call: WaIncomingCall) => void): () => 
       callback(payload);
     }
   })
+    .then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    })
+    .catch(() => {});
+  return () => {
+    active = false;
+    unlisten?.();
+  };
+}
+
+let demoStatuses: WaStatusGroup[] | null = null;
+
+async function demoStatusesFixture(): Promise<WaStatusGroup[]> {
+  if (demoStatuses) return structuredClone(demoStatuses);
+  const mod = await import('../../tests/fixtures/f5-statuses.json?raw');
+  const raw = (mod as { default?: unknown }).default ?? mod;
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    demoStatuses = Array.isArray(parsed) ? (parsed as WaStatusGroup[]) : [];
+  } catch {
+    demoStatuses = [];
+  }
+  return structuredClone(demoStatuses);
+}
+
+/** Estados de las últimas 24 h; fixture local en demo. */
+export async function loadStatuses(force = false): Promise<WaStatusGroup[]> {
+  if (!isTauriRuntime()) {
+    if (force) demoStatuses = null;
+    return demoStatusesFixture();
+  }
+  return waStatusesList();
+}
+
+export async function markStatusSeen(jid: string, id: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    if (!demoStatuses) await demoStatusesFixture();
+    const group = demoStatuses?.find((entry) => entry.jid === jid);
+    const item = group?.items.find((entry) => entry.id === id);
+    if (item) item.viewed = true;
+    return;
+  }
+  await waStatusSeen(jid, id);
+}
+
+export async function replyStatus(params: WaStatusReply): Promise<boolean> {
+  if (!isTauriRuntime()) return true;
+  await waStatusReply(params);
+  return true;
+}
+
+/** Publica texto; false si se cancela la confirmación nativa. */
+export async function postTextStatus(params: WaStatusPost): Promise<boolean> {
+  if (!isTauriRuntime()) return true;
+  const result = await waStatusPostText(params);
+  return result !== null;
+}
+
+/** Medios de estado vía wrappers F4 (asset o miniatura nativa). */
+export async function loadStatusMedia(
+  jid: string,
+  id: string,
+): Promise<{ url: string | null; thumb: string | null }> {
+  if (!isTauriRuntime()) return { url: null, thumb: null };
+  const source = await waMediaOpen(jid, id).catch(() => null);
+  const thumb = source?.url ? null : await waMessageThumb(jid, id).catch(() => null);
+  return {
+    url: source?.url ?? null,
+    thumb: typeof thumb?.png === 'string' ? thumb.png : null,
+  };
+}
+
+/** Escucha cambios de estados; devuelve la función para desuscribirse. */
+export function onStatusUpdate(callback: () => void): () => void {
+  if (!isTauriRuntime()) return () => {};
+  let active = true;
+  let unlisten: UnlistenFn | undefined;
+  void listen('wa://status-update', () => callback())
     .then((fn) => {
       if (active) unlisten = fn;
       else fn();

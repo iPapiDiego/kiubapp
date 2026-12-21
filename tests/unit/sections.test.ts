@@ -9,11 +9,11 @@ describe('secciones locales del shell', () => {
     expect(sectionView('starred')).toEqual({ kind: 'content', label: 'Destacados' });
     expect(sectionView('profile')).toEqual({ kind: 'content', label: 'Perfil' });
     expect(sectionView('calls')).toEqual({ kind: 'content', label: 'Llamadas' });
+    expect(sectionView('status')).toEqual({ kind: 'content', label: 'Estados' });
   });
 
   test('las demás secciones muestran Próximamente con su nombre', () => {
     const comingSoon = [
-      'status',
       'channels',
       'communities',
       'archived',

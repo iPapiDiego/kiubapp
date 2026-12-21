@@ -13,6 +13,7 @@ import GalleryView from '../components/whatsapp/gallery/GalleryView.svelte';
 import StarredView from '../components/whatsapp/starred/StarredView.svelte';
 import ProfileView from '../components/whatsapp/profile/ProfileView.svelte';
 import CallsView from '../components/whatsapp/calls/CallsView.svelte';
+import StatusView from '../components/whatsapp/status/StatusView.svelte';
 ---
 
 <AppShell>
@@ -40,6 +41,9 @@ import CallsView from '../components/whatsapp/calls/CallsView.svelte';
     </section>
     <section id="calls-view" hidden class="h-full min-h-0">
       <CallsView client:only="svelte" />
+    </section>
+    <section id="status-view" hidden class="h-full min-h-0">
+      <StatusView client:only="svelte" />
     </section>
   </div>
   <ComingSoon />

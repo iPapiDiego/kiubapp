@@ -40,7 +40,8 @@ export function sectionView(section: string): SectionView {
     section === 'media' ||
     section === 'starred' ||
     section === 'profile' ||
-    section === 'calls'
+    section === 'calls' ||
+    section === 'status'
   ) {
     return { kind: 'content', label: sectionLabels[section] };
   }
