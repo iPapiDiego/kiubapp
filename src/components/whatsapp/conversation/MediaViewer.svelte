@@ -4,6 +4,12 @@
   import Icon from '../../ui/Icon.svelte';
 
   let closeButton = $state<HTMLButtonElement | null>(null);
+  let failed = $state(false);
+
+  $effect(() => {
+    void mediaUi.viewer;
+    failed = false;
+  });
 
   onMount(() => {
     closeButton?.focus();
@@ -11,6 +17,10 @@
 
   function onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape' && mediaUi.viewer) closeViewer();
+  }
+
+  function imageFailed(): void {
+    failed = true;
   }
 </script>
 
@@ -44,11 +54,23 @@
       >
         <Icon name="close" class="h-5 w-5" />
       </button>
-      <img
-        src={mediaUi.viewer.url}
-        alt={mediaUi.viewer.alt}
-        class="max-h-[70vh] max-w-[80vw] rounded-xl object-contain"
-      />
+      {#if failed}
+        <div
+          role="alert"
+          class="flex h-48 w-72 max-w-[80vw] flex-col items-center justify-center gap-gutter-xs
+            rounded-xl border border-glass-specular/80 bg-surface-container-lowest/60
+            p-gutter-md text-center"
+        >
+          <span class="font-body text-body-sm text-error">No se pudo mostrar la imagen</span>
+        </div>
+      {:else}
+        <img
+          src={mediaUi.viewer.url}
+          alt={mediaUi.viewer.alt}
+          onerror={imageFailed}
+          class="max-h-[70vh] max-w-[80vw] rounded-xl object-contain"
+        />
+      {/if}
       <p class="max-w-md truncate font-body text-body-sm text-on-surface-variant">
         {mediaUi.viewer.alt}
       </p>

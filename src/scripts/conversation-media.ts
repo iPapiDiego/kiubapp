@@ -14,6 +14,7 @@ export const PLAYBACK_SPEEDS = [1, 1.5, 2] as const;
 export const PHOTO_GROUP_MAX = 4;
 export const STICKER_MAX_BYTES = 1024 * 1024;
 export const STICKER_MAX_CONCURRENT = 3;
+export const STICKER_MAX_RETRIES = 2;
 
 export interface TaskLimiter {
   run<T>(task: () => Promise<T>): Promise<T>;
@@ -80,9 +81,48 @@ export function loadStickerImage(native: boolean, message: Message): Promise<str
   return request;
 }
 
+/** Olvida la URL de un sticker para que un reintento pida una nueva descarga. */
+export function clearStickerImage(message: Message): void {
+  stickerCache.delete(`${message.chat_jid}:${message.id}`);
+}
+
+export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const IMAGE_MAX_CONCURRENT = 3;
+
+export const imageLimiter = createTaskLimiter(IMAGE_MAX_CONCURRENT);
+const imageCache = new Map<string, Promise<string | null>>();
+
+/** Vacía las cachés de autodescarga (stickers y fotos) al cambiar de cuenta. */
 export const clearStickerCache = (): void => {
   stickerCache.clear();
+  imageCache.clear();
 };
+
+/** Solo fotos de hasta 2 MB se descargan solas al entrar en pantalla. */
+export function imageAutoDownload(message: Message): boolean {
+  if (message.kind !== 'image' || !message.media) return false;
+  const size = message.media.size;
+  return Number.isFinite(size) && size > 0 && size <= IMAGE_MAX_BYTES;
+}
+
+/** Descarga la foto real con límite global y no repite intentos ya hechos. */
+export function loadPhotoImage(
+  native: boolean,
+  message: Message,
+  source: (native: boolean, message: Message) => Promise<MediaSource> = openMediaSource,
+): Promise<string | null> {
+  const key = `${message.chat_jid}:${message.id}`;
+  const cached = imageCache.get(key);
+  if (cached) return cached;
+  const task: Promise<string | null> = !native
+    ? Promise.resolve(demoThumb(message))
+    : imageLimiter
+        .run(() => source(true, message))
+        .then((result) => (typeof result?.url === 'string' && result.url ? result.url : null))
+        .catch(() => null);
+  imageCache.set(key, task);
+  return task;
+}
 export const MEDIA_KINDS: ReadonlySet<Message['kind']> = new Set([
   'image', 'video', 'audio', 'voice', 'document', 'sticker',
 ]);

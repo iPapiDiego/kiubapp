@@ -3,6 +3,8 @@
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
   import {
+    STICKER_MAX_RETRIES,
+    clearStickerImage,
     loadStickerImage,
     stickerAutoDownload,
   } from '../../../scripts/conversation-media';
@@ -23,6 +25,7 @@
   let status = $state<'idle' | 'loading' | 'ready' | 'error'>('idle');
   let image = $state<string | null>(null);
   let disposed = false;
+  let retries = 0;
 
   async function download(): Promise<void> {
     if (status === 'loading' || status === 'ready') return;
@@ -38,8 +41,24 @@
   }
 
   function retry(): void {
+    retries = 0;
+    image = null;
+    clearStickerImage(message);
     status = 'idle';
     void download();
+  }
+
+  function imageFailed(): void {
+    if (disposed) return;
+    image = null;
+    if (retries < STICKER_MAX_RETRIES) {
+      retries += 1;
+      clearStickerImage(message);
+      status = 'idle';
+      void download();
+      return;
+    }
+    status = 'error';
   }
 
   function open(): void {
@@ -86,7 +105,13 @@
       onclick={open}
       class="block h-full w-full rounded-2xl bg-transparent"
     >
-      <img src={image} alt={alt} draggable="false" class="h-full w-full object-contain" />
+      <img
+        src={image}
+        alt={alt}
+        draggable="false"
+        onerror={imageFailed}
+        class="h-full w-full object-contain"
+      />
     </button>
   {:else if status === 'error'}
     <div

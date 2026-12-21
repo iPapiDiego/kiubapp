@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
-  import { loadThumbnail, openMediaSource } from '../../../scripts/conversation-media';
+  import {
+    imageAutoDownload,
+    loadPhotoImage,
+    loadThumbnail,
+    openMediaSource,
+  } from '../../../scripts/conversation-media';
   import { mediaUi, openViewer } from '../../../scripts/conversation-media-state.svelte';
 
   interface Props {
@@ -11,12 +16,15 @@
   let { message, variant = 'single' }: Props = $props();
 
   const native = isTauriRuntime();
+  let root = $state<HTMLDivElement | null>(null);
   let thumb = $state<string | null>(null);
+  let full = $state<string | null>(null);
   let opening = $state(false);
   let error = $state(false);
 
   const progress = $derived(mediaUi.progress[message.id] ?? null);
   const percent = $derived(progress?.percent ?? 0);
+  const shown = $derived(full ?? thumb);
   const alt = $derived(
     message.caption?.trim() || message.media?.file_name || (message.kind === 'sticker' ? 'Sticker' : 'Foto'),
   );
@@ -40,12 +48,47 @@
     return () => { alive = false; };
   });
 
+  $effect(() => {
+    const id = message.id;
+    void id;
+    const current = message;
+    const target = root;
+    full = null;
+    if (!native || !target || !imageAutoDownload(current)) return;
+    let alive = true;
+    const load = (): void => {
+      void loadPhotoImage(native, current).then((value) => {
+        if (alive && value) full = value;
+      });
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      load();
+      return () => { alive = false; };
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        load();
+      },
+      { rootMargin: '160px' },
+    );
+    observer.observe(target);
+    return () => {
+      alive = false;
+      observer.disconnect();
+    };
+  });
+
   async function open(): Promise<void> {
     if (opening) return;
     error = false;
     opening = true;
     try {
-      const source = await openMediaSource(native, message);
+      const source = full
+        ? { url: full, mime: message.media?.mime ?? 'image/jpeg' }
+        : await openMediaSource(native, message);
+      if (native && message.kind === 'image' && source.url) full = source.url;
       openViewer(source, alt);
     } catch {
       error = true;
@@ -55,7 +98,7 @@
   }
 </script>
 
-<div class={frameClass}>
+<div bind:this={root} class={frameClass}>
   <button
     type="button"
     aria-label={variant === 'sticker' ? 'Abrir sticker' : 'Abrir foto'}
@@ -63,9 +106,9 @@
     onclick={open}
     class="block h-full w-full"
   >
-    {#if thumb}
+    {#if shown}
       <img
-        src={thumb}
+        src={shown}
         alt={alt}
         draggable="false"
         class="h-full w-full {variant === 'sticker' ? 'object-contain' : 'object-cover'}"

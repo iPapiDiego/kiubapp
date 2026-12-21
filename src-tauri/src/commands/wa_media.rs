@@ -315,6 +315,42 @@ async fn downloaded(
         .join("wa-media");
     Ok((checked_cache_file(Path::new(path), &root)?, mime))
 }
+/// Origen del protocolo de assets, igual que `convertFileSrc` de Tauri.
+fn asset_origin() -> &'static str {
+    if cfg!(any(windows, target_os = "android")) {
+        "http://asset.localhost"
+    } else {
+        "asset://localhost"
+    }
+}
+
+/// Codifica una ruta como `encodeURIComponent`, que es lo que espera `convert_file_src`.
+fn encode_asset_path(path: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut encoded = String::with_capacity(path.len());
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
+            )
+        {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push('%');
+            encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+            encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+    }
+    encoded
+}
+
+/// URL del protocolo de assets con la ruta codificada que valida `protocol/asset.rs`.
+fn asset_file_url(path: &Path) -> AppResult<String> {
+    let path = path.to_str().ok_or_else(invalid)?;
+    Ok(format!("{}/{}", asset_origin(), encode_asset_path(path)))
+}
+
 #[tauri::command]
 pub async fn wa_media_open(
     window: Webview,
@@ -323,14 +359,7 @@ pub async fn wa_media_open(
     message_id: String,
 ) -> AppResult<Value> {
     let (path, mime) = downloaded(&window, &app, chat_jid, message_id).await?;
-    let base = if cfg!(target_os = "linux") {
-        "http://asset.localhost"
-    } else {
-        "asset://localhost"
-    };
-    let mut url = tauri::Url::parse(base).map_err(|_| invalid())?;
-    url.set_path(path.to_str().ok_or_else(invalid)?);
-    Ok(json!({"url":url.to_string(),"mime":mime}))
+    Ok(json!({"url": asset_file_url(&path)?, "mime": mime}))
 }
 #[tauri::command]
 pub async fn wa_media_save_as(

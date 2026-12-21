@@ -51,6 +51,21 @@ fn blocks_types_and_sizes() {
     fs::remove_dir_all(root).unwrap();
 }
 #[test]
+fn media_file_url_encodes_paths_like_convert_file_src() {
+    let base = asset_origin();
+    let plain = asset_file_url(Path::new("/home/me/my-file (1).mp4")).unwrap();
+    assert_eq!(plain, format!("{base}/%2Fhome%2Fme%2Fmy-file%20(1).mp4"));
+    let accented = asset_file_url(Path::new("/Users/ana/wa-media/Canción ñandú.jpg")).unwrap();
+    assert_eq!(
+        accented,
+        format!("{base}/%2FUsers%2Fana%2Fwa-media%2FCanci%C3%B3n%20%C3%B1and%C3%BA.jpg")
+    );
+    #[cfg(not(any(windows, target_os = "android")))]
+    assert_eq!(base, "asset://localhost");
+    #[cfg(any(windows, target_os = "android"))]
+    assert_eq!(base, "http://asset.localhost");
+}
+#[test]
 fn validates_gallery_bounds() {
     let mut p = GalleryParams {
         kinds: vec!["image".into()],
