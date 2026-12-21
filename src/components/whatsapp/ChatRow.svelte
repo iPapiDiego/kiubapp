@@ -5,6 +5,11 @@
   import { loadChatAvatar } from '../../scripts/chat-avatar';
   import { formatDuration } from '../../scripts/conversation-logic';
   import { formatChatTime, formatUnread, initialsFor, supportsOnlinePresence } from '../../scripts/chats-logic';
+  import {
+    readReadReceipts,
+    subscribeReadReceipts,
+    visibleReceiptStatus,
+  } from '../../scripts/receipts-preference';
   import Icon from '../ui/Icon.svelte';
 
   interface Props {
@@ -19,6 +24,12 @@
   }
 
   type StatusIcon = '' | 'schedule' | 'done' | 'done_all';
+  const STATUS_LABEL: Record<string, string> = {
+    pending: 'Pendiente de envío',
+    sent: 'Enviado',
+    delivered: 'Entregado',
+    read: 'Leído',
+  };
 
   let {
     chat,
@@ -34,6 +45,11 @@
   let avatar = $state<string | null>(null);
   let rowEl = $state<HTMLButtonElement | null>(null);
   let requested = false;
+  let readReceipts = $state(readReadReceipts());
+
+  onMount(() => subscribeReadReceipts((enabled) => {
+    readReceipts = enabled;
+  }));
 
   onMount(() => {
     if (!isTauriRuntime() || !rowEl) return;
@@ -79,21 +95,17 @@
     }
     return last.preview;
   });
+  const lastStatus = $derived(
+    chat.last?.from_me ? visibleReceiptStatus(chat.last.status, readReceipts) : null,
+  );
   const statusKind = $derived.by((): StatusIcon => {
-    const value = chat.last;
-    if (!value?.from_me || !value.status) return '';
-    if (value.status === 'pending') return 'schedule';
-    if (value.status === 'sent') return 'done';
-    if (value.status === 'delivered' || value.status === 'read') return 'done_all';
+    if (!lastStatus) return '';
+    if (lastStatus === 'pending') return 'schedule';
+    if (lastStatus === 'sent') return 'done';
+    if (lastStatus === 'delivered' || lastStatus === 'read') return 'done_all';
     return '';
   });
-  const statusClass = $derived(
-    statusKind === 'done_all'
-      ? 'text-primary'
-      : statusKind === 'schedule'
-        ? 'text-outline'
-        : 'text-on-surface-variant',
-  );
+  const statusClass = $derived(lastStatus === 'read' ? 'text-read' : 'text-tick');
   const previewClass = $derived(
     typing ? 'text-primary' : isUnread ? 'text-on-surface' : 'text-on-surface-variant',
   );
@@ -164,7 +176,11 @@
           <span class="truncate">Escribiendo…</span>
         {:else if last}
           {#if statusKind}
-            <Icon name={statusKind} class="h-4 w-4 shrink-0 {statusClass}" />
+            <Icon
+              name={statusKind}
+              class="h-4 w-4 shrink-0 {statusClass}"
+              label={STATUS_LABEL[lastStatus ?? ''] ?? ''}
+            />
           {:else if voiceLast}
             <Icon name="mic" class="h-4 w-4 shrink-0 text-primary" />
           {/if}

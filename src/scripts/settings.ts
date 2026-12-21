@@ -4,6 +4,11 @@ import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
 import { setupNotificationSettings } from './notification-settings';
+import {
+  READ_RECEIPTS_STORAGE_KEY,
+  parseReadReceipts,
+  publishReadReceipts,
+} from './receipts-preference';
 import { sectionLabels } from './sections';
 import { shortcutSection } from './shortcuts';
 
@@ -14,6 +19,7 @@ export type GlassStyle = 'satin' | 'translucent' | 'arctic';
 export const THEME_STORAGE_KEY = 'theme';
 export const GLASS_STORAGE_KEY = 'glass';
 export const SPECULAR_STORAGE_KEY = 'specular';
+export { READ_RECEIPTS_STORAGE_KEY, parseReadReceipts } from './receipts-preference';
 
 const GLASS_BADGES: Record<GlassStyle, string> = {
   satin: 'Cristal Satinado',
@@ -122,6 +128,7 @@ let applyStatus: (status: LockStatus) => void = () => {};
 let themePref: ThemePreference = 'light';
 let glassStyle: GlassStyle = 'translucent';
 let specular = true;
+let readReceipts = true;
 let darkMedia: MediaQueryList | null = null;
 
 /** Refleja el estado actual del bloqueo en los controles. */
@@ -197,10 +204,17 @@ function applyGlassPreference(): void {
   syncGlassControls();
 }
 
+function applyReadReceiptsPreference(): void {
+  const toggle = document.getElementById('receipts-toggle');
+  if (toggle) toggle.setAttribute('aria-checked', String(readReceipts));
+  publishReadReceipts(readReceipts);
+}
+
 function setupPreferences(): void {
   themePref = parseTheme(readStored(THEME_STORAGE_KEY));
   glassStyle = parseGlass(readStored(GLASS_STORAGE_KEY));
   specular = parseSpecular(readStored(SPECULAR_STORAGE_KEY));
+  readReceipts = parseReadReceipts(readStored(READ_RECEIPTS_STORAGE_KEY));
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
     darkMedia.addEventListener('change', () => {
@@ -226,8 +240,17 @@ function setupPreferences(): void {
     writeStored(SPECULAR_STORAGE_KEY, specular ? 'on' : 'off');
     applyGlassPreference();
   });
+  const receiptsToggle = document.getElementById('receipts-toggle');
+  if (receiptsToggle) {
+    receiptsToggle.addEventListener('click', () => {
+      readReceipts = !readReceipts;
+      writeStored(READ_RECEIPTS_STORAGE_KEY, readReceipts ? 'on' : 'off');
+      applyReadReceiptsPreference();
+    });
+  }
   applyThemePreference();
   applyGlassPreference();
+  applyReadReceiptsPreference();
 }
 
 function categoryButtons(): HTMLButtonElement[] {

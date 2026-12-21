@@ -1,8 +1,14 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
   import { formatClock } from '../../../scripts/conversation-logic';
   import { saveMediaAs } from '../../../scripts/conversation-media';
+  import {
+    readReadReceipts,
+    subscribeReadReceipts,
+    visibleReceiptStatus,
+  } from '../../../scripts/receipts-preference';
   import Icon from '../../ui/Icon.svelte';
   import MessageMedia from './MessageMedia.svelte';
   import MessageMenu from './MessageMenu.svelte';
@@ -32,24 +38,30 @@
   let reactionOpen = $state(false);
   let contextOpen = $state(false);
   let contextPos = $state({ x: 0, y: 0 });
+  let readReceipts = $state(readReadReceipts());
+
+  onMount(() => subscribeReadReceipts((enabled) => {
+    readReceipts = enabled;
+  }));
 
   const fromMe = $derived(message.from_me);
   const isMedia = $derived(message.kind !== 'text' && message.kind !== 'deleted');
   const isVoice = $derived(message.kind === 'voice' || message.kind === 'audio');
   const photoGroup = $derived(Boolean(group && group.length > 1));
+  const visibleStatus = $derived(visibleReceiptStatus(message.status, readReceipts));
   const statusKind = $derived.by((): StatusIcon => {
-    if (message.status === 'pending') return 'schedule';
-    if (message.status === 'sent') return 'done';
-    if (message.status === 'delivered' || message.status === 'read') return 'done_all';
-    if (message.status === 'failed') return 'error';
+    if (visibleStatus === 'pending') return 'schedule';
+    if (visibleStatus === 'sent') return 'done';
+    if (visibleStatus === 'delivered' || visibleStatus === 'read') return 'done_all';
+    if (visibleStatus === 'failed') return 'error';
     return '';
   });
   const statusClass = $derived(
-    message.status === 'failed'
+    visibleStatus === 'failed'
       ? 'text-error'
-      : statusKind === 'done_all'
-        ? 'text-primary'
-        : 'text-on-secondary-container/80',
+      : visibleStatus === 'read'
+        ? 'text-read'
+        : 'text-tick',
   );
   const bubbleClass = $derived.by(() => {
     if (message.kind === 'sticker') return 'flex min-w-0 flex-col gap-gutter-xs p-0';
@@ -95,7 +107,7 @@
     {formatClock(message.timestamp)}
     {#if fromMe && statusKind}
       <Icon name={statusKind} class="h-4 w-4 shrink-0 {statusClass}"
-        label={STATUS_LABEL[message.status ?? ''] ?? ''} />
+        label={STATUS_LABEL[visibleStatus ?? ''] ?? ''} />
     {/if}
   </span>
 {/snippet}

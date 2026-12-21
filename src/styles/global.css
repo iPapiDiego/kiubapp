@@ -49,6 +49,8 @@
   --color-inverse-primary: #7bda9a;
   --color-shadow: #000000;
   --color-scrim: #000000;
+  --color-tick: #54615f;
+  --color-read: #0f5fae;
 
   --radius: 12px;
   --radius-sm: 8px;
@@ -235,6 +237,8 @@
   --color-inverse-primary: #006d3b;
   --color-shadow: #000000;
   --color-scrim: #000000;
+  --color-tick: #a8b3ad;
+  --color-read: #6cc7ff;
   --color-glass-specular: rgb(255 255 255 / 0.14);
 }
 
