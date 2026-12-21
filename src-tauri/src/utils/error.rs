@@ -6,6 +6,9 @@ use thiserror::Error;
 /// Error unificado de la aplicación expuesto hacia el frontend.
 #[derive(Debug, Error)]
 pub enum AppError {
+    /// Generic lock error; never reveals PIN or platform details.
+    #[error("No se pudo completar la operación de bloqueo")]
+    LockError,
     /// Error de entrada/salida al gestionar caché o directorios locales.
     #[error("Error de almacenamiento local: {0}")]
     Io(#[from] std::io::Error),

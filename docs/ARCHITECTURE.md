@@ -109,3 +109,9 @@ Implementado también: WebView de WhatsApp, navegación externa y bloqueo de pop
 Pendiente para próximas iteraciones: llavero del SO (`keyring`), bloqueo local opcional, y actualizador firmado.
 
 La limpieza de datos usa los callbacks de WKWebsiteDataStore (macOS) y WebsiteDataManager (Linux), con `tauri-plugin-dialog` para confirmación nativa. La implementación de Linux aún no se ha compilado en Linux.
+
+### Bloqueo local opcional
+
+`services::lock` consulta el llavero y carga el plazo y los intentos antes de crear la ventana remota; si existe el hash arranca bloqueado. Las rutas de mostrar desde carga, bandeja, menú, segunda instancia y activación consultan el mismo estado sincronizado. Al bloquear se oculta `main` y se emite `app-lock-changed` con `LockStatus` (`enabled`, `locked`, `timeoutMinutes`, `retryAfterSeconds`). La futura UI local debe consultar `lock_status` al iniciar (el evento inicial puede haberse producido antes de que escuche). `unlock` muestra WhatsApp después de verificar el PIN.
+
+Los comandos asíncronos `lock_status`, `enable_pin`, `change_pin`, `disable_pin`, `unlock`, `lock_now` y `set_lock_timeout` tienen wrappers en `src/lib/tauri/lock.ts`. Solo aceptan ventanas locales etiquetadas `settings` o `lock`; la ventana remota no está autorizada. Es necesario crear esas ventanas locales y sus capabilities mínimas al implementar la UI; todavía no existen. Timeout: 1–1440 minutos, 5 por defecto. Solo se detecta tiempo sin foco/oculto, no inactividad real mientras WhatsApp conserva el foco; al cambiar el timeout se reinicia ese contador; un solo temporizador asíncrono cancelable gestiona los cambios de foco.

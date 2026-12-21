@@ -37,8 +37,11 @@ fn claim_first_show(shown: &AtomicBool) -> bool {
 }
 
 fn show_once(window: &tauri::WebviewWindow, shown: &AtomicBool) {
-    if claim_first_show(shown) && window.show().is_err() {
-        eprintln!("No se pudo mostrar la ventana principal");
+    if claim_first_show(shown) {
+        window
+            .app_handle()
+            .state::<crate::services::lock::LockService>()
+            .show_if_unlocked(window);
     }
 }
 
@@ -254,8 +257,18 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if window.label() != MAIN_WINDOW_LABEL {
         return;
     }
+    if let WindowEvent::Focused(focused) = event {
+        window
+            .app_handle()
+            .state::<crate::services::lock::LockService>()
+            .focus_changed(window.app_handle().clone(), *focused);
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
+        window
+            .app_handle()
+            .state::<crate::services::lock::LockService>()
+            .focus_changed(window.app_handle().clone(), false);
         let _ = window.hide();
     }
 }
@@ -263,12 +276,14 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
 /// Muestra y enfoca la ventana principal si existe.
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-        let _ = window.show();
-        let _ = window.set_focus();
+        app.state::<crate::services::lock::LockService>()
+            .show_if_unlocked(&window);
     }
 }
 
 fn hide_main_window(app: &AppHandle) {
+    app.state::<crate::services::lock::LockService>()
+        .focus_changed(app.clone(), false);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = window.hide();
     }

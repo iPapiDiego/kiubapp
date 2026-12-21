@@ -10,7 +10,7 @@ pub mod utils;
 
 use services::cache::MemoryCache;
 use std::time::Duration;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 /// Capacidad máxima de entradas en la caché en memoria.
 const MEMORY_CACHE_CAPACITY: usize = 256;
@@ -33,6 +33,8 @@ pub fn run() {
         .on_window_event(services::window::handle_window_event)
         .setup(|app| {
             platform::apply_platform_setup(app)?;
+            let lock_path = app.path().app_data_dir()?.join("lock-preferences.json");
+            app.manage(services::lock::LockService::new(lock_path)?);
             for path in [app.path().app_data_dir(), app.path().app_cache_dir()] {
                 if path.map_or(true, |path| {
                     services::cache::ensure_private_dir(&path).is_err()
@@ -42,10 +44,20 @@ pub fn run() {
             }
             services::window::create_app_menu(app)?;
             services::window::create_main_window(app)?;
+            if let Ok(status) = app.state::<services::lock::LockService>().status() {
+                let _ = app.emit("app-lock-changed", status);
+            }
             services::tray::create_tray(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::lock::lock_status,
+            commands::lock::enable_pin,
+            commands::lock::change_pin,
+            commands::lock::disable_pin,
+            commands::lock::unlock,
+            commands::lock::lock_now,
+            commands::lock::set_lock_timeout,
             commands::app::get_app_info,
             commands::app::clear_app_cache,
             commands::app::logout_and_clear_data,
