@@ -4,8 +4,8 @@ Guía de las medidas de seguridad, persistencia local y estrategia de caché de 
 
 ## Persistencia local y sesión
 
-- **Sesión del sidecar (Fase 1)**: la sesión de WhatsApp vive en `app_data_dir()/wa/session.db`, gestionada por `wa-sidecar`; el almacén `webview` (Linux) o WKWebView (macOS) anterior solo se conserva como legado y se limpia al cerrar sesión.
-- **Permisos en Unix (macOS/Linux)**: `services/cache.rs::ensure_private_dir` crea con `0700` `app_data_dir()`, `app_cache_dir()` (en `setup`) y `app_data_dir()/wa` (en cada arranque del supervisor); el sidecar refuerza `0700` en el directorio y `0600` en `session.db`.
+- **Bases locales del sidecar (fases 1–5)**: `session.db` (sesión de WhatsApp) y `chats.db` (resúmenes de chats, hasta 2000 mensajes por chat, descriptores de medios, destacados y metadatos; los avatares se guardan en `avatars/`) viven en `app_data_dir()/wa`, gestionadas por `wa-sidecar`; el almacén `webview` (Linux) o WKWebView (macOS) anterior solo se conserva como legado y se limpia al cerrar sesión. Ninguna de las dos bases está cifrada todavía (pendiente de Fase 6): quien tenga acceso a la cuenta local puede leerlas.
+- **Permisos en Unix (macOS/Linux)**: `services/cache.rs::ensure_private_dir` crea con `0700` `app_data_dir()`, `app_cache_dir()` (en `setup`) y `app_data_dir()/wa` (en cada arranque del supervisor); el sidecar refuerza `0700` en el directorio y `0600` en `session.db`, `chats.db` y los archivos de `wa-media`.
 - **Secretos propios** (PIN/bloqueo local, tokens de integraciones futuras): usar el llavero del sistema operativo (macOS Keychain / Linux Secret Service vía `keyring`), nunca archivos en texto plano.
 - **Logs**: `src/lib/logger.ts` y los errores de Rust solo registran mensajes estáticos; nunca cookies, tokens, contenido de mensajes ni rutas privadas del usuario. El sidecar usa whatsmeow con logger noop, los errores de protocolo son genéricos, Rust descarta su stderr y nunca guarda stdout; los QR, códigos y números no entran en logs.
 
@@ -18,14 +18,15 @@ Capas previstas y su estado actual:
    - Capacidad máxima y TTL configurados en `lib.rs`: `MEMORY_CACHE_CAPACITY = 256`, `MEMORY_CACHE_TTL = 300 s`.
    - Expiración perezosa al leer/escribir y límite de entradas con desalojo simple.
    - Uso previsto: estado, preferencias y metadatos frecuentes. **Nunca** almacenar cookies, tokens ni contenido de mensajes.
-3. **Arranque rápido**: la ventana principal se crea oculta (`visible: false`) y se muestra al finalizar la carga de la página, evitando parpadeos. La precarga de configuración crítica se ampliará antes del trabajo pesado de la WebView.
+3. **Caché multimedia (`wa-media`)**: el sidecar descifra los archivos en `app_cache_dir/wa-media` (directorio privado `0700`, archivos `0600`) con límite LRU de 500 MiB. `clear_app_cache` envía `clear_media_cache` al sidecar y `clear_disk_cache` borra el directorio; cerrar sesión también la elimina. `assetProtocol` solo permite leer `$APPCACHE/wa-media/**` y la CSP incluye `asset: http://asset.localhost`.
+4. **Arranque rápido**: la ventana principal se crea oculta (`visible: false`) y se muestra al finalizar la carga de la página, evitando parpadeos. La precarga de configuración crítica se ampliará antes del trabajo pesado de la WebView.
 
 ### Control de datos: dos acciones separadas
 
 | Acción | Comando | Efecto |
 | :--- | :--- | :--- |
-| **Limpiar caché** | `clear_app_cache` (`clearAppCache()`) | Vacía `MemoryCache`, el contenido de `app_cache_dir()` y los tipos de caché de la WebView si existe (no en la Fase 1); no selecciona cookies ni IndexedDB. |
-| **Cerrar sesión y borrar datos locales** | `logout_and_clear_data` (`logoutAndClearData()`) / `wa_logout` | Pide confirmación nativa y envía `logout` al sidecar: plazo remoto de 15 s; si expira, borra el dispositivo local con plazo de 5 s (`local_delete_failed` si falla, `logout_timeout` si el borrado tuvo éxito, `logout_busy` si ya había un cierre en curso). Tras el cierre correcto limpia el almacén de la WebView anterior (`clear_legacy_session`: macOS `WKWebsiteDataStore` predeterminado con plazo de 30 s; Linux `app_data_dir()/webview` validado); cancelar no modifica datos. |
+| **Limpiar caché** | `clear_app_cache` (`clearAppCache()`) | Vacía `MemoryCache`, pide `clear_media_cache` al sidecar para la caché `wa-media`, limpia el contenido de `app_cache_dir()` y los tipos de caché de la WebView si existe; no selecciona cookies ni IndexedDB ni toca `session.db`/`chats.db`. |
+| **Cerrar sesión y borrar datos locales** | `logout_and_clear_data` (`logoutAndClearData()`) / `wa_logout` | Pide confirmación nativa y envía `logout` al sidecar (que borra `session.db`, `chats.db`, `avatars/` y la caché `wa-media`): plazo remoto de 15 s; si expira, borra el dispositivo local con plazo de 5 s (`local_delete_failed` si falla, `logout_timeout` si el borrado tuvo éxito, `logout_busy` si ya había un cierre en curso). Tras el cierre correcto limpia el almacén de la WebView anterior (`clear_legacy_session`: macOS `WKWebsiteDataStore` predeterminado con plazo de 30 s; Linux `app_data_dir()/webview` validado); cancelar no modifica datos. |
 
 `clear_disk_cache` valida rutas canónicas y rechaza componentes ascendentes y enlaces simbólicos antes de eliminar archivos/carpetas en el directorio de caché. `ensure_private_dir` mantiene los permisos `0700` en Unix.
 
@@ -45,12 +46,15 @@ Capas previstas y su estado actual:
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost;
+img-src 'self' data: https: asset: http://asset.localhost;
+media-src 'self' asset: http://asset.localhost;
+connect-src 'self' ipc: http://ipc.localhost;
 font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'
 ```
 
 - `unsafe-inline` en estilos es necesario para los estilos con scope de Astro (`<style>` incrustado).
 - Sin `eval` ni scripts remotos. `object-src`/`frame-ancestors` bloqueados.
+- `assetProtocol` está activado solo para `$APPCACHE/wa-media/**`; las rutas se validan sin componentes ascendentes ni symlinks antes de abrir, guardar o abrir documentos (solo PDF y texto plano saneados).
 
 ### Capabilities (mínimo privilegio)
 
@@ -76,6 +80,15 @@ font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self
 - `AppError` (`thiserror`) se serializa como cadena hacia el frontend; los mensajes no exponen rutas privadas ni secretos. Los fallos del puente se reducen a `AppError::SidecarUnavailable` (`sidecar_unavailable`, incluido el timeout) o a un error genérico, sin reenviar datos del protocolo.
 - Los eventos `qr` y `pair_code` se consultan y emiten de forma atómica con el estado de bloqueo (`LockService::with_lock_state`); si la app está bloqueada se descartan y no llegan a la UI. `wa://state` solo transporta el estado de conexión y sigue llegando.
 - Código específico de SO aislado en `src-tauri/src/platform/` mediante `#[cfg(target_os = "macos")]` y `#[cfg(target_os = "linux")]`.
+- Los comandos de chats, conversación, multimedia y fases 2–5 reutilizan `authorize` (shell local `shell` desbloqueado); las rutas de adjuntos y de la caché se validan contra `app_cache_dir/wa-media` sin componentes ascendentes ni symlinks.
+
+## Límites de whatsmeow
+
+- Es una librería **no oficial**: puede dejar de funcionar con cambios de WhatsApp y su uso tiene riesgo para la cuenta.
+- Las llamadas se abren en WhatsApp oficial tras confirmación, no dentro de la app.
+- Sin cambio de foto de perfil (`profile_set_photo` devuelve `unsupported`) ni creación de comunidades (solo `communities_list`).
+- `gallery_list` no devuelve enlaces de descarga; cada archivo se obtiene a partir de su mensaje y pasa por la caché `wa-media`.
+- El historial puede llegar parcial o faltante (`wa_status.history`: `missing`, `partial` o `complete`); la UI avisa y ofrece revincular.
 
 ## Verificación de seguridad y pruebas
 
@@ -86,11 +99,12 @@ font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self
 
 ## Pendientes recomendados
 
-- Verificar en sesión real macOS y Linux el borrado del almacén antiguo al cerrar sesión y los plazos de logout.
-- Verificar la implementación de WebKitGTK mediante compilación y pruebas en Linux.
+- Cifrar `session.db` y `chats.db` (Fase 6).
+- Verificar en sesión real macOS el borrado del almacén antiguo al cerrar sesión y los plazos de logout.
+- Validar Linux en un equipo real (WebKitGTK, Secret Service, multimedia y bandeja).
 - Actualizador firmado para distribución.
 
-En la Fase 1 el cierre de sesión del sidecar elimina su dispositivo local; además `clear_legacy_session` limpia el almacén de la WebView anterior aunque ya no exista: en macOS usa `WKWebsiteDataStore.defaultDataStore` (plazo de 30 s en el hilo principal) y en Linux borra `app_data_dir()/webview` tras validar que está dentro del directorio raíz, no es symlink y no tiene componentes ascendentes. Un fallo de limpieza devuelve error genérico. El código Linux aún no se ha compilado en Linux.
+El cierre de sesión del sidecar elimina su dispositivo local, `chats.db`, `avatars/` y la caché `wa-media`; además `clear_legacy_session` limpia el almacén de la WebView anterior aunque ya no exista: en macOS usa `WKWebsiteDataStore.defaultDataStore` (plazo de 30 s en el hilo principal) y en Linux borra `app_data_dir()/webview` tras validar que está dentro del directorio raíz, no es symlink y no tiene componentes ascendentes. Un fallo de limpieza devuelve error genérico. Linux está sin validar en un equipo real.
 
 ### PIN local
 
@@ -106,6 +120,6 @@ En macOS se habilita la API privada de Tauri para transparencia y el material na
 
 ## Sesión del sidecar
 
-El sidecar guarda `session.db` en el directorio privado suministrado por `--data-dir`, con permisos 0700 para el directorio y 0600 para la base de datos. SQLite usa `modernc.org/sqlite`, implementado en Go sin CGO, con claves foráneas activadas; los datos de sesión no están cifrados en disco en esta fase y quien tenga acceso a la cuenta local puede leerlos. El cierre de sesión remoto tiene un plazo de 15 s y no bloquea el lector de órdenes (`logout_busy` si ya hay un cierre en curso); si expira, desconecta y borra el dispositivo local con un plazo de 5 s: si el borrado local falla devuelve `local_delete_failed` sin confirmar el cierre; si expira el plazo con borrado local correcto emite `logged_out` y responde `logout_timeout`; un fallo remoto sin timeout conserva los datos (`logout_failed`). `pair_qr` es idempotente con un QR activo y el canal QR de whatsmeow rota los códigos sin reconectar. Los QR y códigos viajan únicamente por el canal de eventos (`qr` y `pair_code` se suprimen con la app bloqueada), nunca por logs; los errores y logs técnicos son genéricos. La variable `WA_SIDECAR_LOG` controla el umbral de stderr, por defecto `warn`. No debe guardarse stdout en registros, pues transporta datos de vinculación sensibles.
+El sidecar guarda `session.db` y `chats.db` en el directorio privado suministrado por `--data-dir`, con permisos 0700 para el directorio y 0600 para ambas bases; también recibe `--cache-dir` (`app_cache_dir/wa-media`) para la caché multimedia. SQLite usa `modernc.org/sqlite`, implementado en Go sin CGO, con claves foráneas activadas; ninguna de las dos bases está cifrada en disco todavía (pendiente de Fase 6) y quien tenga acceso a la cuenta local puede leerlas. El cierre de sesión remoto tiene un plazo de 15 s y no bloquea el lector de órdenes (`logout_busy` si ya hay un cierre en curso); si expira, desconecta y borra el dispositivo local con un plazo de 5 s: si el borrado local falla devuelve `local_delete_failed` sin confirmar el cierre; si expira el plazo con borrado local correcto emite `logged_out` y responde `logout_timeout`; un fallo remoto sin timeout conserva los datos (`logout_failed`). `pair_qr` es idempotente con un QR activo y el canal QR de whatsmeow rota los códigos sin reconectar. Los QR y códigos viajan únicamente por el canal de eventos (`qr` y `pair_code` se suprimen con la app bloqueada), nunca por logs; los errores y logs técnicos son genéricos. La variable `WA_SIDECAR_LOG` controla el umbral de stderr, por defecto `warn`. No debe guardarse stdout en registros, pues transporta datos de vinculación sensibles.
 
-El puente entrega al sidecar `app_data_dir()/wa`, preparado con permisos 0700; esta ruta permanece separada de la caché, por lo que limpiarla no elimina la sesión. El proceso se inicia desde Rust sin permisos de shell para el frontend y stderr se descarta. Las respuestas de error se convierten en errores genéricos (`sidecar_unavailable` cuando el puente no está disponible o agota el plazo, sin detalles internos); los datos de vinculación no se escriben en logs. Tras un cierre de sesión correcto, Rust limpia el almacén de la WebView anterior con `session::clear_legacy_session`.
+El puente entrega al sidecar `app_data_dir()/wa`, preparado con permisos 0700, y `app_cache_dir()/wa-media` como `--cache-dir`; la sesión permanece separada de la caché, por lo que limpiarla no elimina `session.db` ni `chats.db`. El proceso se inicia desde Rust sin permisos de shell para el frontend y stderr se descarta. Las respuestas de error se convierten en errores genéricos (`sidecar_unavailable` cuando el puente no está disponible o agota el plazo, sin detalles internos); los datos de vinculación no se escriben en logs. Tras un cierre de sesión correcto, Rust limpia el almacén de la WebView anterior con `session::clear_legacy_session`.

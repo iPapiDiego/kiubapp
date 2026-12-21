@@ -25,18 +25,20 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 
 - ✅ **Configuración base lista**: Bun + lockfile, Tailwind CSS v4, Tauri v2 (`src-tauri/`), capabilities mínimas, iconos macOS/Linux/Windows, tests base y documentación técnica.
 - ✅ **Backend inicial**: instancia única, caché en memoria con TTL y límite, limpieza de caché en disco, validación de URLs oficiales de WhatsApp Web y comandos IPC tipados.
-- ✅ **Vinculación Fase 1**: sidecar Go con whatsmeow + puente Rust y pantalla local para vincular por QR o número de teléfono; la webview remota de WhatsApp Web no se crea en esta fase (se conserva para llamadas).
-- ✅ **Shell local y bloqueo**: barra con secciones locales (Chats y Ajustes activos; el resto «Próximamente»), bloqueo opcional por PIN fail-closed y reconexión con «Reconectando…».
+- ✅ **Vinculación Fase 1**: sidecar Go con whatsmeow + puente Rust y pantalla local para vincular por QR o número de teléfono; la webview remota de WhatsApp Web no se crea (se conserva para llamadas).
+- ✅ **Fases 2–3 (chats y conversación)**: lista solo con chats reales (los contactos aparecen únicamente al buscar, marcados con `contact_only`), mensajes con texto, respuestas, reacciones, recibos, presencia y escritura; historial local de hasta 2000 mensajes por chat.
+- ✅ **Fases 4–5 (multimedia y secciones)**: envío y descarga con protocolo de assets sobre `wa-media` (caché LRU de 500 MiB), galería, destacados, perfil, estados, comunidades, llamadas (se abren en WhatsApp oficial) e historial/revinculación; tema claro/oscuro/sistema y barra integrada en macOS.
+- ✅ **Shell local y bloqueo**: navegación local entre secciones, bloqueo opcional por PIN fail-closed y reconexión con «Reconectando…».
 - ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Limpiar caché/Cerrar sesión/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
-- 🚧 **Próximos pasos**: lista de chats y mensajes, llamadas y actualización firmada.
+- 🚧 **Próximos pasos**: cifrado local de las bases (Fase 6), validación en Linux real y actualizador firmado.
 
 ## ✨ Objetivos y Características
 
 - ⚡ **Alto rendimiento en Linux y macOS**: mínimo JavaScript en el cliente, comandos IPC asíncronos y optimizaciones específicas para **WebKitGTK** (Linux) y **WKWebView** (macOS).
 - 🚀 **Caché inteligente y arranque rápido**: caché de recursos gestionada por la WebView, caché ligera en memoria en Rust (con límite y TTL) y precarga de configuración antes de mostrar la ventana.
-- 🔒 **Privacidad y seguridad local**: sesión de WhatsApp en el almacén privado del sidecar (`app_data_dir()/wa`, 0700/0600) y limpieza del almacén anterior al cerrar sesión, CSP estricta, capabilities mínimas en Tauri v2, navegación restringida a dominios oficiales y sin logs de datos sensibles.
+- 🔒 **Privacidad y seguridad local**: bases locales `session.db` y `chats.db` en `app_data_dir()/wa` (directorio 0700, archivos 0600; sin cifrar todavía, pendiente de Fase 6), caché multimedia en `app_cache_dir/wa-media` y limpieza del almacén anterior al cerrar sesión, CSP estricta, capabilities mínimas en Tauri v2, navegación restringida a dominios oficiales y sin logs de datos sensibles.
 - 🧱 **Instancia única y ciclo de vida nativo**: `tauri-plugin-single-instance`, bandeja del sistema con menú, ocultación de ventana al cerrar sin perder la sesión y salida real solo desde «Salir»/`Cmd/Ctrl+Q`.
-- 🧹 **Control de datos**: la bandeja permite limpiar la caché sin cerrar sesión o cerrar sesión tras confirmación nativa (logout del sidecar con plazo de 15 s y limpieza del almacén anterior). La implementación de Linux no se ha compilado en Linux.
+- 🧹 **Control de datos**: la bandeja permite limpiar la caché (incluida `wa-media`) sin cerrar sesión o cerrar sesión tras confirmación nativa (logout del sidecar con plazo de 15 s y limpieza del almacén anterior). Linux está sin validar en un equipo real.
 - 🧩 **Arquitectura modular**: separación estricta por capas y archivos mantenibles (objetivo 150–300 líneas, tope máximo 500 líneas).
 
 ## 🛠️ Stack Tecnológico
@@ -172,12 +174,23 @@ El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) se ejecuta 
 
 ## 🔐 Seguridad y Privacidad
 
-- En la Fase 1 la sesión de WhatsApp vive en `app_data_dir()/wa/session.db` (sidecar; directorio `0700`, archivo `0600`); al cerrar sesión se limpia el almacén de la WebView anterior.
+- Las bases locales `session.db` y `chats.db` viven en `app_data_dir()/wa` (sidecar; directorio `0700`, archivos `0600`) y todavía no están cifradas (pendiente de Fase 6); `wa-media` es caché en `app_cache_dir/wa-media` y al cerrar sesión se limpia el almacén de la WebView anterior.
+- El protocolo de assets de Tauri solo expone `$APPCACHE/wa-media/**` y las rutas se validan antes de abrir o guardar archivos.
 - El PIN se guarda como hash Argon2id en el **llavero del sistema** (macOS Keychain / Linux Secret Service vía `keyring`); nunca en texto plano.
 - No se registran cookies, tokens, contenido de mensajes, números, QR, códigos ni rutas privadas en logs; el sidecar usa logger noop y Rust descarta su stderr.
 - Mientras la app está bloqueada, los comandos `wa_*` y `whatsapp_navigate` se rechazan y los eventos `qr`/`pair-code` no se reenvían a la UI; el bloqueo es fail-closed (overlay visible hasta confirmar `lockStatus`).
 - La navegación interna se restringe (cuando exista la vista remota) al host HTTPS exacto `web.whatsapp.com`; los enlaces externos se abren en el navegador del sistema y los popups no confiables se bloquean.
 - CSP estricta y capability `shell` mínima en Tauri v2 (`src-tauri/capabilities/default.json`).
+
+## ⚠️ Límites de whatsmeow
+
+- Es una librería **no oficial**: puede dejar de funcionar con cambios de WhatsApp y su uso tiene riesgo para la cuenta.
+- Las llamadas se abren en WhatsApp oficial tras confirmación, no dentro de la app.
+- No se puede cambiar la foto de perfil (`profile_set_photo` devuelve `unsupported`) ni crear comunidades (solo se listan las existentes).
+- `gallery_list` no devuelve enlaces de descarga; cada archivo se obtiene a partir de su mensaje.
+- El historial puede llegar parcial o faltante (`wa_status.history`: `missing`, `partial` o `complete`); la app avisa y ofrece revincular.
+
+Linux está sin validar en un equipo real.
 
 ## 📐 Convenciones
 
@@ -189,7 +202,7 @@ Las reglas completas de desarrollo, Git, modularidad, diseño UI (`ui-ux-pro-max
   <sub>Hecho con cuidado para macOS y Linux • Rendimiento y privacidad primero</sub>
 </div>
 
-El shell ocupa toda la ventana en la Fase 1: la barra lateral cambia secciones locales (Chats muestra la vinculación o «Conectado», Ajustes el panel local y Llamadas, Estados, Canales, Comunidades, Multimedia, Archivados, Destacados y Perfil un marcador «Próximamente»; Cmd/Ctrl+1–8). La pantalla de vinculación muestra QR con cuenta atrás (espera el siguiente evento y solo pide uno nuevo tras 30 s) o código por número de teléfono; «Reconectando…» aparece con `reconnecting: true` y `sidecar_unavailable` muestra «No se pudo iniciar el motor de WhatsApp» con Reintentar. El bloqueo por PIN es fail-closed: `LockScreen` arranca visible y cubre todo hasta que `lockStatus()` confirma que no hay bloqueo.
+El shell ocupa toda la ventana: la barra lateral cambia entre Chats, Llamadas, Estados, Comunidades, Galería, Destacados, Perfil y Ajustes (Canales y Ajustes de WhatsApp siguen como «Próximamente»; Cmd/Ctrl+1–4 y Cmd/Ctrl+,). La pantalla de vinculación muestra QR con cuenta atrás (espera el siguiente evento y solo pide uno nuevo tras 30 s) o código por número de teléfono; «Reconectando…» aparece con `reconnecting: true` y `sidecar_unavailable` muestra «No se pudo iniciar el motor de WhatsApp» con Reintentar. El bloqueo por PIN es fail-closed: `LockScreen` arranca visible y cubre todo hasta que `lockStatus()` confirma que no hay bloqueo.
 
 En macOS el shell utiliza transparencia y material nativo mediante la API privada de Tauri, autorizada para uso personal; en Linux emplea superficies sólidas.
 

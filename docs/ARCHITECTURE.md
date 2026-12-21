@@ -99,13 +99,13 @@ Reglas para nuevos comandos:
 - `astro.config.mjs`: integra Tailwind CSS v4 mediante `@tailwindcss/vite`.
 - `package.json`: los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`); `bun test` ejecuta las pruebas y `bun run tauri` (script `tauri`, con `@tauri-apps/cli` en devDependencies) lanza la app de escritorio.
 - `.github/workflows/ci.yml`: CI en GitHub Actions con `checks` (Ubuntu 22.04 y macOS) y `linux-bundle` (`.deb` + AppImage sin firmar como artefacto `linux-bundles`, 14 días); ver la sección CI del [`README.md`](../README.md).
-- `src-tauri/tauri.conf.json`: CSP estricta (la ventana `main` de 1200×800, mínima 800×560, se crea en Rust), `devUrl` en `http://localhost:4321`, `frontendDist` en `../dist` e iconos para macOS/Linux/Windows.
+- `src-tauri/tauri.conf.json`: CSP estricta con protocolo de assets limitado a `$APPCACHE/wa-media/**` (la ventana `main` de 1200×800, mínima 800×560, se crea en Rust), `devUrl` en `http://localhost:4321`, `frontendDist` en `../dist` e iconos para macOS/Linux/Windows.
 - `src-tauri/capabilities/default.json`: capacidad `shell` mínima (escuchar/desuscribir eventos) para la webview local; la webview remota no existe en la Fase 1.
 - `src-tauri/icons/`: iconos generados con `cargo tauri icon public/favicon.svg` (macOS `.icns`, Windows `.ico`, PNG y recursos de escritorio).
 
 ## Pruebas y verificación
 
-- Frontend/TS: `tests/unit/` (plataforma, PIN/atajos, pairing, secciones locales, bloqueo fail-closed y estado de vinculación) y `tests/integration/` con `bun test`; `bunx tsc --noEmit` y `bun run build` en CI.
+- Frontend/TS: `tests/unit/` (plataforma, PIN/atajos, pairing, secciones locales, chats, conversación, multimedia, galería, destacados, perfil, estados, comunidades, llamadas, tema, bloqueo fail-closed y estado de vinculación) y `tests/integration/` con `bun test`; `bunx tsc --noEmit` y `bun run build` en CI.
 - Backend Rust: pruebas unitarias en `commands/whatsapp.rs`, `services/cache.rs`, `services/window.rs` y `services/wa_bridge_state_tests.rs` (reconexión, `sidecar_unavailable`, supresión con bloqueo); de integración en `tests/navigation_policy.rs`; `cargo test` dentro de `src-tauri/`.
 - Sidecar Go: `go test ./...` y `go vet ./...` en `sidecar/` (protocolo y `waclient`); `scripts/build-sidecar.sh` genera el binario antes de compilar Tauri; todo se ejecuta en el job `checks` del CI.
 - Antes de cerrar una tarea ejecutar el checklist de [`CLAUDE.md`](../CLAUDE.md).
@@ -114,11 +114,13 @@ Reglas para nuevos comandos:
 
 Implementado: esqueleto completo, Tailwind, Tauri v2, instancia única, caché en memoria y limpieza de caché en disco, validación de URL de WhatsApp Web, comandos IPC base, iconos, tests y documentación.
 
-Implementado también (fases previas, conservado para llamadas): WebView de WhatsApp, navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, y reapertura desde el Dock en macOS. En la Fase 1 el shell ocupa toda la ventana y la vinculación usa el sidecar Go con el puente Rust.
+Implementado también: WebView de WhatsApp (conservada para llamadas), navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, reapertura desde el Dock en macOS y vinculación con el sidecar Go y el puente Rust.
 
-Pendiente para próximas iteraciones: validación completa en Linux y actualizador firmado.
+Implementadas las fases 2–5 del cliente nativo: chats, conversación, multimedia, galería, destacados, perfil, estados, comunidades, llamadas, historial y revinculación, y tema/ventana (ver «Fases 2–5: cliente nativo»).
 
-La limpieza de datos usa los callbacks de WKWebsiteDataStore (macOS) y WebsiteDataManager (Linux), con `tauri-plugin-dialog` para confirmación nativa. La implementación de Linux aún no se ha compilado en Linux.
+Pendiente para próximas iteraciones: cifrado local de `session.db` y `chats.db` (Fase 6), validación en Linux en un equipo real y actualizador firmado.
+
+La limpieza de datos usa los callbacks de WKWebsiteDataStore (macOS) y WebsiteDataManager (Linux), con `tauri-plugin-dialog` para confirmación nativa. Linux está sin validar en un equipo real.
 
 ### Bloqueo local opcional
 
@@ -134,9 +136,19 @@ Cuando se reactive la vista remota, el CSS de `resources/whatsapp-theme.css` se 
 
 ### Interfaz local del shell
 
-`AppShell.astro` compone la barra de 72 px, el área de contenido, el panel de ajustes y la pantalla de bloqueo. `index.astro` muestra `LinkDevice.astro` o `ConnectedPlaceholder.astro` en el área de contenido según el estado del sidecar y añade `ComingSoon.astro` (marca «Próximamente» con el nombre de la sección). `shell.ts` ya no llama a `whatsappNavigate`: las secciones de la barra son locales mediante `scripts/sections.ts`; Chats muestra la vinculación o «Conectado», Ajustes abre el panel de siempre y Llamadas, Estados, Canales, Comunidades, Multimedia, Archivados, Destacados y Perfil muestran «Próximamente», sin errores en pantalla. Cmd/Ctrl+1–8 y Cmd/Ctrl+, navegan entre secciones locales y `showPanel` sincroniza el panel con Rust. Los scripts `shell`, `settings`, `lock-screen` y `link-device` conectan los controles con los wrappers IPC y escuchan los eventos; listeners y temporizadores se liberan al salir. Fuera de Tauri los controles nativos quedan deshabilitados sin romper la vista.
+`AppShell.astro` compone la barra de 72 px, el área de contenido, el panel de ajustes y la pantalla de bloqueo. `index.astro` muestra `LinkDevice.astro` o las vistas Svelte de cada sección (chats y conversación, llamadas, estados, comunidades, galería, destacados y perfil) según el estado del sidecar, y `ComingSoon.astro` para Canales y Ajustes de WhatsApp. Las secciones de la barra son locales mediante `scripts/sections.ts`; Cmd/Ctrl+1–4 (chats, llamadas, estados, galería) y Cmd/Ctrl+, (ajustes) navegan y `showPanel` sincroniza el panel con Rust. Los scripts `shell`, `settings`, `lock-screen`, `link-device` y los stores/controladores de chats y conversación conectan los controles con los wrappers IPC y escuchan los eventos; listeners y temporizadores se liberan al salir. Fuera de Tauri los controles nativos quedan deshabilitados sin romper la vista.
 
 `link-device.ts` escucha `wa://state`, `wa://qr` y `wa://pair-code`: `connected`, `connecting` y `disconnected` muestran `ConnectedPlaceholder` con «Conectado», «Conectando…» o «Reconectando…» (este último también cuando `connecting` llega con `reconnecting: true`); el resto de estados vuelve a la vinculación. Si `waStatus()` rechaza con `sidecar_unavailable` (cadena o código serializado), se muestra «No se pudo iniciar el motor de WhatsApp» con un botón Reintentar que vuelve a consultar el estado. Al caducar la cuenta atrás del QR no se invoca `wa_pair_qr`: se muestra «Actualizando código…» y se espera el siguiente `wa://qr`; solo tras 30 s sin código nuevo (`QR_REFRESH_FALLBACK_MS`) se pide una vez, aprovechando que `pair_qr` es idempotente con un QR activo. La validación del número (8–15 dígitos), el formato del código y los helpers de estado viven en `scripts/pairing.ts` y `scripts/link-device-state.ts`.
+
+## Fases 2–5: cliente nativo
+
+- **Chats**: `wa_chats_list` (filtros, búsqueda sin distinguir mayúsculas ni acentos y paginación por cursor) y `wa_chat_avatar`. La lista devuelve solo chats reales; los contactos sin conversación aparecen únicamente al buscar y llegan marcados con `contact_only`. El almacén local `chats.db` guarda hasta 2000 mensajes por chat y metadatos con avatares en `avatars/` (caducidad de 24 h).
+- **Conversación** (`commands/wa_conversation.rs`): `wa_messages_list`, `wa_send_text`, `wa_react`, `wa_mark_read`, `wa_subscribe_presence`, `wa_set_typing` y `wa_open_link`; los eventos de mensajes, recibos, presencia y escritura llegan desde el sidecar.
+- **Multimedia** (`commands/wa_media.rs`): `wa_message_thumb`, `wa_gallery_list`, `wa_starred_list`, `wa_star`, `wa_pick_and_send`, `wa_send_dropped`, `wa_media_open`, `wa_media_save_as` y `wa_open_document`. Los archivos descifrados se guardan en `app_cache_dir/wa-media` con caché LRU de 500 MiB gestionada por el sidecar; `wa_media_open` expone la ruta mediante el protocolo de assets, cuyo scope en `tauri.conf.json` se limita a `$APPCACHE/wa-media/**` y la CSP admite `asset:`/`http://asset.localhost`. `clear_app_cache` pide `clear_media_cache` al sidecar y vacía también la caché en disco.
+- **Perfil, estados, comunidades y llamadas** (`commands/wa_f5.rs`): `wa_profile_get`, `wa_profile_set_name`, `wa_profile_set_about`, `wa_profile_qr`, `wa_profile_qr_revoke`, `wa_pick_profile_photo`, `wa_statuses_list`, `wa_status_seen`, `wa_status_reply`, `wa_status_post_text`, `wa_communities_list`, `wa_calls_list`, `wa_call_reject` y `wa_open_official_call` (abre WhatsApp oficial tras confirmación).
+- **Historial y revinculación**: `wa_status.history` informa `missing`, `partial` o `complete`; la UI muestra un aviso y ofrece revincular cuando falta historial. Al reconectar se solicitan hasta diez páginas de 50 mensajes anteriores a anclas guardadas.
+- **Tema y ventana**: `set_window_theme` aplica `light`, `dark` o `system` a la ventana nativa; en macOS se usa barra integrada (`TitleBarStyle::Overlay`) y material nativo, y Linux mantiene superficies sólidas.
+- **Límites de whatsmeow**: librería no oficial que puede dejar de funcionar y con riesgo para la cuenta; las llamadas se abren en la app oficial; sin cambio de foto de perfil (`profile_set_photo` devuelve `unsupported`); sin crear comunidades; `gallery_list` no devuelve enlaces de descarga; el historial puede llegar parcial.
 
 ## Sidecar de WhatsApp (fase 1)
 
