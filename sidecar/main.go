@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -38,10 +39,20 @@ func main() {
 				_ = w.Success(command.ID, empty)
 			}
 		case "logout":
-			if client.Logout() != nil {
-				_ = w.Failure(command.ID, &protocol.Error{Code: "logout_failed", Message: "Logout failed"})
-			} else {
-				_ = w.Success(command.ID, empty)
+			err := client.BeginLogout(func(err error) {
+				switch {
+				case errors.Is(err, waclient.ErrLogoutTimeout):
+					_ = w.Failure(command.ID, &protocol.Error{Code: "logout_timeout", Message: "Logout timed out"})
+				case errors.Is(err, waclient.ErrLocalDelete):
+					_ = w.Failure(command.ID, &protocol.Error{Code: "local_delete_failed", Message: "Local session deletion failed"})
+				case err != nil:
+					_ = w.Failure(command.ID, &protocol.Error{Code: "logout_failed", Message: "Logout failed"})
+				default:
+					_ = w.Success(command.ID, empty)
+				}
+			})
+			if err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "logout_busy", Message: "Logout already in progress"})
 			}
 		case "shutdown":
 			_ = w.Success(command.ID, empty)

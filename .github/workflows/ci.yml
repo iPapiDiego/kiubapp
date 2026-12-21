@@ -68,6 +68,9 @@ jobs:
       - name: Frontend tests
         run: bun test
 
+      - name: TypeScript type check
+        run: bunx tsc --noEmit
+
       - name: Go vet and tests
         working-directory: sidecar
         run: |

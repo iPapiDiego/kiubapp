@@ -1,4 +1,4 @@
-// Package waclient owns the WhatsApp connection and its private session store.
+// Package waclient gestiona la conexión de WhatsApp y su almacén privado.
 package waclient
 
 import (
@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
@@ -21,10 +22,12 @@ type Client struct {
 	mu         sync.Mutex
 	state      string
 	pairing    bool
+	pairPhone  string
 	pairCancel context.CancelFunc
 	pairDone   chan struct{}
 	container  *sqlstore.Container
-	client     *whatsmeow.Client
+	client     connection
+	loggingOut bool
 	db         *sql.DB
 	emit       Emit
 	ctx        context.Context
@@ -32,7 +35,7 @@ type Client struct {
 	wg         sync.WaitGroup
 }
 
-// Open creates or opens the private SQLite store and initializes the client.
+// Open abre el almacén privado SQLite e inicializa el cliente.
 func Open(dir string, emit Emit) (*Client, error) {
 	if dir == "" {
 		return nil, errors.New("data directory required")
@@ -74,16 +77,13 @@ func Open(dir string, emit Emit) (*Client, error) {
 		db.Close()
 		return nil, err
 	}
-	c := &Client{state: "starting", client: whatsmeow.NewClient(device, nil), db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
-	c.configureClient()
+	cli := whatsmeow.NewClient(device, nil)
+	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
+	cli.EnableAutoReconnect = true
+	cli.InitialAutoReconnect = true
+	cli.AddEventHandler(c.onEvent)
 	return c, nil
 }
-func (c *Client) configureClient() {
-	c.client.EnableAutoReconnect = true
-	c.client.InitialAutoReconnect = true
-	c.client.AddEventHandler(c.onEvent)
-}
-
 func (c *Client) setState(state string) {
 	c.mu.Lock()
 	c.state = state
@@ -92,18 +92,19 @@ func (c *Client) setState(state string) {
 }
 func (c *Client) State() string { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
 
-// Start emits the initial state and reconnects an existing session asynchronously.
+// Start publica el estado inicial y reconecta una sesión existente.
 func (c *Client) Start() {
 	c.setState("starting")
-	if c.client.Store.ID == nil {
+	if !c.client.hasDevice() {
 		c.setState("unpaired")
 		return
 	}
 	c.setState("connecting")
 	c.wg.Add(1)
+	initialClient := c.client
 	go func() {
 		defer c.wg.Done()
-		if c.client.ConnectContext(c.ctx) != nil && c.ctx.Err() == nil {
+		if initialClient.connect(c.ctx) != nil && c.ctx.Err() == nil {
 			c.setState("disconnected")
 			c.emitError("connect_failed", "Connection failed")
 		}
@@ -126,22 +127,65 @@ func (c *Client) emitError(code, message string) {
 	c.emit("error", map[string]any{"code": code, "message": message})
 }
 
-// Logout unlinks the active device; failed remote logout leaves its session intact.
-func (c *Client) Logout() error {
-	c.stopPair()
-	if c.client.Store.ID == nil {
-		c.client.Disconnect()
-		c.setState("logged_out")
-		return nil
+// ErrLogoutTimeout indica que venció el plazo de cierre remoto.
+var ErrLogoutTimeout = errors.New("logout timeout")
+var ErrLogoutBusy = errors.New("logout in progress")
+var ErrLocalDelete = errors.New("local session deletion failed")
+
+const logoutTimeout = 15 * time.Second
+const localDeleteTimeout = 5 * time.Second
+
+// BeginLogout ejecuta el cierre sin bloquear el lector de órdenes.
+func (c *Client) BeginLogout(done func(error)) error {
+	c.mu.Lock()
+	if c.loggingOut {
+		c.mu.Unlock()
+		return ErrLogoutBusy
 	}
-	if err := c.client.Logout(c.ctx); err != nil {
-		return errors.New("logout failed")
-	}
-	c.client = whatsmeow.NewClient(c.container.NewDevice(), nil)
-	c.configureClient()
-	c.setState("logged_out")
+	c.loggingOut = true
+	c.wg.Add(1)
+	c.mu.Unlock()
+	go func() {
+		defer c.wg.Done()
+		err := c.logout(logoutTimeout)
+		c.mu.Lock()
+		c.loggingOut = false
+		c.mu.Unlock()
+		done(err)
+	}()
 	return nil
 }
 
-// Close disconnects and waits for background work before closing SQLite.
-func (c *Client) Close() { c.cancel(); c.client.Disconnect(); c.wg.Wait(); _ = c.db.Close() }
+func (c *Client) logout(timeout time.Duration) error {
+	c.stopPair()
+	if !c.client.hasDevice() {
+		c.client.disconnect()
+		c.setState("logged_out")
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, timeout)
+	err := c.client.logout(ctx)
+	timedOut := errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)
+	cancel()
+	if timedOut {
+		c.client.disconnect()
+		// La eliminación usa otro contexto porque el plazo de red ya ha vencido.
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), localDeleteTimeout)
+		cleanupErr := c.client.deleteDevice(cleanupCtx)
+		cleanupCancel()
+		if cleanupErr != nil {
+			return ErrLocalDelete
+		}
+	} else if err != nil {
+		return errors.New("logout failed")
+	}
+	c.client = newConnection(c.container, c.onEvent)
+	c.setState("logged_out")
+	if timedOut {
+		return ErrLogoutTimeout
+	}
+	return nil
+}
+
+// Close cancela las operaciones y espera antes de cerrar SQLite.
+func (c *Client) Close() { c.cancel(); c.wg.Wait(); c.client.disconnect(); _ = c.db.Close() }
