@@ -22,7 +22,7 @@
   {#each reactions as reaction (reaction.emoji)}
     <span
       class="inline-flex items-center gap-1 rounded-full border border-glass-specular
-        bg-surface-container-lowest/90 px-gutter-sm py-0.5 shadow-sm
+        glass-tint [--glass-tint-o:90%] px-gutter-sm py-0.5 shadow-sm
         {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
     >
       <span class="font-label text-label-sm">{reaction.emoji}</span>

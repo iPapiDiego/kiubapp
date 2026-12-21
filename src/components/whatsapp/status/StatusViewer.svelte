@@ -181,8 +181,8 @@
 
 <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
-    class="flex flex-col gap-gutter-md border-b border-glass-specular/60
-      bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+    class="glass-bar flex flex-col gap-gutter-md border-b border-glass-specular/60
+      px-gutter-xl py-gutter-lg"
   >
     <div class="flex items-center gap-gutter-sm" aria-hidden="true">
       {#each Array(total) as _, i (i)}
@@ -321,7 +321,7 @@
               <span class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
                 <span
                   class="inline-flex h-14 w-14 items-center justify-center rounded-full border
-                    border-glass-specular bg-surface-container-lowest/90 text-primary shadow-md"
+                    border-glass-specular glass-tint [--glass-tint-o:90%] text-primary shadow-md"
                 >
                   <Icon name="play_arrow_fill" class="h-8 w-8" />
                 </span>
@@ -340,7 +340,7 @@
             {:else}
               <div
                 class="pointer-events-none absolute inset-0 m-auto h-56 w-36 rounded-2xl
-                  bg-surface-container-high/60 opacity-60 blur-2xl motion-safe:animate-pulse"
+                  glass-tint [--glass-tint-o:60%] [--glass-tint-color:var(--color-surface-container-high)] opacity-60 blur-2xl motion-safe:animate-pulse"
                 aria-hidden="true"
               ></div>
             {/if}
@@ -348,7 +348,7 @@
               role="status"
               aria-live="polite"
               class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm
-                rounded-xl bg-surface-container-lowest/45 backdrop-blur-sm"
+                rounded-xl glass-tint [--glass-tint-o:45%] backdrop-blur-sm"
             >
               <span
                 class="h-9 w-9 rounded-full border-2 border-primary/60 border-t-transparent
@@ -380,8 +380,7 @@
   </div>
 
   <footer
-    class="border-t border-glass-specular/60 bg-surface-container-lowest/55 px-gutter-xl
-      py-gutter-md backdrop-blur-xl"
+    class="glass-bar border-t border-glass-specular/60 px-gutter-xl py-gutter-md"
   >
     {#if replyStatus}
       <p role="status" aria-live="polite" class="pb-gutter-xs text-body-sm text-primary">

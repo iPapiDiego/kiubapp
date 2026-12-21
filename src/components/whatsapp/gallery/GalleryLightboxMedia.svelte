@@ -34,7 +34,7 @@
 </script>
 
 <div
-  class="flex min-h-40 items-center justify-center bg-surface-container-low/40 p-gutter-lg
+  class="flex min-h-40 items-center justify-center glass-tint [--glass-tint-o:40%] [--glass-tint-color:var(--color-surface-container-low)] p-gutter-lg
     text-on-surface"
 >
   {#if isImage && visual}
@@ -59,7 +59,7 @@
           <div
             role="status"
             class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-xs
-              rounded-xl bg-surface-container-lowest/60 backdrop-blur-sm"
+              rounded-xl glass-tint [--glass-tint-o:60%] backdrop-blur-sm"
           >
             <span
               class="h-8 w-8 rounded-full border-2 border-primary/60 border-t-transparent
@@ -74,7 +74,7 @@
           <span class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
             <span
               class="inline-flex h-14 w-14 items-center justify-center rounded-full
-                bg-surface-container-lowest/90 text-primary shadow-md"
+                glass-tint [--glass-tint-o:90%] text-primary shadow-md"
             >
               <Icon name="play_arrow_fill" class="h-8 w-8" />
             </span>

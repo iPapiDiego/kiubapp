@@ -122,7 +122,7 @@
       return `${base} glass-row-active ${ring}`;
     }
     if (focused) {
-      return `${base} bg-surface-container-lowest/50 border-glass-specular/70 `
+      return `${base} glass-tint [--glass-tint-o:50%] border-glass-specular/70 `
         + 'ring-1 ring-inset ring-primary/40';
     }
     return `${base} border-transparent hover:bg-surface-container-lowest/50 `

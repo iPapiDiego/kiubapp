@@ -164,13 +164,13 @@
       aria-label={`Velocidad ${speedLabel(speed)}`}
       title="Cambiar velocidad"
       onclick={cycleSpeed}
-      class="mx-gutter-sm shrink-0 rounded-full border border-white/90 bg-white/90
-        px-gutter-md py-0.5 font-mono text-mono-sm text-on-surface tabular-nums shadow-sm
-        hover:bg-white dark:border-glass-specular/80 dark:bg-surface-container-lowest/80
+      class="mx-gutter-sm shrink-0 rounded-full border border-white/90 glass-tint [--glass-tint-o:90%] dark:[--glass-tint-o:80%]
+        px-gutter-md py-0.5 text-mono-sm text-on-surface tabular-nums shadow-sm
+        hover:bg-white dark:border-glass-specular/80
         dark:hover:bg-surface-container-high"
     >{speedLabel(speed)}</button>
     <div class="flex shrink-0 flex-col items-end">
-      <span class="font-mono text-mono-sm text-on-surface tabular-nums">
+      <span class="text-mono-sm text-on-surface tabular-nums">
         {loading ? `${progress?.percent ?? 0}%` : formatDuration(playing ? currentTime : duration)}
       </span>
       <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums
@@ -192,7 +192,7 @@
       <button
         type="button"
         onclick={toggle}
-        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+        class="rounded-full border border-glass-specular/80 glass-tint
           px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
       >Reintentar</button>
     </div>

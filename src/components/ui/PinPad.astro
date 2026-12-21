@@ -17,7 +17,7 @@ const { id, label } = Astro.props;
     pattern="[0-9]*"
     maxlength="8"
     aria-describedby={`${id}-hint`}
-    class="my-gutter-md w-full rounded-md border border-outline bg-surface-container-low
+    class="my-gutter-md w-full rounded-md border border-outline glass-tint [--glass-tint-color:var(--color-surface-container-low)]
       px-gutter-md py-gutter-md text-center text-title-lg tracking-widest text-on-surface"
   />
   <p id={`${id}-hint`} class="mb-gutter-md text-body-sm text-on-surface-variant">

@@ -357,8 +357,8 @@ function renderShortcuts(): void {
       }
       const kbd = document.createElement('kbd');
       kbd.className =
-        'rounded-sm border border-outline-variant bg-surface-container-low px-gutter-sm ' +
-        'py-gutter-xs font-mono text-mono-sm text-on-surface-variant';
+        'rounded-sm border border-outline-variant glass-tint [--glass-tint-o:55%] px-gutter-sm ' +
+        'py-gutter-xs text-mono-sm tabular-nums text-on-surface-variant';
       kbd.textContent = key;
       combo.append(kbd);
     });

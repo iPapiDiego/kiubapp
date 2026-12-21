@@ -117,7 +117,7 @@
     <div
       role="alert"
       class="flex h-full w-full flex-col items-center justify-center gap-gutter-xs
-        rounded-2xl border border-glass-specular/70 bg-surface-container-lowest/45 p-gutter-sm
+        rounded-2xl border border-glass-specular/70 glass-tint [--glass-tint-o:45%] p-gutter-sm
         text-center"
     >
       <svg class="h-10 w-10 text-on-surface-variant" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -130,7 +130,7 @@
       <button
         type="button"
         onclick={retry}
-        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+        class="rounded-full border border-glass-specular/80 glass-tint
           px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
       >Reintentar</button>
     </div>
@@ -139,7 +139,7 @@
       role="status"
       aria-label="Descargando sticker"
       class="flex h-full w-full flex-col items-center justify-center gap-gutter-xs
-        rounded-2xl bg-surface-container-lowest/35"
+        rounded-2xl glass-tint [--glass-tint-o:35%]"
     >
       {#if percent > 0}
         <span class="font-body text-body-sm text-on-surface-variant tabular-nums">
@@ -159,7 +159,7 @@
   {:else if !canAuto}
     <div
       class="flex h-full w-full flex-col items-center justify-center gap-gutter-xs
-        rounded-2xl border border-glass-specular/70 bg-surface-container-lowest/35 text-center"
+        rounded-2xl border border-glass-specular/70 glass-tint [--glass-tint-o:35%] text-center"
     >
       <svg class="h-10 w-10 text-on-surface-variant" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path
@@ -170,13 +170,13 @@
       <button
         type="button"
         onclick={download}
-        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+        class="rounded-full border border-glass-specular/80 glass-tint
           px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
       >Descargar</button>
     </div>
   {:else}
     <div
-      class="h-full w-full rounded-2xl bg-surface-container-lowest/20 motion-safe:animate-pulse"
+      class="h-full w-full rounded-2xl glass-tint [--glass-tint-o:20%] motion-safe:animate-pulse"
       aria-hidden="true"
     ></div>
   {/if}

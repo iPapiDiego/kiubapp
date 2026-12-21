@@ -77,6 +77,7 @@
   }
   var glassStyle = readStored('glass');
   root.setAttribute('data-glass', glassStyle === 'satin' || glassStyle === 'arctic' ? glassStyle : 'translucent');
+  root.setAttribute('data-glass-extreme', readStored('glass-extreme') === 'on' ? 'on' : 'off');
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null;

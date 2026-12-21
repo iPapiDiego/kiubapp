@@ -36,7 +36,7 @@
         <h1 class="font-headline text-headline-lg text-on-surface">Comunidades</h1>
         <span
           class="shrink-0 rounded-full border border-glass-specular/80
-            bg-surface-container-lowest/60 px-gutter-sm py-0.5 font-label text-label-sm
+            glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
             tabular-nums text-primary shadow-sm"
           >{ordered.length}</span
         >

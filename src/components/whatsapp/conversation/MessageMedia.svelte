@@ -41,7 +41,7 @@
 {#if unavailable}
   <div
     class="flex max-w-72 items-center gap-gutter-sm rounded-lg border border-glass-specular/80
-      bg-surface-container-lowest/55 px-gutter-md py-gutter-md font-body text-body-sm
+      glass-tint [--glass-tint-o:55%] px-gutter-md py-gutter-md font-body text-body-sm
       text-on-surface-variant"
   >
     <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -73,7 +73,7 @@
 {:else}
   <div
     class="flex min-w-44 items-center gap-gutter-sm rounded-lg border border-glass-specular/80
-      bg-surface-container-lowest/55 px-gutter-md py-gutter-md"
+      glass-tint [--glass-tint-o:55%] px-gutter-md py-gutter-md"
   >
     <span
       class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full

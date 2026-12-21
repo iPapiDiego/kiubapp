@@ -120,7 +120,7 @@
             ></button>
           {/each}
         </div>
-        <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">{length}/700</span>
+        <span class="text-mono-sm tabular-nums text-on-surface-variant">{length}/700</span>
       </div>
 
       {#if error}

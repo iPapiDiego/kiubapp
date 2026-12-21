@@ -31,11 +31,11 @@
   const frameClass = $derived(
     variant === 'tile'
       ? 'relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-glass-specular/80 '
-        + 'bg-surface-container-lowest/55'
+        + 'glass-tint [--glass-tint-o:55%]'
       : variant === 'sticker'
         ? 'relative h-28 w-28 max-w-full overflow-hidden rounded-xl bg-transparent'
         : 'relative aspect-[4/3] w-72 max-w-full overflow-hidden rounded-lg '
-          + 'border border-glass-specular/80 bg-surface-container-lowest/55',
+          + 'border border-glass-specular/80 glass-tint [--glass-tint-o:55%]',
   );
 
   $effect(() => {
@@ -115,7 +115,7 @@
       />
     {:else}
       <span
-        class="flex h-full w-full items-center justify-center bg-surface-container-low
+        class="flex h-full w-full items-center justify-center glass-tint [--glass-tint-color:var(--color-surface-container-low)]
           text-on-surface-variant"
         aria-hidden="true"
       >
@@ -131,20 +131,20 @@
   {#if error}
     <div
       class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-gutter-xs
-        rounded-lg bg-surface-container-lowest/90 p-gutter-xs text-center"
+        rounded-lg glass-tint [--glass-tint-o:90%] p-gutter-xs text-center"
     >
       <span class="font-body text-body-sm text-error">No se pudo descargar</span>
       <button
         type="button"
         onclick={open}
-        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+        class="rounded-full border border-glass-specular/80 glass-tint
           px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
       >Reintentar</button>
     </div>
   {:else if opening}
     <div
       class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center
-        gap-gutter-xs bg-surface-container-lowest/70"
+        gap-gutter-xs glass-tint [--glass-tint-o:70%]"
       role="status"
     >
       <span class="font-body text-body-sm text-on-surface tabular-nums">

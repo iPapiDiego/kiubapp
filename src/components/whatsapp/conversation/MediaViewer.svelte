@@ -49,7 +49,7 @@
         title="Cerrar visor"
         onclick={closeViewer}
         class="absolute -right-3 -top-3 inline-flex h-9 w-9 items-center justify-center
-          rounded-full border border-glass-specular/90 bg-surface-container-lowest text-on-surface
+          rounded-full border border-glass-specular/90 glass-tint text-on-surface
           shadow-md hover:bg-surface-container-high"
       >
         <Icon name="close" class="h-5 w-5" />
@@ -58,7 +58,7 @@
         <div
           role="alert"
           class="flex h-48 w-72 max-w-[80vw] flex-col items-center justify-center gap-gutter-xs
-            rounded-xl border border-glass-specular/80 bg-surface-container-lowest/60
+            rounded-xl border border-glass-specular/80 glass-tint [--glass-tint-o:60%]
             p-gutter-md text-center"
         >
           <span class="font-body text-body-sm text-error">No se pudo mostrar la imagen</span>

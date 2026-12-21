@@ -4,6 +4,7 @@ export const GLASS_INTENSITY_KEY = 'glass-intensity';
 export const GLASS_TRANSPARENCY_KEY = 'glass-transparency';
 export const DEFAULT_GLASS_TRANSPARENCY = 60;
 export const GLASS_MATERIAL_KEY = 'glass-material';
+export const GLASS_EXTREME_KEY = 'glass-extreme';
 export const DEFAULT_GLASS_INTENSITY = 50;
 
 /** Opciones nativas permitidas para el selector de materiales de macOS. */
@@ -47,6 +48,11 @@ export function parseGlassMaterial(value: string | null): GlassMaterialPreferenc
   return GLASS_MATERIALS.some(([id]) => id === value) ? value as GlassMaterialPreference : 'auto';
 }
 
+/** La transparencia extrema es opcional y está apagada por defecto. */
+export function parseGlassExtreme(value: string | null): boolean {
+  return value === 'on';
+}
+
 function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -84,6 +90,18 @@ export function setupGlassPreferences(): void {
   else updateLabel(initial);
   if (stored === null && legacy !== null) write(GLASS_TRANSPARENCY_KEY, String(initial));
   material.value = parseGlassMaterial(read(GLASS_MATERIAL_KEY));
+  const extremeToggle = document.getElementById('glass-extreme-toggle');
+  let extreme = parseGlassExtreme(read(GLASS_EXTREME_KEY));
+  const applyExtreme = (value: boolean): void => {
+    document.documentElement.dataset.glassExtreme = value ? 'on' : 'off';
+    if (extremeToggle) extremeToggle.setAttribute('aria-checked', String(value));
+  };
+  applyExtreme(extreme);
+  extremeToggle?.addEventListener('click', () => {
+    extreme = !extreme;
+    write(GLASS_EXTREME_KEY, extreme ? 'on' : 'off');
+    applyExtreme(extreme);
+  });
   const syncVisibility = (): void => {
     section.hidden = document.documentElement.dataset.windowBackdrop !== 'desktop';
     if (!explicit) {

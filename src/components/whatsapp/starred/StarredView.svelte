@@ -135,7 +135,7 @@
         <h1 class="font-headline text-headline-lg text-on-surface">Destacados</h1>
         <span
           class="shrink-0 rounded-full border border-glass-specular/80
-            bg-surface-container-lowest/60 px-gutter-sm py-0.5 font-label text-label-sm
+            glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
             tabular-nums text-primary shadow-sm"
           >{messages.length}</span
         >
@@ -215,8 +215,8 @@
 
   <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
     <header
-      class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-        bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+      class="glass-bar flex items-center justify-between gap-gutter-md border-b
+        border-glass-specular/60 px-gutter-xl py-gutter-lg"
     >
       <div class="min-w-0">
         <h2 class="font-headline text-headline-md text-on-surface">Mensajes destacados</h2>
@@ -227,7 +227,7 @@
       {#if activeSummary}
         <span
           class="hidden shrink-0 rounded-full border border-glass-specular/80
-            bg-surface-container-lowest/60 px-gutter-sm py-0.5 font-label text-label-sm
+            glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
             text-primary shadow-sm xl:inline-flex"
           >{activeSummary}</span
         >

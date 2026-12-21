@@ -76,7 +76,7 @@
     text-on-surface"
 >
   {#if mediaUi.dragging && chat && !readOnly}
-    <div aria-live="polite" class="pointer-events-none absolute inset-4 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-surface-container/90 text-on-surface">Suelta los archivos para adjuntarlos</div>
+    <div aria-live="polite" class="pointer-events-none absolute inset-4 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary glass-tint [--glass-tint-o:90%] [--glass-tint-color:var(--color-surface-container)] text-on-surface">Suelta los archivos para adjuntarlos</div>
   {/if}
   {#if chat}
     <div class="z-20 mx-gutter-lg mt-gutter-sm flex flex-col gap-gutter-xs">

@@ -39,7 +39,7 @@
 <div class="flex max-w-72 flex-col gap-gutter-xs">
   <div
     class="flex items-center gap-gutter-sm rounded-lg border border-glass-specular/80
-      bg-surface-container-lowest/55 px-gutter-md py-gutter-md"
+      glass-tint [--glass-tint-o:55%] px-gutter-md py-gutter-md"
   >
     <span
       class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full
@@ -59,7 +59,7 @@
       type="button"
       aria-label={`Abrir ${name}`}
       onclick={() => void run('open')}
-      class="rounded-full border border-glass-specular/80 bg-surface-container-lowest/75
+      class="rounded-full border border-glass-specular/80 glass-tint [--glass-tint-o:75%]
         px-gutter-md py-gutter-xs font-label text-label-sm text-primary shadow-sm
         hover:bg-surface-container-high"
     >Abrir</button>
@@ -67,7 +67,7 @@
       type="button"
       aria-label={`Guardar ${name} como`}
       onclick={() => void run('save')}
-      class="rounded-full border border-glass-specular/80 bg-surface-container-lowest/75
+      class="rounded-full border border-glass-specular/80 glass-tint [--glass-tint-o:75%]
         px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface shadow-sm
         hover:bg-surface-container-high"
     >Guardar como</button>
@@ -78,7 +78,7 @@
       <button
         type="button"
         onclick={() => void run(failed ?? 'open')}
-        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+        class="rounded-full border border-glass-specular/80 glass-tint
           px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
       >Reintentar</button>
     </div>

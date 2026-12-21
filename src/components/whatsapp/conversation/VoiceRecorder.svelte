@@ -94,7 +94,7 @@
             : 'bg-outline'}"
         aria-hidden="true"
       ></span>
-      <span class="shrink-0 font-mono text-mono-sm text-on-surface tabular-nums">
+      <span class="shrink-0 text-mono-sm text-on-surface tabular-nums">
         {formatVoiceTime(view.elapsedMs)}
       </span>
       <span

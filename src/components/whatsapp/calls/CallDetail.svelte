@@ -32,8 +32,8 @@
 
 <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
-    class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-      bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+    class="glass-bar flex items-center justify-between gap-gutter-md border-b
+      border-glass-specular/60 px-gutter-xl py-gutter-lg"
   >
     <div class="flex min-w-0 items-center gap-gutter-md">
       <span
@@ -137,7 +137,7 @@
           disabled
           title="Próximamente"
           aria-label="Compartir enlace (próximamente)"
-          class="inline-flex min-h-9 items-center gap-gutter-xs rounded-full bg-secondary-container/70
+          class="inline-flex min-h-9 items-center gap-gutter-xs rounded-full glass-tint [--glass-tint-o:70%] [--glass-tint-color:var(--color-secondary-container)]
             px-gutter-lg py-gutter-xs font-label text-label-md text-on-surface-variant
             shadow-sm disabled:opacity-70"
         >

@@ -87,7 +87,7 @@ import Chip from '../ui/Chip.astro';
       >
         <div
           class="flex aspect-square w-full max-w-60 items-center justify-center rounded-xl
-            border border-glass-specular bg-surface-container-lowest/90 p-gutter-md shadow-sm"
+            border border-glass-specular glass-tint [--glass-tint-o:90%] p-gutter-md shadow-sm"
         >
           <p
             id="qr-placeholder"
@@ -171,7 +171,7 @@ import Chip from '../ui/Chip.astro';
           <p class="text-label-lg text-on-surface-variant">Tu código de vinculación</p>
           <p
             id="pair-code"
-            class="select-all font-mono text-display-lg tracking-widest text-on-surface"
+            class="select-all text-display-lg tracking-widest tabular-nums text-on-surface"
           ></p>
           <button
             id="copy-code"

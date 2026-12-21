@@ -57,8 +57,22 @@ html[data-window-backdrop='desktop']:root :is(.glass-float, .glass-menu, .glass-
 html[data-window-backdrop='desktop']:root:root :is(.glass-bubble-in, .glass-bubble-out, .glass-row-active) {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
-html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu) {
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-bar) {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 calc(3px + 4px * var(--desktop-effective-transparency)) rgb(0 0 0 / 0.9);
+}
+/* Cabeceras y superficies translúcidas: mismo velo que los bloques. */
+html[data-window-backdrop='desktop']:root :is(.glass-bar, .glass-tint) {
+  --desktop-veil-color: color-mix(in srgb, var(--glass-base) clamp(0%, calc(500% * var(--desktop-dense)), 100%), var(--desktop-veil, var(--theme-desktop-veil, #edf3ff)));
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 12%) * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+}
+html[data-window-backdrop='desktop']:root .glass-bar {
+  border-color: rgb(255 255 255 / 0.22);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop']:root .glass-tint {
+  border-color: rgb(255 255 255 / 0.12);
 }
 /* Los botones de acción secundarios y las opciones enfocadas siguen el mismo material. */
 html[data-window-backdrop='desktop']:root :is(
@@ -91,7 +105,7 @@ html[data-window-backdrop='desktop'][data-specular='off']:root:root :is(.glass-f
   box-shadow: none;
 }
 @media (prefers-reduced-transparency: reduce) {
-  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu),
+  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, .glass-bar, .glass-tint),
   html[data-window-backdrop='desktop']:root #settings-panel :is(.settings-option[aria-pressed='true'], .settings-category[aria-current], .settings-category-icon),
   html[data-window-backdrop='desktop']:root :is(button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']), button.bg-secondary-container, button.bg-surface-container-lowest, .glass-menu [role='menuitem']:focus) {
     background-color: var(--window-fallback, #0f1510);

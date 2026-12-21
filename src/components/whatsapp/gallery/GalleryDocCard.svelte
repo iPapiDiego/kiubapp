@@ -61,12 +61,12 @@
           border-glass-specular shadow-sm
           {selected
             ? 'bg-primary text-on-primary'
-            : 'bg-surface-container-lowest/85 text-transparent'}"
+            : 'glass-tint [--glass-tint-o:85%] text-transparent'}"
         aria-hidden="true"
       >
         <Icon name="check" class="h-3.5 w-3.5" />
       </span>
     {/if}
-    <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">{extension}</span>
+    <span class="text-mono-sm tabular-nums text-on-surface-variant">{extension}</span>
   </span>
 </button>

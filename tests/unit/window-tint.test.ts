@@ -96,3 +96,56 @@ test('el contraste modelado registra la excepción con halo en valores transpare
     }
   }
 });
+
+test('las cabeceras y barras usan el cristal de escritorio y el velo sigue al deslizador', () => {
+  const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  const global = readFileSync('src/styles/global.css', 'utf8');
+  const bars = desktop.slice(desktop.indexOf('Cabeceras y superficies'), desktop.indexOf('Los botones de acción'));
+  expect(bars).toContain('.glass-bar');
+  expect(bars).toContain('.glass-tint');
+  expect(bars).toContain('--desktop-veil-o');
+  expect(bars).toContain('background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent)');
+  expect(bars).not.toContain('--color-surface-container');
+  expect(desktop).toContain('prefers-reduced-transparency: reduce');
+  expect(desktop.slice(desktop.indexOf('prefers-reduced-transparency: reduce'))).toContain('.glass-bar');
+  expect(desktop).toContain('.glass-bar) {\n  text-shadow');
+  expect(global).toContain('.glass-bar {');
+  expect(global).toContain('.glass-tint {');
+  for (const file of [
+    'src/components/whatsapp/SettingsPanel.astro',
+    'src/components/whatsapp/calls/CallDetail.svelte',
+    'src/components/whatsapp/status/StatusViewer.svelte',
+    'src/components/whatsapp/gallery/GalleryMediaPanel.svelte',
+    'src/components/whatsapp/starred/StarredView.svelte',
+    'src/components/whatsapp/profile/ProfileInfo.svelte',
+    'src/components/whatsapp/communities/CommunitiesView.svelte',
+  ]) {
+    const source = readFileSync(file, 'utf8');
+    expect(source).toContain('glass-bar');
+    expect(source).not.toMatch(/bg-surface-container-lowest\/55[\s\S]{0,120}backdrop-blur-xl/);
+  }
+  // A 100 el velo de todos los bloques es 0; Satinado/Ártico no cambian el deslizador.
+  for (const block of [0.1, 0.12, 0.15]) {
+    expect(layers(1, block).block).toBe(0);
+    expect(layers(0, block).block).toBeGreaterThan(layers(0.6, block).block);
+  }
+});
+
+test('Transparencia extrema: apagada por defecto, solo escritorio y atenúa bordes/brillo/sombras', () => {
+  const global = readFileSync('src/styles/global.css', 'utf8');
+  const prefs = readFileSync('src/scripts/glass-preferences.ts', 'utf8');
+  const init = readFileSync('public/theme-init.js', 'utf8');
+  expect(prefs).toContain('parseGlassExtreme');
+  expect(prefs).toContain('GLASS_EXTREME_KEY');
+  expect(prefs).toContain("value === 'on'");
+  expect(init).toContain("data-glass-extreme");
+  expect(global).toContain("html[data-window-backdrop='desktop'][data-glass-extreme='on']");
+  expect(global).toContain('--desktop-extreme: clamp(0, calc((var(--glass-transparency, 0.6) - 0.6) / 0.4), 1)');
+  expect(global).toContain('opacity: calc(1 - var(--desktop-extreme))');
+  // A 100 % el factor es 1 (reducción máxima) y a 60 % es 0 (no altera el aspecto normal).
+  const extreme = (t: number) => Math.max(0, Math.min(1, (t - 0.6) / 0.4));
+  expect(extreme(0.6)).toBe(0);
+  expect(extreme(1)).toBe(1);
+  expect(0.22 - 0.19 * extreme(1)).toBeCloseTo(0.03, 5);
+  expect(0.22 - 0.19 * extreme(0)).toBeCloseTo(0.22, 5);
+});

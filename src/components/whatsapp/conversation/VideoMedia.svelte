@@ -75,7 +75,7 @@
 
 <div
   class="relative w-72 max-w-full overflow-hidden rounded-lg border border-glass-specular/80
-    bg-surface-container-lowest/55"
+    glass-tint [--glass-tint-o:55%]"
 >
   {#if url && native}
     <video
@@ -99,7 +99,7 @@
         <img src={thumb} alt="Vídeo" draggable="false" class="h-full w-full object-cover" />
       {:else}
         <span
-          class="flex h-full w-full items-center justify-center bg-surface-container-low
+          class="flex h-full w-full items-center justify-center glass-tint [--glass-tint-color:var(--color-surface-container-low)]
             text-on-surface-variant"
           aria-hidden="true"
         >
@@ -108,7 +108,7 @@
       {/if}
       <span
         class="absolute left-1/2 top-1/2 inline-flex h-12 w-12 -translate-x-1/2 -translate-y-1/2
-          items-center justify-center rounded-full bg-surface-container-lowest/90 text-primary
+          items-center justify-center rounded-full glass-tint [--glass-tint-o:90%] text-primary
           shadow-md"
         aria-hidden="true"
       >
@@ -116,12 +116,12 @@
       </span>
       <span
         class="absolute bottom-gutter-xs right-gutter-xs rounded-full border border-glass-specular
-          bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-body text-body-sm text-on-surface
+          glass-tint [--glass-tint-o:85%] px-gutter-sm py-0.5 font-body text-body-sm text-on-surface
           tabular-nums"
       >{formatDuration(duration)}</span>
       {#if demoPlaying}
         <span
-          class="absolute inset-x-0 bottom-0 flex items-center gap-gutter-sm bg-surface-container-lowest/85
+          class="absolute inset-x-0 bottom-0 flex items-center gap-gutter-sm glass-tint [--glass-tint-o:85%]
             px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface"
         >
           <span class="h-1 flex-1 overflow-hidden rounded-full bg-surface-container-high">
@@ -138,20 +138,20 @@
   {#if error}
     <div
       class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-gutter-xs
-        bg-surface-container-lowest/90 p-gutter-sm text-center"
+        glass-tint [--glass-tint-o:90%] p-gutter-sm text-center"
     >
       <span class="font-body text-body-sm text-error">No se pudo descargar el vídeo</span>
       <button
         type="button"
         onclick={play}
-        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+        class="rounded-full border border-glass-specular/80 glass-tint
           px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
       >Reintentar</button>
     </div>
   {:else if opening}
     <div
       class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center
-        gap-gutter-xs bg-surface-container-lowest/70"
+        gap-gutter-xs glass-tint [--glass-tint-o:70%]"
       role="status"
     >
       <span class="font-body text-body-sm text-on-surface tabular-nums">

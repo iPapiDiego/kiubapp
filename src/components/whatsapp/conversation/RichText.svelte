@@ -13,7 +13,7 @@
       node.bold ? 'font-bold' : '',
       node.italic ? 'italic' : '',
       node.strike ? 'line-through' : '',
-      node.mono ? 'font-mono' : '',
+      node.mono ? 'tabular-nums' : '',
     ]
       .filter(Boolean)
       .join(' ');

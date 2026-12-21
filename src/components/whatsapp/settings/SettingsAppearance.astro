@@ -1,5 +1,6 @@
 ---
 import Toggle from '../../ui/Toggle.astro';
+import GlassExtremeToggle from './GlassExtremeToggle.astro';
 import SettingsCard from './SettingsCard.astro';
 import { listThemes } from '../../../scripts/themes';
 import { GLASS_MATERIALS } from '../../../scripts/glass-preferences';
@@ -57,6 +58,7 @@ const glasses = [
         <input id="glass-transparency" type="range" min="0" max="100" step="1" value="60" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" aria-valuetext="60 %" class="w-full accent-primary" />
         <div aria-hidden="true" class="flex justify-between text-body-sm text-on-surface-variant"><span>Más sólido</span><span>Más transparente</span></div>
         <p class="text-body-sm text-on-surface-variant">A valores altos el texto puede costar de leer según tu fondo</p>
+        <GlassExtremeToggle />
         <label for="glass-material" class="text-body-md text-on-surface">Material del cristal</label>
         <select id="glass-material" class="glass-field rounded-md p-gutter-sm text-on-surface">
           <option value="auto">Predeterminado del tema</option>

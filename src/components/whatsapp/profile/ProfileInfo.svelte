@@ -66,8 +66,8 @@
 
 <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
-    class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-      bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+    class="glass-bar flex items-center justify-between gap-gutter-md border-b
+      border-glass-specular/60 px-gutter-xl py-gutter-lg"
   >
     <div class="min-w-0">
       <h2 class="font-headline text-headline-md text-on-surface">Información personal</h2>

@@ -107,7 +107,7 @@
       <h1 class="font-headline text-headline-lg text-on-surface">Archivados</h1>
     </div>
     <span
-      class="shrink-0 rounded-full border border-glass-specular/80 bg-surface-container-lowest/60
+      class="shrink-0 rounded-full border border-glass-specular/80 glass-tint [--glass-tint-o:60%]
         px-gutter-sm py-0.5 font-label text-label-sm tabular-nums text-primary shadow-sm"
       >{chats.length}</span
     >

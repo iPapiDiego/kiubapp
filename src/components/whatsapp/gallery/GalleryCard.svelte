@@ -79,7 +79,7 @@
 >
   <span
     class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden
-      bg-surface-container-high/50"
+      glass-tint [--glass-tint-o:50%] [--glass-tint-color:var(--color-surface-container-high)]"
   >
     {#if preview}
       <img
@@ -108,7 +108,7 @@
     {#if isVideo}
       <span
         class="absolute bottom-2 right-2 inline-flex items-center gap-gutter-xs rounded-full
-          bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-body text-body-sm
+          glass-tint [--glass-tint-o:85%] px-gutter-sm py-0.5 font-body text-body-sm
           text-on-surface tabular-nums shadow-sm"
         aria-hidden="true"
       >
@@ -123,7 +123,7 @@
           rounded-full border-2 border-glass-specular shadow-sm
           {selected
             ? 'bg-primary text-on-primary'
-            : 'bg-surface-container-lowest/85 text-transparent'}"
+            : 'glass-tint [--glass-tint-o:85%] text-transparent'}"
         aria-hidden="true"
       >
         <Icon name="check" class="h-4 w-4" />
@@ -131,7 +131,7 @@
     {/if}
   </span>
   <span
-    class="flex shrink-0 flex-col gap-0.5 bg-surface-container-lowest/40 px-gutter-md py-gutter-sm"
+    class="flex shrink-0 flex-col gap-0.5 glass-tint [--glass-tint-o:40%] px-gutter-md py-gutter-sm"
   >
     <span class="truncate font-title text-title-md text-on-surface">{chatName}</span>
     <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{time}</span>

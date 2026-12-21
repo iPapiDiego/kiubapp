@@ -8,7 +8,7 @@
 
 <div
   class="flex items-stretch gap-gutter-sm rounded-md border border-glass-specular/70
-    bg-surface-container-lowest/55 px-gutter-sm py-gutter-xs"
+    glass-tint [--glass-tint-o:55%] px-gutter-sm py-gutter-xs"
 >
   <span class="w-1 shrink-0 rounded-full bg-primary"></span>
   <div class="flex min-w-0 flex-col">

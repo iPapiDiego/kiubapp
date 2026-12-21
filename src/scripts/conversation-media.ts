@@ -332,7 +332,7 @@ export function demoThumb(message: Message): string {
       + `<rect y="250" width="640" height="110" fill="#000000" opacity="0.22"/>`
       + `<circle cx="320" cy="155" r="44" fill="#ffffff" opacity="0.9"/>`
       + `<polygon points="306,132 306,178 348,155" fill="${c1}"/>`
-      + `<text x="24" y="326" font-family="sans-serif" font-size="22" fill="#ffffff">`
+      + `<text x="24" y="326" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Ubuntu, Cantarell, sans-serif" font-size="22" fill="#ffffff">`
       + `${title}</text></svg>`,
     );
   }

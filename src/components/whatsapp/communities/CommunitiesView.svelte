@@ -133,8 +133,8 @@
   <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
     {#if selected}
       <header
-        class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-          bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+        class="glass-bar flex items-center justify-between gap-gutter-md border-b
+          border-glass-specular/60 px-gutter-xl py-gutter-lg"
       >
         <div class="flex min-w-0 items-center gap-gutter-md">
           <span
