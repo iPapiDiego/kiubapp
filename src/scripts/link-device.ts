@@ -3,6 +3,12 @@ import { isTauriRuntime } from '../lib/platform';
 import { waLogout, waPairPhone, waPairQr, waStatus } from '../lib/tauri/wa';
 import type { WaPairCodeEvent, WaQrEvent, WaState, WaStateEvent } from '../types/wa';
 import { formatCountdown, formatPairCode, normalizePhone } from './pairing';
+import {
+  isSessionState,
+  isSidecarUnavailable,
+  QR_REFRESH_FALLBACK_MS,
+  sessionStatusText,
+} from './link-device-state';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const states: WaState[] = ['starting', 'unpaired', 'pairing', 'connecting'];
@@ -15,16 +21,16 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let deadline = 0;
 let qrBusy = false;
 let qrVisible = false;
+let qrFallback: ReturnType<typeof setTimeout> | undefined;
+let qrAwaiting = false;
+let qrRequested = false;
+let statusBusy = false;
 let pairCode = '';
 let disposed = false;
 const listeners: UnlistenFn[] = [];
 
 function isWaState(value: unknown): value is WaState {
   return typeof value === 'string' && states.includes(value as WaState);
-}
-
-function isSessionState(value: WaState | null): boolean {
-  return value === 'connected' || value === 'connecting' || value === 'disconnected';
 }
 
 function setMessage(id: 'wa-status' | 'connected-status', text: string, error = false): void {
@@ -49,6 +55,20 @@ function stopCountdown(): void {
   timer = undefined;
 }
 
+function stopQrFallback(): void {
+  if (qrFallback !== undefined) clearTimeout(qrFallback);
+  qrFallback = undefined;
+}
+
+function armQrFallback(): void {
+  stopQrFallback();
+  qrFallback = setTimeout(() => {
+    qrFallback = undefined;
+    if (qrVisible || isSessionState(state)) return;
+    void requestQr('Actualizando código…');
+  }, QR_REFRESH_FALLBACK_MS);
+}
+
 function showQrPlaceholder(text: string): void {
   const img = $<HTMLImageElement>('qr-image');
   img.hidden = true;
@@ -62,8 +82,29 @@ function showQrPlaceholder(text: string): void {
 
 function resetQrView(): void {
   stopCountdown();
+  stopQrFallback();
   qrVisible = false;
+  qrAwaiting = false;
+  qrRequested = false;
   showQrPlaceholder('Generando código…');
+}
+
+function showEngineError(): void {
+  resetQrView();
+  clearPairCode();
+  $('link-device').hidden = false;
+  $('connected-placeholder').hidden = true;
+  $('link-methods').hidden = true;
+  $('engine-error').hidden = false;
+  $<HTMLButtonElement>('engine-retry').disabled = false;
+  setMessage('wa-status', '');
+}
+
+function hideEngineError(): void {
+  const error = $('engine-error');
+  if (!error.hidden) error.hidden = true;
+  const methods = $('link-methods');
+  if (methods.hidden) methods.hidden = false;
 }
 
 function clearPairCode(): void {
@@ -83,16 +124,18 @@ function tick(): void {
   }
   stopCountdown();
   qrVisible = false;
-  showQrPlaceholder('Generando código…');
-  void requestQr();
+  qrAwaiting = true;
+  showQrPlaceholder('Actualizando código…');
+  armQrFallback();
 }
 
-async function requestQr(): Promise<void> {
+async function requestQr(placeholderText = 'Generando código…'): Promise<void> {
   if (!native || qrBusy || isSessionState(state)) return;
   qrBusy = true;
+  qrRequested = true;
   const retry = $<HTMLButtonElement>('qr-retry');
   retry.hidden = true;
-  if (!qrVisible) $('qr-placeholder').textContent = 'Generando código…';
+  if (!qrVisible) $('qr-placeholder').textContent = placeholderText;
   try {
     await waPairQr();
   } catch {
@@ -111,6 +154,9 @@ function handleQr(payload: WaQrEvent): void {
   if (!payload || typeof payload.png !== 'string') return;
   if (!payload.png.startsWith('data:image/png;base64,')) return;
   if (isSessionState(state)) return;
+  stopQrFallback();
+  qrAwaiting = false;
+  qrRequested = false;
   const img = $<HTMLImageElement>('qr-image');
   img.src = payload.png;
   img.hidden = false;
@@ -137,8 +183,9 @@ function handlePairCode(payload: WaPairCodeEvent): void {
   setMessage('wa-status', 'Código listo. Escríbelo en tu teléfono para vincular.');
 }
 
-function handleState(next: WaState): void {
+function handleState(next: WaState, reconnecting = false): void {
   if (!isWaState(next)) return;
+  hideEngineError();
   const changed = next !== state;
   state = next;
   const sessionView = isSessionState(next);
@@ -148,10 +195,7 @@ function handleState(next: WaState): void {
     resetQrView();
     clearPairCode();
     setMessage('wa-status', '');
-    if (next === 'connected') setMessage('connected-status', '');
-    else {
-      setMessage('connected-status', next === 'disconnected' ? 'Reconectando…' : 'Conectando…');
-    }
+    setMessage('connected-status', sessionStatusText(next, reconnecting));
     return;
   }
   setMessage('connected-status', '');
@@ -163,11 +207,11 @@ function handleState(next: WaState): void {
   }
   if (next === 'pairing') {
     if (changed) setMessage('wa-status', 'Esperando vinculación…');
-    if (!qrVisible && !qrBusy) void requestQr();
+    if (!qrVisible && !qrBusy && !qrAwaiting && !qrRequested) void requestQr();
     return;
   }
   clearPairCode();
-  if (changed || (!qrVisible && !qrBusy)) {
+  if (changed || (!qrVisible && !qrBusy && !qrAwaiting && !qrRequested)) {
     resetQrView();
     setMessage('wa-status', '');
     void requestQr();
@@ -188,6 +232,7 @@ async function submitPhone(): Promise<void> {
   error.textContent = '';
   input.removeAttribute('aria-invalid');
   clearPairCode();
+  resetQrView();
   const button = $<HTMLButtonElement>('phone-submit');
   button.disabled = true;
   setMessage('wa-status', 'Solicitando código…');
@@ -224,12 +269,24 @@ async function logout(): Promise<void> {
   }
 }
 
+async function checkStatus(): Promise<void> {
+  try {
+    const event = await waStatus();
+    if (event && isWaState(event.state)) handleState(event.state, event.reconnecting === true);
+  } catch (error) {
+    if (isSidecarUnavailable(error)) showEngineError();
+    else setMessage('wa-status', 'No se pudo consultar el estado.', true);
+  }
+}
+
 function setupTabs(): void {
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => {
       activateTab(index);
       if (index === 1) $<HTMLInputElement>('phone-input').focus();
-      if (index === 0 && native && !qrVisible) void requestQr();
+      if (index === 0 && native && !qrVisible && !qrBusy && !qrAwaiting && !qrRequested) {
+        void requestQr();
+      }
     });
     tab.addEventListener('keydown', (event) => {
       let next = -1;
@@ -257,9 +314,19 @@ $('phone-input').addEventListener('input', () => {
 $('copy-code').addEventListener('click', () => void copyCode());
 $('qr-retry').addEventListener('click', () => void requestQr());
 $('wa-logout').addEventListener('click', () => void logout());
+$('engine-retry').addEventListener('click', () => {
+  if (statusBusy) return;
+  statusBusy = true;
+  const button = $<HTMLButtonElement>('engine-retry');
+  button.disabled = true;
+  void checkStatus().finally(() => {
+    statusBusy = false;
+    button.disabled = false;
+  });
+});
 
 if (!native) {
-  const ids = ['phone-submit', 'qr-retry', 'copy-code', 'wa-logout'];
+  const ids = ['phone-submit', 'qr-retry', 'copy-code', 'wa-logout', 'engine-retry'];
   ids.forEach((id) => ($<HTMLButtonElement>(id).disabled = true));
   $('qr-placeholder').textContent = 'Disponible en la aplicación de escritorio.';
   setMessage('wa-status', 'Disponible en la aplicación de escritorio.');
@@ -271,21 +338,20 @@ if (!native) {
   const onHide = (): void => {
     disposed = true;
     stopCountdown();
+    stopQrFallback();
     listeners.splice(0).forEach((unlisten) => unlisten());
   };
   window.addEventListener('pagehide', onHide, { once: true });
   void Promise.all([
     listen<WaStateEvent>('wa://state', ({ payload }) => {
-      if (payload && isWaState(payload.state)) handleState(payload.state);
+      if (payload && isWaState(payload.state)) {
+        handleState(payload.state, payload.reconnecting === true);
+      }
     }),
     listen<WaQrEvent>('wa://qr', ({ payload }) => handleQr(payload)),
     listen<WaPairCodeEvent>('wa://pair-code', ({ payload }) => handlePairCode(payload)),
   ])
     .then((fns) => fns.forEach(addListener))
     .catch(() => setMessage('wa-status', 'No se pudo conectar con WhatsApp.', true));
-  void waStatus()
-    .then((event) => {
-      if (event && isWaState(event.state)) handleState(event.state);
-    })
-    .catch(() => setMessage('wa-status', 'No se pudo consultar el estado.', true));
+  void checkStatus();
 }

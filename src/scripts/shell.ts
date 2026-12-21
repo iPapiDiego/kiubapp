@@ -1,69 +1,121 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { detectPlatform, isTauriRuntime } from '../lib/platform';
-import { showPanel, whatsappNavigate } from '../lib/tauri/shell';
+import { showPanel } from '../lib/tauri/shell';
 import { lockStatus } from '../lib/tauri/lock';
-import type { LockStatus, PanelChanged, WhatsAppSection } from '../types';
+import type { LockStatus, PanelChanged } from '../types';
 import { setupPinPads } from './pin';
 import { shortcutSection } from './shortcuts';
 import { setupSettings, updateSettings } from './settings';
 import { setupLockScreen, updateLockScreen } from './lock-screen';
+import { LOCK_STATUS_TIMEOUT_MS, lockCheckOutcome } from './lock-state';
+import { sectionView } from './sections';
 
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
 const panel = document.querySelector<HTMLElement>('#settings-panel')!;
 const content = document.querySelector<HTMLElement>('#shell-content-area');
+const comingSoon = document.querySelector<HTMLElement>('#coming-soon');
+const comingSoonTitle = document.querySelector<HTMLElement>('#coming-soon-title');
+const appShell = document.querySelector<HTMLElement>('#app-shell');
 let currentSection = 'chats';
-let locked = false;
+let locked = true;
+let lockRevision = 0;
 let visiblePanel = 'whatsapp';
 let navigationRequest = 0;
+let statusTimer: ReturnType<typeof setTimeout> | undefined;
+
+if (appShell) appShell.inert = true;
 
 function renderPanel(value: string): void {
   visiblePanel = value;
-  panel.hidden = value !== 'settings';
-  if (content) content.hidden = value === 'settings';
+  const view = sectionView(currentSection);
+  const showSettings = value === 'settings';
+  const showComingSoon = !showSettings && view.kind === 'coming-soon';
+  const showContent = !showSettings && view.kind === 'content';
+  panel.hidden = !showSettings;
+  if (content) content.hidden = !showContent;
+  if (showComingSoon && comingSoonTitle && view.label) {
+    comingSoonTitle.textContent = view.label;
+  }
+  if (comingSoon) comingSoon.hidden = !showComingSoon;
   document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
-    const active =
-      value === 'settings'
-        ? button.dataset.section === 'settings'
-        : button.dataset.section === currentSection;
+    const active = showSettings
+      ? button.dataset.section === 'settings'
+      : button.dataset.section === currentSection;
     button.classList.toggle('bg-primary', active);
     button.classList.toggle('text-on-primary', active);
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
 }
-function renderLock(status: LockStatus): void {
+
+function applyLockStatus(status: LockStatus): void {
+  lockRevision += 1;
   locked = status.locked;
   updateSettings(status);
   updateLockScreen(status);
 }
+
+function setUnlockMessage(text: string): void {
+  const message = document.querySelector<HTMLElement>('#unlock-message');
+  if (message) message.textContent = text;
+}
+
+function enforceFailClosedLock(): void {
+  if (lockCheckOutcome(null, true) === 'unlocked') return;
+  locked = true;
+  const screen = document.querySelector<HTMLElement>('#lock-screen');
+  if (screen) screen.hidden = false;
+  if (appShell) appShell.inert = true;
+}
+
+function startInitialLockCheck(): void {
+  const revision = lockRevision;
+  statusTimer = setTimeout(() => {
+    statusTimer = undefined;
+    if (revision === lockRevision) enforceFailClosedLock();
+  }, LOCK_STATUS_TIMEOUT_MS);
+  void lockStatus()
+    .then((status) => {
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = undefined;
+      if (revision === lockRevision) applyLockStatus(status);
+    })
+    .catch(() => {
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = undefined;
+      if (revision !== lockRevision) return;
+      enforceFailClosedLock();
+      setUnlockMessage('No se pudo comprobar el estado de bloqueo.');
+    });
+}
+
 async function navigate(section: string): Promise<void> {
   if (locked) return;
   const request = ++navigationRequest;
-  try {
-    const message = document.querySelector<HTMLElement>('#navigation-message');
-    if (message) message.textContent = '';
-    if (section === 'settings') {
-      if (native) await showPanel('settings');
-      if (request === navigationRequest) renderPanel('settings');
-    } else {
-      if (native) {
-        if (visiblePanel !== 'whatsapp') await showPanel('whatsapp');
-        await whatsappNavigate(section as WhatsAppSection);
-      }
-      if (request === navigationRequest) {
-        currentSection = section;
-        renderPanel('whatsapp');
-      }
+  const message = document.querySelector<HTMLElement>('#navigation-message');
+  if (message) message.textContent = '';
+  const view = sectionView(section);
+  const target: 'whatsapp' | 'settings' = view.kind === 'settings' ? 'settings' : 'whatsapp';
+  if (native && visiblePanel !== target) {
+    try {
+      await showPanel(target);
+    } catch {
+      // La vista local cambia igualmente aunque falle el panel nativo.
     }
-  } catch {
-    const message = document.querySelector<HTMLElement>('#navigation-message');
-    if (message) message.textContent = 'No se pudo abrir esta sección. Inténtalo de nuevo.';
+  }
+  if (request !== navigationRequest) return;
+  if (view.kind === 'settings') {
+    renderPanel('settings');
+  } else {
+    currentSection = section;
+    renderPanel('whatsapp');
   }
 }
+
 setupPinPads();
-setupSettings(native, renderLock);
-setupLockScreen(native, renderLock);
+setupSettings(native, applyLockStatus);
+setupLockScreen(native, applyLockStatus);
 if (detectPlatform() === 'macos') {
   document.documentElement.classList.add('platform-macos');
   document.querySelector('.mac-title-space')?.classList.remove('hidden');
@@ -88,6 +140,7 @@ document.addEventListener('keydown', (event) => {
     void navigate(section);
   }
 });
+
 if (native) {
   const listeners: UnlistenFn[] = [];
   let disposed = false;
@@ -99,20 +152,23 @@ if (native) {
     'pagehide',
     () => {
       disposed = true;
+      if (statusTimer) clearTimeout(statusTimer);
       listeners.forEach((unlisten) => unlisten());
     },
     { once: true },
   );
   void Promise.all([
-    listen<PanelChanged>('panel-changed', ({ payload }) => renderPanel(payload.panel)).then(
-      addListener,
-    ),
-    listen<LockStatus>('app-lock-changed', ({ payload }) => renderLock(payload)).then(addListener),
+    listen<PanelChanged>('panel-changed', ({ payload }) => renderPanel(payload.panel)),
+    listen<LockStatus>('app-lock-changed', ({ payload }) => applyLockStatus(payload)),
   ])
-    .then(() => lockStatus())
-    .then(renderLock)
-    .catch(() => {
-      const message = document.querySelector<HTMLElement>('#lock-settings-message');
-      if (message) message.textContent = 'No se pudo consultar el estado de bloqueo.';
-    });
+    .then((fns) => fns.forEach(addListener))
+    .catch(() => {});
+  startInitialLockCheck();
+} else {
+  applyLockStatus({
+    enabled: false,
+    locked: false,
+    timeoutMinutes: 5,
+    retryAfterSeconds: 0,
+  });
 }

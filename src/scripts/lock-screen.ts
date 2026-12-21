@@ -32,7 +32,9 @@ export function updateLockScreen(status: LockStatus): void {
     get<HTMLInputElement>('unlock-pin').value = '';
     return;
   }
-  if (wasHidden) get<HTMLInputElement>('unlock-pin').focus();
+  if (wasHidden || !screen.contains(document.activeElement)) {
+    get<HTMLInputElement>('unlock-pin').focus();
+  }
   if (timer) clearInterval(timer);
   timer = undefined;
   deadline = Date.now() + status.retryAfterSeconds * 1000;

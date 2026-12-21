@@ -1,0 +1,34 @@
+import { describe, expect, test } from 'bun:test';
+import { sectionLabels, sectionView } from '../../src/scripts/sections';
+
+describe('secciones locales del shell', () => {
+  test('Chats muestra el contenido y Ajustes el panel de ajustes', () => {
+    expect(sectionView('chats')).toEqual({ kind: 'content', label: 'Chats' });
+    expect(sectionView('settings')).toEqual({ kind: 'settings', label: 'Ajustes' });
+  });
+
+  test('las demás secciones muestran Próximamente con su nombre', () => {
+    const comingSoon = [
+      'calls',
+      'status',
+      'channels',
+      'communities',
+      'media',
+      'archived',
+      'starred',
+      'profile',
+    ] as const;
+    for (const section of comingSoon) {
+      expect(sectionView(section)).toEqual({
+        kind: 'coming-soon',
+        label: sectionLabels[section],
+      });
+    }
+    expect(sectionLabels.calls).toBe('Llamadas');
+    expect(sectionLabels.profile).toBe('Perfil');
+  });
+
+  test('una sección desconocida no rompe la navegación', () => {
+    expect(sectionView('desconocida')).toEqual({ kind: 'content', label: null });
+  });
+});
