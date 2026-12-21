@@ -189,6 +189,15 @@ impl BridgeState {
             "media_progress" if !locked => Some(("wa://media-progress", data)),
             "message_upsert" if !locked => Some(("wa://message-upsert", data)),
             "reaction" if !locked => Some(("wa://reaction", data)),
+            "chat_pinned"
+                if !locked
+                    && data
+                        .get("chat_jid")
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://chat-pinned", data))
+            }
             "message_status" => Some(("wa://message-status", data)),
             "message_deleted" => Some(("wa://message-deleted", data)),
             "sync_progress" => Some(("wa://sync-progress", data)),
@@ -206,3 +215,7 @@ mod tests;
 #[cfg(test)]
 #[path = "wa_bridge_lock_tests.rs"]
 mod wa_bridge_lock_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_chat_pinned_tests.rs"]
+mod wa_bridge_chat_pinned_tests;

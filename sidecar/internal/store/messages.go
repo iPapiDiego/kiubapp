@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 // Message contiene solo los metadatos y el texto necesarios para la conversación.
@@ -44,8 +45,9 @@ type Reaction struct {
 	FromMe bool   `json:"from_me"`
 }
 type MessagePage struct {
-	Messages   []Message `json:"messages"`
-	NextBefore *string   `json:"next_before"`
+	Messages   []Message      `json:"messages"`
+	NextBefore *string        `json:"next_before"`
+	Pinned     *PinnedMessage `json:"pinned"`
 }
 type messageCursor struct {
 	Chat      string `json:"c"`
@@ -54,7 +56,7 @@ type messageCursor struct {
 }
 
 func (s *Store) migrateMessages() error {
-	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS chat_aliases(lid TEXT PRIMARY KEY, pn TEXT NOT NULL); CREATE TABLE IF NOT EXISTS messages(chat_jid TEXT NOT NULL,id TEXT NOT NULL, timestamp INTEGER NOT NULL, client_id TEXT, data BLOB NOT NULL, PRIMARY KEY(chat_jid,id)); CREATE UNIQUE INDEX IF NOT EXISTS message_client_id ON messages(client_id) WHERE client_id IS NOT NULL AND client_id != ''; CREATE INDEX IF NOT EXISTS message_order ON messages(chat_jid,timestamp DESC,id DESC); CREATE TABLE IF NOT EXISTS media_sources(chat_jid TEXT NOT NULL,id TEXT NOT NULL,descriptor BLOB NOT NULL,PRIMARY KEY(chat_jid,id)); CREATE TABLE IF NOT EXISTS reactions(chat_jid TEXT NOT NULL,message_id TEXT NOT NULL,actor TEXT NOT NULL,emoji TEXT NOT NULL,from_me INTEGER NOT NULL,PRIMARY KEY(chat_jid,message_id,actor)); PRAGMA user_version=3;`)
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS chat_aliases(lid TEXT PRIMARY KEY, pn TEXT NOT NULL); CREATE TABLE IF NOT EXISTS messages(chat_jid TEXT NOT NULL,id TEXT NOT NULL, timestamp INTEGER NOT NULL, client_id TEXT, data BLOB NOT NULL, PRIMARY KEY(chat_jid,id)); CREATE UNIQUE INDEX IF NOT EXISTS message_client_id ON messages(client_id) WHERE client_id IS NOT NULL AND client_id != ''; CREATE INDEX IF NOT EXISTS message_order ON messages(chat_jid,timestamp DESC,id DESC); CREATE TABLE IF NOT EXISTS media_sources(chat_jid TEXT NOT NULL,id TEXT NOT NULL,descriptor BLOB NOT NULL,PRIMARY KEY(chat_jid,id)); CREATE TABLE IF NOT EXISTS reactions(chat_jid TEXT NOT NULL,message_id TEXT NOT NULL,actor TEXT NOT NULL,emoji TEXT NOT NULL,from_me INTEGER NOT NULL,PRIMARY KEY(chat_jid,message_id,actor));`)
 	return err
 }
 
@@ -98,6 +100,9 @@ func (s *Store) PutMessage(m Message) error {
 		return err
 	}
 	if _, err = tx.Exec(`DELETE FROM reactions WHERE chat_jid=? AND NOT EXISTS (SELECT 1 FROM messages WHERE messages.chat_jid=reactions.chat_jid AND messages.id=reactions.message_id)`, m.ChatJID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM pinned_messages WHERE chat_jid=? AND NOT EXISTS (SELECT 1 FROM messages WHERE messages.chat_jid=pinned_messages.chat_jid AND messages.id=pinned_messages.message_id AND COALESCE(json_extract(messages.data,'$.kind'),'') != 'deleted')`, m.ChatJID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -204,6 +209,13 @@ func (s *Store) ListMessages(chat string, limit int, before *string) (MessagePag
 	}
 	for i := len(list) - 1; i >= 0; i-- {
 		out.Messages = append(out.Messages, list[i])
+	}
+	if before == nil {
+		if pinned, err := pinnedFrom(s.readDB, chat, time.Now()); err != nil {
+			return out, err
+		} else {
+			out.Pinned = pinned
+		}
 	}
 	return out, nil
 }

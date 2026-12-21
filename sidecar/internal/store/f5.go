@@ -33,7 +33,7 @@ type Call struct {
 }
 
 func (s *Store) migrateF5() error {
-	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS statuses(jid TEXT NOT NULL,id TEXT NOT NULL,ts INTEGER NOT NULL,viewed INTEGER NOT NULL DEFAULT 0,name TEXT NOT NULL,data BLOB NOT NULL,source BLOB,PRIMARY KEY(jid,id));CREATE INDEX IF NOT EXISTS status_ts ON statuses(ts);CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,ts INTEGER NOT NULL,data BLOB NOT NULL,caller TEXT NOT NULL DEFAULT '',chat_jid TEXT NOT NULL DEFAULT '');CREATE INDEX IF NOT EXISTS calls_ts ON calls(ts DESC,id DESC);CREATE INDEX IF NOT EXISTS calls_chat ON calls(chat_jid);PRAGMA user_version=4;`)
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS statuses(jid TEXT NOT NULL,id TEXT NOT NULL,ts INTEGER NOT NULL,viewed INTEGER NOT NULL DEFAULT 0,name TEXT NOT NULL,data BLOB NOT NULL,source BLOB,PRIMARY KEY(jid,id));CREATE INDEX IF NOT EXISTS status_ts ON statuses(ts);CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,ts INTEGER NOT NULL,data BLOB NOT NULL,caller TEXT NOT NULL DEFAULT '',chat_jid TEXT NOT NULL DEFAULT '');CREATE INDEX IF NOT EXISTS calls_ts ON calls(ts DESC,id DESC);CREATE INDEX IF NOT EXISTS calls_chat ON calls(chat_jid);`)
 	return err
 }
 

@@ -93,6 +93,12 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 	if _, err = tx.Exec(`DELETE FROM reactions WHERE chat_jid=?`, lid); err != nil {
 		return false, err
 	}
+	if _, err = tx.Exec(`UPDATE OR IGNORE pinned_messages SET chat_jid=? WHERE chat_jid=?`, pn, lid); err != nil {
+		return false, err
+	}
+	if _, err = tx.Exec(`DELETE FROM pinned_messages WHERE chat_jid=?`, lid); err != nil {
+		return false, err
+	}
 	if _, err = tx.Exec(`DELETE FROM messages WHERE chat_jid=?`, lid); err != nil {
 		return false, err
 	}
