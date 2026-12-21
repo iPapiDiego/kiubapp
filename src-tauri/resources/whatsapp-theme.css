@@ -1,0 +1,143 @@
+/*
+ * Liquid glass para WhatsApp Web. Las variables antiguas (panel-background,
+ * background-default, conversation-panel-background, primary y afines) se
+ * mantienen junto a las variables WDS actuales de superficies, texto, acento,
+ * burbujas y compositor. WhatsApp puede cambiar sus nombres entre versiones.
+ *
+ * TODO: si Diego lo pide, embeber Alata e Instrument Sans en base64; el origen
+ * remoto de WhatsApp no puede acceder a las fuentes locales del shell.
+ */
+:root {
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-panel: rgba(246, 251, 243, 0.94);
+  --glass-raised: rgba(255, 255, 255, 0.88);
+  --glass-hover: rgba(197, 236, 204, 0.55);
+
+  /* Tokens históricos de WhatsApp: fondo, paneles, texto y burbujas. */
+  --panel-background: #f0f5ed;
+  --background-default: #f6fbf3;
+  --background-default-hover: #e5eae2;
+  --conversation-panel-background: #eaeFE8;
+  --compose-panel-background: #f0f5ed;
+  --incoming-background: #ffffff;
+  --outgoing-background: #c5eccc;
+  --primary: #181d18;
+  --secondary: #3f4940;
+  --border-default: #becabd;
+
+  /* Tokens WDS usados por los recursos públicos actuales de WhatsApp. */
+  --WDS-background-wash-plain: #f6fbf3;
+  --WDS-background-wash-plain-RGB: 246, 251, 243;
+  --WDS-background-wash-inset: #eaeFe8;
+  --WDS-background-wash-inset-RGB: 234, 239, 232;
+  --WDS-surface-default: #f0f5ed;
+  --WDS-surface-default-RGB: 240, 245, 237;
+  --WDS-surface-elevated-default: #ffffff;
+  --WDS-surface-elevated-default-RGB: 255, 255, 255;
+  --WDS-surface-emphasized: #e5eae2;
+  --WDS-surface-emphasized-RGB: 229, 234, 226;
+  --WDS-surface-highlight: #c5eccc;
+  --WDS-surface-highlight-RGB: 197, 236, 204;
+  --WDS-content-default: #181d18;
+  --WDS-content-default-RGB: 24, 29, 24;
+  --WDS-content-deemphasized: #3f4940;
+  --WDS-content-deemphasized-RGB: 63, 73, 64;
+  --WDS-accent: #006033;
+  --WDS-accent-RGB: 0, 96, 51;
+  --WDS-content-on-accent: #ffffff;
+  --WDS-content-on-accent-RGB: 255, 255, 255;
+  --WDS-systems-chat-background-wallpaper: #eaeFe8;
+  --WDS-systems-chat-background-wallpaper-RGB: 234, 239, 232;
+  --WDS-systems-chat-surface-composer: #f0f5ed;
+  --WDS-systems-bubble-surface-incoming: #ffffff;
+  --WDS-systems-bubble-surface-incoming-RGB: 255, 255, 255;
+  --WDS-systems-bubble-surface-outgoing: #c5eccc;
+  --WDS-systems-bubble-surface-outgoing-RGB: 197, 236, 204;
+}
+
+/* WhatsApp suele aplicar .dark al body, pero también puede estar en la raíz. */
+.dark {
+  --glass-border: rgba(190, 202, 189, 0.22);
+  --glass-panel: rgba(24, 29, 24, 0.95);
+  --glass-raised: rgba(49, 54, 49, 0.94);
+  --glass-hover: rgba(44, 78, 54, 0.65);
+  --panel-background: #181d18;
+  --background-default: #0f1510;
+  --background-default-hover: #262b26;
+  --conversation-panel-background: #1c211c;
+  --compose-panel-background: #181d18;
+  --incoming-background: #313631;
+  --outgoing-background: #2c4e36;
+  --primary: #dfe4dc;
+  --secondary: #becabd;
+  --border-default: #3f4940;
+  --WDS-background-wash-plain: #0f1510;
+  --WDS-background-wash-plain-RGB: 15, 21, 16;
+  --WDS-background-wash-inset: #1c211c;
+  --WDS-background-wash-inset-RGB: 28, 33, 28;
+  --WDS-surface-default: #181d18;
+  --WDS-surface-default-RGB: 24, 29, 24;
+  --WDS-surface-elevated-default: #313631;
+  --WDS-surface-elevated-default-RGB: 49, 54, 49;
+  --WDS-surface-emphasized: #262b26;
+  --WDS-surface-emphasized-RGB: 38, 43, 38;
+  --WDS-surface-highlight: #2c4e36;
+  --WDS-surface-highlight-RGB: 44, 78, 54;
+  --WDS-content-default: #dfe4dc;
+  --WDS-content-default-RGB: 223, 228, 220;
+  --WDS-content-deemphasized: #becabd;
+  --WDS-content-deemphasized-RGB: 190, 202, 189;
+  --WDS-accent: #7bda9a;
+  --WDS-accent-RGB: 123, 218, 154;
+  --WDS-content-on-accent: #00391c;
+  --WDS-content-on-accent-RGB: 0, 57, 28;
+  --WDS-systems-chat-background-wallpaper: #1c211c;
+  --WDS-systems-chat-background-wallpaper-RGB: 28, 33, 28;
+  --WDS-systems-chat-surface-composer: #181d18;
+  --WDS-systems-bubble-surface-incoming: #313631;
+  --WDS-systems-bubble-surface-incoming-RGB: 49, 54, 49;
+  --WDS-systems-bubble-surface-outgoing: #2c4e36;
+  --WDS-systems-bubble-surface-outgoing-RGB: 44, 78, 54;
+}
+
+/* Tipografía: solo se utilizan estas fuentes si ya están disponibles. */
+body {
+  font-family: "Instrument Sans", system-ui, sans-serif;
+}
+
+h1, h2, h3, [role="heading"] {
+  font-family: "Alata", system-ui, sans-serif;
+}
+
+/* Paneles y cabeceras: superficies sin blur para WebKitGTK. */
+#side, #main, [data-testid="chat-list"], [data-testid="conversation-panel-wrapper"] {
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+
+#side > header, #main > header, [data-testid="conversation-header"] {
+  border-radius: 20px 20px 12px 12px;
+  background-color: var(--glass-panel);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+
+/* Lista virtualizada: sin sombras ni filtros por fila. */
+#pane-side [role="row"], [data-testid="chat-list"] [role="listitem"] {
+  border-radius: 16px;
+}
+
+#pane-side [role="row"]:hover, [data-testid="chat-list"] [role="listitem"]:hover {
+  background-color: var(--glass-hover);
+}
+
+/* Mensajes y caja de escritura; no se alteran tamaños ni eventos. */
+[data-testid="msg-container"] {
+  border-radius: 16px;
+}
+
+#main footer [contenteditable="true"][role="textbox"],
+[data-testid="conversation-compose-box-input"] {
+  border-radius: 16px;
+  background-color: var(--glass-raised);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
