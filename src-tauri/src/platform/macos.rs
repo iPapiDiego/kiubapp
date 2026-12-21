@@ -13,11 +13,15 @@ pub(crate) fn macos_window_builder(
 ) -> tauri::window::WindowBuilder<'_, tauri::Wry, tauri::App> {
     use tauri::window::{Effect, EffectsBuilder};
 
-    builder.transparent(true).effects(
-        EffectsBuilder::new()
-            .effect(Effect::UnderWindowBackground)
-            .build(),
-    )
+    builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .transparent(true)
+        .effects(
+            EffectsBuilder::new()
+                .effect(Effect::UnderWindowBackground)
+                .build(),
+        )
 }
 
 /// Deja pasar el material nativo a través de la webview local.

@@ -58,3 +58,39 @@ pub async fn show_panel(webview: Webview, app: AppHandle, panel: Panel) -> AppRe
     super::lock::authorize(&webview)?;
     shell::set_panel(&app, panel)
 }
+
+/// Ajusta la apariencia nativa de la ventana que contiene el shell local.
+#[tauri::command]
+pub fn set_window_theme(webview: Webview, theme: String) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    let theme = parse_window_theme(&theme)?;
+    webview
+        .window()
+        .set_theme(theme)
+        .map_err(|_| AppError::Internal("No se pudo aplicar el tema".into()))
+}
+fn parse_window_theme(value: &str) -> AppResult<Option<tauri::Theme>> {
+    match value {
+        "light" => Ok(Some(tauri::Theme::Light)),
+        "dark" => Ok(Some(tauri::Theme::Dark)),
+        "system" => Ok(None),
+        _ => Err(AppError::InvalidInput("Tema inválido".into())),
+    }
+}
+#[cfg(test)]
+mod theme_tests {
+    use super::*;
+    #[test]
+    fn accepts_only_supported_themes() {
+        assert!(matches!(
+            parse_window_theme("light"),
+            Ok(Some(tauri::Theme::Light))
+        ));
+        assert!(matches!(
+            parse_window_theme("dark"),
+            Ok(Some(tauri::Theme::Dark))
+        ));
+        assert!(matches!(parse_window_theme("system"), Ok(None)));
+        assert!(parse_window_theme("other").is_err());
+    }
+}

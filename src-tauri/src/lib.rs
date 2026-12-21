@@ -97,6 +97,7 @@ pub fn run() {
             commands::wa_conversation::wa_open_link,
             commands::shell::whatsapp_navigate,
             commands::shell::show_panel,
+            commands::shell::set_window_theme,
             commands::lock::lock_status,
             commands::lock::enable_pin,
             commands::lock::change_pin,

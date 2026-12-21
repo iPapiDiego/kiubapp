@@ -11,6 +11,7 @@ import '../styles/global.css';
     <title>WhatsApp</title>
   </head>
   <body class="m-0 h-screen overflow-hidden font-body text-on-surface">
+    <div class="mac-window-drag" data-tauri-drag-region aria-hidden="true"></div>
     <div
       id="app-shell"
       class="grid h-full grid-cols-[72px_minmax(0,1fr)] bg-surface-container-lowest/30
@@ -35,6 +36,16 @@ import '../styles/global.css';
   html.platform-macos,
   html.platform-macos body {
     background-color: transparent;
+  }
+  .mac-window-drag { display: none; }
+  .platform-macos .mac-window-drag {
+    display: block; position: fixed; z-index: 100; top: 0; left: 88px; right: 0; height: 20px;
+  }
+  .platform-macos[data-theme="light"] #app-shell {
+    background-color: color-mix(in srgb, var(--color-surface) 95%, transparent);
+  }
+  .platform-macos[data-theme="light"] .macos-glass {
+    background-color: color-mix(in srgb, var(--color-surface) 90%, transparent);
   }
   .platform-macos .macos-glass {
     background-color: color-mix(in srgb, var(--color-surface-container-low) 80%, transparent);

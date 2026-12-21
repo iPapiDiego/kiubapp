@@ -176,6 +176,7 @@ function syncGlassControls(): void {
 function applyThemePreference(): void {
   const prefersDark = darkMedia?.matches ?? false;
   document.documentElement.dataset.theme = resolveTheme(themePref, prefersDark);
+  window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
   syncThemeButtons();
 }
 
