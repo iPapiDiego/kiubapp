@@ -229,7 +229,7 @@
     onnewcall={startCall}
   />
   {#if loading}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">Cargando llamadas…</p>
     </main>
   {:else if detailGroup}
@@ -242,7 +242,7 @@
       onopenchat={openChat}
     />
   {:else}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">No hay llamadas que mostrar</p>
     </main>
   {/if}
@@ -253,9 +253,8 @@
     role="alertdialog"
     aria-labelledby="incoming-call-title"
     aria-describedby="incoming-call-desc"
-    class="fixed inset-x-0 top-gutter-lg z-40 mx-auto flex w-full max-w-md items-center
-      justify-between gap-gutter-md rounded-2xl border border-glass-specular bg-surface-container-lowest
-      p-gutter-lg shadow-2xl"
+    class="glass-menu fixed inset-x-0 top-gutter-lg z-40 mx-auto flex w-full max-w-md items-center
+      justify-between gap-gutter-md rounded-2xl p-gutter-lg"
   >
     <div class="flex min-w-0 items-center gap-gutter-md">
       <span
