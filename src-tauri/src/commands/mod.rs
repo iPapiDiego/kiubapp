@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod lock;
+pub mod notifications;
 pub mod shell;
 pub mod wa;
 pub mod whatsapp;

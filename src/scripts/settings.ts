@@ -3,6 +3,7 @@ import { changePin, disablePin, enablePin, lockNow, setLockTimeout } from '../li
 import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
+import { setupNotificationSettings } from './notification-settings';
 import { sectionLabels } from './sections';
 import { shortcutSection } from './shortcuts';
 
@@ -337,6 +338,7 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
   applyStatus = onStatus;
   updateSettings(status);
   setupPreferences();
+  setupNotificationSettings(native);
   setupCategories();
   setupSearch();
   renderShortcuts();

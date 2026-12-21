@@ -9,17 +9,42 @@ import SettingsSwitch from './SettingsSwitch.astro';
   aria-labelledby="settings-section-title"
   hidden
 >
-  <SettingsCard title="Avisos" description="Sonidos y notificaciones de la aplicación">
+  <SettingsCard title="Avisos" description="Notificaciones nativas de la aplicación">
     <div class="settings-rows">
       <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
         <div class="min-w-0">
           <p class="font-title text-title-md text-on-surface">Mostrar notificaciones</p>
           <p class="text-body-sm text-on-surface-variant">
-            Avisos de mensajes nuevos y llamadas
+            Avisos de mensajes nuevos, también con la ventana oculta
           </p>
         </div>
-        <SettingsSwitch id="notifications-toggle" label="Mostrar notificaciones" disabled soon />
+        <SettingsSwitch id="notifications-toggle" label="Mostrar notificaciones" />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Mostrar nombre y texto</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Incluye el nombre del chat y el texto del mensaje; con la aplicación bloqueada
+            siempre se muestran avisos genéricos
+          </p>
+        </div>
+        <SettingsSwitch id="notifications-content" label="Mostrar nombre y texto" />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Sonido</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Reproduce un sonido al mostrar una notificación
+          </p>
+        </div>
+        <SettingsSwitch id="notifications-sound" label="Sonido" checked />
       </div>
     </div>
+    <p
+      id="notifications-message"
+      role="status"
+      aria-live="polite"
+      class="text-body-md text-error"
+    ></p>
   </SettingsCard>
 </section>

@@ -65,6 +65,11 @@ function renderPanel(value: string): void {
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
+  window.dispatchEvent(
+    new CustomEvent('shell-view-changed', {
+      detail: { section: currentSection, panel: visiblePanel },
+    }),
+  );
 }
 
 function updateRailUnread(event: Event): void {

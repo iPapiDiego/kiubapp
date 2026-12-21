@@ -219,7 +219,7 @@ func (e *Engine) message(v *events.Message) {
 			c.Last = last
 		}
 	})
-	e.persistMessage(v.Info, v.Message, v.IsViewOnce)
+	e.persistLive(v.Info, v.Message, v.IsViewOnce)
 }
 
 func (e *Engine) history(v *events.HistorySync) {

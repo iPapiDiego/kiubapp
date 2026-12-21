@@ -4,9 +4,11 @@ pub mod cache;
 pub mod lock;
 pub mod navigation;
 pub mod notifications;
+mod notifications_rules;
 pub mod session;
 pub mod shell;
 pub mod tray;
+#[cfg(test)]
 pub mod unread;
 pub mod wa_bridge;
 mod wa_bridge_state;

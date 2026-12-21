@@ -6,11 +6,10 @@ use crate::services::navigation::{
     navigation_action, new_window_action, webview_user_agent, LinkAction,
 };
 use crate::services::tray::{
-    MENU_ID_CLEAR_CACHE, MENU_ID_LOGOUT, MENU_ID_QUIT, MENU_ID_RELOAD, MENU_ID_SHOW, TRAY_ID,
+    MENU_ID_CLEAR_CACHE, MENU_ID_LOGOUT, MENU_ID_QUIT, MENU_ID_RELOAD, MENU_ID_SHOW,
 };
-use crate::services::unread::{notification_body, should_notify, unread_from_title};
 use crate::utils::error::AppError;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::menu::{MenuBuilder, MenuEvent, MenuItemBuilder};
@@ -20,7 +19,6 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     App, AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowEvent,
 };
-use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 /// Etiqueta de la ventana principal.
@@ -94,7 +92,6 @@ fn create_remote_view(app: &App, window: Window) -> Result<(), Box<dyn std::erro
     let popup_app = app.handle().clone();
     let shown = Arc::new(AtomicBool::new(false));
     let page_shown = Arc::clone(&shown);
-    let unread = Arc::new(AtomicU32::new(0));
     let css = serde_json::to_string(include_str!("../../resources/whatsapp-theme.css"))?;
     let script = format!(
         r#"(()=>{{const css={css}; const install=()=>{{if(!document.head)return; let style=document.getElementById('whatsapp-app-theme'); if(!style){{style=document.createElement('style');style.id='whatsapp-app-theme';document.head.appendChild(style)}} style.textContent=css;}}; if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{{once:true}});else install();}})();"#
@@ -115,9 +112,6 @@ fn create_remote_view(app: &App, window: Window) -> Result<(), Box<dyn std::erro
                 open_external(&popup_app, &url);
             }
             NewWindowResponse::Deny
-        })
-        .on_document_title_changed(move |view, title| {
-            handle_title_change(&view.window(), &title, &unread)
         })
         .on_page_load(move |view, payload| {
             if payload.event() == PageLoadEvent::Finished {
@@ -212,46 +206,6 @@ pub fn create_app_menu(_app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-fn handle_title_change(window: &Window, title: &str, previous: &AtomicU32) {
-    let count = unread_from_title(title);
-    let previous_count = previous.swap(count, Ordering::AcqRel);
-    update_tray_tooltip(window.app_handle(), count);
-
-    #[cfg(target_os = "macos")]
-    {
-        let badge = if count == 0 {
-            None
-        } else {
-            Some(i64::from(count))
-        };
-        let _ = window.set_badge_count(badge);
-    }
-
-    if should_notify(previous_count, count, window.is_focused().unwrap_or(false))
-        && window
-            .app_handle()
-            .notification()
-            .builder()
-            .title(APP_TITLE)
-            .body(notification_body(count))
-            .show()
-            .is_err()
-    {
-        eprintln!("No se pudo mostrar la notificación");
-    }
-}
-
-fn update_tray_tooltip(app: &AppHandle, unread: u32) {
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let tooltip = if unread == 0 {
-            APP_TITLE.to_string()
-        } else {
-            format!("{APP_TITLE} · {unread} sin leer")
-        };
-        let _ = tray.set_tooltip(Some(tooltip));
-    }
-}
-
 /// Atiende las acciones del menú de aplicación y de la bandeja.
 pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
@@ -310,6 +264,7 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
             .app_handle()
             .state::<crate::services::lock::LockService>()
             .focus_changed(window.app_handle().clone(), *focused);
+        set_window_focused(window.app_handle(), *focused);
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
@@ -317,6 +272,7 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
             .app_handle()
             .state::<crate::services::lock::LockService>()
             .focus_changed(window.app_handle().clone(), false);
+        set_window_focused(window.app_handle(), false);
         let _ = window.hide();
     }
 }
@@ -329,9 +285,18 @@ pub fn show_main_window(app: &AppHandle) {
     }
 }
 
+fn set_window_focused(app: &AppHandle, focused: bool) {
+    if let Some(notifications) =
+        app.try_state::<crate::services::notifications::NotificationService>()
+    {
+        notifications.set_focused(focused);
+    }
+}
+
 fn hide_main_window(app: &AppHandle) {
     app.state::<crate::services::lock::LockService>()
         .focus_changed(app.clone(), false);
+    set_window_focused(app, false);
     if let Some(window) = app.get_window(MAIN_WINDOW_LABEL) {
         let _ = window.hide();
     }

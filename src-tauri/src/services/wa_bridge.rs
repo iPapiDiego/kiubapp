@@ -33,18 +33,32 @@ pub struct WaBridge {
     stdin: Mutex<Option<ChildStdin>>,
     state: BridgeState,
     stopping: AtomicBool,
+    started: AtomicBool,
     active: Mutex<bool>,
     control: Mutex<Option<Sender<Control>>>,
     finished: Condvar,
 }
 
 impl WaBridge {
+    /// Crea el puente sin arrancar todavía el supervisor.
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
     /// Starts a supervisor thread and keeps it alive for the application lifetime.
     pub fn start(app: AppHandle, data_dir: PathBuf) -> Arc<Self> {
-        let bridge = Arc::new(Self::default());
-        let worker = bridge.clone();
-        thread::spawn(move || worker.supervise(app, data_dir));
+        let bridge = Self::new();
+        bridge.ensure_started(app, data_dir);
         bridge
+    }
+
+    /// Arranca el supervisor una sola vez si el llavero permitió crear la app.
+    pub fn ensure_started(self: &Arc<Self>, app: AppHandle, data_dir: PathBuf) {
+        if self.started.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let worker = self.clone();
+        thread::spawn(move || worker.supervise(app, data_dir));
     }
 
     fn binary() -> Option<PathBuf> {
@@ -148,6 +162,13 @@ impl WaBridge {
             };
             let lock = app.state::<crate::services::lock::LockService>();
             let _ = lock.with_lock_state(|locked| {
+                if let Some(event) = message.event.as_deref() {
+                    if let Some(notifications) =
+                        app.try_state::<crate::services::notifications::NotificationService>()
+                    {
+                        notifications.on_event(event, &message.data, locked);
+                    }
+                }
                 if let Some((topic, data)) = self.state.handle(message, locked) {
                     let _ = app.emit_to("shell", topic, data);
                 }

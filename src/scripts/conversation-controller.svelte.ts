@@ -1,3 +1,4 @@
+import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
   waMarkRead, waMessagesList, waReact, waSendText, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
@@ -93,8 +94,16 @@ export function createConversationController(native: boolean) {
     }
   }
 
+  function reportActiveChat(): void {
+    if (!native) return;
+    const content = document.querySelector<HTMLElement>('#shell-content-area');
+    const view = document.querySelector<HTMLElement>('#chats-view');
+    const open = !locked && chat && !content?.hidden && !view?.hidden ? chat.jid : null;
+    void waSetActiveChat(open).catch(() => {});
+  }
+
   function openSelection(selection: ChatSelection | null): void {
-    if (!selection) { chat = null; clearConversation(); return; }
+    if (!selection) { chat = null; clearConversation(); reportActiveChat(); return; }
     if (locked) return;
     if (chat && chat.jid === selection.jid) {
       if (chat.name !== selection.name || chat.kind !== selection.kind) chat = { ...selection };
@@ -102,6 +111,7 @@ export function createConversationController(native: boolean) {
     }
     chat = { ...selection };
     clearConversation();
+    reportActiveChat();
     const current = ++revision;
     if (!native) {
       const demo = demoConversation(selection);
@@ -265,6 +275,7 @@ export function createConversationController(native: boolean) {
         drafts.clearAll();
         selectConversation(null);
       }
+      reportActiveChat();
     };
     const onFocus = (): void => {
       if (pendingRead) markReadIfVisible();
@@ -278,7 +289,12 @@ export function createConversationController(native: boolean) {
       if (atConversationBottom()) markReadIfVisible();
     };
     const stopPresence = startPresence();
+    const onViewChange = (): void => {
+      reportActiveChat();
+    };
     window.addEventListener('shell-lock-changed', onLock);
+    window.addEventListener('shell-view-changed', onViewChange);
+    window.addEventListener('wa-state-change', onViewChange);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     document.addEventListener('scroll', onScroll, true);
@@ -309,6 +325,9 @@ export function createConversationController(native: boolean) {
     return () => {
       off();
       window.removeEventListener('shell-lock-changed', onLock);
+      window.removeEventListener('shell-view-changed', onViewChange);
+      window.removeEventListener('wa-state-change', onViewChange);
+      if (native) void waSetActiveChat(null).catch(() => {});
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
       document.removeEventListener('scroll', onScroll, true);

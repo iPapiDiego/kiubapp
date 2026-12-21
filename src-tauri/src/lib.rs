@@ -11,6 +11,7 @@ pub mod utils;
 use services::cache::MemoryCache;
 use std::time::Duration;
 use tauri::{Emitter, Manager};
+use tauri_plugin_notification::NotificationExt;
 
 /// Capacidad máxima de entradas en la caché en memoria.
 const MEMORY_CACHE_CAPACITY: usize = 256;
@@ -36,8 +37,6 @@ pub fn run() {
         .on_window_event(services::window::handle_window_event)
         .setup(|app| {
             platform::apply_platform_setup(app)?;
-            let lock_path = app.path().app_data_dir()?.join("lock-preferences.json");
-            app.manage(services::lock::LockService::new(lock_path)?);
             for path in [app.path().app_data_dir(), app.path().app_cache_dir()] {
                 if path.map_or(true, |path| {
                     services::cache::ensure_private_dir(&path).is_err()
@@ -45,17 +44,38 @@ pub fn run() {
                     eprintln!("No se pudo preparar un directorio privado de la aplicación");
                 }
             }
-            let wa_dir = app.path().app_data_dir()?.join("wa");
-            app.manage(services::wa_bridge::WaBridge::start(
+            let data_dir = app.path().app_data_dir()?;
+            let lock = services::lock::LockService::new(data_dir.join("lock-preferences.json"));
+            let lock_status = lock.status()?;
+            app.manage(lock);
+            let notifications = services::notifications::NotificationService::start(
                 app.handle().clone(),
-                wa_dir,
-            ));
+                data_dir.join("notifications.json"),
+            );
+            app.manage(notifications);
+            let click_app = app.handle().clone();
+            if app
+                .notification()
+                .on_action(move |performed| {
+                    if performed.action_id() == "tap" {
+                        services::window::show_main_window(&click_app);
+                    }
+                })
+                .is_err()
+            {
+                eprintln!("No se pudo registrar la acción de notificaciones");
+            }
+            let bridge = services::wa_bridge::WaBridge::new();
+            app.manage(bridge.clone());
             services::window::create_app_menu(app)?;
             services::window::create_main_window(app)?;
             if let Ok(status) = app.state::<services::lock::LockService>().status() {
                 let _ = app.emit("app-lock-changed", status);
             }
             services::tray::create_tray(app)?;
+            if !lock_status.keyring_unavailable {
+                bridge.ensure_started(app.handle().clone(), data_dir.join("wa"));
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -106,6 +126,10 @@ pub fn run() {
             commands::lock::unlock,
             commands::lock::lock_now,
             commands::lock::set_lock_timeout,
+            commands::lock::retry_lock,
+            commands::notifications::get_notification_preferences,
+            commands::notifications::set_notification_preferences,
+            commands::notifications::wa_set_active_chat,
             commands::app::get_app_info,
             commands::app::clear_app_cache,
             commands::app::logout_and_clear_data,

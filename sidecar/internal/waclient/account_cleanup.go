@@ -37,6 +37,7 @@ func (c *Client) remoteLogout() error {
 	c.newslettersRequested = false
 	c.mu.Unlock()
 	c.setState("logged_out")
+	c.flushUnread()
 	return nil
 }
 

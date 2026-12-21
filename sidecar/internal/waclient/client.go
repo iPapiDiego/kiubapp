@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.mau.fi/whatsmeow"
@@ -46,7 +47,16 @@ type Client struct {
 	client               connection
 	loggingOut           bool
 	db                   *sql.DB
-	emit                 Emit
+	emitRaw              Emit
+	lastUnread           int
+	unreadWake           chan struct{}
+	unreadDone           chan struct{}
+	unreadLoopEnd        chan struct{}
+	unreadFlush          chan chan struct{}
+	unreadStop           sync.Once
+	unreadDirty          atomic.Bool
+	unreadRecalcs        atomic.Int64
+	unreadInterval       time.Duration
 	ctx                  context.Context
 	cancel               context.CancelFunc
 	wg                   sync.WaitGroup
@@ -113,7 +123,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return nil, err
 	}
 	cli := whatsmeow.NewClient(device, nil)
-	c := &Client{operations: newOperationGate(ctx), eventEpoch: 1, state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
+	c := &Client{operations: newOperationGate(ctx), eventEpoch: 1, state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emitRaw: emit, ctx: ctx, cancel: cancel, unreadWake: make(chan struct{}, 1), unreadDone: make(chan struct{}), unreadLoopEnd: make(chan struct{}), unreadFlush: make(chan chan struct{}), unreadInterval: unreadInterval}
 	c.groupAdmins = newGroupAdminVerifier(func(ctx context.Context, group types.JID) (*types.GroupInfo, error) {
 		cli := c.currentWA()
 		if cli == nil || !cli.IsConnected() {
@@ -125,7 +135,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	c.profileName = device.PushName
 	c.media = mediaCache
 	c.dataDir = dir
-	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, OwnJID: func() types.JID {
+	c.syncer = &chatsync.Engine{Store: chats, Emit: c.emit, OwnJID: func() types.JID {
 		if current := c.currentWA(); current != nil {
 			return current.Store.GetJID().ToNonAD()
 		}
@@ -157,8 +167,19 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
 	cli.AddEventHandler(func(event any) { c.onConnectionEvent(1, event) })
+	go c.unreadLoop()
 	return c, nil
 }
+func (c *Client) emit(event string, data any) {
+	if c.emitRaw != nil {
+		c.emitRaw(event, data)
+	}
+	switch event {
+	case "state", "chat_upsert", "chat_remove", "message_upsert":
+		c.scheduleUnread()
+	}
+}
+
 func (c *Client) setState(state string) {
 	c.mu.Lock()
 	c.state = state
@@ -330,6 +351,7 @@ func (c *Client) logout(timeout time.Duration) error {
 		c.replaceConnection()
 		c.resetAccountMemory()
 		c.setState("logged_out")
+		c.flushUnread()
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(c.ctx, timeout)
@@ -368,6 +390,7 @@ func (c *Client) logout(timeout time.Duration) error {
 	c.replaceConnection()
 	c.resetAccountMemory()
 	c.setState("logged_out")
+	c.flushUnread()
 	if timedOut {
 		return ErrLogoutTimeout
 	}
@@ -386,6 +409,7 @@ func (c *Client) Close() {
 		c.syncer.ClearPresence()
 	}
 	c.wg.Wait()
+	c.stopUnreadLoop()
 	c.client.disconnect()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()

@@ -97,7 +97,36 @@ func previewStored(m store.Message, fallback string) string {
 	return fallback
 }
 
+func (e *Engine) emitMessage(m store.Message, live bool) {
+	data := map[string]any{
+		"message":   m,
+		"live":      live,
+		"muted":     false,
+		"archived":  false,
+		"chat_name": "",
+		"chat_kind": "",
+		"preview":   store.PreviewMessage(m),
+	}
+	if live && e.Store != nil {
+		if chat, err := e.Store.Get(m.ChatJID); err == nil {
+			data["muted"] = chat.Muted
+			data["archived"] = chat.Archived
+			data["chat_name"] = chat.Name
+			data["chat_kind"] = chat.Kind
+		}
+	}
+	e.Emit("message_upsert", data)
+}
+
 func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMedia ...bool) bool {
+	return e.persistWithLive(info, m, false, skipMedia...)
+}
+
+func (e *Engine) persistLive(info types.MessageInfo, m *waE2E.Message, skipMedia bool) bool {
+	return e.persistWithLive(info, m, true, skipMedia)
+}
+
+func (e *Engine) persistWithLive(info types.MessageInfo, m *waE2E.Message, live bool, skipMedia ...bool) bool {
 	if m == nil {
 		return true
 	}
@@ -124,7 +153,7 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 			old.Edited = true
 			if e.Store.PutMessage(old) == nil {
 				e.updateLastPreview(info.Chat, id, editedPreview)
-				e.Emit("message_upsert", map[string]any{"message": old})
+				e.emitMessage(old, false)
 			}
 		case waE2E.ProtocolMessage_REVOKE:
 			id := protocol.GetKey().GetID()
@@ -177,7 +206,7 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 			return false
 		}
 	}
-	e.Emit("message_upsert", map[string]any{"message": out})
+	e.emitMessage(out, live)
 	return true
 }
 
