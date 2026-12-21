@@ -46,6 +46,7 @@ html[data-theme="macos"] {
   --wa-accent: #25d366;
   --glass-base: #000000;
   --window-backdrop: desktop;
+  --window-tint: rgb(24 25 49 / 84%);
   --window-material: sidebar;
   --window-fallback: #0c1626;
   --prism-base: transparent;

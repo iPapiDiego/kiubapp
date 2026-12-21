@@ -45,7 +45,7 @@ pub(crate) fn macos_window_builder(
 struct ThemePlan {
     /// Cambiar `NSApp.appearance` (claro/oscuro) o volver a seguir al sistema.
     set_theme: bool,
-    /// Reaplicar el material nativo; solo se hace una vez para no recrear la vista.
+    /// Registrar la sincronización inicial del material creado por el builder.
     set_effects: bool,
 }
 
@@ -78,9 +78,8 @@ fn lock_native_theme() -> MutexGuard<'static, NativeThemeState> {
 }
 
 /// Aplica el scheme resuelto (`Some(Light/Dark)`) o «Sistema» (`None`) a la
-/// apariencia de macOS. El material `UnderWindowBackground` sigue
-/// `NSApp.appearance`, así que los cambios posteriores solo llaman a
-/// `set_theme`; recrear el material en cada cambio provocaría parpadeo.
+/// apariencia de macOS. La vista nativa creada por el builder se conserva;
+/// el material se actualiza por separado sin recrearla.
 pub(crate) fn apply_window_theme(window: &Window, theme: Option<Theme>) -> tauri::Result<()> {
     let plan = lock_native_theme().plan(theme);
     if plan.set_theme {
@@ -88,45 +87,68 @@ pub(crate) fn apply_window_theme(window: &Window, theme: Option<Theme>) -> tauri
         lock_native_theme().applied = Some(theme);
     }
     if plan.set_effects {
-        window.set_effects(window_effects())?;
+        // El builder ya instaló el efecto. No lo recreamos al sincronizar:
+        // Tauri elimina la vista anterior antes de añadir la siguiente.
         lock_native_theme().effects_applied = true;
     }
     Ok(())
 }
 
-/// Aplica solo materiales permitidos; `None` deja ver directamente el escritorio.
+/// Identificador usado por window-vibrancy 0.8 para su NSVisualEffectView.
+/// Si cambia la vista, se conserva el efecto anterior y se devuelve error.
+const VIBRANCY_VIEW_TAG: isize = 91376254;
+
+fn native_material(
+    material: crate::commands::shell::WindowMaterial,
+) -> objc2_app_kit::NSVisualEffectMaterial {
+    use crate::commands::shell::WindowMaterial;
+    use objc2_app_kit::NSVisualEffectMaterial as M;
+    match material {
+        // Compatibilidad con clientes anteriores: nunca retirar el desenfoque.
+        WindowMaterial::None | WindowMaterial::UnderWindow => M::UnderWindowBackground,
+        WindowMaterial::Sidebar => M::Sidebar,
+        WindowMaterial::Hud => M::HUDWindow,
+        WindowMaterial::Popover => M::Popover,
+        WindowMaterial::Menu => M::Menu,
+        WindowMaterial::UnderPage => M::UnderPageBackground,
+        WindowMaterial::Sheet => M::Sheet,
+        WindowMaterial::Titlebar => M::Titlebar,
+    }
+}
+
+/// Cambia el material de la vista existente en el hilo principal, sin retirarla.
+fn update_material_view(
+    window: &Window,
+    material: crate::commands::shell::WindowMaterial,
+) -> Result<(), ()> {
+    use objc2_app_kit::{NSView, NSVisualEffectState, NSVisualEffectView};
+    let ptr = window.ns_view().map_err(|_| ())?;
+    // SAFETY: Tauri entrega el NSView de esta ventana viva y la llamada se
+    // ejecuta en el hilo principal. Se comprueba el tipo antes de usar la vista.
+    let view = unsafe { (ptr as *const NSView).as_ref() }.ok_or(())?;
+    let effect = view.viewWithTag(VIBRANCY_VIEW_TAG).ok_or(())?;
+    let effect = effect.downcast::<NSVisualEffectView>().map_err(|_| ())?;
+    effect.setState(NSVisualEffectState::Active);
+    effect.setMaterial(native_material(material));
+    Ok(())
+}
+
+/// Aplica únicamente materiales de la lista permitida, sin un hueco transparente.
 pub(crate) fn apply_window_material(
     window: &Window,
     material: crate::commands::shell::WindowMaterial,
-) -> tauri::Result<()> {
-    use crate::commands::shell::WindowMaterial;
-    static MATERIAL: Mutex<Option<WindowMaterial>> = Mutex::new(None);
-    let mut applied = MATERIAL
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if *applied == Some(material) {
-        return Ok(());
+) -> Result<(), ()> {
+    if objc2::MainThreadMarker::new().is_some() {
+        return update_material_view(window, material);
     }
-    let effect = match material {
-        WindowMaterial::None => None,
-        WindowMaterial::UnderWindow => Some(Effect::UnderWindowBackground),
-        WindowMaterial::Sidebar => Some(Effect::Sidebar),
-        WindowMaterial::Hud => Some(Effect::HudWindow),
-        WindowMaterial::Popover => Some(Effect::Popover),
-        WindowMaterial::Menu => Some(Effect::Menu),
-        WindowMaterial::UnderPage => Some(Effect::UnderPageBackground),
-        WindowMaterial::Sheet => Some(Effect::Sheet),
-        WindowMaterial::Titlebar => Some(Effect::Titlebar),
-    };
-    let effects = effect.map(|effect| {
-        EffectsBuilder::new()
-            .effect(effect)
-            .state(EffectState::Active)
-            .build()
-    });
-    window.set_effects(effects)?;
-    *applied = Some(material);
-    Ok(())
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let target = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let _ = tx.send(update_material_view(&target, material));
+        })
+        .map_err(|_| ())?;
+    rx.recv().map_err(|_| ())?
 }
 
 /// Deja pasar el material nativo a través de la webview local.
@@ -266,6 +288,22 @@ pub(crate) fn clear_legacy_store(finished: impl FnOnce(bool) + Send + 'static) {
 #[cfg(test)]
 mod window_material_tests {
     use super::*;
+
+    #[test]
+    fn legacy_none_keeps_blur_and_materials_are_mapped() {
+        use crate::commands::shell::WindowMaterial;
+        use objc2_app_kit::NSVisualEffectMaterial as M;
+        assert_eq!(
+            native_material(WindowMaterial::None),
+            M::UnderWindowBackground
+        );
+        assert_eq!(
+            native_material(WindowMaterial::UnderPage),
+            M::UnderPageBackground
+        );
+        assert_eq!(native_material(WindowMaterial::Hud), M::HUDWindow);
+        assert_eq!(native_material(WindowMaterial::Sidebar), M::Sidebar);
+    }
 
     #[test]
     fn material_is_under_window_background_and_stays_active() {

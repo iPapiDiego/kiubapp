@@ -47,7 +47,8 @@ html[data-theme="cristal-puro"] {
   --wa-accent: #25d366;
   --glass-base: #0a1018;
   --window-backdrop: desktop;
-  --window-material: none;
+  --window-tint: rgb(10 20 34 / 78%);
+  --window-material: under-page;
   --window-fallback: #0a1018;
   --prism-base: transparent;
   --prism-image: none;

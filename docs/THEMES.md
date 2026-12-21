@@ -61,7 +61,7 @@ Claro y Oscuro mantienen exactamente su `.prism-backdrop` con `--prism-base`/`--
 
 ### Nota para el material nativo (macOS)
 
-El esquema viaja por `set_window_theme`; una vez cargado el CSS, `theme-init.js` lee `--window-material` y envía su valor por `set_window_material`, también al cambiar de tema. Rust acepta exclusivamente `none`, `under-window`, `sidebar`, `hud`, `popover`, `menu`, `under-page`, `sheet` y `titlebar` y autoriza solo la webview local. `none` elimina el material; los demás usan un efecto nativo activo. Cristal puro usa `none`; Cristal oscuro y macOS usan `sidebar`; Grafito y OLED usan `hud`; Claro, Oscuro y Sistema conservan `under-window`. El filtro de brillo atenúa considerablemente el escritorio para mantener la legibilidad. Linux y el navegador conservan el fondo sólido.
+El esquema viaja por `set_window_theme`; una vez cargado el CSS, `theme-init.js` lee `--window-material` y envía su valor por `set_window_material`, también al cambiar de tema. Rust autoriza solo la webview local y acepta una lista cerrada de materiales; `none` se conserva por compatibilidad y se interpreta como `under-window`, sin retirar el desenfoque. Cristal puro usa `under-page`; Cristal oscuro y macOS usan `sidebar`; Grafito y OLED usan `hud`; Claro, Oscuro y Sistema conservan `under-window`. La vista nativa permanece activa al perder el foco y su material se actualiza en el hilo principal sin retirarla. `--window-tint` aporta una capa estable sobre el material. Linux y el navegador conservan el fondo sólido.
 
 ## Preferencia y «Sistema»
 
@@ -98,7 +98,8 @@ Total: **43 tokens**. `--color-whatsapp-accent` es una constante global de marca
 
 ### Tokens opcionales de fondo de escritorio y cristal por tema
 
-- `--window-material`: material nativo permitido (por defecto `under-window`); `none` elimina el efecto.
+- `--window-material`: material nativo permitido (por defecto `under-window`); `none` se interpreta como `under-window`.
+- `--window-tint`: color con alfa para teñir el fondo macOS del tema de escritorio; debe conservar el contraste sobre escritorios claros y oscuros.
 - `--window-backdrop: desktop` (y su par `--window-fallback: #rrggbb`) es el contrato para los temas transparentes sobre el escritorio; los temas con prisma pueden omitirlo. Se documenta en `_template.css` y se refleja en `backdrop` del registro y `html[data-window-backdrop]`.
 - **Cristal propio opcional** (`--theme-glass-*`): si un mockup pide opacidades, tonos o desenfoques distintos del cristal global, el CSS del tema puede declarar `--theme-glass-<superficie>-c` y `--theme-glass-<superficie>-o` para `window`, `rail`, `panel`, `main`, `float`, `field`, `field-focus`, `menu`, `row`, `card`, `bubble-in`, `bubble-out`, `chip`, `chip-active` (más `chip-active-text`) y `button` (más `button-hover-o`, `theme-glass-button-o`), además de `--theme-glass-blur-window`, `--theme-glass-blur-float`, `--theme-glass-blur-menu` y `--theme-glass-dim`. `global.css` los lee con `var(--theme-glass-…, valor global)`; el selector global `data-glass` (`satin`/`translucent`/`arctic`), `data-specular` y `prefers-reduced-transparency` siguen teniendo prioridad. Los nombres con prefijo `--glass-` están reservados al cristal global: los archivos de tema solo pueden declarar `--glass-base` con ese prefijo (la prueba existente lo exige).
 

@@ -46,6 +46,7 @@ html[data-theme="oled"] {
   --wa-accent: #25d366;
   --glass-base: #000000;
   --window-backdrop: desktop;
+  --window-tint: rgb(0 0 0 / 94%);
   --window-material: hud;
   --window-fallback: #000000;
   --prism-base: transparent;

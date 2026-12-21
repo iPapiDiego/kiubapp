@@ -47,6 +47,7 @@ html[data-theme="cristal-oscuro"] {
   --wa-accent: #25d366;
   --glass-base: var(--color-surface-container-low);
   --window-backdrop: desktop;
+  --window-tint: rgb(17 27 20 / 82%);
   --window-material: sidebar;
   --window-fallback: #0f1510;
   --prism-base: transparent;

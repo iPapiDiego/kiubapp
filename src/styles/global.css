@@ -215,6 +215,7 @@ html[data-window-backdrop='desktop']:not(.platform-macos) {
   background-color: var(--window-fallback, #0f1510);
 }
 html[data-window-backdrop='desktop'].platform-macos .glass-window {
+  background-image: linear-gradient(var(--window-tint), var(--window-tint));
   -webkit-backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
   backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
 }
