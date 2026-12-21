@@ -71,6 +71,9 @@ jobs:
       - name: TypeScript type check
         run: bunx tsc --noEmit
 
+      - name: Svelte type check
+        run: bun run check
+
       - name: Go vet and tests
         working-directory: sidecar
         run: |

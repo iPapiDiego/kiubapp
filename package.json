@@ -11,6 +11,7 @@
     "preview": "bunx --bun astro preview",
     "astro": "bunx --bun astro",
     "test": "bun test",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2",
     "@types/bun": "^1.5.0",
+    "svelte-check": "4.8.1",
     "tailwindcss": "^4.3.5"
   }
 }

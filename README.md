@@ -156,6 +156,7 @@ Crear el certificado una sola vez:
 | `bun run tauri build` | Compila la app de escritorio para distribución |
 | `bun test` | Ejecuta los tests de TypeScript/frontend |
 | `bunx tsc --noEmit` | Comprueba los tipos TypeScript |
+| `bun run check` | Revisa componentes Svelte con `svelte-check` |
 | `go test ./...` | Ejecuta los tests del sidecar Go *(en `sidecar/`)* |
 | `scripts/build-sidecar.sh` | Genera `src-tauri/binaries/wa-sidecar-<triple>` |
 | `cargo check` | Verifica compilación de Rust *(en `src-tauri/`)* |
@@ -167,7 +168,7 @@ Crear el certificado una sola vez:
 
 El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) se ejecuta en `push` a `main`, en cada `pull_request` y de forma manual (`workflow_dispatch`); `concurrency` cancela las corridas anteriores del mismo ref. Usa versiones mayores fijas de las actions y no necesita secretos ni firma.
 
-- **`checks`** (matriz `ubuntu-22.04` y `macos-latest`): en Ubuntu instala las dependencias de Tauri v2 (`libwebkit2gtk-4.1-dev` con `webkit2gtk-4.1 >= 2.38` por la feature `v2_38`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libssl-dev`, `libdbus-1-dev`, `patchelf`, `build-essential`, `curl`, `wget`, `file`, `pkg-config`) y Go (`sidecar/go.mod`); ejecuta `bun install --frozen-lockfile`, `bun run build`, `bun test`, `bunx tsc --noEmit`, `go vet ./...` y `go test ./...` en `sidecar/`, `scripts/build-sidecar.sh` y, dentro de `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test`.
+- **`checks`** (matriz `ubuntu-22.04` y `macos-latest`): en Ubuntu instala las dependencias de Tauri v2 (`libwebkit2gtk-4.1-dev` con `webkit2gtk-4.1 >= 2.38` por la feature `v2_38`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libssl-dev`, `libdbus-1-dev`, `patchelf`, `build-essential`, `curl`, `wget`, `file`, `pkg-config`) y Go (`sidecar/go.mod`); ejecuta `bun install --frozen-lockfile`, `bun run build`, `bun test`, `bunx tsc --noEmit`, `bun run check`, `go vet ./...` y `go test ./...` en `sidecar/`, `scripts/build-sidecar.sh` y, dentro de `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test`.
 - **`linux-bundle`** (Ubuntu 22.04, tras `checks`): genera el sidecar con `scripts/build-sidecar.sh`, compila los paquetes **sin firmar** `.deb` y `.AppImage` con `bun run tauri build --bundles deb,appimage` y los sube al artefacto **`linux-bundles`** (retención de 14 días).
 
 **Descargar los paquetes de Linux**: en GitHub, abre **Actions** → selecciona la corrida → sección **Artifacts** → descarga **`linux-bundles`** (contiene `deb/*.deb` y `appimage/*.AppImage`). También puedes usar `gh run download -n linux-bundles`.
