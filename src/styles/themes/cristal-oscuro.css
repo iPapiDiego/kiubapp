@@ -46,6 +46,7 @@ html[data-theme="cristal-oscuro"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: var(--color-surface-container-low);
+  --theme-desktop-veil: #e1ece5;
   --window-backdrop: desktop;
   --window-tint: rgb(17 27 20 / 32%);
   --window-tint-rgb: 17 27 20;

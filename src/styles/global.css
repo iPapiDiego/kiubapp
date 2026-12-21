@@ -6,6 +6,7 @@
 @import "./themes/cristal-oscuro.css";
 @import "./themes/cristal-puro.css";
 @import "./themes/macos.css";
+@import "./desktop-glass.css";
 
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 

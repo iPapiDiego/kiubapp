@@ -104,7 +104,7 @@ fn native_material(
     use crate::commands::shell::WindowMaterial;
     use objc2_app_kit::NSVisualEffectMaterial as M;
     match material {
-        // Compatibilidad con clientes anteriores: nunca retirar el desenfoque.
+        // `None` oculta la vista; este valor solo actúa como respaldo al restaurarla.
         WindowMaterial::None | WindowMaterial::UnderWindow => M::UnderWindowBackground,
         WindowMaterial::Sidebar => M::Sidebar,
         WindowMaterial::Hud => M::HUDWindow,
@@ -120,7 +120,7 @@ fn native_material(
     }
 }
 
-/// Cambia el material de la vista existente en el hilo principal, sin retirarla.
+/// Cambia el material existente en el hilo principal; `None` oculta la vista de efecto.
 fn update_material_view(
     window: &Window,
     material: crate::commands::shell::WindowMaterial,
@@ -132,12 +132,16 @@ fn update_material_view(
     let view = unsafe { (ptr as *const NSView).as_ref() }.ok_or(())?;
     let effect = view.viewWithTag(VIBRANCY_VIEW_TAG).ok_or(())?;
     let effect = effect.downcast::<NSVisualEffectView>().map_err(|_| ())?;
-    effect.setState(NSVisualEffectState::Active);
-    effect.setMaterial(native_material(material));
+    let hidden = matches!(material, crate::commands::shell::WindowMaterial::None);
+    effect.setHidden(hidden);
+    if !hidden {
+        effect.setState(NSVisualEffectState::Active);
+        effect.setMaterial(native_material(material));
+    }
     Ok(())
 }
 
-/// Aplica únicamente materiales de la lista permitida, sin un hueco transparente.
+/// Aplica materiales de la lista permitida o desactiva su vista con `None`.
 pub(crate) fn apply_window_material(
     window: &Window,
     material: crate::commands::shell::WindowMaterial,

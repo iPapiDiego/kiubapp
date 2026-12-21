@@ -1,6 +1,8 @@
 import type { WindowMaterial } from '../types/shell';
 
 export const GLASS_INTENSITY_KEY = 'glass-intensity';
+export const GLASS_TRANSPARENCY_KEY = 'glass-transparency';
+export const DEFAULT_GLASS_TRANSPARENCY = 60;
 export const GLASS_MATERIAL_KEY = 'glass-material';
 export const DEFAULT_GLASS_INTENSITY = 50;
 
@@ -10,7 +12,7 @@ export const GLASS_MATERIALS = [
   ['titlebar', 'Titlebar'], ['window-background', 'Window Background'],
   ['content-background', 'Content Background'], ['tooltip', 'Tooltip'],
   ['full-screen-ui', 'Full Screen UI'], ['menu', 'Menu'], ['popover', 'Popover'],
-  ['sidebar', 'Sidebar'], ['hud', 'HUD Window'],
+  ['sidebar', 'Sidebar'], ['hud', 'HUD Window'], ['none', 'Ninguno (transparente total)'],
 ] as const satisfies readonly (readonly [WindowMaterial, string])[];
 
 export type GlassMaterialPreference = 'auto' | (typeof GLASS_MATERIALS)[number][0];
@@ -24,6 +26,20 @@ export function clampGlassIntensity(value: number): number {
 export function parseGlassIntensity(value: string | null): number {
   if (value === null || !/^-?\d+(?:\.\d+)?$/.test(value)) return DEFAULT_GLASS_INTENSITY;
   return clampGlassIntensity(Number(value));
+}
+
+/** Restaura un porcentaje entero; migra la antigua intensidad con el sentido invertido. */
+export function parseGlassTransparency(value: string | null, legacy: string | null = null): number {
+  if (value !== null) {
+    if (!/^\d+$/.test(value)) return DEFAULT_GLASS_TRANSPARENCY;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 100 ? parsed : DEFAULT_GLASS_TRANSPARENCY;
+  }
+  if (legacy !== null && /^-?\d+(?:\.\d+)?$/.test(legacy)) {
+    // La intensidad anterior era 0.85–1.15; el punto medio conserva el aspecto recomendado.
+    return Math.max(0, Math.min(100, Math.round(60 - (clampGlassIntensity(Number(legacy)) - 50) * 0.3)));
+  }
+  return DEFAULT_GLASS_TRANSPARENCY;
 }
 
 /** Rechaza materiales desconocidos y recupera el predeterminado del tema. */
@@ -41,18 +57,22 @@ function write(key: string, value: string): void {
 /** Conecta controles accesibles y aplica sus valores sin recargar la ventana. */
 export function setupGlassPreferences(): void {
   const section = document.getElementById('desktop-glass-controls');
-  const slider = document.getElementById('glass-intensity') as HTMLInputElement | null;
-  const output = document.getElementById('glass-intensity-value');
+  const slider = document.getElementById('glass-transparency') as HTMLInputElement | null;
+  const output = document.getElementById('glass-transparency-value');
   const material = document.getElementById('glass-material') as HTMLSelectElement | null;
   if (!section || !slider || !material) return;
-  const applyIntensity = (value: number): void => {
-    const intensity = clampGlassIntensity(value);
-    slider.value = String(intensity);
-    slider.setAttribute('aria-valuetext', `${intensity} %`);
-    if (output) output.textContent = `${intensity} %`;
-    document.documentElement.style.setProperty('--glass-intensity', String(intensity / 100));
+  let pendingFrame = 0;
+  const applyTransparency = (value: number): void => {
+    slider.value = String(value);
+    slider.setAttribute('aria-valuenow', String(value));
+    slider.setAttribute('aria-valuetext', `${value} %`);
+    if (output) output.textContent = `${value} %`;
+    document.documentElement.style.setProperty('--glass-transparency', String(value / 100));
   };
-  applyIntensity(parseGlassIntensity(read(GLASS_INTENSITY_KEY)));
+  const stored = read(GLASS_TRANSPARENCY_KEY);
+  const initial = parseGlassTransparency(stored, read(GLASS_INTENSITY_KEY));
+  applyTransparency(initial);
+  if (stored === null) write(GLASS_TRANSPARENCY_KEY, String(initial));
   material.value = parseGlassMaterial(read(GLASS_MATERIAL_KEY));
   const syncVisibility = (): void => {
     section.hidden = document.documentElement.dataset.windowBackdrop !== 'desktop';
@@ -60,9 +80,13 @@ export function setupGlassPreferences(): void {
   syncVisibility();
   window.addEventListener('wa-theme-preference', syncVisibility);
   slider.addEventListener('input', () => {
-    const value = clampGlassIntensity(Number(slider.value));
-    applyIntensity(value);
-    write(GLASS_INTENSITY_KEY, String(value));
+    const value = Math.max(0, Math.min(100, Math.round(Number(slider.value))));
+    slider.setAttribute('aria-valuenow', String(value));
+    slider.setAttribute('aria-valuetext', `${value} %`);
+    if (output) output.textContent = `${value} %`;
+    write(GLASS_TRANSPARENCY_KEY, String(value));
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame = requestAnimationFrame(() => applyTransparency(value));
   });
   material.addEventListener('change', () => {
     const selected = parseGlassMaterial(material.value);

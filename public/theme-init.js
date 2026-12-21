@@ -53,7 +53,7 @@
     currentBackdrop = backdropOf(theme);
   }
   var currentBackdrop = 'prism';
-  var MATERIALS = ['under-window', 'under-page', 'sheet', 'titlebar', 'window-background', 'content-background', 'tooltip', 'full-screen-ui', 'menu', 'popover', 'sidebar', 'hud'];
+  var MATERIALS = ['under-window', 'under-page', 'sheet', 'titlebar', 'window-background', 'content-background', 'tooltip', 'full-screen-ui', 'menu', 'popover', 'sidebar', 'hud', 'none'];
   function validMaterial(value) { return MATERIALS.indexOf(value) >= 0 ? value : 'auto'; }
   var materialPreference = validMaterial(readStored('glass-material'));
   var rawIntensity = readStored('glass-intensity');
@@ -63,6 +63,17 @@
     ? Math.max(0, Math.min(100, Math.round(numberIntensity))) : 50;
   if (root.style && typeof root.style.setProperty === 'function') {
     root.style.setProperty('--glass-intensity', String(intensity / 100));
+  }
+  // Duplicado del validador de preferencias para aplicarlo antes del primer dibujo.
+  var rawTransparency = readStored('glass-transparency');
+  var transparency = 60;
+  if (rawTransparency !== null) {
+    if (/^\d+$/.test(rawTransparency) && Number(rawTransparency) <= 100) transparency = Number(rawTransparency);
+  } else if (Number.isFinite(numberIntensity)) {
+    transparency = Math.max(0, Math.min(100, Math.round(60 - (intensity - 50) * 0.3)));
+  }
+  if (root.style && typeof root.style.setProperty === 'function') {
+    root.style.setProperty('--glass-transparency', String(transparency / 100));
   }
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')

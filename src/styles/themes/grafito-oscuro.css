@@ -46,6 +46,7 @@ html[data-theme="grafito-oscuro"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: #000000;
+  --theme-desktop-veil: #e1e8e6;
   --window-backdrop: desktop;
   --window-tint: rgb(13 23 18 / 35%);
   --window-tint-rgb: 13 23 18;

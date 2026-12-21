@@ -1,6 +1,6 @@
 # Temas
 
-Sistema de temas de `whatsapp-app`: cada tema es un archivo CSS con sus tokens y una entrada en el registro tipado. El estilo de cristal (`html[data-glass="satin" | "translucent" | "arctic"]` y `html[data-specular]`) es independiente del tema. En los temas de escritorio nativos, la intensidad usa las opacidades del tema para mantener sus límites de contraste; el estilo sigue ajustando los desenfoques y los reflejos.
+Sistema de temas de `whatsapp-app`: cada tema es un archivo CSS con sus tokens y una entrada en el registro tipado. El estilo de cristal (`html[data-glass="satin" | "translucent" | "arctic"]` y `html[data-specular]`) es independiente del tema. En los temas de escritorio, la transparencia controla las capas y el estilo sigue ajustando los desenfoques y reflejos.
 
 ## Piezas
 
@@ -59,11 +59,13 @@ Cada tema declara en el registro si pinta su propio fondo prisma (`backdrop: 'pr
 
 Claro y Oscuro mantienen exactamente su `.prism-backdrop` con `--prism-base`/`--prism-image` y el ruido `::after`. No llevan atributo en su CSS (el valor por defecto y el de `theme-init.js` es `prism`).
 
-### Material e intensidad del cristal (macOS)
+### Transparencia y material del cristal
 
-En Ajustes → Apariencia, los temas de escritorio muestran un deslizador continuo de 0 a 100 (50 por defecto) y el selector avanzado de material. `glass-intensity` y `glass-material` se guardan por separado en `localStorage`; valores no válidos vuelven a 50 y al material predeterminado del tema. El inicio aplica la intensidad antes de pintar y el material al cargar CSS. El deslizador aplica en caliente un factor de 0,85 a 1,15 al alfa del tinte y a las opacidades de rail, lista, principal, flotantes, campos, tarjetas y burbujas. El selector solo afecta a temas de escritorio; `auto` sigue `--window-material`. En Linux/navegador se mantiene el respaldo sólido.
+En Ajustes → Apariencia, los temas de escritorio muestran un deslizador de 0 a 100, con 60 como valor recomendado. En 0 el tinte llega a 60 %, los paneles a 85 % y los bloques a 85–90 %; en 100 el tinte y los rellenos llegan a alfa cero. La interpolación es continua y decreciente. Se conserva el bisel y un reflejo interior tenue, y el halo del texto aumenta con la transparencia. El control se aplica en caliente mediante `requestAnimationFrame` y se guarda en `glass-transparency`; los valores inválidos vuelven a 60. Si no hay valor nuevo, se migra `glass-intensity` invirtiendo su sentido y manteniendo su punto medio en 60. `theme-init.js` calcula el mismo valor antes del primer pintado.
 
-El IPC `set_window_material` acepta únicamente `under-window`, `under-page`, `sheet`, `titlebar`, `window-background`, `content-background`, `tooltip`, `full-screen-ui`, `menu`, `popover`, `sidebar` y `hud`; `none` sigue aceptado por compatibilidad y significa `under-window`. La webview local es la única autorizada. La vista nativa existente cambia de material en el hilo principal con `EffectState::Active`, sin retirarse. Claro, Oscuro y Sistema mantienen su material y comportamiento anteriores. La selección de valores por defecto sigue el criterio de macOS acordado para esta tarea; no se presenta como una medida de paso de color.
+La receta central vive en `src/styles/desktop-glass.css`. Al 60, rail, lista y fondo de conversación tienen un velo oscuro del 35 %; cabecera, composer, tarjetas y burbujas usan un velo claro del 12 %, campos, chips y botones del 10 %, y selección y chip activo del 15 %. Las salientes tienen un matiz verde muy suave y cada tema aporta `--theme-desktop-veil`. Los bordes especulares, el brillo interior y las sombras ligeras delimitan cada bloque. Los menús usan un 12 % de velo claro; el tinte de ventana recomendado es del 45 %. Las burbujas y flotantes no añaden `backdrop-filter` anidado. `prefers-reduced-transparency` sustituye estas capas por superficies opacas.
+
+El selector `glass-material` se guarda aparte: `auto` usa el material del tema y `none` desactiva el material nativo. Cambiar transparencia no cambia el material. Linux y el navegador conservan el respaldo sólido de ventana porque no usan material nativo de macOS.
 
 #### Intento de medición
 
@@ -119,26 +121,18 @@ Total: **43 tokens**. `--color-whatsapp-accent` es una constante global de marca
 
 ### Tokens opcionales de fondo de escritorio y cristal por tema
 
-- `--window-material`: material nativo permitido (por defecto `under-window`); `none` se interpreta como `under-window`.
-- `--window-tint`, `--window-tint-rgb` y `--window-tint-o`: color y alfa base coherentes entre sí; la intensidad modula el alfa en macOS. El contraste del texto se protege con paneles locales.
+- `--window-material`: material nativo permitido (por defecto `under-window`); `none` oculta la vista de efecto nativo sin eliminarla; otro material la vuelve a mostrar.
+- `--window-tint`, `--window-tint-rgb` y `--window-tint-o`: color y alfa base coherentes entre sí; la transparencia controla el tinte efectivo en macOS. El contraste del texto se protege con paneles locales.
 - `--window-backdrop: desktop` (y su par `--window-fallback: #rrggbb`) es el contrato para los temas transparentes sobre el escritorio; los temas con prisma pueden omitirlo. Se documenta en `_template.css` y se refleja en `backdrop` del registro y `html[data-window-backdrop]`.
-- **Cristal propio opcional** (`--theme-glass-*`): si un mockup pide opacidades, tonos o desenfoques distintos del cristal global, el CSS del tema puede declarar `--theme-glass-<superficie>-c` y `--theme-glass-<superficie>-o` para `window`, `rail`, `panel`, `main`, `float`, `field`, `field-focus`, `menu`, `row`, `card`, `bubble-in`, `bubble-out`, `chip`, `chip-active` (más `chip-active-text`) y `button` (más `button-hover-o`, `theme-glass-button-o`), además de `--theme-glass-blur-window`, `--theme-glass-blur-float`, `--theme-glass-blur-menu` y `--theme-glass-dim`. `global.css` los lee con `var(--theme-glass-…, valor global)`; en macOS/escritorio las opacidades del tema se modulan por intensidad, mientras `data-glass` ajusta los desenfoques y `data-specular` los reflejos. `prefers-reduced-transparency` conserva el respaldo opaco. Los nombres con prefijo `--glass-` están reservados al cristal global: los archivos de tema solo pueden declarar `--glass-base` con ese prefijo (la prueba existente lo exige).
+- **Cristal propio opcional** (`--theme-glass-*`): si un mockup pide opacidades, tonos o desenfoques distintos del cristal global, el CSS del tema puede declarar `--theme-glass-<superficie>-c` y `--theme-glass-<superficie>-o` para `window`, `rail`, `panel`, `main`, `float`, `field`, `field-focus`, `menu`, `row`, `card`, `bubble-in`, `bubble-out`, `chip`, `chip-active` (más `chip-active-text`) y `button` (más `button-hover-o`, `theme-glass-button-o`), además de `--theme-glass-blur-window`, `--theme-glass-blur-float`, `--theme-glass-blur-menu` y `--theme-glass-dim`. `global.css` los lee con `var(--theme-glass-…, valor global)`; en temas de escritorio `desktop-glass.css` sustituye las opacidades de bloque por la receta de transparencia, mientras `data-glass` ajusta los desenfoques y `data-specular` los reflejos. `prefers-reduced-transparency` conserva el respaldo opaco. Los nombres con prefijo `--glass-` están reservados al cristal global: los archivos de tema solo pueden declarar `--glass-base` con ese prefijo (la prueba existente lo exige).
 
 Radios, espaciado, tipografía y transiciones tampoco forman parte del contrato.
 
 ## Contraste del cristal
 
-La prueba `tests/unit/window-tint.test.ts` compone fondos blanco, negro y saturados → material → tinte → panel local. A intensidad 50 usa un **factor de paso supuesto de 0,6** para el material (aproximación de atenuación, no medición nativa); exige ≥ 4,5:1 para texto y ≥ 3:1 para iconos. A intensidad 0 usa paso **1,0** (sin atenuación) y exige ≥ 3:1 para ambos. El blanco es el peor caso de estos fondos. No incluye reflejos ni todas las capas o estados, y no sustituye la comprobación visual con el escritorio real.
+La prueba `tests/unit/window-tint.test.ts` modela escritorio blanco → material (paso supuesto 0,6) → tinte → panel → velo → reflejo. Para los cinco temas y todos los pasos hasta 60 exige ≥ 4,5:1 para texto y ≥ 3:1 para iconos, y verifica monotonía y extremos. Es un modelo, no una medición del material nativo; por encima de 60 la legibilidad depende del escritorio y la interfaz lo advierte.
 
-| Tema | Texto / icono a 50 | Texto / icono a 0 | Paneles | Flotantes / tarjetas | Burbuja entrante / saliente |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Grafito oscuro | 8,55 / 8,55 | 3,82 / 3,82 | 47 % | 50 % | 51 / 60 % |
-| OLED | 10,29 / 10,29 | 4,67 / 4,67 | 43 % | 48 % | 46 / 57 % |
-| Cristal oscuro | 8,16 / 8,16 | 3,66 / 3,66 | 49 % | 52 % | 53 / 62 % |
-| Cristal puro | 8,29 / 8,29 | 3,58 / 3,58 | 55 % | 55 % | 55 / 64 % |
-| macOS | 8,14 / 8,14 | 3,55 / 3,55 | 52 % | 53 % | 53 / 62 % |
-
-El tinte y los alfas se multiplican por 0,85–1,15 según el control existente; no cambian las claves ni los valores guardados. Los textos e iconos se han aclarado para mantener legibilidad. El cristal añade bisel degradado, brillo superior, sombras suaves, reflexión en controles y saturación con desenfoque limitado; no añade animaciones. La preferencia de transparencia reducida conserva superficies sólidas y elimina los filtros y reflejos interiores. Los valores son orientativos y requieren validar los materiales y el deslizador sobre el escritorio real de macOS.
+El modelo incluye un botón de cristal sobre un flotante y un reflejo máximo del 2 %. El material y los resultados reales requieren comprobación visual sobre el escritorio de macOS.
 
 ## Añadir un tema paso a paso
 

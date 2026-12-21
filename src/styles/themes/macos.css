@@ -45,6 +45,7 @@ html[data-theme="macos"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: #000000;
+  --theme-desktop-veil: #e5e4fa;
   --window-backdrop: desktop;
   --window-tint: rgb(24 25 49 / 25%);
   --window-tint-rgb: 24 25 49;

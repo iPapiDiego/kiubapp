@@ -45,6 +45,7 @@ html[data-theme="oled"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: #000000;
+  --theme-desktop-veil: #eeeef0;
   --window-backdrop: desktop;
   --window-tint: rgb(0 0 0 / 40%);
   --window-tint-rgb: 0 0 0;

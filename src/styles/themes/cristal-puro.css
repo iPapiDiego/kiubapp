@@ -46,6 +46,7 @@ html[data-theme="cristal-puro"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: #0a1018;
+  --theme-desktop-veil: #edf3ff;
   --window-backdrop: desktop;
   --window-tint: rgb(10 20 34 / 20%);
   --window-tint-rgb: 10 20 34;
