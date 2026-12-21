@@ -43,6 +43,7 @@
   let previousFocus: HTMLElement | null = null;
   let thumb = $state<string | null>(null);
   let source = $state<MediaSource | null>(null);
+  let mediaLoading = $state(false);
   let busy = $state(false);
   let feedback = $state('');
 
@@ -74,6 +75,7 @@
     const current = message;
     thumb = null;
     source = null;
+    mediaLoading = false;
     busy = false;
     feedback = '';
     if (!current || !isTauriRuntime()) return;
@@ -81,6 +83,9 @@
     let loadedThumb: string | null = null;
     let loadedUrl: string | null = null;
     const generation = accountGeneration();
+    const needsSource = current.kind === 'video' || current.kind === 'audio'
+      || current.kind === 'voice';
+    mediaLoading = needsSource;
     void loadMessageThumb(current.chat_jid, current.id).then((png) => {
       if (!active || generation !== accountGeneration()) {
         revokeObjectUrl(png);
@@ -91,16 +96,21 @@
         loadedThumb = png;
       }
     });
-    void openMediaSource(current.chat_jid, current.id).then((next) => {
-      if (!active || generation !== accountGeneration()) {
-        revokeObjectUrl(next?.url);
-        return;
-      }
-      if (next) {
-        source = next;
-        loadedUrl = next.url;
-      }
-    });
+    void openMediaSource(current.chat_jid, current.id)
+      .then((next) => {
+        if (!active || generation !== accountGeneration()) {
+          revokeObjectUrl(next?.url);
+          return;
+        }
+        if (next) {
+          source = next;
+          loadedUrl = next.url;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active && generation === accountGeneration()) mediaLoading = false;
+      });
     return () => {
       active = false;
       revokeObjectUrl(loadedThumb);
@@ -193,7 +203,7 @@
         </button>
       </header>
 
-      <GalleryLightboxMedia {message} {thumb} {source} {caption} />
+      <GalleryLightboxMedia {message} {thumb} {source} {caption} loading={mediaLoading} />
 
       <footer
         class="flex flex-col gap-gutter-sm border-t border-glass-specular/70 px-gutter-lg

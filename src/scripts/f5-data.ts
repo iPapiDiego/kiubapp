@@ -232,18 +232,23 @@ export async function postTextStatus(params: WaStatusPost): Promise<boolean> {
   return result !== null;
 }
 
-/** Medios de estado vía wrappers F4 (asset o miniatura nativa). */
-export async function loadStatusMedia(
-  jid: string,
-  id: string,
-): Promise<{ url: string | null; thumb: string | null }> {
-  if (!isTauriRuntime()) return { url: null, thumb: null };
-  const source = await waMediaOpen(jid, id).catch(() => null);
-  const thumb = source?.url ? null : await waMessageThumb(jid, id).catch(() => null);
-  return {
-    url: source?.url ?? null,
-    thumb: typeof thumb?.png === 'string' ? thumb.png : null,
-  };
+export interface StatusMediaRequest {
+  thumb: Promise<string | null>;
+  source: Promise<string | null>;
+}
+
+/** Pide miniatura y archivo original en paralelo; cada uno resuelve null si falla. */
+export function requestStatusMedia(jid: string, id: string): StatusMediaRequest {
+  if (!isTauriRuntime()) {
+    return { thumb: Promise.resolve(null), source: Promise.resolve(null) };
+  }
+  const thumb = waMessageThumb(jid, id)
+    .then((result) => (typeof result?.png === 'string' && result.png ? result.png : null))
+    .catch(() => null);
+  const source = waMediaOpen(jid, id)
+    .then((result) => (typeof result?.url === 'string' && result.url ? result.url : null))
+    .catch(() => null);
+  return { thumb, source };
 }
 
 /** Escucha cambios de estados; devuelve la función para desuscribirse. */

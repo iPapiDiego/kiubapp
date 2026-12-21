@@ -5,11 +5,13 @@
   import {
     STATUS_ITEM_MS, advanceStatusPosition, clampStatusIndex, countNewStatuses,
     resolveStatusSelection, splitStatusGroups, statusPostError, statusProgress,
-    statusReplyError, statusViewerCanRun, statusViewerPaused, type StatusViewerGate,
+    statusReplyError, statusShouldAdvance, statusShouldMarkSeen, statusSlideDurationMs,
+    statusTimerActive, statusViewerCanRun, statusViewerPaused, type StatusContentPhase,
+    type StatusViewerGate,
   } from '../../../scripts/status-logic';
   import {
-    loadStatusMedia, loadStatuses, markStatusSeen, onStatusUpdate, postTextStatus,
-    replyStatus as sendStatusReply,
+    markStatusSeen, onStatusUpdate, postTextStatus, replyStatus as sendStatusReply,
+    requestStatusMedia, loadStatuses, type StatusMediaRequest,
   } from '../../../scripts/f5-data';
   import {
     accountGeneration, onAccountChange, revokeObjectUrl,
@@ -27,7 +29,13 @@
   let paused = $state(false), elapsed = $state(0);
   let now = $state(Math.floor(Date.now() / 1000));
   let replyText = $state(''), replyStatus = $state(''), sending = $state(false);
-  let media = $state<{ url: string | null; thumb: string | null }>({ url: null, thumb: null });
+  let mediaUrl = $state<string | null>(null);
+  let mediaThumb = $state<string | null>(null);
+  let mediaPhase = $state<StatusContentPhase>('loading');
+  let mediaKey = $state('');
+  let mediaRetry = $state(0);
+  let videoDuration = $state(0);
+  let videoTime = $state(0);
   let composerOpen = $state(false), composerBusy = $state(false);
   let composerError = $state(''), composerFeedback = $state(''), notice = $state('');
   let gate = $state<StatusViewerGate>({
@@ -40,6 +48,9 @@
   let alive = false;
   let loadSeq = 0;
   let mediaRequestKey = '';
+  let lastMediaUrl: string | null = null;
+  let preloadKey = '';
+  const mediaRequests = new Map<string, StatusMediaRequest>();
   const split = $derived(splitStatusGroups(groups));
   const recent = $derived(split.recent);
   const viewed = $derived(split.viewed);
@@ -51,9 +62,84 @@
   const items = $derived(selectedGroup?.items ?? []);
   const activeIndexSafe = $derived(clampStatusIndex(activeIndex, items.length));
   const currentItem = $derived(items[activeIndexSafe] ?? null);
-  const progress = $derived(statusProgress(elapsed));
+  const currentSlideKey = $derived(
+    selectedGroup && currentItem ? `${selectedGroup.jid}:${currentItem.id}` : '',
+  );
+  const contentPhase = $derived<StatusContentPhase>(
+    !currentItem
+      ? 'loading'
+      : currentItem.kind === 'text'
+        ? 'ready'
+        : mediaKey === currentSlideKey
+          ? mediaPhase
+          : 'loading',
+  );
+  const videoDriven = $derived(native && currentItem?.kind === 'video');
+  const slideDurationMs = $derived(
+    currentItem
+      ? statusSlideDurationMs({
+          item: currentItem,
+          videoDriven,
+          videoDurationMs: videoDuration,
+        })
+      : 0,
+  );
+  const progress = $derived(statusProgress(videoDriven ? videoTime : elapsed, slideDurationMs));
   let lastKey = '';
   const seen = new Set<string>();
+
+  function resetSlideClock(): void {
+    elapsed = 0;
+    videoTime = 0;
+    videoDuration = 0;
+  }
+
+  function statusMediaRequest(jid: string, id: string): StatusMediaRequest {
+    const key = `${jid}:${id}`;
+    const cached = mediaRequests.get(key);
+    if (cached) return cached;
+    const request = requestStatusMedia(jid, id);
+    mediaRequests.set(key, request);
+    return request;
+  }
+
+  function markMediaReady(key: string): void {
+    if (!key || key !== currentSlideKey) return;
+    mediaKey = key;
+    mediaPhase = 'ready';
+  }
+
+  function markMediaError(key: string): void {
+    if (!key || key !== currentSlideKey) return;
+    mediaKey = key;
+    mediaPhase = 'error';
+  }
+
+  function retryStatusMedia(): void {
+    if (!selectedGroup || !currentItem) return;
+    const key = `${selectedGroup.jid}:${currentItem.id}`;
+    mediaRequests.delete(key);
+    mediaRequestKey = '';
+    mediaKey = key;
+    mediaPhase = 'loading';
+    mediaRetry += 1;
+  }
+
+  function markVideoDuration(key: string, ms: number): void {
+    if (key !== currentSlideKey || !Number.isFinite(ms) || ms <= 0) return;
+    videoDuration = ms;
+  }
+
+  function markVideoTime(key: string, ms: number): void {
+    if (key !== currentSlideKey || !Number.isFinite(ms) || ms < 0) return;
+    videoTime = ms;
+  }
+
+  function markVideoEnded(key: string): void {
+    if (key !== currentSlideKey || !viewerActive || paused) return;
+    advance(1);
+  }
+
   $effect(() => {
     const next = resolveStatusSelection(
       selectedJid,
@@ -64,23 +150,28 @@
     selectedJid = next;
     activeIndex = 0;
     paused = true;
+    resetSlideClock();
   });
   $effect(() => {
     if (statusViewerPaused(paused, gate) && !paused) paused = true;
   });
   $effect(() => {
-    const key = `${selectedJid}:${activeIndexSafe}`;
+    const key = currentSlideKey;
+    if (!key) {
+      lastKey = '';
+      return;
+    }
     if (key === lastKey) return;
     lastKey = key;
-    elapsed = 0;
+    resetSlideClock();
     replyText = '';
     replyStatus = '';
   });
   $effect(() => {
-    if (!viewerActive || paused) return;
     const group = selectedGroup;
     const item = currentItem;
     if (!group || !item || item.viewed) return;
+    if (!statusShouldMarkSeen(gate, contentPhase, paused)) return;
     const key = `${group.jid}:${item.id}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -95,10 +186,28 @@
     void markStatusSeen(group.jid, item.id).catch(() => {});
   });
   $effect(() => {
-    if (!viewerActive || !currentItem || paused || composerOpen || loading) return;
+    const item = currentItem;
+    if (!item) return;
+    const driven = native && item.kind === 'video';
+    if (!statusTimerActive({
+      gate,
+      paused,
+      phase: contentPhase,
+      composerOpen,
+      item,
+      videoDriven: driven,
+      videoDurationMs: videoDuration,
+    })) return;
+    if (driven) return;
+    const duration = statusSlideDurationMs({
+      item,
+      videoDriven: driven,
+      videoDurationMs: videoDuration,
+    });
+    if (duration <= 0) return;
     const timer = setInterval(() => {
       elapsed += 100;
-      if (elapsed >= STATUS_ITEM_MS) {
+      if (statusShouldAdvance(elapsed, duration)) {
         elapsed = 0;
         advance(1);
       }
@@ -109,41 +218,71 @@
     const group = selectedGroup;
     const item = currentItem;
     const allowed = viewerActive;
-    const isPaused = paused;
+    void mediaRetry;
     const hasMedia = Boolean(
       group && item && (item.kind === 'image' || item.kind === 'video'),
     );
     if (!allowed || !hasMedia || !group || !item) {
-      mediaRequestKey = '';
-      clearStatusMedia();
+      if (mediaRequestKey !== '') {
+        mediaRequestKey = '';
+        mediaKey = '';
+        mediaPhase = 'loading';
+        mediaUrl = null;
+        mediaThumb = null;
+        videoDuration = 0;
+        videoTime = 0;
+        revokeObjectUrl(lastMediaUrl);
+        lastMediaUrl = null;
+      }
       return;
     }
     const key = `${group.jid}:${item.id}`;
     if (key === mediaRequestKey) return;
-    mediaRequestKey = '';
-    clearStatusMedia();
-    if (isPaused) return;
     mediaRequestKey = key;
+    mediaKey = key;
+    mediaPhase = 'loading';
+    mediaUrl = null;
+    mediaThumb = null;
+    videoDuration = 0;
+    videoTime = 0;
+    revokeObjectUrl(lastMediaUrl);
+    lastMediaUrl = null;
+    if (!native) {
+      mediaPhase = 'ready';
+      return;
+    }
     let active = true;
     const generation = accountGeneration();
-    void loadStatusMedia(group.jid, item.id)
-      .then((next) => {
-        if (!active || generation !== accountGeneration()) {
-          revokeObjectUrl(next.url);
-          return;
-        }
-        media = next;
-      })
-      .catch(() => {});
+    const request = statusMediaRequest(group.jid, item.id);
+    void request.thumb.then((png) => {
+      if (!active || generation !== accountGeneration() || mediaRequestKey !== key) return;
+      if (png) mediaThumb = png;
+    });
+    void request.source.then((url) => {
+      if (!active || generation !== accountGeneration() || mediaRequestKey !== key) return;
+      if (!url) {
+        mediaPhase = 'error';
+        return;
+      }
+      lastMediaUrl = url;
+      mediaUrl = url;
+    });
     return () => {
       active = false;
     };
   });
-  function clearStatusMedia(): void {
-    if (!media.url && !media.thumb) return;
-    revokeObjectUrl(media.url);
-    media = { url: null, thumb: null };
-  }
+  $effect(() => {
+    const group = selectedGroup;
+    const item = currentItem;
+    if (!native || !viewerActive || !group || !item || contentPhase !== 'ready') return;
+    const next = items[activeIndexSafe + 1];
+    if (!next || (next.kind !== 'image' && next.kind !== 'video')) return;
+    const key = `${group.jid}:${next.id}`;
+    if (preloadKey === key) return;
+    preloadKey = key;
+    statusMediaRequest(group.jid, next.id);
+  });
+
   function resetStatusView(): void {
     loadSeq += 1;
     groups = [];
@@ -164,7 +303,16 @@
     seen.clear();
     lastKey = '';
     mediaRequestKey = '';
-    clearStatusMedia();
+    preloadKey = '';
+    mediaKey = '';
+    mediaPhase = 'loading';
+    mediaUrl = null;
+    mediaThumb = null;
+    videoDuration = 0;
+    videoTime = 0;
+    mediaRequests.clear();
+    revokeObjectUrl(lastMediaUrl);
+    lastMediaUrl = null;
   }
   function loadStatusList(force: boolean): void {
     if (!alive) return;
@@ -223,14 +371,17 @@
       stopUpdates();
       clearInterval(clock);
       mediaRequestKey = '';
-      clearStatusMedia();
+      preloadKey = '';
+      mediaRequests.clear();
+      revokeObjectUrl(lastMediaUrl);
+      lastMediaUrl = null;
     };
   });
   function selectGroup(jid: string): void {
     selectedJid = jid;
     activeIndex = 0;
     paused = !viewerActive;
-    elapsed = 0;
+    resetSlideClock();
   }
   function advance(delta: number): void {
     const group = selectedGroup;
@@ -244,7 +395,7 @@
     }
     selectedJid = next.jid;
     activeIndex = next.index;
-    elapsed = 0;
+    resetSlideClock();
   }
   function handleKey(event: KeyboardEvent): void {
     if (composerOpen || !viewerActive) return;
@@ -360,14 +511,21 @@
       item={currentItem}
       index={activeIndexSafe}
       total={items.length}
-      {paused}
+      paused={paused || !viewerActive}
+      phase={contentPhase}
       {progress}
-      mediaUrl={media.url}
-      mediaThumb={media.thumb}
+      mediaUrl={mediaUrl}
+      mediaThumb={mediaThumb}
       bind:replyText
       {replyStatus}
       sending={sending}
       {now}
+      onready={() => markMediaReady(currentSlideKey)}
+      onerror={() => markMediaError(currentSlideKey)}
+      onretry={retryStatusMedia}
+      onduration={(ms) => markVideoDuration(currentSlideKey, ms)}
+      ontime={(ms) => markVideoTime(currentSlideKey, ms)}
+      onended={() => markVideoEnded(currentSlideKey)}
       onpause={() => {
         if (viewerActive) paused = !paused;
       }}

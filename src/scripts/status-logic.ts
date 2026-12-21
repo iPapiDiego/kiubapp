@@ -165,6 +165,53 @@ export interface StatusViewerGate {
   appLocked: boolean;
 }
 
+export type StatusContentPhase = 'loading' | 'ready' | 'error';
+
+export interface StatusTimerInput {
+  gate: StatusViewerGate;
+  paused: boolean;
+  phase: StatusContentPhase;
+  composerOpen: boolean;
+  item: Pick<WaStatusItem, 'kind'>;
+  videoDriven: boolean;
+  videoDurationMs: number;
+}
+
+/** El temporizador solo corre con contenido listo, visible, desenfocado y sin compositor. */
+export function statusTimerActive(input: StatusTimerInput): boolean {
+  if (!statusViewerCanRun(input.gate) || input.paused || input.composerOpen) return false;
+  if (input.phase !== 'ready') return false;
+  if (!input.videoDriven) return true;
+  return Number.isFinite(input.videoDurationMs) && input.videoDurationMs > 0;
+}
+
+/** Duración del estado: la del vídeo real o 5 s para textos, fotos y demo. */
+export function statusSlideDurationMs(
+  input: Pick<StatusTimerInput, 'item' | 'videoDriven' | 'videoDurationMs'>,
+): number {
+  if (input.videoDriven && input.item.kind === 'video') {
+    return Number.isFinite(input.videoDurationMs) && input.videoDurationMs > 0
+      ? input.videoDurationMs
+      : 0;
+  }
+  return STATUS_ITEM_MS;
+}
+
+/** La barra avanza cuando el tiempo visible alcanza la duración efectiva. */
+export function statusShouldAdvance(elapsedMs: number, durationMs: number): boolean {
+  return Number.isFinite(elapsedMs) && Number.isFinite(durationMs)
+    && durationMs > 0 && elapsedMs >= durationMs;
+}
+
+/** Solo se marca visto cuando el contenido real ya está listo y a la vista. */
+export function statusShouldMarkSeen(
+  gate: StatusViewerGate,
+  phase: StatusContentPhase,
+  paused: boolean,
+): boolean {
+  return !paused && phase === 'ready' && statusViewerCanRun(gate);
+}
+
 /** El visor solo avanza, marca vistos y descarga medios cuando está a la vista. */
 export function statusViewerCanRun(gate: StatusViewerGate): boolean {
   return gate.sectionVisible && gate.windowVisible && gate.windowFocused && !gate.appLocked;
