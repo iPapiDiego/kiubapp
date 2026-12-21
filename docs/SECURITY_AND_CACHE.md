@@ -150,3 +150,5 @@ El PCM se procesa incrementalmente y el Ogg/Opus se conserva en memoria hasta el
 En el frontend, `scripts/voice-recorder.svelte.ts` solo usa los wrappers tipados de `lib/tauri/voice.ts`, no recibe ni muestra rutas temporales y traduce los errores a mensajes locales; `listenVoice` y los temporizadores se liberan al desmontar, cambiar de chat o bloquear, y durante un envío en segundo plano se limpia la vista local sin llamar a `waVoiceCancel`. El modo demo simula niveles en memoria sin invocar IPC ni solicitar el micrófono.
 
 `chats.db` emplea WAL con archivos auxiliares `-wal` y `-shm` privados (0600, como la base). Al borrar la cuenta se cierran las conexiones de lectura, se abandona WAL para consolidar los borrados y se eliminan ambos archivos auxiliares antes de habilitar de nuevo WAL para una cuenta futura. Los alias LID/número también se eliminan al cerrar sesión.
+
+El IPC `set_window_material` acepta únicamente el enum de materiales documentado en `THEMES.md` y exige la webview local autorizada; no recibe rutas ni código y en Linux no aplica efectos.

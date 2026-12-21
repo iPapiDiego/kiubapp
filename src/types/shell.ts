@@ -5,3 +5,5 @@ export type ShellPanel = 'whatsapp' | 'settings';
 export interface PanelChanged { panel: ShellPanel }
 /** Scheme resuelto de un tema (`light`/`dark`) o `system` para seguir al SO. */
 export type WindowTheme = 'light' | 'dark' | 'system';
+/** Lista cerrada de materiales nativos de macOS. */
+export type WindowMaterial = 'none' | 'under-window' | 'sidebar' | 'hud' | 'popover' | 'menu' | 'under-page' | 'sheet' | 'titlebar';

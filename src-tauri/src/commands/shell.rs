@@ -84,6 +84,33 @@ fn parse_window_theme(value: &str) -> AppResult<Option<tauri::Theme>> {
         _ => Err(AppError::InvalidInput("Tema inválido".into())),
     }
 }
+
+/// Materiales nativos permitidos para la ventana local.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WindowMaterial {
+    None,
+    UnderWindow,
+    Sidebar,
+    Hud,
+    Popover,
+    Menu,
+    UnderPage,
+    Sheet,
+    Titlebar,
+}
+
+/// Cambia el material del shell local; Linux conserva su fondo sólido.
+#[tauri::command]
+pub fn set_window_material(webview: Webview, material: WindowMaterial) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    #[cfg(target_os = "macos")]
+    crate::platform::apply_window_material(&webview.window(), material)
+        .map_err(|_| AppError::Internal("No se pudo aplicar el material".into()))?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = material;
+    Ok(())
+}
 #[cfg(test)]
 mod theme_tests {
     use super::*;
@@ -113,6 +140,31 @@ mod window_theme_dispatch_tests {
                 parse_window_theme(value),
                 Err(AppError::InvalidInput(_))
             ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod window_material_tests {
+    use super::WindowMaterial;
+
+    #[test]
+    fn accepts_only_listed_materials() {
+        for value in [
+            "none",
+            "under-window",
+            "sidebar",
+            "hud",
+            "popover",
+            "menu",
+            "under-page",
+            "sheet",
+            "titlebar",
+        ] {
+            assert!(serde_json::from_value::<WindowMaterial>(value.into()).is_ok());
+        }
+        for value in ["", "under_window", "HUD", "blur", "liquid-glass"] {
+            assert!(serde_json::from_value::<WindowMaterial>(value.into()).is_err());
         }
     }
 }

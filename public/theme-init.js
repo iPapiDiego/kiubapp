@@ -71,17 +71,28 @@
       })
       .catch(function () {});
   }
+  function applyMaterial() {
+    var bridge = window.__TAURI_INTERNALS__;
+    if (!bridge || typeof bridge.invoke !== 'function' || !root.classList.contains('platform-macos') || typeof window.getComputedStyle !== 'function') return;
+    var material = window.getComputedStyle(root).getPropertyValue('--window-material').trim() || 'under-window';
+    nativeQueue = nativeQueue.catch(function () {}).then(function () {
+      return bridge.invoke('set_window_material', { material: material });
+    }).catch(function () {});
+  }
   if (window.__TAURI_INTERNALS__ && window.navigator && /mac/i.test(window.navigator.userAgent)) {
     root.classList.add('platform-macos');
   }
   var stored = readStored();
   applyAttributes(stored, Boolean(darkQuery && darkQuery.matches));
   applyNative(stored);
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', applyMaterial, { once: true });
+  }
   if (!window.__TAURI_INTERNALS__ && typeof document.addEventListener === 'function') {
     document.addEventListener('DOMContentLoaded', function () { applyNative(readStored()); }, { once: true });
   }
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('wa-theme-preference', function (event) { applyNative(event.detail); });
+    window.addEventListener('wa-theme-preference', function (event) { applyNative(event.detail); applyMaterial(); });
   }
   if (darkQuery) {
     var onChange = function () {

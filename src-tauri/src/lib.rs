@@ -128,6 +128,7 @@ pub fn run() {
             commands::shell::whatsapp_navigate,
             commands::shell::show_panel,
             commands::shell::set_window_theme,
+            commands::shell::set_window_material,
             commands::lock::lock_status,
             commands::lock::enable_pin,
             commands::lock::change_pin,

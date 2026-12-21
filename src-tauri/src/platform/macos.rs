@@ -94,6 +94,41 @@ pub(crate) fn apply_window_theme(window: &Window, theme: Option<Theme>) -> tauri
     Ok(())
 }
 
+/// Aplica solo materiales permitidos; `None` deja ver directamente el escritorio.
+pub(crate) fn apply_window_material(
+    window: &Window,
+    material: crate::commands::shell::WindowMaterial,
+) -> tauri::Result<()> {
+    use crate::commands::shell::WindowMaterial;
+    static MATERIAL: Mutex<Option<WindowMaterial>> = Mutex::new(None);
+    let mut applied = MATERIAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if *applied == Some(material) {
+        return Ok(());
+    }
+    let effect = match material {
+        WindowMaterial::None => None,
+        WindowMaterial::UnderWindow => Some(Effect::UnderWindowBackground),
+        WindowMaterial::Sidebar => Some(Effect::Sidebar),
+        WindowMaterial::Hud => Some(Effect::HudWindow),
+        WindowMaterial::Popover => Some(Effect::Popover),
+        WindowMaterial::Menu => Some(Effect::Menu),
+        WindowMaterial::UnderPage => Some(Effect::UnderPageBackground),
+        WindowMaterial::Sheet => Some(Effect::Sheet),
+        WindowMaterial::Titlebar => Some(Effect::Titlebar),
+    };
+    let effects = effect.map(|effect| {
+        EffectsBuilder::new()
+            .effect(effect)
+            .state(EffectState::Active)
+            .build()
+    });
+    window.set_effects(effects)?;
+    *applied = Some(material);
+    Ok(())
+}
+
 /// Deja pasar el material nativo a través de la webview local.
 pub(crate) fn macos_shell_builder(
     builder: tauri::webview::WebviewBuilder<tauri::Wry>,

@@ -47,6 +47,7 @@ html[data-theme="grafito-oscuro"] {
   --wa-accent: #25d366;
   --glass-base: #000000;
   --window-backdrop: desktop;
+  --window-material: hud;
   --window-fallback: #191c1f;
   --prism-base: transparent;
   --prism-image: none;

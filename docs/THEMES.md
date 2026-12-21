@@ -61,7 +61,7 @@ Claro y Oscuro mantienen exactamente su `.prism-backdrop` con `--prism-base`/`--
 
 ### Nota para el material nativo (macOS)
 
-El frontend ya comunica el esquema del tema por `html[data-scheme]` y por `set_window_theme` (`light`/`dark`/`system`; los temas nuevos envían `dark`). El registro expone además `backdrop` y `themeBackdrop(id)` y el DOM lleva `html[data-window-backdrop="desktop"]`. No hay ningún evento IPC nuevo para temas: si el lado nativo (Rust/`src-tauri/src/platform/macos.rs`) necesita distinguir el fondo o ajustar el material (`UnderWindowBackground` y `set_effects`), puede leer `data-window-backdrop` del shell o ampliar el contrato acordado; la transparencia real de la ventana macOS no se puede verificar desde Chrome/Playwright.
+El esquema viaja por `set_window_theme`; una vez cargado el CSS, `theme-init.js` lee `--window-material` y envía su valor por `set_window_material`, también al cambiar de tema. Rust acepta exclusivamente `none`, `under-window`, `sidebar`, `hud`, `popover`, `menu`, `under-page`, `sheet` y `titlebar` y autoriza solo la webview local. `none` elimina el material; los demás usan un efecto nativo activo. Cristal puro usa `none`; Cristal oscuro y macOS usan `sidebar`; Grafito y OLED usan `hud`; Claro, Oscuro y Sistema conservan `under-window`. El filtro de brillo atenúa considerablemente el escritorio para mantener la legibilidad. Linux y el navegador conservan el fondo sólido.
 
 ## Preferencia y «Sistema»
 
@@ -98,6 +98,7 @@ Total: **43 tokens**. `--color-whatsapp-accent` es una constante global de marca
 
 ### Tokens opcionales de fondo de escritorio y cristal por tema
 
+- `--window-material`: material nativo permitido (por defecto `under-window`); `none` elimina el efecto.
 - `--window-backdrop: desktop` (y su par `--window-fallback: #rrggbb`) es el contrato para los temas transparentes sobre el escritorio; los temas con prisma pueden omitirlo. Se documenta en `_template.css` y se refleja en `backdrop` del registro y `html[data-window-backdrop]`.
 - **Cristal propio opcional** (`--theme-glass-*`): si un mockup pide opacidades, tonos o desenfoques distintos del cristal global, el CSS del tema puede declarar `--theme-glass-<superficie>-c` y `--theme-glass-<superficie>-o` para `window`, `rail`, `panel`, `main`, `float`, `field`, `field-focus`, `menu`, `row`, `card`, `bubble-in`, `bubble-out`, `chip`, `chip-active` (más `chip-active-text`) y `button` (más `button-hover-o`, `theme-glass-button-o`), además de `--theme-glass-blur-window`, `--theme-glass-blur-float`, `--theme-glass-blur-menu` y `--theme-glass-dim`. `global.css` los lee con `var(--theme-glass-…, valor global)`; el selector global `data-glass` (`satin`/`translucent`/`arctic`), `data-specular` y `prefers-reduced-transparency` siguen teniendo prioridad. Los nombres con prefijo `--glass-` están reservados al cristal global: los archivos de tema solo pueden declarar `--glass-base` con ese prefijo (la prueba existente lo exige).
 
@@ -115,9 +116,11 @@ Medido con luminancia relativa WCAG 2.x:
 
 ## Verificación manual pendiente en la app real (`bun run tauri dev`)
 
-Lo que no se puede comprobar desde el navegador:
+En la app macOS real se probaron Cristal puro (`none`), macOS (`sidebar`) y Grafito (`hud`) sobre un patrón multicolor: los tres dejan pasar color, aunque los materiales y el filtro de brillo lo atenúan. Con la misma franja blanca se midieron RGB 50/50/50 (Cristal puro), 47/49/50 (macOS), 27/28/28 (Grafito) y 13/13/14 con el material anterior under-window en Cristal puro; estas cifras incluyen el CSS de cada tema y no son una medida aislada del material. En Cristal puro, muestras del fondo claro detrás de la superficie y de una tarjeta dieron RGB (50,50,50) y (74,75,75); con el texto secundario #becabd el contraste calculado es 7,55:1 y 5,16:1. Sobre un fondo oscuro muestreado (1,5,14) es 12,02:1. Son muestras puntuales, no una auditoría completa de todos los estados.
 
-1. Con macOS real, elegir cada tema nuevo y confirmar que se ve el escritorio/vibrancy a través de la ventana (sin prisma ni ruido) y que el material `UnderWindowBackground` va en oscuro para los temas nuevos (`set_window_theme` recibe `dark`).
+Pendiente de verificación adicional:
+
+1. Con macOS real, confirmar que cada tema deja ver el escritorio sin prisma ni ruido y que el material elegido corresponde al token del tema.
 2. Probar con un escritorio/fondo claro y otro oscuro: el texto debe seguir legible; si el material nativo se ve demasiado oscuro o claro, ajustar `--theme-glass-dim` del tema o el material desde la tarea nativa.
 3. Confirmar que Claro/Oscuro mantienen su fondo prisma y que al cambiar de tema y recargar se conserva el tema elegido.
 4. En Linux/WebKitGTK o navegador, confirmar que se ve el respaldo sólido del tema y no un fondo roto.

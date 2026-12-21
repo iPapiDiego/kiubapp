@@ -19,6 +19,7 @@
  *   y --prism-image con su degradado; opcionalmente --window-backdrop: prism.
  * - Tema transparente sobre el escritorio (backdrop: 'desktop'): añade estos
  *   tokens y registra backdrop: 'desktop' (ver docs/THEMES.md):
+ *     --window-material: sidebar;  // none, under-window, sidebar, hud, popover, menu, under-page, sheet o titlebar
  *     --window-backdrop: desktop;
  *     --window-fallback: #000000;  // color sólido si no hay transparencia nativa
  *     --prism-base: transparent;

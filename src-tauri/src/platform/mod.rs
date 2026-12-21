@@ -13,7 +13,8 @@ mod linux;
 pub(crate) use linux::{clear_legacy_store, observe_main_window};
 #[cfg(target_os = "macos")]
 pub(crate) use macos::{
-    apply_window_theme, clear_legacy_store, macos_shell_builder, macos_window_builder,
+    apply_window_material, apply_window_theme, clear_legacy_store, macos_shell_builder,
+    macos_window_builder,
 };
 
 /// Aplica ajustes iniciales dependientes del sistema operativo.
