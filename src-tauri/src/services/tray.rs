@@ -1,6 +1,6 @@
 //! Menú e icono de bandeja de la aplicación.
 
-use crate::services::window::show_main_window;
+use crate::services::window::{show_main_window, APP_TITLE};
 use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -28,7 +28,7 @@ pub fn create_tray(app: &App) -> tauri::Result<()> {
     let icon = Image::from_bytes(include_bytes!("../../icons/tray/tray@2x.png"))?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(icon)
-        .tooltip("WhatsApp App")
+        .tooltip(APP_TITLE)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {

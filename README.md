@@ -1,6 +1,6 @@
 <div align="center">
 
-# 💬 WhatsApp App
+# 💬 WhatsApp
 
 **Cliente de escritorio ligero, rápido y seguro para WhatsApp Web en Linux y macOS.**
 

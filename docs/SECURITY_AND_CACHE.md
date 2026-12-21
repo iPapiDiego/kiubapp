@@ -60,7 +60,7 @@ Cualquier permiso nuevo debe justificarse y evitar wildcards.
 ### Avisos nativos, badge y bandeja
 
 - `on_document_title_changed` (`services/window.rs`) solo extrae el prefijo `(N)` del título mediante `services/unread.rs` (tope 999); el título no se registra ni se guarda.
-- El aviso nativo usa `tauri-plugin-notification` únicamente desde Rust: título fijo «WhatsApp App» y cuerpo genérico «1 mensaje sin leer» / «N mensajes sin leer», sin remitente ni contenido. Solo se emite cuando el conteo sube y la ventana no tiene foco.
+- El aviso nativo usa `tauri-plugin-notification` únicamente desde Rust: título fijo «WhatsApp» y cuerpo genérico «1 mensaje sin leer» / «N mensajes sin leer», sin remitente ni contenido. Solo se emite cuando el conteo sube y la ventana no tiene foco.
 - El badge del Dock (solo macOS) y el tooltip de la bandeja (`TRAY_ID`) muestran únicamente el número; nunca datos de conversaciones.
 - No se añaden capabilities ni permisos nuevos para la página remota de WhatsApp Web.
 

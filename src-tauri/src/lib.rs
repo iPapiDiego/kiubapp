@@ -1,4 +1,4 @@
-//! Backend principal de WhatsApp App (Tauri v2).
+//! Backend principal de WhatsApp (Tauri v2).
 //!
 //! Configura instancia única, directorios locales seguros, caché en memoria,
 //! ajustes específicos por plataforma (macOS / Linux) y comandos IPC tipados.
@@ -57,6 +57,6 @@ pub fn run() {
         Ok(app) => app.run(|app_handle, event| {
             platform::handle_run_event(app_handle, &event);
         }),
-        Err(_) => eprintln!("Error al iniciar WhatsApp App"),
+        Err(_) => eprintln!("Error al iniciar WhatsApp"),
     }
 }

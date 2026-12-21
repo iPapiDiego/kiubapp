@@ -25,7 +25,7 @@ use tauri_plugin_opener::OpenerExt;
 pub const MAIN_WINDOW_LABEL: &str = "main";
 
 /// Nombre visible de la aplicación en ventana, bandeja y avisos.
-const APP_TITLE: &str = "WhatsApp App";
+pub(crate) const APP_TITLE: &str = "WhatsApp";
 
 /// Espera máxima antes de mostrar la ventana si la carga de la página no termina.
 const FIRST_SHOW_FALLBACK: Duration = Duration::from_secs(4);
@@ -120,8 +120,8 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 /// Registra el menú de la aplicación en macOS: app, edición y atajos nativos.
 #[cfg(target_os = "macos")]
 pub fn create_app_menu(app: &App) -> tauri::Result<()> {
-    let about = PredefinedMenuItem::about(app, Some("Acerca de WhatsApp App"), None)?;
-    let hide_app = PredefinedMenuItem::hide(app, Some("Ocultar WhatsApp App"))?;
+    let about = PredefinedMenuItem::about(app, Some("Acerca de WhatsApp"), None)?;
+    let hide_app = PredefinedMenuItem::hide(app, Some("Ocultar WhatsApp"))?;
     let hide_others = PredefinedMenuItem::hide_others(app, Some("Ocultar otras"))?;
     let show_all = PredefinedMenuItem::show_all(app, Some("Mostrar todas"))?;
     let reload = MenuItemBuilder::with_id(MENU_ID_RELOAD, "Recargar")
