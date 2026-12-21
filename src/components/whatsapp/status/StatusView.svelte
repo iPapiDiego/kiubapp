@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { WaStatusGroup } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
   import {
@@ -218,11 +218,24 @@
     const group = selectedGroup;
     const item = currentItem;
     const allowed = viewerActive;
+    const lockedApp = gate.appLocked;
     void mediaRetry;
     const hasMedia = Boolean(
       group && item && (item.kind === 'image' || item.kind === 'video'),
     );
-    if (!allowed || !hasMedia || !group || !item) {
+    if (lockedApp) {
+      mediaRequestKey = '';
+      mediaKey = '';
+      mediaPhase = 'loading';
+      mediaUrl = null;
+      mediaThumb = null;
+      videoDuration = 0;
+      videoTime = 0;
+      revokeObjectUrl(lastMediaUrl);
+      lastMediaUrl = null;
+      return;
+    }
+    if (!hasMedia || !group || !item) {
       if (mediaRequestKey !== '') {
         mediaRequestKey = '';
         mediaKey = '';
@@ -237,16 +250,20 @@
       return;
     }
     const key = `${group.jid}:${item.id}`;
-    if (key === mediaRequestKey) return;
-    mediaRequestKey = key;
-    mediaKey = key;
-    mediaPhase = 'loading';
-    mediaUrl = null;
-    mediaThumb = null;
-    videoDuration = 0;
-    videoTime = 0;
-    revokeObjectUrl(lastMediaUrl);
-    lastMediaUrl = null;
+    if (key !== mediaRequestKey) {
+      mediaRequestKey = key;
+      mediaKey = key;
+      mediaPhase = 'loading';
+      mediaUrl = null;
+      mediaThumb = null;
+      videoDuration = 0;
+      videoTime = 0;
+      revokeObjectUrl(lastMediaUrl);
+      lastMediaUrl = null;
+    }
+    if (!allowed) return;
+    const phase = untrack(() => mediaPhase);
+    if (phase === 'ready' || phase === 'error') return;
     if (!native) {
       mediaPhase = 'ready';
       return;
