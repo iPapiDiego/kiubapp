@@ -8,6 +8,9 @@ import ConnectedPlaceholder from '../components/whatsapp/ConnectedPlaceholder.as
 import ComingSoon from '../components/whatsapp/ComingSoon.astro';
 import ChatListPane from '../components/whatsapp/ChatListPane.svelte';
 import EmptyConversation from '../components/whatsapp/EmptyConversation.astro';
+import ConversationPane from '../components/whatsapp/conversation/ConversationPane.svelte';
+import GalleryView from '../components/whatsapp/gallery/GalleryView.svelte';
+import StarredView from '../components/whatsapp/starred/StarredView.svelte';
 ---
 
 <AppShell>
@@ -18,8 +21,17 @@ import EmptyConversation from '../components/whatsapp/EmptyConversation.astro';
     <section id="chats-view" hidden class="h-full min-h-0">
       <div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
         <ChatListPane client:only="svelte" />
-        <EmptyConversation />
+        <div id="conversation-slot" class="relative h-full min-h-0">
+          <EmptyConversation />
+          <ConversationPane client:only="svelte" />
+        </div>
       </div>
+    </section>
+    <section id="gallery-view" hidden class="h-full min-h-0">
+      <GalleryView client:only="svelte" />
+    </section>
+    <section id="starred-view" hidden class="h-full min-h-0">
+      <StarredView client:only="svelte" />
     </section>
   </div>
   <ComingSoon />

@@ -1,0 +1,249 @@
+import type { Message, MessageStatusEvent, Reaction } from '../types/wa';
+
+export interface DayGroup {
+  key: string;
+  label: string;
+  messages: Message[];
+}
+
+const MONTHS = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+const KIND_LABEL: Record<Message['kind'], string> = {
+  text: 'Mensaje',
+  image: '📷 Foto',
+  video: '📹 Vídeo',
+  audio: '🎤 Audio',
+  voice: '🎤 Audio',
+  document: '📄 Documento',
+  sticker: 'Sticker',
+  location: '📍 Ubicación',
+  contact: 'Contacto',
+  poll: 'Encuesta',
+  deleted: 'Mensaje eliminado',
+  unsupported: 'Mensaje no compatible',
+};
+
+export function sortMessages(messages: readonly Message[]): Message[] {
+  return [...messages].sort(
+    (a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id),
+  );
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function dayKey(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function startOfDay(timestamp: number): number {
+  const date = new Date(timestamp * 1000);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+export function dayLabel(timestamp: number, nowSeconds: number): string {
+  const date = new Date(timestamp * 1000);
+  const now = new Date(nowSeconds * 1000);
+  const diff = Math.round((startOfDay(nowSeconds) - startOfDay(timestamp)) / 86_400_000);
+  if (diff <= 0) return 'Hoy';
+  if (diff === 1) return 'Ayer';
+  const year = date.getFullYear() !== now.getFullYear() ? ` de ${date.getFullYear()}` : '';
+  return `${date.getDate()} de ${MONTHS[date.getMonth()]}${year}`;
+}
+
+/** Agrupa mensajes ascendentes por día con separadores tipo WhatsApp. */
+export function groupMessagesByDay(
+  messages: readonly Message[],
+  nowSeconds: number,
+): DayGroup[] {
+  const groups: DayGroup[] = [];
+  for (const message of sortMessages(messages)) {
+    const key = dayKey(message.timestamp);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) {
+      last.messages.push(message);
+      continue;
+    }
+    groups.push({ key, label: dayLabel(message.timestamp, nowSeconds), messages: [message] });
+  }
+  return groups;
+}
+
+export function formatClock(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${Math.floor(total / 60)}:${pad(total % 60)}`;
+}
+
+/** Mensajes salientes usan el uuid sin guiones en mayúsculas (contrato sidecar). */
+export function messageIdForClient(clientId: string): string {
+  return clientId.replace(/-/g, '').toUpperCase();
+}
+
+export function messagePreview(message: Message): string {
+  if (message.kind === 'deleted') return 'Mensaje eliminado';
+  const body = (message.text ?? message.caption ?? '').trim();
+  if (body) return Array.from(body).slice(0, 120).join('');
+  return KIND_LABEL[message.kind] ?? 'Mensaje';
+}
+
+export interface PendingInput {
+  chatJid: string;
+  text: string;
+  replyTo?: Message | null;
+  clientId: string;
+  timestamp: number;
+}
+
+/** Crea la burbuja optimista pending antes de que responda el sidecar. */
+export function createPendingMessage(input: PendingInput): Message {
+  return {
+    id: messageIdForClient(input.clientId),
+    chat_jid: input.chatJid,
+    sender_jid: '',
+    sender_name: 'Tú',
+    from_me: true,
+    timestamp: input.timestamp,
+    kind: 'text',
+    text: input.text,
+    caption: null,
+    media: null,
+    quoted: input.replyTo
+      ? {
+          id: input.replyTo.id,
+          sender_name: input.replyTo.from_me ? 'Tú' : input.replyTo.sender_name,
+          preview: messagePreview(input.replyTo),
+        }
+      : null,
+    reactions: [],
+    status: 'pending',
+    edited: false,
+    starred: false,
+  };
+}
+
+export function upsertMessage(messages: readonly Message[], incoming: Message): Message[] {
+  const index = messages.findIndex((item) => item.id === incoming.id);
+  if (index < 0) return sortMessages([...messages, incoming]);
+  const next = messages.slice();
+  next[index] = incoming;
+  return sortMessages(next);
+}
+
+export function applyStatusEvent(
+  messages: readonly Message[],
+  event: Pick<MessageStatusEvent, 'ids' | 'status'>,
+): Message[] {
+  const ids = new Set(event.ids);
+  return messages.map((message) => {
+    if (!ids.has(message.id)) return message;
+    if (message.status === 'read' && event.status !== 'read') return message;
+    return { ...message, status: event.status };
+  });
+}
+
+/** Sustituye la pending local (id derivado del client_id) por el mensaje confirmado. */
+export function reconcileSent(
+  messages: readonly Message[],
+  clientId: string,
+  confirmed: Message,
+): Message[] {
+  const localId = messageIdForClient(clientId);
+  const rest = messages.filter((item) => item.id !== localId && item.id !== confirmed.id);
+  return sortMessages([...rest, confirmed]);
+}
+
+export function removeMessage(messages: readonly Message[], id: string): Message[] {
+  return messages.filter((message) => message.id !== id);
+}
+
+export function applyReactionEvent(
+  messages: readonly Message[],
+  messageId: string,
+  reactions: readonly Reaction[],
+): Message[] {
+  return messages.map((message) =>
+    message.id === messageId ? { ...message, reactions: [...reactions] } : message,
+  );
+}
+
+/** Alterna la reacción propia (emoji vacío o repetido la quita). */
+export function toggleMyReaction(
+  reactions: readonly Reaction[],
+  emoji: string,
+): Reaction[] {
+  const next: Reaction[] = reactions.map((reaction) => ({ ...reaction }));
+  const mine = next.find((reaction) => reaction.from_me);
+  if (emoji === '') {
+    if (!mine) return next;
+    mine.count -= 1;
+    if (mine.count <= 0) return next.filter((reaction) => reaction !== mine);
+    mine.from_me = false;
+    return next;
+  }
+  if (mine && mine.emoji === emoji) {
+    mine.count -= 1;
+    if (mine.count <= 0) return next.filter((reaction) => reaction !== mine);
+    mine.from_me = false;
+    return next;
+  }
+  if (mine) {
+    mine.count -= 1;
+    mine.from_me = false;
+    if (mine.count <= 0) next.splice(next.indexOf(mine), 1);
+  }
+  const existing = next.find((reaction) => reaction.emoji === emoji);
+  if (existing) {
+    existing.count += 1;
+    existing.from_me = true;
+  } else {
+    next.push({ emoji, count: 1, from_me: true });
+  }
+  return next;
+}
+
+/** Borradores en memoria por chat; se limpian al enviar o bloquear. */
+export class DraftStore {
+  private drafts = new Map<string, string>();
+
+  get(chatJid: string): string {
+    return this.drafts.get(chatJid) ?? '';
+  }
+
+  set(chatJid: string, value: string): void {
+    if (value === '') this.drafts.delete(chatJid);
+    else this.drafts.set(chatJid, value);
+  }
+
+  clear(chatJid: string): void {
+    this.drafts.delete(chatJid);
+  }
+
+  clearAll(): void {
+    this.drafts.clear();
+  }
+
+  size(): number {
+    return this.drafts.size;
+  }
+}
+
+/** Altura estimada para la virtualización antes de medir el DOM real. */
+export function estimateMessageHeight(message: Message): number {
+  const body = message.text ?? message.caption ?? '';
+  const lines = Math.max(1, Math.ceil(Array.from(body).length / 34));
+  let height = 50 + lines * 20;
+  if (message.quoted) height += 52;
+  if (message.media) height += 78;
+  if (message.reactions.length > 0) height += 26;
+  return height;
+}

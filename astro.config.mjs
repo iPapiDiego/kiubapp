@@ -5,6 +5,7 @@ import svelte from '@astrojs/svelte';
 
 // https://docs.astro.build/config
 export default defineConfig({
+  devToolbar: { enabled: false },
   integrations: [svelte()],
   vite: {
     plugins: [tailwindcss()],

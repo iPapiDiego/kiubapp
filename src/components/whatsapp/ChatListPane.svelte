@@ -8,6 +8,7 @@
     formatUnread, SEARCH_DEBOUNCE_MS, type ChatFilter, type ChatsViewParams,
   } from '../../scripts/chats-logic';
   import { createChatsStore } from '../../scripts/chats-store.svelte';
+  import { selectConversation } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
   import SyncBanner from './SyncBanner.svelte';
@@ -51,6 +52,9 @@
   const visibleSlice = $derived(visible.slice(win.start, win.end));
   const selectedIndex = $derived(
     selectedJid ? visible.findIndex((chat) => chat.jid === selectedJid) : -1,
+  );
+  const selectedChat = $derived(
+    selectedJid ? store.activeChats.find((chat) => chat.jid === selectedJid) ?? null : null,
   );
 
   function resetScroll(): void {
@@ -117,6 +121,18 @@
     if (visible.length === 0) return;
     if (selectedJid && visible.some((chat) => chat.jid === selectedJid)) return;
     selectedJid = visible[0]?.jid ?? null;
+  });
+
+  $effect(() => {
+    if (panelView !== 'list' || !selectedChat) {
+      selectConversation(null);
+      return;
+    }
+    selectConversation({
+      jid: selectedChat.jid,
+      name: selectedChat.name,
+      kind: selectedChat.kind,
+    });
   });
 
   $effect(() => {
