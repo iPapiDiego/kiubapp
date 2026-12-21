@@ -56,6 +56,7 @@ object-src 'none'; frame-ancestors 'none'; base-uri 'self'
 - `unsafe-inline` en estilos es necesario para los estilos con scope de Astro (`<style>` incrustado).
 - Sin `eval` ni scripts remotos. `object-src`/`frame-ancestors` bloqueados.
 - `assetProtocol` está activado solo para `$APPCACHE/wa-media/**`; las rutas se validan sin componentes ascendentes ni symlinks antes de abrir, guardar o abrir documentos (solo PDF y texto plano saneados).
+- El fondo prisma (degradados radiales CSS), las utilidades de cristal y los iconos Material Symbols Outlined (SVG locales en `src/assets/icons/` con licencia Apache 2.0) forman parte del bundle local; la interfaz no carga imágenes remotas ni añade orígenes a la CSP.
 
 ### Capabilities (mínimo privilegio)
 
