@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SEND_KINDS, type SendKind } from '../../../scripts/conversation-media';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     count: number;
@@ -8,16 +9,11 @@
     ondismiss: () => void;
   }
   let { count, busy, onpick, ondismiss }: Props = $props();
-
-  const ICON_CLOSE =
-    'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 '
-    + '19 19 17.59 13.41 12z';
 </script>
 
 <div
-  class="mb-gutter-xs flex flex-wrap items-center justify-between gap-gutter-sm rounded-2xl
-    border border-glass-specular/85 bg-surface-container-lowest/65 px-gutter-md py-gutter-xs
-    shadow-sm backdrop-blur-xl"
+  class="glass-field mb-gutter-xs flex flex-wrap items-center justify-between gap-gutter-sm
+    rounded-2xl px-gutter-md py-gutter-xs"
 >
   <span class="font-body text-body-sm text-on-surface">
     {count} archivo(s) soltados: elige el tipo
@@ -41,9 +37,7 @@
       class="inline-flex h-6 w-6 items-center justify-center rounded-full text-on-surface-variant
         hover:bg-surface-container-high"
     >
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON_CLOSE} />
-      </svg>
+      <Icon name="close" class="h-4 w-4" />
     </button>
   </div>
 </div>

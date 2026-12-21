@@ -22,9 +22,8 @@
 <div
   role="menu"
   aria-label="Enviar multimedia"
-  class="absolute bottom-full left-0 z-30 mb-gutter-xs flex w-44 flex-col gap-0.5
-    rounded-xl border border-glass-specular/90 bg-surface-container-lowest/90 p-gutter-xs
-    shadow-lg backdrop-blur-xl"
+  class="glass-menu absolute bottom-full left-0 z-30 mb-gutter-xs flex w-44 flex-col gap-0.5
+    rounded-xl p-gutter-xs"
 >
   {#each SEND_KINDS as item (item.kind)}
     <button

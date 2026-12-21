@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { isTauriRuntime } from '../../lib/platform';
-  import searchIcon from '../../assets/icons/search.svg?raw';
-  import archiveIcon from '../../assets/icons/archive.svg?raw';
   import type { Chat } from '../../types/wa';
   import {
     applyChatsView, CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, formatUnread,
@@ -16,6 +14,7 @@
   import ArchivedPane from './ArchivedPane.svelte';
   import HistoryBanner from './HistoryBanner.svelte';
   import SyncBanner from './SyncBanner.svelte';
+  import Icon from '../ui/Icon.svelte';
 
   const FILTERS: { id: ChatFilter; label: string }[] = [
     { id: 'all', label: 'Todos' },
@@ -23,18 +22,8 @@
     { id: 'favorites', label: 'Favoritos' },
     { id: 'groups', label: 'Grupos' },
   ];
-  const ICON = {
-    edit:
-      'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 '
-      + '0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-    more:
-      'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 '
-      + '2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
-    next: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
-  };
-  const ICON_BUTTON = 'inline-flex h-9 w-9 items-center justify-center rounded-full '
-    + 'border border-glass-specular/90 bg-surface-container-lowest/60 text-on-surface '
-    + 'shadow-sm backdrop-blur-xl hover:bg-surface-container-lowest/90';
+  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 items-center justify-center '
+    + 'rounded-full text-on-surface';
 
   const native = isTauriRuntime();
   const store = createChatsStore(native);
@@ -50,6 +39,8 @@
   let focusedJid = $state<string | null>(null);
   let selectedContactJid = $state<string | null>(null);
   let scroller = $state<HTMLDivElement | null>(null);
+  let moreButton = $state<HTMLButtonElement | null>(null);
+  let menuEl = $state<HTMLDivElement | null>(null);
 
   const viewParams = $derived<ChatsViewParams>({ filter, query, archived: false });
   const visible = $derived(applyChatsView(store.activeChats, viewParams));
@@ -122,6 +113,54 @@
     window.dispatchEvent(new CustomEvent('shell-navigate', { detail: { section } }));
   }
 
+  function openArchived(): void {
+    menuOpen = false;
+    panelView = 'archived';
+  }
+
+  function menuItems(): HTMLButtonElement[] {
+    return menuEl
+      ? [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')]
+      : [];
+  }
+
+  function closeMenu(restoreFocus = false): void {
+    menuOpen = false;
+    if (restoreFocus) moreButton?.focus();
+  }
+
+  async function toggleMenu(): Promise<void> {
+    menuOpen = !menuOpen;
+    if (!menuOpen) return;
+    await tick();
+    menuItems()[0]?.focus();
+  }
+
+  function handleMenuKey(event: KeyboardEvent): void {
+    if (!menuOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu(true);
+      return;
+    }
+    const items = menuItems();
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = -1;
+    if (event.key === 'ArrowDown') next = (current + 1 + items.length) % items.length;
+    else if (event.key === 'ArrowUp') next = (current - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'Tab') {
+      closeMenu(false);
+      return;
+    }
+    if (next >= 0) {
+      event.preventDefault();
+      items[next]?.focus();
+    }
+  }
+
   function focusRow(index: number): void {
     if (visible.length === 0) return;
     const next = Math.min(visible.length - 1, Math.max(0, index));
@@ -151,14 +190,12 @@
   }
 
   function chipClass(active: boolean): string {
-    const base = 'inline-flex shrink-0 items-center justify-center rounded-full border '
-      + 'px-gutter-md py-gutter-xs font-label text-label-md backdrop-blur-md '
+    const base = 'glass-chip inline-flex shrink-0 items-center justify-center rounded-full '
+      + 'px-gutter-md py-gutter-xs font-label text-label-md '
       + 'transition-colors duration-state-change';
     return active
-      ? `${base} border-glass-specular/80 bg-secondary-container/90 `
-        + 'text-on-secondary-container shadow-sm'
-      : `${base} border-glass-specular/75 bg-surface-container-lowest/50 text-on-surface `
-        + 'hover:bg-surface-container-lowest/85';
+      ? `${base} text-on-secondary-container`
+      : `${base} text-on-surface hover:bg-surface-container-lowest/85`;
   }
 
   $effect(() => {
@@ -239,8 +276,7 @@
 
 <aside
   aria-label="Lista de conversaciones"
-  class="flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r border-glass-specular/60
-    bg-surface-container-lowest/30 p-gutter-lg backdrop-blur-xl"
+  class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
   <SyncBanner percent={store.syncPercent} />
   {#if store.historyNoticeVisible}
@@ -262,7 +298,7 @@
     />
   {:else}
     <header class="relative flex items-center justify-between gap-gutter-sm px-gutter-xs"
-      onkeydown={(event) => { if (event.key === 'Escape') menuOpen = false; }}>
+      onkeydown={handleMenuKey}>
       <div class="flex min-w-0 items-center gap-gutter-sm">
         <h1 class="shrink-0 font-headline text-headline-lg text-on-surface">Chats</h1>
         {#if store.connecting}
@@ -290,46 +326,51 @@
       </div>
       <div class="flex shrink-0 items-center gap-gutter-xs">
         <button type="button" aria-label="Nuevo chat" title="Nuevo chat" class={ICON_BUTTON}>
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.edit} /></svg>
+          <Icon name="edit_square" class="h-[18px] w-[18px]" />
         </button>
-        <button type="button" aria-label="Opciones de lista" title="Opciones de lista"
-          aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}
-          class={ICON_BUTTON}>
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.more} /></svg>
+        <button type="button" bind:this={moreButton} aria-label="Opciones de lista"
+          title="Opciones de lista" aria-haspopup="menu" aria-expanded={menuOpen}
+          onclick={() => void toggleMenu()} class={ICON_BUTTON}>
+          <Icon name="more_horiz" class="h-[18px] w-[18px]" />
         </button>
       </div>
       {#if menuOpen}
         <button type="button" tabindex="-1" aria-label="Cerrar menú"
-          class="fixed inset-0 z-20 cursor-default" onclick={() => (menuOpen = false)}></button>
-        <div role="menu" aria-label="Más opciones"
-          class="absolute right-0 top-full z-30 mt-gutter-xs flex w-44 flex-col gap-1
-            rounded-xl border border-glass-specular/85 bg-surface-container-lowest/85
-            p-gutter-xs shadow-lg backdrop-blur-xl">
+          class="fixed inset-0 z-20 cursor-default" onclick={() => closeMenu(false)}></button>
+        <div bind:this={menuEl} role="menu" aria-label="Más opciones"
+          class="glass-menu absolute right-0 top-full z-30 mt-gutter-xs flex w-52 flex-col gap-1
+            rounded-xl p-gutter-xs">
           <button type="button" role="menuitem" onclick={() => openSection('channels')}
             class="rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg
-              text-on-surface hover:bg-surface-container-high">Canales</button>
+              text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
+            Canales</button>
           <button type="button" role="menuitem" onclick={() => openSection('communities')}
             class="rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg
-              text-on-surface hover:bg-surface-container-high">Comunidades</button>
+              text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
+            Comunidades</button>
+          <button type="button" role="menuitem" onclick={openArchived}
+            class="flex items-center justify-between gap-gutter-sm rounded-lg px-gutter-md
+              py-gutter-sm text-left font-label text-label-lg text-on-surface
+              hover:bg-surface-container-high focus:bg-surface-container-high">
+            <span class="flex items-center gap-gutter-sm">
+              <Icon name="archive" class="h-[18px] w-[18px] text-primary" />
+              <span>Archivados</span>
+            </span>
+            <span class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums
+              text-on-surface-variant">{store.archivedChats.length}</span>
+          </button>
         </div>
       {/if}
     </header>
 
     <form role="search" onsubmit={(event) => event.preventDefault()}
-      class="flex w-full items-center gap-gutter-sm rounded-full border border-glass-specular/90
-        bg-surface-container-lowest/55 px-gutter-lg py-gutter-sm shadow-sm backdrop-blur-xl
-        transition-colors duration-state-change focus-within:border-primary/45
-        focus-within:bg-surface-container-lowest/85">
-      <span
-        class="inline-flex h-5 w-5 shrink-0 items-center justify-center text-on-surface-variant
-          [&>svg]:h-full [&>svg]:w-full"
-        aria-hidden="true">{@html searchIcon}</span>
+      class="glass-field flex w-full items-center gap-gutter-sm rounded-full px-gutter-lg
+        py-gutter-sm transition-colors duration-state-change">
+      <Icon name="search" class="h-[18px] w-[18px] text-on-surface-variant" />
       <input type="search" aria-label="Buscar o empezar un chat"
         placeholder="Buscar o empezar un chat" bind:value={inputQuery}
         class="w-full border-none bg-transparent p-0 font-body text-body-md text-on-surface
-          placeholder:text-on-surface-variant" />
+          placeholder:text-on-surface-variant focus-visible:outline-none" />
     </form>
 
     <div class="flex flex-nowrap items-center gap-gutter-xs overflow-hidden" role="group"
@@ -339,28 +380,6 @@
           class={chipClass(filter === item.id)}>{item.label}</button>
       {/each}
     </div>
-
-    {#if store.archivedChats.length > 0}
-      <button type="button" onclick={() => (panelView = 'archived')}
-        class="flex w-full shrink-0 items-center gap-gutter-md rounded-lg border
-          border-transparent p-gutter-md text-left transition-colors duration-state-change
-          hover:border-glass-specular/70 hover:bg-surface-container-lowest/50">
-        <span
-          class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full
-            border-2 border-glass-specular/90 bg-surface-container-lowest/70 text-on-surface
-            shadow-sm [&>svg]:h-5 [&>svg]:w-5"
-          aria-hidden="true">{@html archiveIcon}</span>
-        <span class="flex min-w-0 flex-1 items-baseline justify-between gap-gutter-sm">
-          <span class="truncate font-title text-title-md text-on-surface">Archivados</span>
-          <span class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant">
-            {store.archivedChats.length}
-          </span>
-        </span>
-        <svg class="h-4 w-4 shrink-0 text-on-surface-variant" viewBox="0 0 24 24"
-          fill="currentColor" aria-hidden="true">
-          <path d={ICON.next} /></svg>
-      </button>
-    {/if}
 
     <div bind:this={scroller} role="listbox" aria-label="Conversaciones" tabindex="0"
       aria-activedescendant={focusedIndex >= 0 ? `chat-option-${focusedIndex}` : undefined}
@@ -410,7 +429,7 @@
               class="flex w-full items-center gap-gutter-md rounded-lg border p-gutter-sm text-left
                 transition-colors duration-state-change
                 {selectedContactJid === contact.jid
-                  ? 'border-glass-specular bg-surface-container-lowest/70 shadow-md'
+                  ? 'glass-row-active'
                   : 'border-transparent hover:border-glass-specular/70 hover:bg-surface-container-lowest/50'}"
             >
               <span

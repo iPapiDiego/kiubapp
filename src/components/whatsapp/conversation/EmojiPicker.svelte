@@ -48,9 +48,8 @@
   onclick={onclose}
 ></button>
 <div
-  class="absolute bottom-full left-0 z-30 mb-gutter-sm flex w-80 flex-col gap-gutter-sm rounded-2xl
-    border border-glass-specular/90 bg-surface-container-lowest/90 p-gutter-md shadow-lg
-    backdrop-blur-xl"
+  class="glass-menu absolute bottom-full left-0 z-30 mb-gutter-sm flex w-80 flex-col
+    gap-gutter-sm rounded-2xl p-gutter-md"
   role="dialog"
   aria-label="Elegir emoji"
 >

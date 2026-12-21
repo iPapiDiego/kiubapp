@@ -8,8 +8,7 @@
 
 {#if percent !== null && percent < 100}
   <div
-    class="flex flex-col gap-gutter-xs rounded-xl border border-glass-specular/85
-      bg-surface-container-lowest/55 p-gutter-md shadow-sm backdrop-blur-md"
+    class="glass-card flex flex-col gap-gutter-xs rounded-xl p-gutter-md"
     role="progressbar"
     aria-label="Progreso de sincronización"
     aria-valuemin="0"

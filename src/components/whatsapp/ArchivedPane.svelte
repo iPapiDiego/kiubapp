@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Chat } from '../../types/wa';
-  import archiveIcon from '../../assets/icons/archive.svg?raw';
   import {
     CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, paintedIndex,
     supportsOnlinePresence,
   } from '../../scripts/chats-logic';
   import ChatRow from './ChatRow.svelte';
+  import Icon from '../ui/Icon.svelte';
 
   type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
 
@@ -28,10 +28,6 @@
     onselect,
     onback,
   }: Props = $props();
-
-  const ICON = {
-    back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
-  };
 
   let focusedJid = $state<string | null>(null);
   let scrollTop = $state(0);
@@ -103,14 +99,10 @@
         aria-label="Volver a chats"
         title="Volver a chats"
         onclick={onback}
-        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full
-          border border-glass-specular/90 bg-surface-container-lowest/60 text-on-surface
-          shadow-sm backdrop-blur-xl transition-all duration-state-change
-          hover:bg-surface-container-lowest/90 active:scale-95"
+        class="glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center
+          rounded-full text-on-surface transition-all duration-state-change active:scale-95"
       >
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.back} />
-        </svg>
+        <Icon name="arrow_back" class="h-5 w-5" />
       </button>
       <h1 class="font-headline text-headline-lg text-on-surface">Archivados</h1>
     </div>
@@ -121,14 +113,8 @@
     >
   </header>
 
-  <div
-    class="flex items-center gap-gutter-sm rounded-xl border border-glass-specular/80
-      bg-surface-container-lowest/55 p-gutter-md backdrop-blur-md"
-  >
-    <span
-      class="inline-flex h-5 w-5 shrink-0 text-primary [&>svg]:h-full [&>svg]:w-full"
-      aria-hidden="true">{@html archiveIcon}</span
-    >
+  <div class="glass-card flex items-center gap-gutter-sm rounded-xl p-gutter-md">
+    <Icon name="archive" class="h-5 w-5 text-primary" />
     <p class="font-body text-body-sm text-on-surface-variant">
       Estos chats permanecen silenciados cuando llegan mensajes nuevos.
     </p>

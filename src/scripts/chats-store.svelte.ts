@@ -8,6 +8,7 @@ import {
   shouldShowHistoryNotice, writeHistoryDismissed, type HistoryStatus,
 } from './history-notice';
 import { canShowData, showsConnectingNotice } from './data-state';
+import { DEMO_PRESENCE } from './demo-chats';
 import { retryUntil } from './retry';
 
 type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
@@ -215,6 +216,7 @@ export function createChatsStore(native: boolean) {
     } else {
       waState = 'connected';
       locked = false;
+      presence = { ...DEMO_PRESENCE };
     }
     const onState = (event: Event): void => {
       const detail = (event as CustomEvent<{ state?: string; history?: unknown }>).detail;
