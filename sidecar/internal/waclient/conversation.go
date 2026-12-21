@@ -153,30 +153,32 @@ func (c *Client) markReadChat(parent context.Context, jid types.JID) (any, error
 	if err != nil || chat.Unread <= 0 {
 		return map[string]any{}, nil
 	}
-	c.mu.Lock()
-	current := c.client
-	c.mu.Unlock()
-	conn, ok := current.(*whatsmeowConnection)
-	if !ok || !conn.client.IsConnected() {
-		return nil, errors.New("unavailable")
-	}
-	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
-	defer cancel()
 	started := time.Now().Unix()
 	batches, marked, exhausted, err := c.unreadBatches(jid, chat.Unread)
 	if err != nil {
 		return nil, err
 	}
-	for _, g := range batches {
-		for len(g.ids) > 0 {
-			n := len(g.ids)
-			if n > 100 {
-				n = 100
+	if marked > 0 {
+		c.mu.Lock()
+		current := c.client
+		c.mu.Unlock()
+		conn, ok := current.(*whatsmeowConnection)
+		if !ok || !conn.client.IsConnected() {
+			return nil, errors.New("unavailable")
+		}
+		ctx, cancel := context.WithTimeout(parent, 25*time.Second)
+		defer cancel()
+		for _, g := range batches {
+			for len(g.ids) > 0 {
+				n := len(g.ids)
+				if n > 100 {
+					n = 100
+				}
+				if err := conn.client.MarkRead(ctx, g.ids[:n], g.latest, jid, g.sender); err != nil {
+					return nil, err
+				}
+				g.ids = g.ids[n:]
 			}
-			if err := conn.client.MarkRead(ctx, g.ids[:n], g.latest, jid, g.sender); err != nil {
-				return nil, err
-			}
-			g.ids = g.ids[n:]
 		}
 	}
 	updated, err := c.chats.Update(jid.String(), func(c *store.Chat) {
@@ -190,7 +192,6 @@ func (c *Client) markReadChat(parent context.Context, jid types.JID) (any, error
 	return map[string]any{}, nil
 }
 
-// unreadBatches selecciona como máximo `limit` mensajes entrantes, del más nuevo al más viejo.
 // remainingUnread conserves unread messages that arrived after the snapshot.
 func remainingUnread(current, snapshot, marked int, exhausted bool) int {
 	if exhausted && current <= snapshot {
@@ -203,6 +204,7 @@ func remainingUnread(current, snapshot, marked int, exhausted bool) int {
 	return current
 }
 
+// unreadBatches selecciona como máximo `limit` mensajes entrantes, del más nuevo al más viejo.
 func (c *Client) unreadBatches(jid types.JID, limit int) ([]*readBatch, int, bool, error) {
 	if limit <= 0 {
 		return nil, 0, true, nil

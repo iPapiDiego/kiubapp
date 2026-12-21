@@ -169,3 +169,5 @@ El lector de protocolo descarta tramas sobredimensionadas por bloques y continú
 El sidecar mantiene una barrera de operaciones de cuenta: al iniciar el cierre de sesión cancela el trabajo admitido, rechaza nuevas operaciones y espera su terminación antes de borrar datos; si vence el plazo, informa del error y mantiene cerrada la barrera. La desvinculación confirmada por whatsmeow usa el mismo borrado local y la revinculación desde `logged_out` lo repite antes de iniciar el emparejamiento.
 
 Los REVOKE de grupo ajenos al autor se comprueban de forma asíncrona contra los administradores obtenidos de `GetGroupInfo`; la verificación usa una caché de cinco segundos, invalidación ante cambios de grupo y límites de concurrencia y frecuencia. Las ediciones siguen exigiendo al autor.
+
+Los eventos llevan una generación de conexión: al sustituir una sesión se ignoran los callbacks que lleguen tarde desde la conexión anterior. La lectura local de un chat sin mensajes entrantes guardados también elimina el contador obsoleto sin conexión ni recibos.

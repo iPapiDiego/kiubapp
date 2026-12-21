@@ -60,3 +60,15 @@ func TestRemoteLogoutClearsAccountButOtherConnectionFailuresDoNot(t *testing.T) 
 		t.Fatal("session mapping survived unlink")
 	}
 }
+
+func TestEventsFromPreviousConnectionAreIgnored(t *testing.T) {
+	c := clientWithFake(t, &fakeConnection{}, func(string, any) {})
+	old := c.eventEpoch
+	if err := c.remoteLogout(); err != nil {
+		t.Fatal(err)
+	}
+	c.onConnectionEvent(old, &events.Connected{})
+	if c.State() != "logged_out" {
+		t.Fatal("old connection changed the new account state")
+	}
+}

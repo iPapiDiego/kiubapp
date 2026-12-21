@@ -122,7 +122,11 @@ impl BridgeState {
             return None;
         }
         if locked {
-            data = json!({"state": data.get("state")?, "reconnecting": data.get("reconnecting").and_then(Value::as_bool).unwrap_or(false)});
+            let mut sanitized = json!({"state": data.get("state")?});
+            if let Some(reconnecting) = data.get("reconnecting").and_then(Value::as_bool) {
+                sanitized["reconnecting"] = json!(reconnecting);
+            }
+            data = sanitized;
         }
         match event.as_str() {
             "state" => {

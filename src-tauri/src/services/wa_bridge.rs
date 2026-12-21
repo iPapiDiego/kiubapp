@@ -142,11 +142,7 @@ impl WaBridge {
 
     fn read_output(&self, app: &AppHandle, stdout: impl Read) {
         let mut reader = BufReader::new(stdout);
-        loop {
-            let line = match read_protocol_line(&mut reader) {
-                Ok(Some(line)) => line,
-                Ok(None) | Err(_) => break,
-            };
+        while let Ok(Some(line)) = read_protocol_line(&mut reader) {
             let Some(message) = wa_protocol::parse(&line) else {
                 continue;
             };

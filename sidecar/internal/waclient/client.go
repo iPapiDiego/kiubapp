@@ -23,6 +23,7 @@ import (
 
 type Emit func(string, any)
 type Client struct {
+	eventEpoch           uint64
 	operations           *operationGate
 	groupAdmins          *groupAdminVerifier
 	mu                   sync.Mutex
@@ -112,7 +113,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return nil, err
 	}
 	cli := whatsmeow.NewClient(device, nil)
-	c := &Client{operations: newOperationGate(ctx), state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
+	c := &Client{operations: newOperationGate(ctx), eventEpoch: 1, state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
 	c.groupAdmins = newGroupAdminVerifier(func(ctx context.Context, group types.JID) (*types.GroupInfo, error) {
 		cli := c.currentWA()
 		if cli == nil || !cli.IsConnected() {
@@ -155,7 +156,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
-	cli.AddEventHandler(c.onEvent)
+	cli.AddEventHandler(func(event any) { c.onConnectionEvent(1, event) })
 	return c, nil
 }
 func (c *Client) setState(state string) {
@@ -195,21 +196,34 @@ func (c *Client) Start() {
 	}()
 }
 func (c *Client) onEvent(event any) {
-	if loggedOut, ok := event.(*events.LoggedOut); ok {
-		if !loggedOut.OnConnect || loggedOut.Reason.IsLoggedOut() {
-			if c.beginLogout(true, func(error) {}) == nil {
-				c.setState("logged_out")
-			}
-		} else {
-			c.setState("disconnected")
-		}
+	c.mu.Lock()
+	epoch := c.eventEpoch
+	c.mu.Unlock()
+	c.onConnectionEvent(epoch, event)
+}
+
+// Connection epochs reject callbacks queued by a disconnected account.
+func (c *Client) onConnectionEvent(epoch uint64, event any) {
+	if loggedOut, ok := event.(*events.LoggedOut); ok && (!loggedOut.OnConnect || loggedOut.Reason.IsLoggedOut()) {
+		_ = c.beginLogoutForEpoch(true, epoch, func(error) {})
+		return
+	}
+	c.mu.Lock()
+	if c.closing || epoch != c.eventEpoch {
+		c.mu.Unlock()
 		return
 	}
 	_, finish, ok := c.operations.start()
+	c.mu.Unlock()
 	if !ok {
 		return
 	}
 	defer finish()
+	if _, ok := event.(*events.LoggedOut); ok {
+		c.setState("disconnected")
+		return
+	}
+
 	if v, ok := event.(*events.PushNameSetting); ok && v.Action != nil {
 		c.mu.Lock()
 		c.profileName = v.Action.GetName()
@@ -251,8 +265,11 @@ func (c *Client) BeginLogout(done func(error)) error {
 	return c.beginLogout(false, done)
 }
 func (c *Client) beginLogout(remote bool, done func(error)) error {
+	return c.beginLogoutForEpoch(remote, 0, done)
+}
+func (c *Client) beginLogoutForEpoch(remote bool, epoch uint64, done func(error)) error {
 	c.mu.Lock()
-	if c.loggingOut || c.closing {
+	if c.loggingOut || c.closing || (epoch != 0 && epoch != c.eventEpoch) {
 		c.mu.Unlock()
 		return ErrLogoutBusy
 	}
@@ -260,6 +277,9 @@ func (c *Client) beginLogout(remote bool, done func(error)) error {
 	c.operations.block()
 	c.wg.Add(1)
 	c.mu.Unlock()
+	if remote {
+		c.setState("logged_out")
+	}
 	go func() {
 		defer c.wg.Done()
 		err := c.operations.stop(localDeleteTimeout)
@@ -309,9 +329,8 @@ func (c *Client) remoteLogout() error {
 	if c.syncer != nil {
 		c.syncer.ResetAccount()
 	}
-	next := newConnection(c.container, c.onEvent)
+	c.replaceConnection()
 	c.mu.Lock()
-	c.client = next
 	c.profileName = ""
 	c.historyRequested = false
 	c.newslettersRequested = false
@@ -343,6 +362,7 @@ func (c *Client) logout(timeout time.Duration) error {
 				return ErrLocalDelete
 			}
 		}
+		c.replaceConnection()
 		c.resetAccountMemory()
 		c.setState("logged_out")
 		return nil
@@ -380,10 +400,7 @@ func (c *Client) logout(timeout time.Duration) error {
 			return ErrLocalDelete
 		}
 	}
-	next := newConnection(c.container, c.onEvent)
-	c.mu.Lock()
-	c.client = next
-	c.mu.Unlock()
+	c.replaceConnection()
 	c.resetAccountMemory()
 	c.setState("logged_out")
 	if timedOut {
@@ -479,5 +496,14 @@ func (c *Client) resetAccountMemory() {
 	c.profileName = ""
 	c.historyRequested = false
 	c.newslettersRequested = false
+	c.mu.Unlock()
+}
+
+// replaceConnection advances the epoch while account work is blocked.
+func (c *Client) replaceConnection() {
+	c.mu.Lock()
+	c.eventEpoch++
+	epoch := c.eventEpoch
+	c.client = newConnection(c.container, func(event any) { c.onConnectionEvent(epoch, event) })
 	c.mu.Unlock()
 }
