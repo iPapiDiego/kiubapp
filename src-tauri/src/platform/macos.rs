@@ -1,6 +1,22 @@
 //! Ajustes específicos para macOS (WKWebView, dock, menús y Keychain).
 
-use tauri::{App, AppHandle, RunEvent};
+use std::sync::{Mutex, MutexGuard};
+use tauri::window::{Effect, EffectState, EffectsBuilder};
+use tauri::{App, AppHandle, RunEvent, Theme, Window};
+
+/// Material nativo del shell. `UnderWindowBackground` es el material semántico
+/// detrás de toda la ventana (dinámico según `NSAppearance`: claro u oscuro);
+/// `Sidebar` está pensado para barras laterales y `HudWindow` es oscuro fijo.
+/// `Active` mantiene el cristal estable al perder el foco.
+const WINDOW_EFFECT: Effect = Effect::UnderWindowBackground;
+
+/// Configuración del material nativo de la ventana para ambos esquemas.
+pub(crate) fn window_effects() -> tauri::utils::config::WindowEffectsConfig {
+    EffectsBuilder::new()
+        .effect(WINDOW_EFFECT)
+        .state(EffectState::Active)
+        .build()
+}
 
 /// Configuración inicial específica para macOS.
 pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
@@ -17,17 +33,65 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 pub(crate) fn macos_window_builder(
     builder: tauri::window::WindowBuilder<'_, tauri::Wry, tauri::App>,
 ) -> tauri::window::WindowBuilder<'_, tauri::Wry, tauri::App> {
-    use tauri::window::{Effect, EffectsBuilder};
-
     builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
         .transparent(true)
-        .effects(
-            EffectsBuilder::new()
-                .effect(Effect::UnderWindowBackground)
-                .build(),
-        )
+        .effects(window_effects())
+}
+
+/// Plan de una actualización de apariencia nativa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ThemePlan {
+    /// Cambiar `NSApp.appearance` (claro/oscuro) o volver a seguir al sistema.
+    set_theme: bool,
+    /// Reaplicar el material nativo; solo se hace una vez para no recrear la vista.
+    set_effects: bool,
+}
+
+/// Último estado aplicado a la ventana principal.
+#[derive(Debug, Default)]
+struct NativeThemeState {
+    applied: Option<Option<Theme>>,
+    effects_applied: bool,
+}
+
+impl NativeThemeState {
+    fn plan(&self, target: Option<Theme>) -> ThemePlan {
+        ThemePlan {
+            set_theme: self.applied != Some(target),
+            set_effects: !self.effects_applied,
+        }
+    }
+}
+
+static NATIVE_THEME: Mutex<NativeThemeState> = Mutex::new(NativeThemeState {
+    applied: None,
+    effects_applied: false,
+});
+
+fn lock_native_theme() -> MutexGuard<'static, NativeThemeState> {
+    match NATIVE_THEME.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+/// Aplica el scheme resuelto (`Some(Light/Dark)`) o «Sistema» (`None`) a la
+/// apariencia de macOS. El material `UnderWindowBackground` sigue
+/// `NSApp.appearance`, así que los cambios posteriores solo llaman a
+/// `set_theme`; recrear el material en cada cambio provocaría parpadeo.
+pub(crate) fn apply_window_theme(window: &Window, theme: Option<Theme>) -> tauri::Result<()> {
+    let plan = lock_native_theme().plan(theme);
+    if plan.set_theme {
+        window.set_theme(theme)?;
+        lock_native_theme().applied = Some(theme);
+    }
+    if plan.set_effects {
+        window.set_effects(window_effects())?;
+        lock_native_theme().effects_applied = true;
+    }
+    Ok(())
 }
 
 /// Deja pasar el material nativo a través de la webview local.
@@ -161,5 +225,84 @@ pub(crate) fn clear_legacy_store(finished: impl FnOnce(bool) + Send + 'static) {
         });
         let since = NSDate::dateWithTimeIntervalSince1970(0.0);
         store.removeDataOfTypes_modifiedSince_completionHandler(&types, &since, &block);
+    }
+}
+
+#[cfg(test)]
+mod window_material_tests {
+    use super::*;
+
+    #[test]
+    fn material_is_under_window_background_and_stays_active() {
+        let effects = window_effects();
+        assert_eq!(effects.effects, vec![Effect::UnderWindowBackground]);
+        assert_eq!(effects.state, Some(EffectState::Active));
+    }
+
+    #[test]
+    fn first_sync_applies_theme_and_material_once() {
+        let state = NativeThemeState::default();
+        assert_eq!(
+            state.plan(Some(Theme::Dark)),
+            ThemePlan {
+                set_theme: true,
+                set_effects: true,
+            }
+        );
+        assert_eq!(
+            state.plan(None),
+            ThemePlan {
+                set_theme: true,
+                set_effects: true,
+            }
+        );
+    }
+
+    #[test]
+    fn later_theme_changes_only_update_appearance_without_recreating_material() {
+        let state = NativeThemeState {
+            applied: Some(Some(Theme::Light)),
+            effects_applied: true,
+        };
+        assert_eq!(
+            state.plan(Some(Theme::Dark)),
+            ThemePlan {
+                set_theme: true,
+                set_effects: false,
+            }
+        );
+        assert_eq!(
+            state.plan(None),
+            ThemePlan {
+                set_theme: true,
+                set_effects: false,
+            }
+        );
+    }
+
+    #[test]
+    fn repeated_scheme_is_a_noop() {
+        let state = NativeThemeState {
+            applied: Some(Some(Theme::Dark)),
+            effects_applied: true,
+        };
+        assert_eq!(
+            state.plan(Some(Theme::Dark)),
+            ThemePlan {
+                set_theme: false,
+                set_effects: false,
+            }
+        );
+        let system = NativeThemeState {
+            applied: Some(None),
+            effects_applied: true,
+        };
+        assert_eq!(
+            system.plan(None),
+            ThemePlan {
+                set_theme: false,
+                set_effects: false,
+            }
+        );
     }
 }

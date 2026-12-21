@@ -60,14 +60,21 @@ pub async fn show_panel(webview: Webview, app: AppHandle, panel: Panel) -> AppRe
 }
 
 /// Ajusta la apariencia nativa de la ventana que contiene el shell local.
+///
+/// El frontend envía el scheme resuelto (`light` o `dark`) del tema elegido, o
+/// `system` cuando la preferencia es «Sistema». En macOS se sincroniza el
+/// material nativo con la apariencia; en Linux se mantiene el comportamiento
+/// sólido actual sin transparencia.
 #[tauri::command]
 pub fn set_window_theme(webview: Webview, theme: String) -> AppResult<()> {
     super::lock::authorize(&webview)?;
     let theme = parse_window_theme(&theme)?;
-    webview
-        .window()
-        .set_theme(theme)
-        .map_err(|_| AppError::Internal("No se pudo aplicar el tema".into()))
+    let window = webview.window();
+    #[cfg(target_os = "macos")]
+    let applied = crate::platform::apply_window_theme(&window, theme);
+    #[cfg(not(target_os = "macos"))]
+    let applied = window.set_theme(theme);
+    applied.map_err(|_| AppError::Internal("No se pudo aplicar el tema".into()))
 }
 fn parse_window_theme(value: &str) -> AppResult<Option<tauri::Theme>> {
     match value {
@@ -92,5 +99,20 @@ mod theme_tests {
         ));
         assert!(matches!(parse_window_theme("system"), Ok(None)));
         assert!(parse_window_theme("other").is_err());
+    }
+}
+
+#[cfg(test)]
+mod window_theme_dispatch_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_theme_ids_and_unknown_values() {
+        for value in ["grafito-oscuro", "oled", "macos", "Light", ""] {
+            assert!(matches!(
+                parse_window_theme(value),
+                Err(AppError::InvalidInput(_))
+            ));
+        }
     }
 }

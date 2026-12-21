@@ -6,5 +6,5 @@ export {
   setNotificationPreferences,
   waSetActiveChat,
 } from './notifications';
-export { whatsappNavigate, showPanel } from './shell';
+export { whatsappNavigate, showPanel, setWindowTheme } from './shell';
 export { waStatus, waPairQr, waPairPhone, waLogout } from './wa';

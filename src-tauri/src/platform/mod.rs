@@ -12,7 +12,9 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::{clear_legacy_store, observe_main_window};
 #[cfg(target_os = "macos")]
-pub(crate) use macos::{clear_legacy_store, macos_shell_builder, macos_window_builder};
+pub(crate) use macos::{
+    apply_window_theme, clear_legacy_store, macos_shell_builder, macos_window_builder,
+};
 
 /// Aplica ajustes iniciales dependientes del sistema operativo.
 pub fn apply_platform_setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {

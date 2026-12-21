@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ShellPanel, WhatsAppSection } from '../../types/shell';
+import type { ShellPanel, WhatsAppSection, WindowTheme } from '../../types/shell';
 
 /** Solicita pulsar una sección conocida de WhatsApp Web. */
 export function whatsappNavigate(section: WhatsAppSection): Promise<void> {
@@ -8,4 +8,8 @@ export function whatsappNavigate(section: WhatsAppSection): Promise<void> {
 /** Selecciona el panel visible del shell. */
 export function showPanel(panel: ShellPanel): Promise<void> {
   return invoke('show_panel', { panel });
+}
+/** Sincroniza la apariencia nativa con el scheme resuelto del tema o «Sistema». */
+export function setWindowTheme(theme: WindowTheme): Promise<void> {
+  return invoke('set_window_theme', { theme });
 }
