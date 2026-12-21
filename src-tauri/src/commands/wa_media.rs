@@ -143,16 +143,25 @@ fn valid_attachment(path: &Path, kind: &str) -> bool {
     };
     // Solo se admiten enlaces de directorio del sistema conocidos en macOS.
     for ancestor in path.ancestors() {
-        let Ok(metadata) = fs::symlink_metadata(ancestor) else { return false; };
+        let Ok(metadata) = fs::symlink_metadata(ancestor) else {
+            return false;
+        };
         if metadata.file_type().is_symlink()
-            && !(cfg!(target_os = "macos") && matches!(ancestor.to_str(), Some("/tmp" | "/var" | "/etc")))
+            && !(cfg!(target_os = "macos")
+                && matches!(ancestor.to_str(), Some("/tmp" | "/var" | "/etc")))
         {
             return false;
         }
     }
-    let Ok(real) = path.canonicalize() else { return false; };
-    let Ok(info) = fs::metadata(&real) else { return false; };
-    if !info.is_file() { return false; }
+    let Ok(real) = path.canonicalize() else {
+        return false;
+    };
+    let Ok(info) = fs::metadata(&real) else {
+        return false;
+    };
+    if !info.is_file() {
+        return false;
+    }
     let limit = if matches!(kind, "image" | "video") {
         64 * 1024 * 1024
     } else {
