@@ -13,19 +13,18 @@ import (
 )
 
 type Engine struct {
-	Store                   *store.Store
-	Emit                    func(string, any)
-	Name                    func(types.JID) string
-	ResolvePN               func(types.JID) types.JID
-	ResolveLID              func(types.JID) types.JID
-	OwnJID                  func() types.JID
-	presenceMu              stdsync.Mutex
-	presence                map[string]*presenceState
-	presenceTTL             time.Duration
-	historyMu               stdsync.Mutex
-	historyFailed           bool
-	historyStarted          bool
-	historySawConversations bool
+	Store          *store.Store
+	Emit           func(string, any)
+	Name           func(types.JID) string
+	ResolvePN      func(types.JID) types.JID
+	ResolveLID     func(types.JID) types.JID
+	OwnJID         func() types.JID
+	presenceMu     stdsync.Mutex
+	presence       map[string]*presenceState
+	presenceTTL    time.Duration
+	historyMu      stdsync.Mutex
+	historyFailed  bool
+	historyStarted bool
 }
 
 func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
@@ -96,6 +95,7 @@ func (e *Engine) Handle(event any) {
 	case *events.MarkChatAsRead:
 		if v.Action != nil {
 			e.update(v.JID, func(c *store.Chat) {
+				c.LocalActivity = time.Now().Unix()
 				if v.Action.GetRead() {
 					c.Unread = 0
 				} else if c.Unread == 0 {
@@ -170,11 +170,14 @@ func (e *Engine) message(v *events.Message) {
 	if jid.IsEmpty() {
 		return
 	}
-	e.persistMessage(v.Info, v.Message, v.IsViewOnce)
 	if isControlMessage(v.Message) {
+		e.persistMessage(v.Info, v.Message, v.IsViewOnce)
 		return
 	}
+	// El contador se actualiza antes de emitir el mensaje para que la UI pueda
+	// pedir el recibo de leído sin una carrera con mark_read.
 	e.update(jid, func(c *store.Chat) {
+		c.LocalActivity = time.Now().Unix()
 		fallback := e.FallbackName(jid)
 		var resolved string
 		if e.Name != nil {
@@ -205,6 +208,7 @@ func (e *Engine) message(v *events.Message) {
 			c.Last = last
 		}
 	})
+	e.persistMessage(v.Info, v.Message, v.IsViewOnce)
 }
 func (e *Engine) receipt(v *events.Receipt) {
 	if v.Chat == types.StatusBroadcastJID {
@@ -260,6 +264,7 @@ func (e *Engine) receipt(v *events.Receipt) {
 				}
 			} else if v.Type == types.ReceiptTypeReadSelf {
 				c.Unread = 0
+				c.LocalActivity = time.Now().Unix()
 			}
 		}
 	})
@@ -274,13 +279,9 @@ func (e *Engine) history(v *events.HistorySync) {
 	if typ == waHistorySync.HistorySync_FULL && !e.historyStarted {
 		e.historyStarted = true
 		e.historyFailed = false
-		e.historySawConversations = false
 	}
 	successful := true
 	conversations := v.Data.GetConversations()
-	if typ == waHistorySync.HistorySync_FULL && len(conversations) > 0 {
-		e.historySawConversations = true
-	}
 	initial := typ == waHistorySync.HistorySync_FULL || typ == waHistorySync.HistorySync_RECENT || typ == waHistorySync.HistorySync_INITIAL_BOOTSTRAP
 	if initial && len(conversations) > 0 {
 		_ = e.Store.SetHistoryState("partial")
@@ -339,6 +340,7 @@ func (e *Engine) history(v *events.HistorySync) {
 				candidate.Preview = previewStored(stored, candidate.Preview)
 			}
 		}
+		newest := historyNewest(h)
 		if !e.update(jid, func(c *store.Chat) {
 			var resolved string
 			if e.Name != nil {
@@ -348,17 +350,22 @@ func (e *Engine) history(v *events.HistorySync) {
 			if name != "" {
 				c.Name = name
 			}
-			if h.UnreadCount != nil {
-				c.Unread = int(h.GetUnreadCount())
-			}
-			if h.Archived != nil {
-				c.Archived = h.GetArchived()
-			}
-			if h.Pinned != nil {
-				c.Pinned = h.GetPinned() > 0
-			}
-			if h.MuteEndTime != nil {
-				c.Muted = h.GetMuteEndTime() > uint64(time.Now().Unix())
+			// La actividad local (mensaje en vivo o lectura) es más reciente:
+			// no restaurar contadores ni ajustes viejos del historial.
+			localNewer := c.LocalActivity > 0 && c.LocalActivity >= newest
+			if !localNewer {
+				if h.UnreadCount != nil {
+					c.Unread = int(h.GetUnreadCount())
+				}
+				if h.Archived != nil {
+					c.Archived = h.GetArchived()
+				}
+				if h.Pinned != nil {
+					c.Pinned = h.GetPinned() > 0
+				}
+				if h.MuteEndTime != nil {
+					c.Muted = h.GetMuteEndTime() > uint64(time.Now().Unix())
+				}
 			}
 			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {
 				c.Last = candidate
@@ -370,7 +377,7 @@ func (e *Engine) history(v *events.HistorySync) {
 	if typ == waHistorySync.HistorySync_FULL && !successful {
 		e.historyFailed = true
 	}
-	if typ == waHistorySync.HistorySync_FULL && v.Data.GetProgress() == 100 && e.historySawConversations && !e.historyFailed {
+	if typ == waHistorySync.HistorySync_FULL && v.Data.GetProgress() == 100 && !e.historyFailed {
 		_ = e.Store.SetHistoryState("complete")
 	}
 	if typ == waHistorySync.HistorySync_FULL && v.Data.GetProgress() == 100 {
@@ -381,6 +388,19 @@ func (e *Engine) history(v *events.HistorySync) {
 		p = 100
 	}
 	e.Emit("sync_progress", map[string]any{"percent": p})
+}
+
+// historyNewest devuelve la marca de tiempo más reciente del bloque de historial.
+func historyNewest(h *waHistorySync.Conversation) int64 {
+	var newest int64
+	for _, hm := range h.GetMessages() {
+		if web := hm.GetMessage(); web != nil {
+			if ts := int64(web.GetMessageTimestamp()); ts > newest {
+				newest = ts
+			}
+		}
+	}
+	return newest
 }
 
 // historyLast elige el último mensaje real del historial más reciente que el actual.

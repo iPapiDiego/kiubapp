@@ -12,6 +12,7 @@ import {
   sendDroppedAction, sendMediaAction, toggleStarAction, type MediaActionHost,
 } from './conversation-media-actions';
 import { clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
+import { startPresence } from './presence';
 import {
   applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, isReadOnlyKind,
   messageIdForClient, reconcileSent, removeMessage, sortMessages, toggleMyReaction, upsertMessage,
@@ -38,6 +39,7 @@ export function createConversationController(native: boolean) {
   let locked = $state(native);
   let revision = 0;
   let demoTimers: ReturnType<typeof setTimeout>[] = [];
+  let pendingRead = false;
   const drafts = new DraftStore();
 
   function clearConversation(): void {
@@ -47,6 +49,7 @@ export function createConversationController(native: boolean) {
     messages = []; nextBefore = null; replyTo = null;
     pinned = null; loadingOlder = false; clearMediaUi();
     presence = { typing: false, online: null };
+    pendingRead = false;
   }
 
   function isReadOnly(): boolean {
@@ -61,9 +64,21 @@ export function createConversationController(native: boolean) {
     return document.visibilityState === 'visible' && document.hasFocus();
   }
 
-  function markReadIfVisible(): void {
-    if (!canMarkRead() || !chat) return;
-    void waMarkRead(chat.jid).catch(() => {});
+  function markReadIfVisible(): boolean {
+    if (!canMarkRead() || !chat) return false;
+    const jid = chat.jid;
+    void waMarkRead(jid)
+      .then(() => {
+        if (chat?.jid === jid) pendingRead = false;
+      })
+      .catch(() => {});
+    return true;
+  }
+
+  function atConversationBottom(): boolean {
+    const log = document.querySelector<HTMLElement>('#conversation-slot [role="log"]');
+    if (!log) return true;
+    return log.scrollHeight - log.scrollTop - log.clientHeight < 64;
   }
 
   async function loadFirstPage(current: number, active: ChatSelection): Promise<void> {
@@ -99,7 +114,6 @@ export function createConversationController(native: boolean) {
     if (selection.kind === 'direct') {
       void waSubscribePresence(selection.jid).catch(() => {});
     }
-    markReadIfVisible();
     void loadFirstPage(current, selection);
   }
 
@@ -252,17 +266,30 @@ export function createConversationController(native: boolean) {
         selectConversation(null);
       }
     };
-    const onFocus = (): void => markReadIfVisible();
+    const onFocus = (): void => {
+      if (pendingRead) markReadIfVisible();
+    };
+    const onScroll = (event: Event): void => {
+      if (!pendingRead) return;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches('#conversation-slot [role="log"]')) {
+        return;
+      }
+      if (atConversationBottom()) markReadIfVisible();
+    };
+    const stopPresence = startPresence();
     window.addEventListener('shell-lock-changed', onLock);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
+    document.addEventListener('scroll', onScroll, true);
     const stopEvents = startConversationEvents(native, {
       activeChat: () => (locked ? null : chat),
       upsertIncoming: (message) => {
         messages = upsertMessage(messages, message);
         if (!message.from_me) {
           presence = { ...presence, typing: false };
-          markReadIfVisible();
+          pendingRead = true;
+          if (atConversationBottom()) markReadIfVisible();
         }
       },
       applyStatus: (event) => { messages = applyStatusEvent(messages, event); },
@@ -284,6 +311,8 @@ export function createConversationController(native: boolean) {
       window.removeEventListener('shell-lock-changed', onLock);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
+      document.removeEventListener('scroll', onScroll, true);
+      stopPresence();
       stopEvents();
       stopMedia();
       demoTimers.forEach((timer) => clearTimeout(timer));

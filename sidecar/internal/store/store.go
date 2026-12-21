@@ -37,6 +37,9 @@ type Chat struct {
 	Muted       bool   `json:"muted"`
 	Favorite    bool   `json:"favorite"`
 	ContactOnly bool   `json:"contact_only,omitempty"`
+	// LocalActivity marca la última actividad propia (mensaje en vivo o lectura)
+	// para no restaurar estado más viejo desde HistorySync.
+	LocalActivity int64 `json:"local_activity,omitempty"`
 }
 type Query struct {
 	Filter   string  `json:"filter"`

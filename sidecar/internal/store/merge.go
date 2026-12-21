@@ -37,6 +37,9 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		if source.Unread > target.Unread {
 			target.Unread = source.Unread
 		}
+		if source.LocalActivity > target.LocalActivity {
+			target.LocalActivity = source.LocalActivity
+		}
 		target.Pinned = target.Pinned || source.Pinned
 		target.Archived = target.Archived || source.Archived
 		target.Muted = target.Muted || source.Muted

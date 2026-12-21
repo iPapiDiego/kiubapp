@@ -24,6 +24,9 @@ func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) 
 	if cmd == "messages_list" {
 		return c.chats.ListMessages(chat, *a.Limit, a.Before)
 	}
+	if cmd == "mark_read" {
+		return c.markReadChat(jid)
+	}
 	c.mu.Lock()
 	current := c.client
 	c.mu.Unlock()
@@ -43,27 +46,10 @@ func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) 
 		}
 		err = conn.client.SendChatPresence(ctx, jid, state, types.ChatPresenceMediaText)
 	case "subscribe_presence":
+		// Solo suscribe: la disponibilidad propia se publica con set_presence.
 		if jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer {
-			err = conn.client.SendPresence(ctx, types.PresenceAvailable)
-			if err == nil {
-				err = conn.client.SubscribePresence(ctx, jid)
-			}
+			err = conn.client.SubscribePresence(ctx, jid)
 		}
-	case "mark_read":
-		started := time.Now().Unix()
-		err = c.markRead(ctx, conn.client, jid)
-		if err == nil {
-			var updated store.Chat
-			updated, err = c.chats.Update(chat, func(c *store.Chat) {
-				if c.Last == nil || c.Last.Timestamp <= started {
-					c.Unread = 0
-				}
-			})
-			if err == nil {
-				c.emit("chat_upsert", map[string]any{"chat": updated})
-			}
-		}
-
 	case "react":
 		m, e := c.chats.GetMessage(chat, *a.MessageID)
 		if e != nil {
@@ -147,21 +133,81 @@ func (c *Client) BeginConversation(cmd string, args protocol.Conversation, done 
 	go func() { defer c.wg.Done(); result, err := c.Conversation(cmd, args); done(result, err) }()
 }
 
-// markRead agrupa por remitente y limita cada lote para no bloquear el puente.
-func (c *Client) markRead(ctx context.Context, cli *whatsmeow.Client, jid types.JID) error {
-	type batch struct {
-		sender types.JID
-		ids    []types.MessageID
-		latest time.Time
+type readBatch struct {
+	sender types.JID
+	ids    []types.MessageID
+	latest time.Time
+}
+
+// markReadChat envía recibos solo de los mensajes entrantes no leídos más recientes.
+func (c *Client) markReadChat(jid types.JID) (any, error) {
+	chat, err := c.chats.Get(jid.String())
+	if err != nil || chat.Unread <= 0 {
+		return map[string]any{}, nil
 	}
-	groups := map[string]*batch{}
+	c.mu.Lock()
+	current := c.client
+	c.mu.Unlock()
+	conn, ok := current.(*whatsmeowConnection)
+	if !ok || !conn.client.IsConnected() {
+		return nil, errors.New("unavailable")
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, 25*time.Second)
+	defer cancel()
+	started := time.Now().Unix()
+	batches, marked, exhausted, err := c.unreadBatches(jid, chat.Unread)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range batches {
+		for len(g.ids) > 0 {
+			n := len(g.ids)
+			if n > 100 {
+				n = 100
+			}
+			if err := conn.client.MarkRead(ctx, g.ids[:n], g.latest, jid, g.sender); err != nil {
+				return nil, err
+			}
+			g.ids = g.ids[n:]
+		}
+	}
+	updated, err := c.chats.Update(jid.String(), func(c *store.Chat) {
+		if marked > 0 {
+			if exhausted && c.Unread <= chat.Unread {
+				c.Unread = 0
+			} else {
+				c.Unread -= marked
+				if c.Unread < 0 {
+					c.Unread = 0
+				}
+			}
+		}
+		c.LocalActivity = started
+	})
+	if err != nil {
+		return nil, err
+	}
+	c.emit("chat_upsert", map[string]any{"chat": updated})
+	return map[string]any{}, nil
+}
+
+// unreadBatches selecciona como máximo `limit` mensajes entrantes, del más nuevo al más viejo.
+func (c *Client) unreadBatches(jid types.JID, limit int) ([]*readBatch, int, bool, error) {
+	if limit <= 0 {
+		return nil, 0, true, nil
+	}
+	groups := map[string]*readBatch{}
+	order := []string{}
+	marked := 0
+	exhausted := false
 	var before *string
 	for {
 		page, err := c.chats.ListMessages(jid.String(), 100, before)
 		if err != nil {
-			return err
+			return nil, 0, false, err
 		}
-		for _, m := range page.Messages {
+		for i := len(page.Messages) - 1; i >= 0 && marked < limit; i-- {
+			m := page.Messages[i]
 			if m.FromMe || m.SenderJID == "" {
 				continue
 			}
@@ -171,31 +217,29 @@ func (c *Client) markRead(ctx context.Context, cli *whatsmeow.Client, jid types.
 			}
 			g := groups[m.SenderJID]
 			if g == nil {
-				g = &batch{sender: sender}
+				g = &readBatch{sender: sender}
 				groups[m.SenderJID] = g
+				order = append(order, m.SenderJID)
 			}
 			g.ids = append(g.ids, m.ID)
 			t := time.Unix(m.Timestamp, 0)
 			if t.After(g.latest) {
 				g.latest = t
 			}
+			marked++
 		}
-		if page.NextBefore == nil {
+		if marked >= limit {
+			break
+		}
+		if page.NextBefore == nil || (before != nil && *page.NextBefore == *before) {
+			exhausted = true
 			break
 		}
 		before = page.NextBefore
 	}
-	for _, g := range groups {
-		for len(g.ids) > 0 {
-			n := len(g.ids)
-			if n > 100 {
-				n = 100
-			}
-			if err := cli.MarkRead(ctx, g.ids[:n], g.latest, jid, g.sender); err != nil {
-				return err
-			}
-			g.ids = g.ids[n:]
-		}
+	batches := make([]*readBatch, 0, len(order))
+	for _, key := range order {
+		batches = append(batches, groups[key])
 	}
-	return nil
+	return batches, marked, exhausted, nil
 }
