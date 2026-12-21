@@ -126,6 +126,17 @@ bun run build
 
 > Los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`), por lo que no dependen de la versión de Node del sistema.
 
+### Firma local en macOS
+
+En macOS, WKWebView guarda `com.apple.WebKit.WebCrypto.master+whatsapp-app` en el llavero atado a la firma del binario; si la firma cambia en cada compilación, el llavero vuelve a pedir permiso. Para evitarlo, `src-tauri/.cargo/config.toml` configura `scripts/macos-dev-run.sh` como runner de Cargo para `aarch64-apple-darwin` y `x86_64-apple-darwin` (la ruta es relativa a `src-tauri/`, el directorio de trabajo con el que Cargo ejecuta el runner). El script firma el binario con el certificado local **WhatsApp Dev** antes de ejecutarlo (`cargo run`, `cargo test`); si la identidad no existe, avisa por stderr y lo ejecuta sin firmar, por lo que en CI no falla. `bundle.macOS.signingIdentity` también usa `WhatsApp Dev`; el CI solo empaqueta en Linux, así que no se ve afectado.
+
+Crear el certificado una sola vez:
+
+1. Abre **Acceso a Llaveros** → **Asistente para certificados** → **Crear un certificado…**.
+2. Nombre: `WhatsApp Dev`; Identidad: **Raíz autofirmada**; Tipo de certificado: **Firma de código**.
+3. Si es necesario, abre el certificado en Acceso a Llaveros y en **Confianza** marca **Firma de código** como **Confiar siempre**.
+4. Comprueba que aparece en `security find-identity -v -p codesigning`.
+
 ## 🧪 Comandos Útiles
 
 | Comando | Descripción |
