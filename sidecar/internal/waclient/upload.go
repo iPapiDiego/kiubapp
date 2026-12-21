@@ -105,7 +105,9 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	c.emit("message_upsert", map[string]any{"message": m})
 	if chat, e := c.chats.Update(jid.String(), func(chat *store.Chat) {
 		label := map[string]string{"image": "📷 Foto", "video": "📹 Video", "audio": "🎤 Audio", "document": "📄 Documento"}[*a.Kind]
-		chat.Last = &store.Last{ID: id, Preview: label, FromMe: true, Timestamp: m.Timestamp, Status: &pending}
+		last := &store.Last{ID: id, Preview: label, FromMe: true, Timestamp: m.Timestamp, Status: &pending}
+		store.ApplyLastMetadata(last, m, false)
+		chat.Last = last
 	}); e == nil {
 		c.emit("chat_upsert", map[string]any{"chat": chat})
 	}

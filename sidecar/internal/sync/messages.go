@@ -4,29 +4,32 @@ import (
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"strings"
+	"time"
 	"whatsapp-app/sidecar/internal/store"
 )
+
+func (e *Engine) senderName(info types.MessageInfo) string {
+	name := ""
+	if e.Name != nil {
+		name = store.CleanName(e.Name(info.Sender.ToNonAD()))
+	}
+	if info.Sender.Server == types.NewsletterServer {
+		if name == "" && e.Store != nil {
+			if chat, err := e.Store.Get(info.Sender.ToNonAD().String()); err == nil {
+				if stored := store.CleanName(chat.Name); stored != "" && !store.IsFallbackName(stored) {
+					name = stored
+				}
+			}
+		}
+		return store.FirstValidName(name, e.FallbackName(info.Sender.ToNonAD()))
+	}
+	return store.FirstValidName(name, info.PushName, e.FallbackName(info.Sender.ToNonAD()))
+}
 
 // mapMessage convierte protobuf a datos de conversación sin exponer claves multimedia.
 func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Message {
 	out := store.Message{ID: info.ID, ChatJID: info.Chat.ToNonAD().String(), SenderJID: info.Sender.ToNonAD().String(), FromMe: info.IsFromMe, Timestamp: info.Timestamp.Unix(), Kind: "unsupported", Reactions: []store.Reaction{}}
-	if e.Name != nil {
-		out.SenderName = store.CleanName(e.Name(info.Sender.ToNonAD()))
-	}
-	if info.Sender.Server == types.NewsletterServer {
-		if out.SenderName == "" && e.Store != nil {
-			if chat, err := e.Store.Get(info.Sender.ToNonAD().String()); err == nil {
-				if name := store.CleanName(chat.Name); name != "" && !store.IsFallbackName(name) {
-					out.SenderName = name
-				}
-			}
-		}
-		out.SenderName = store.FirstValidName(out.SenderName, e.FallbackName(info.Sender.ToNonAD()))
-	} else {
-		out.SenderName = store.FirstValidName(
-			out.SenderName, info.PushName, e.FallbackName(info.Sender.ToNonAD()),
-		)
-	}
+	out.SenderName = e.senderName(info)
 	if m == nil {
 		return out
 	}
@@ -135,6 +138,12 @@ func (e *Engine) persistWithLive(info types.MessageInfo, m *waE2E.Message, live 
 	if core == nil {
 		return true
 	}
+	if pin, duration := extractPin(m, core); pin != nil {
+		e.applyPin(info, pin, duration)
+		if classified.Ignored {
+			return true
+		}
+	}
 	skip := classified.ViewOnce || (len(skipMedia) > 0 && skipMedia[0])
 	chat := info.Chat.ToNonAD().String()
 	if protocol := core.GetProtocolMessage(); protocol != nil {
@@ -216,6 +225,7 @@ func (e *Engine) applyRevoke(jid types.JID, id string) {
 	if err != nil {
 		return
 	}
+	pinned, _ := e.Store.Pinned(chat, time.Now())
 	old.Kind = "deleted"
 	old.Text = nil
 	old.Caption = nil
@@ -226,6 +236,9 @@ func (e *Engine) applyRevoke(jid types.JID, id string) {
 	}
 	if err = e.Store.PutMessage(old); err != nil {
 		return
+	}
+	if pinned != nil && pinned.ID == id {
+		e.Emit("chat_pinned", chatPinnedEvent(chat, nil))
 	}
 	e.updateLastPreview(jid, id, "Mensaje eliminado")
 	e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})

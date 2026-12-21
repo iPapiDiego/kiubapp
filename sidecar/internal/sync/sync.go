@@ -181,12 +181,14 @@ func (e *Engine) message(v *events.Message) {
 	if jid.IsEmpty() {
 		return
 	}
-	if isControlMessage(v.Message) {
+	classified := classifyMessage(v.Message)
+	if classified.Ignored {
 		e.persistMessage(v.Info, v.Message, v.IsViewOnce)
 		return
 	}
 	// El contador se actualiza antes de emitir el mensaje para que la UI pueda
 	// pedir el recibo de leído sin una carrera con mark_read.
+	senderName := e.senderName(v.Info)
 	e.update(jid, func(c *store.Chat) {
 		c.LocalActivity = time.Now().Unix()
 		fallback := e.FallbackName(jid)
@@ -206,11 +208,16 @@ func (e *Engine) message(v *events.Message) {
 			if c.Last != nil && c.Last.ID == v.Info.ID {
 				return
 			}
-			previewText := preview(v.Message)
+			previewText := classified.Preview
 			if v.IsViewOnce {
 				previewText = "Visualización única"
 			}
 			last := &store.Last{Preview: previewText, FromMe: v.Info.IsFromMe, Timestamp: v.Info.Timestamp.Unix(), ID: v.Info.ID}
+			store.ApplyLastMetadata(last, store.Message{
+				ChatJID: jid.String(), SenderJID: v.Info.Sender.ToNonAD().String(),
+				SenderName: senderName, FromMe: v.Info.IsFromMe,
+				Timestamp: v.Info.Timestamp.Unix(), Kind: classified.Kind, Media: classified.Media,
+			}, jid.Server == types.GroupServer)
 			if last.FromMe {
 				last.Status = status("sent")
 			} else {
@@ -291,6 +298,7 @@ func (e *Engine) history(v *events.HistorySync) {
 		if candidate != nil {
 			if stored, err := e.Store.GetMessage(jid.String(), candidate.ID); err == nil {
 				candidate.Preview = previewStored(stored, candidate.Preview)
+				store.ApplyLastMetadata(candidate, stored, jid.Server == types.GroupServer)
 			}
 		}
 		newest := historyNewest(h)

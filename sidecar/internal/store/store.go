@@ -20,11 +20,14 @@ import (
 )
 
 type Last struct {
-	Preview   string  `json:"preview"`
-	FromMe    bool    `json:"from_me"`
-	Timestamp int64   `json:"timestamp"`
-	Status    *string `json:"status"`
-	ID        string  `json:"-"`
+	Preview    string  `json:"preview"`
+	FromMe     bool    `json:"from_me"`
+	Timestamp  int64   `json:"timestamp"`
+	Status     *string `json:"status"`
+	ID         string  `json:"-"`
+	Kind       string  `json:"kind,omitempty"`
+	Duration   *uint32 `json:"duration_s,omitempty"`
+	SenderName string  `json:"sender_name,omitempty"`
 }
 type Chat struct {
 	JID         string `json:"jid"`
@@ -86,7 +89,7 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
-	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL); PRAGMA user_version=1;`)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL);`)
 	if e != nil {
 		db.Close()
 		return nil, e
@@ -97,6 +100,10 @@ func Open(dir string) (*Store, error) {
 		return nil, e
 	}
 	if e = s.migrateF5(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migratePinned(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -132,7 +139,7 @@ func (s *Store) get(jid string) (Chat, error) {
 	e = json.Unmarshal(b, &c)
 	if e == nil && c.Last != nil {
 		e = s.db.QueryRow("SELECT id FROM last_message WHERE jid=?", jid).Scan(&c.Last.ID)
-		if e == nil && s.repairPreview(&c) {
+		if e == nil && s.repairLast(&c) {
 			_ = s.put(c)
 		}
 	}
@@ -200,7 +207,7 @@ func (s *Store) Delete(jid string) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, q := range []string{"DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
+	for _, q := range []string{"DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
 		if _, err = tx.Exec(q, jid); err != nil {
 			return err
 		}
@@ -210,7 +217,7 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
 	if e != nil {
 		return e
 	}
@@ -343,7 +350,7 @@ func (s *Store) List(q Query) (Page, error) {
 		return result, e
 	}
 	for i := range all {
-		s.repairPreviewFrom(s.readDB, &all[i])
+		s.repairLastFrom(s.readDB, &all[i])
 	}
 	sort.Slice(all, func(i, j int) bool { return before(all[i], all[j]) })
 	if q.Cursor != nil {

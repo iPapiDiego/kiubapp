@@ -21,6 +21,33 @@ func shortPreview(text string) string {
 	return string(r)
 }
 
+func shortSenderName(name string) string {
+	return shortPreview(CleanName(name))
+}
+
+// ApplyLastMetadata completa los campos opcionales de Last desde un mensaje.
+func ApplyLastMetadata(l *Last, m Message, group bool) {
+	if l == nil {
+		return
+	}
+	l.Kind = m.Kind
+	if m.Kind == "audio" || m.Kind == "voice" || m.Kind == "video" {
+		if m.Media != nil {
+			d := m.Media.Duration
+			l.Duration = &d
+		} else {
+			l.Duration = nil
+		}
+	} else {
+		l.Duration = nil
+	}
+	if group && !m.FromMe {
+		l.SenderName = shortSenderName(m.SenderName)
+	} else {
+		l.SenderName = ""
+	}
+}
+
 // KindLabel devuelve la etiqueta visible de un tipo de mensaje guardado.
 func KindLabel(kind string) string {
 	switch kind {
@@ -79,32 +106,54 @@ func PreviewMessage(m Message) string {
 	return KindLabel(m.Kind)
 }
 
-func (s *Store) repairPreview(c *Chat) bool {
-	return s.repairPreviewFrom(s.db, c)
+func sameDuration(a, b *uint32) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
-func (s *Store) repairPreviewFrom(db *sql.DB, c *Chat) bool {
-	if c.Last == nil || c.Last.Preview != StalePreview || c.Last.ID == "" {
+func (s *Store) repairLast(c *Chat) bool {
+	return s.repairLastFrom(s.db, c)
+}
+
+func (s *Store) repairLastFrom(db *sql.DB, c *Chat) bool {
+	if c.Last == nil || c.Last.ID == "" {
+		return false
+	}
+	stale := c.Last.Preview == StalePreview
+	missing := c.Last.Kind == ""
+	if !stale && !missing {
 		return false
 	}
 	var data []byte
 	var m Message
-	err := db.QueryRow("SELECT data FROM messages WHERE chat_jid=? AND id=?", c.JID, c.Last.ID).Scan(&data)
+	err := db.QueryRow("SELECT data FROM messages WHERE chat_jid=COALESCE((SELECT pn FROM chat_aliases WHERE lid=?),?) AND id=?", c.JID, c.JID, c.Last.ID).Scan(&data)
 	if err == nil {
 		err = json.Unmarshal(data, &m)
 	}
 	if err != nil {
 		return false
 	}
-	next := PreviewMessage(m)
-	if next == c.Last.Preview {
-		return false
+	changed := false
+	if stale {
+		if next := PreviewMessage(m); next != c.Last.Preview {
+			c.Last.Preview = next
+			changed = true
+		}
 	}
-	c.Last.Preview = next
-	return true
+	if missing {
+		beforeKind, beforeSender, beforeDuration := c.Last.Kind, c.Last.SenderName, c.Last.Duration
+		ApplyLastMetadata(c.Last, m, strings.HasSuffix(c.JID, "@g.us") || c.Kind == "group")
+		if c.Last.Kind != beforeKind || c.Last.SenderName != beforeSender || !sameDuration(c.Last.Duration, beforeDuration) {
+			changed = true
+		}
+	}
+	return changed
 }
 
-// repairAllPreviews corrige al arrancar las vistas previas antiguas que aún tengan mensaje guardado.
+// repairAllPreviews corrige al arrancar las vistas previas y metadatos antiguos
+// que aún tengan mensaje guardado.
 func (s *Store) repairAllPreviews() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -121,10 +170,13 @@ func (s *Store) repairAllPreviews() error {
 			rows.Close()
 			return err
 		}
-		if json.Unmarshal(b, &c) != nil || c.Last == nil || c.Last.Preview != StalePreview {
+		if json.Unmarshal(b, &c) != nil || c.Last == nil {
 			continue
 		}
 		c.Last.ID = id
+		if c.Last.ID == "" || (c.Last.Preview != StalePreview && c.Last.Kind != "") {
+			continue
+		}
 		pending = append(pending, c)
 	}
 	err = rows.Err()
@@ -134,7 +186,7 @@ func (s *Store) repairAllPreviews() error {
 	}
 	for i := range pending {
 		c := pending[i]
-		if s.repairPreview(&c) {
+		if s.repairLast(&c) {
 			if err = s.put(c); err != nil {
 				return err
 			}

@@ -6,12 +6,26 @@ export interface WaPairCodeEvent { code: string }
 
 export type ChatKind = 'direct' | 'group' | 'channel' | 'broadcast';
 
+/** Tipos de mensaje compartidos por Message y por chat.last.kind. */
+export type MessageKind = 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'live_location' | 'contact' | 'poll' | 'group_invite' | 'ptv' | 'product' | 'order' | 'newsletter_invite' | 'event' | 'deleted' | 'unsupported';
+
+/** Resumen del último mensaje; los metadatos opcionales pueden faltar en filas antiguas sin reparar. */
+export interface ChatLast {
+  preview: string;
+  from_me: boolean;
+  timestamp: number;
+  status: 'pending' | 'sent' | 'delivered' | 'read' | null;
+  kind?: MessageKind;
+  duration_s?: number;
+  sender_name?: string;
+}
+
 /** Chat data received from the sidecar; timestamps are Unix seconds. */
 export interface Chat {
   jid: string;
   name: string;
   kind: ChatKind;
-  last: { preview: string; from_me: boolean; timestamp: number; status: 'pending' | 'sent' | 'delivered' | 'read' | null } | null;
+  last: ChatLast | null;
   unread: number;
   pinned: boolean;
   archived: boolean;
@@ -36,7 +50,7 @@ export interface SyncProgressEvent { percent: number }
 export interface Message {
   id: string; chat_jid: string; sender_jid: string; sender_name: string;
   from_me: boolean; timestamp: number;
-  kind: 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'live_location' | 'contact' | 'poll' | 'group_invite' | 'ptv' | 'product' | 'order' | 'newsletter_invite' | 'event' | 'deleted' | 'unsupported';
+  kind: MessageKind;
   text: string | null; caption: string | null;
   media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean } | null;
   quoted: { id: string; sender_name: string; preview: string } | null;
@@ -44,8 +58,11 @@ export interface Message {
   edited: boolean; starred: boolean;
 }
 export interface Reaction { emoji: string; count: number; from_me: boolean }
+/** Mensaje fijado visible en la conversación. */
+export interface PinnedMessage { id: string; preview: string }
 export interface MessagesListParams { chat_jid: string; limit: number; before: string | null }
-export interface MessagesListResult { messages: Message[]; next_before: string | null }
+export interface MessagesListResult { messages: Message[]; next_before: string | null; pinned: PinnedMessage | null }
+export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
 export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string }
 export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }
 export interface MessageStatusEvent { chat_jid: string; ids: string[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' }
