@@ -9,6 +9,7 @@
   } from '../../../scripts/media-format';
   import { loadMessageThumb } from '../../../scripts/media-data';
   import { previewFor } from '../../../scripts/media-preview';
+  import { isTauriRuntime } from '../../../lib/platform';
 
   interface Props {
     message: Message;
