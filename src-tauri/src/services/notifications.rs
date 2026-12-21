@@ -207,7 +207,6 @@ fn run_worker(app: AppHandle, shared: Arc<Shared>, rx: Receiver<Signal>) {
     let origin = Instant::now();
     let mut grouping = Grouping::default();
     let mut last_state = String::new();
-    let mut ever_connected = false;
     loop {
         let now = now_ms(origin);
         let timeout = match grouping.next_due_ms() {
@@ -221,15 +220,7 @@ fn run_worker(app: AppHandle, shared: Arc<Shared>, rx: Receiver<Signal>) {
         };
         let now = now_ms(origin);
         if let Some(signal) = signal {
-            handle_signal(
-                &app,
-                &shared,
-                &mut grouping,
-                &mut last_state,
-                &mut ever_connected,
-                now,
-                signal,
-            );
+            handle_signal(&app, &shared, &mut grouping, &mut last_state, now, signal);
         }
         for delivery in grouping.flush(now) {
             deliver(&app, &shared, delivery);
@@ -242,19 +233,16 @@ fn handle_signal(
     shared: &Shared,
     grouping: &mut Grouping,
     last_state: &mut String,
-    ever_connected: &mut bool,
     now: u64,
     signal: Signal,
 ) {
     match signal {
         Signal::State { state } => {
             if state == "connected" {
-                if *ever_connected && last_state.as_str() != "connected" {
+                if last_state.as_str() != "connected" {
                     grouping.on_reconnected(now);
                 }
-                *ever_connected = true;
             } else if state == "unpaired" || state == "logged_out" {
-                *ever_connected = false;
                 grouping.reset();
                 if let Ok(mut active) = shared.active_chat.lock() {
                     *active = None;

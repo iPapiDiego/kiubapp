@@ -57,7 +57,7 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | `services/wa_bridge_state.rs` | Estado comprobable del puente: pendientes, reconexión (`reconnecting`), supresión de `qr`/`pair_code` con bloqueo y errores tipados. |
 | `services/wa_protocol.rs` | Mensajes NDJSON v1 (`Request`, `Message`) y límite de 1 MiB. |
 | `services/notifications.rs` | Servicio de notificaciones nativas: preferencias privadas, permiso al activar, hilo de agrupación, textos y clic que muestra la ventana; `apply_unread` actualiza Dock/lanzador y bandeja. |
-| `services/notifications_rules.rs` | Reglas puras: `should_notify`, `notification_text`, `Grouping` (límite de 3 s y resumen de ráfaga al reconectar) y `unread_display`/`parse_unread_event`. |
+| `services/notifications_rules.rs` | Reglas puras: `should_notify`, `notification_text`, `Grouping` (límite de 3 s y resumen de ráfaga al conectar o reconectar) y `unread_display`/`parse_unread_event`. |
 | `services/lock/keyring.rs` | `PinStore`, implementación `keyring` y detección de disponibilidad (`is_unavailable`). |
 | `services/lock/storage.rs` | Carga/escritura atómica 0600 de `lock-preferences.json` (plazo e intentos). |
 | `commands/notifications.rs` | `get_notification_preferences`, `set_notification_preferences` y `wa_set_active_chat`. |

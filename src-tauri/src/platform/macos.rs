@@ -4,6 +4,11 @@ use tauri::{App, AppHandle, RunEvent};
 
 /// Configuración inicial específica para macOS.
 pub fn setup(_app: &App) -> Result<(), Box<dyn std::error::Error>> {
+    use objc2_foundation::{ns_string, NSUserDefaults};
+
+    let defaults = NSUserDefaults::standardUserDefaults();
+    defaults.setBool_forKey(true, ns_string!("ApplePersistenceIgnoreState"));
+    defaults.setBool_forKey(false, ns_string!("NSQuitAlwaysKeepsWindows"));
     Ok(())
 }
 
