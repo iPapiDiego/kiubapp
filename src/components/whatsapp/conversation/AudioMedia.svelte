@@ -140,9 +140,10 @@
       aria-label={`Velocidad ${speedLabel(speed)}`}
       title="Cambiar velocidad"
       onclick={cycleSpeed}
-      class="shrink-0 rounded-full border border-glass-specular bg-surface-container-lowest/80
-        px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface tabular-nums
-        hover:bg-surface-container-high"
+      class="mx-gutter-sm shrink-0 rounded-full border border-white/90 bg-white/90
+        px-gutter-md py-0.5 font-mono text-mono-sm text-on-surface tabular-nums shadow-sm
+        hover:bg-white dark:border-glass-specular/80 dark:bg-surface-container-lowest/80
+        dark:hover:bg-surface-container-high"
     >{speedLabel(speed)}</button>
     <div class="flex shrink-0 flex-col items-end">
       <span class="font-mono text-mono-sm text-on-surface tabular-nums">

@@ -22,7 +22,7 @@
   );
   const frameClass = $derived(
     variant === 'tile'
-      ? 'relative aspect-[3/2] w-full overflow-hidden rounded-lg border border-glass-specular/80 '
+      ? 'relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-glass-specular/80 '
         + 'bg-surface-container-lowest/55'
       : variant === 'sticker'
         ? 'relative h-28 w-28 max-w-full overflow-hidden rounded-xl bg-transparent'

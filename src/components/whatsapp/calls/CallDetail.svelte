@@ -179,7 +179,7 @@
                   </p>
                 </div>
               </div>
-              <span class="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface-variant">
+              <span class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
                 {formatCallDuration(call.duration_s)}
               </span>
             </article>

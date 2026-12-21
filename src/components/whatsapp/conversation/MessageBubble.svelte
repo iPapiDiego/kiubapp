@@ -36,6 +36,7 @@
   const fromMe = $derived(message.from_me);
   const isMedia = $derived(message.kind !== 'text' && message.kind !== 'deleted');
   const isVoice = $derived(message.kind === 'voice' || message.kind === 'audio');
+  const photoGroup = $derived(Boolean(group && group.length > 1));
   const statusKind = $derived.by((): StatusIcon => {
     if (message.status === 'pending') return 'schedule';
     if (message.status === 'sent') return 'done';
@@ -53,9 +54,10 @@
   const bubbleClass = $derived.by(() => {
     if (message.kind === 'sticker') return 'flex min-w-0 flex-col gap-gutter-xs p-0';
     const base = 'flex min-w-0 flex-col gap-gutter-xs rounded-xl text-on-surface ';
+    const width = photoGroup ? 'w-[444px] max-w-full ' : '';
     return fromMe
-      ? `${base} glass-bubble-out px-gutter-lg py-gutter-md rounded-br-sm`
-      : `${base} glass-bubble-in p-gutter-md rounded-bl-sm`;
+      ? `${base}${width}glass-bubble-out px-gutter-lg py-gutter-md rounded-br-sm`
+      : `${base}${width}glass-bubble-in p-gutter-md rounded-bl-sm`;
   });
   const caption = $derived.by(() => {
     if (group && group.length > 1) {
@@ -123,8 +125,8 @@
         </div>
       {/if}
       {#if isMedia && caption}
-        <div class="flex items-end justify-between gap-gutter-md px-gutter-xs">
-          <div class="min-w-0 font-body text-body-md text-on-surface">
+        <div class="flex w-full items-start justify-between gap-gutter-md px-gutter-xs">
+          <div class="min-w-0 flex-1 font-body text-body-md text-on-surface">
             <RichText text={caption} />
           </div>
           {#if !isVoice}{@render meta()}{/if}

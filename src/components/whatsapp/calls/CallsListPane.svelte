@@ -151,7 +151,7 @@
                   {missedCall ? 'text-error' : 'text-on-surface'}">{group.name}</span
               >
               <span
-                class="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface-variant"
+                class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant"
                 >{formatCallListTime(call.timestamp, now)}</span
               >
             </span>

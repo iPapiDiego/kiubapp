@@ -297,11 +297,11 @@
       <Icon name="mic" class="h-5 w-5" />
     </button>
     <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje"
-      disabled={!hasText}
+      aria-disabled={!hasText}
       class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary
         text-on-primary shadow-md ring-1 ring-glass-specular/60 transition-transform
-        duration-state-change active:scale-95 disabled:cursor-default disabled:opacity-50
-        disabled:active:scale-100">
+        duration-state-change active:scale-95 aria-disabled:cursor-default
+        aria-disabled:active:scale-100">
       <Icon name="arrow_upward" class="h-5 w-5" />
     </button>
   </form>

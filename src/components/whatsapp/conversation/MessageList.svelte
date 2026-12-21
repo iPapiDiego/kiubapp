@@ -264,7 +264,7 @@
           style={`transform: translateY(${baseY}px)`}
         >
           {#each visibleRows as row (row.key)}
-            <div use:measure={row.key} class="shrink-0 pb-[6px]">
+            <div use:measure={row.key} class="shrink-0 pb-[4px]">
               {#if row.kind === 'day'}
                 <div class="flex justify-center">
                   <span
