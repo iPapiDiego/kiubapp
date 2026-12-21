@@ -48,9 +48,7 @@ pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
         Err(BridgeError::Rejected) => Err(error()),
         Err(BridgeError::Unsupported) => Err(AppError::Unsupported),
         Err(BridgeError::Timeout) => Err(AppError::SidecarUnavailable),
-        Err(BridgeError::Unavailable) => bridge
-            .reconnecting_status()
-            .ok_or(AppError::SidecarUnavailable),
+        Err(BridgeError::Unavailable) => Err(AppError::SidecarUnavailable),
     }
 }
 /// Starts QR pairing.

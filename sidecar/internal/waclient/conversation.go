@@ -27,11 +27,11 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	if err != nil {
 		return nil, err
 	}
+	if cmd == "messages_list" {
+		return c.chats.ListMessages(jid.ToNonAD().String(), *a.Limit, a.Before)
+	}
 	jid = c.syncer.Canonical(jid)
 	chat := jid.String()
-	if cmd == "messages_list" {
-		return c.chats.ListMessages(chat, *a.Limit, a.Before)
-	}
 	if cmd == "mark_read" {
 		return c.markReadChat(parent, jid)
 	}

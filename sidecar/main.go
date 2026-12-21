@@ -47,12 +47,15 @@ func main() {
 				_ = w.Success(command.ID, page)
 			}
 		case "chat_avatar":
-			avatar, err := client.Avatar(command.JID)
-			if err != nil {
-				_ = w.Failure(command.ID, &protocol.Error{Code: "avatar_unavailable", Message: "Avatar unavailable"})
-			} else {
-				_ = w.Success(command.ID, map[string]any{"png": avatar})
-			}
+			c := command
+			go func() {
+				avatar, err := client.Avatar(c.JID)
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "avatar_unavailable", Message: "Avatar unavailable"})
+				} else {
+					_ = w.Success(c.ID, map[string]any{"png": avatar})
+				}
+			}()
 		case "set_presence":
 			c := command
 			available := c.Conversation.Available != nil && *c.Conversation.Available

@@ -31,6 +31,7 @@ enum Control {
 #[derive(Default)]
 pub struct WaBridge {
     stdin: Mutex<Option<ChildStdin>>,
+    stdin_ready: Condvar,
     state: BridgeState,
     stopping: AtomicBool,
     started: AtomicBool,
@@ -104,6 +105,7 @@ impl WaBridge {
                         {
                             if let Ok(mut slot) = self.stdin.lock() {
                                 *slot = Some(stdin);
+                                self.stdin_ready.notify_all();
                             }
                             let bridge = self.clone();
                             let app = app.clone();
@@ -198,19 +200,29 @@ impl WaBridge {
         })
         .map_err(|_| BridgeError::Unavailable)?;
         bytes.push(b'\n');
+        let slot = self.stdin.lock().map_err(|_| BridgeError::Unavailable)?;
+        let mut slot = if matches!(cmd, "status" | "chats_list" | "messages_list") {
+            self.stdin_ready
+                .wait_timeout_while(slot, Duration::from_millis(500), |slot| {
+                    slot.is_none() && !self.stopping.load(Ordering::Acquire)
+                })
+                .map_err(|_| BridgeError::Unavailable)?
+                .0
+        } else {
+            slot
+        };
+        let stdin = slot.as_mut().ok_or(BridgeError::Unavailable)?;
         let recv = self.state.register(&id)?;
-        let sent = self
-            .stdin
-            .lock()
-            .ok()
-            .and_then(|mut slot| slot.as_mut().map(|stdin| stdin.write_all(&bytes).is_ok()))
-            .unwrap_or(false);
+        let sent = stdin.write_all(&bytes).is_ok();
+        drop(slot);
         if sent {
             self.state.wait(
                 &id,
                 recv,
                 if matches!(cmd, "media_download" | "send_media" | "send_voice") {
                     Duration::from_secs(180)
+                } else if matches!(cmd, "status" | "chats_list" | "messages_list") {
+                    Duration::from_secs(1)
                 } else {
                     TIMEOUT
                 },
@@ -221,14 +233,10 @@ impl WaBridge {
         }
     }
 
-    /// Indicates a temporary reconnect after an established session.
-    pub fn reconnecting_status(&self) -> Option<Value> {
-        self.state.reconnecting_status()
-    }
-
     /// Asks the sidecar to shut down and bounds the wait before forced termination.
     pub fn shutdown(&self) {
         self.stopping.store(true, Ordering::Release);
+        self.stdin_ready.notify_all();
         if let Ok(mut slot) = self.stdin.lock() {
             if let Some(stdin) = slot.as_mut() {
                 let id = uuid::Uuid::new_v4().to_string();
@@ -295,3 +303,7 @@ fn read_protocol_line(reader: &mut impl BufRead) -> std::io::Result<Option<Vec<u
 #[cfg(test)]
 #[path = "wa_bridge_lines_tests.rs"]
 mod wa_bridge_lines_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_startup_tests.rs"]
+mod wa_bridge_startup_tests;

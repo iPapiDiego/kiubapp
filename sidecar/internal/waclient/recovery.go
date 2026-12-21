@@ -31,6 +31,7 @@ func (c *Client) startRecovery() {
 		}
 		ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 		defer cancel()
+		c.reconcileLIDs(ctx)
 		groupsCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 		c.reconcileGroups(groupsCtx, cli)
 		stop()
@@ -229,4 +230,32 @@ func preferredContactName(infos []types.ContactInfo) string {
 		}
 	}
 	return ""
+}
+
+// reconcileLIDs merges previously persisted aliases once per connection, away from reads.
+func (c *Client) reconcileLIDs(ctx context.Context) {
+	ids, err := c.chats.LIDChats()
+	if err != nil {
+		return
+	}
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			return
+		}
+		if jid, err := types.ParseJID(id); err == nil {
+			c.syncer.Canonical(jid)
+		}
+	}
+}
+
+// startLocalLIDRecovery also resolves known aliases when the device is offline.
+func (c *Client) startLocalLIDRecovery() {
+	if c.chats == nil || c.syncer == nil {
+		return
+	}
+	ctx, finish, ok := c.startOperation()
+	if !ok {
+		return
+	}
+	go func() { defer finish(); c.reconcileLIDs(ctx) }()
 }

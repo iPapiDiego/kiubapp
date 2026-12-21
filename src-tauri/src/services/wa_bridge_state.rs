@@ -89,6 +89,7 @@ impl BridgeState {
             healthy,
         )
     }
+    #[cfg(test)]
     pub fn reconnecting_status(&self) -> Option<Value> {
         let state = self.connection.lock().ok()?;
         (state.reconnecting && state.failures < 2)

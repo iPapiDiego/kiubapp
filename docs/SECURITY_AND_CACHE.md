@@ -37,7 +37,7 @@ Capas previstas y su estado actual:
 
 ### Reconexión y errores del puente
 
-`WaBridge` supervisa el sidecar con espera creciente (1–30 s; vuelve a 1 s si el proceso fue estable ≥60 s). Al morir el proceso tras una conexión previa emite `wa://state` con `{"state":"connecting","reconnecting":true}`; `wa_status` responde igual durante caídas breves (`failures < 2`) y, si el puente no está disponible o agota el plazo de 30 s, devuelve `AppError::SidecarUnavailable`, serializado como `sidecar_unavailable` sin detalles internos. La UI muestra «Reconectando…» con `reconnecting: true` y «No se pudo iniciar el motor de WhatsApp» con Reintentar ante `sidecar_unavailable`.
+`WaBridge` supervisa el sidecar con espera creciente (1–30 s; vuelve a 1 s si el proceso fue estable ≥60 s). Al morir el proceso tras una conexión previa emite `wa://state` con `{"state":"connecting","reconnecting":true}`; si el puente no está disponible o agota el plazo de la operación, devuelve `AppError::SidecarUnavailable`, serializado como `sidecar_unavailable` sin detalles internos. La UI muestra «Reconectando…» con `reconnecting: true` y «No se pudo iniciar el motor de WhatsApp» con Reintentar ante `sidecar_unavailable`.
 
 ## Seguridad en runtime
 
@@ -147,3 +147,5 @@ La captura nativa empieza únicamente a petición del shell local autorizado y d
 El PCM se procesa incrementalmente y el Ogg/Opus se conserva en memoria hasta el envío. El archivo temporal de carga se crea con `0600` en el directorio privado `voice-tmp` (`0700`), no se expone por IPC y se elimina al finalizar o cancelar; al arrancar se eliminan únicamente restos con nombres UUID creados por el grabador. La cola de captura es acotada y un desbordamiento cancela la grabación. Ni las muestras, las rutas temporales ni los contenidos de notas se registran en logs.
 
 En el frontend, `scripts/voice-recorder.svelte.ts` solo usa los wrappers tipados de `lib/tauri/voice.ts`, no recibe ni muestra rutas temporales y traduce los errores a mensajes locales; `listenVoice` y los temporizadores se liberan al desmontar, cambiar de chat o bloquear, y durante un envío en segundo plano se limpia la vista local sin llamar a `waVoiceCancel`. El modo demo simula niveles en memoria sin invocar IPC ni solicitar el micrófono.
+
+`chats.db` emplea WAL con archivos auxiliares `-wal` y `-shm` privados (0600, como la base). Al borrar la cuenta se cierran las conexiones de lectura, se abandona WAL para consolidar los borrados y se eliminan ambos archivos auxiliares antes de habilitar de nuevo WAL para una cuenta futura. Los alias LID/número también se eliminan al cerrar sesión.

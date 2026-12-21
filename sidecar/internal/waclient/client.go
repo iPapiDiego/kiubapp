@@ -201,6 +201,7 @@ func (c *Client) Start() {
 		return
 	}
 	c.setState("starting")
+	c.startLocalLIDRecovery()
 	if !c.client.hasDevice() {
 		c.setState("unpaired")
 		finish()
@@ -427,33 +428,7 @@ func (c *Client) Chats(q store.Query) (store.Page, error) {
 		return store.Page{}, errors.New("operation unavailable")
 	}
 	defer finish()
-	if ids, err := c.chats.LIDChats(); err == nil {
-		for _, id := range ids {
-			if jid, err := types.ParseJID(id); err == nil {
-				c.syncer.Canonical(jid)
-			}
-		}
-	}
-	p, err := c.chats.List(q)
-	if err != nil {
-		return p, err
-	}
-	for i := range p.Chats {
-		chat := &p.Chats[i]
-		jid, err := types.ParseJID(chat.JID)
-		if err != nil {
-			continue
-		}
-		kind := store.KindForJID(jid)
-		if kind != "direct" || chat.Kind == "" {
-			chat.Kind = kind
-		}
-		fallback := c.syncer.FallbackName(jid)
-		if chat.Name == "" || chat.Name == chat.JID || (store.IsFallbackName(chat.Name) && chat.Name != fallback) {
-			chat.Name = fallback
-		}
-	}
-	return p, nil
+	return c.chats.List(q)
 }
 
 func (c *Client) currentWA() *whatsmeow.Client {
