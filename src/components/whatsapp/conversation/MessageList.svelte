@@ -3,6 +3,7 @@
   import type { Message } from '../../../types/wa';
   import { estimateMessageHeight, groupMessagesByDay } from '../../../scripts/conversation-logic';
   import { groupPhotoRuns } from '../../../scripts/conversation-media';
+  import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
 
   interface Props {
@@ -42,6 +43,7 @@
     | { key: string; kind: 'typing' };
 
   const OVERSCAN = 3;
+  const typingName = $derived(chatName.split(/\s+/)[0] || chatName);
   let now = $state(Math.floor(Date.now() / 1000));
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollTop = $state(0);
@@ -214,7 +216,7 @@
     aria-live="polite"
     aria-busy={loading}
     onscroll={handleScroll}
-    class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto px-gutter-xl py-gutter-md"
+    class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto px-gutter-xl py-[6px]"
   >
     {#if rows.length === 0 && loading}
       <div
@@ -227,7 +229,7 @@
             <div
               class="flex {width} max-w-[72%] flex-col gap-gutter-xs rounded-xl border
                 border-glass-specular/70 bg-surface-container-lowest/55 p-gutter-md shadow-sm
-                backdrop-blur-xl motion-safe:animate-pulse"
+                motion-safe:animate-pulse"
             >
               <span class="h-3 w-full rounded-full bg-surface-container-high"></span>
               <span class="h-3 w-2/3 rounded-full bg-surface-container-high/70"></span>
@@ -242,9 +244,8 @@
         <button
           type="button"
           onclick={() => onretry?.()}
-          class="rounded-full border border-glass-specular/80 bg-surface-container-lowest/70
-            px-gutter-md py-gutter-xs font-label text-label-sm text-primary shadow-sm
-            hover:bg-surface-container-high"
+          class="glass-button rounded-full px-gutter-md py-gutter-xs font-label text-label-sm
+            text-primary"
         >Reintentar</button>
       </div>
     {:else if rows.length === 0}
@@ -263,21 +264,19 @@
           style={`transform: translateY(${baseY}px)`}
         >
           {#each visibleRows as row (row.key)}
-            <div use:measure={row.key} class="shrink-0 pb-gutter-md">
+            <div use:measure={row.key} class="shrink-0 pb-[6px]">
               {#if row.kind === 'day'}
                 <div class="flex justify-center">
                   <span
-                    class="rounded-full border border-glass-specular/90
-                      bg-surface-container-lowest/65 px-gutter-md py-gutter-xs font-label
-                      text-label-sm text-on-surface shadow-sm backdrop-blur-xl"
+                    class="glass-chip rounded-full px-gutter-md py-gutter-xs font-label
+                      text-label-sm text-on-surface"
                   >{row.label}</span>
                 </div>
               {:else if row.kind === 'typing'}
                 <div class="flex justify-start">
                   <div
-                    class="inline-flex items-center gap-gutter-sm rounded-full border
-                      border-glass-specular/85 bg-surface-container-lowest/60 px-gutter-md
-                      py-gutter-xs shadow-sm backdrop-blur-xl"
+                    class="glass-chip inline-flex items-center gap-gutter-sm rounded-full
+                      px-gutter-md py-gutter-xs"
                   >
                     <span class="flex items-center gap-1" aria-hidden="true">
                       <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
@@ -285,7 +284,7 @@
                       <span class="h-1.5 w-1.5 rounded-full bg-primary/40"></span>
                     </span>
                     <span class="font-body text-body-sm text-on-surface-variant">
-                      {chatName} está escribiendo…
+                      {typingName} está escribiendo…
                     </span>
                   </div>
                 </div>
@@ -311,13 +310,11 @@
       aria-label="Ir al final"
       title="Ir al final"
       onclick={scrollToBottom}
-      class="absolute bottom-gutter-md right-gutter-lg z-20 inline-flex h-10 w-10 items-center
-        justify-center rounded-full border border-glass-specular bg-primary text-on-primary
-        shadow-md"
+      class="absolute bottom-gutter-md right-gutter-lg z-20 inline-flex h-10 w-10
+        items-center justify-center rounded-full border border-glass-specular bg-primary
+        text-on-primary shadow-md"
     >
-      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z" />
-      </svg>
+      <Icon name="arrow_upward" class="h-5 w-5 rotate-180" />
     </button>
   {/if}
 </div>

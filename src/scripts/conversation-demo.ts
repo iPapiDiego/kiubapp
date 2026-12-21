@@ -1,9 +1,9 @@
-import type { Chat, Message } from '../types/wa';
+import type { Chat, Message, PinnedMessage } from '../types/wa';
 import { isReadOnlyKind } from './conversation-logic';
 
 export interface DemoConversation {
   messages: Message[];
-  pinned: string | null;
+  pinned: PinnedMessage | null;
   presence: { typing: boolean; online: boolean | null };
   nextBefore: string | null;
 }
@@ -15,10 +15,6 @@ function todayAt(hours: number, minutes: number): number {
   return Math.floor(
     new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).getTime() / 1000,
   );
-}
-
-function yesterdayAt(hours: number, minutes: number): number {
-  return todayAt(hours, minutes) - 86_400;
 }
 
 function baseMessage(overrides: Partial<Message> & { id: string; timestamp: number }): Message {
@@ -46,54 +42,11 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
   const mine = 'Tú';
   const messages: Message[] = [
     baseMessage({
-      id: 'demo-old-0a',
-      chat_jid: chat.jid,
-      sender_name: peer,
-      timestamp: yesterdayAt(21, 10),
-      kind: 'video',
-      media: { mime: 'video/mp4', size: 2_400_000, duration_s: 18, file_name: 'cala.mp4', has_thumb: true },
-    }),
-    baseMessage({
-      id: 'demo-old-0b',
-      chat_jid: chat.jid,
-      sender_name: mine,
-      from_me: true,
-      timestamp: yesterdayAt(21, 11),
-      kind: 'document',
-      media: { mime: 'application/pdf', size: 248_000, duration_s: 0, file_name: 'itinerario.pdf', has_thumb: false },
-      status: 'delivered',
-    }),
-    baseMessage({
-      id: 'demo-old-0c',
-      chat_jid: chat.jid,
-      sender_name: peer,
-      timestamp: yesterdayAt(21, 12),
-      kind: 'sticker',
-      media: { mime: 'image/svg+xml', size: 18_000, duration_s: 0, file_name: 'sticker.svg', has_thumb: true },
-    }),
-    baseMessage({
-      id: 'demo-old-1',
-      chat_jid: chat.jid,
-      sender_name: mine,
-      from_me: true,
-      timestamp: yesterdayAt(21, 15),
-      text: '¿Llegaste bien a la cala?',
-      status: 'read',
-    }),
-    baseMessage({
-      id: 'demo-old-2',
-      chat_jid: chat.jid,
-      sender_name: peer,
-      timestamp: yesterdayAt(21, 16),
-      text: '¡Sí! Acabo de llegar, *el agua está cristalina* e increíble hoy.',
-      quoted: { id: 'demo-old-1', sender_name: mine, preview: '¿Llegaste bien a la cala?' },
-    }),
-    baseMessage({
       id: 'demo-1',
       chat_jid: chat.jid,
       sender_name: peer,
       timestamp: todayAt(14, 26),
-      text: '¡Qué envidia! Mándame alguna foto cuando puedas.',
+      text: '¡Sí! Acabo de llegar, el agua está cristalina e increíble hoy.',
       quoted: { id: 'demo-old-1', sender_name: mine, preview: '¿Llegaste bien a la cala?' },
     }),
     baseMessage({
@@ -143,7 +96,7 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
   ];
   return {
     messages,
-    pinned: PINNED,
+    pinned: { id: 'demo-pinned', preview: PINNED },
     presence: isReadOnlyKind(chat.kind)
       ? { typing: false, online: null }
       : {

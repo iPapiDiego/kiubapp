@@ -2,7 +2,7 @@ import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
   waMarkRead, waMessagesList, waReact, waSendText, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
-import type { Message, MessagesListResult, PresenceEvent } from '../types/wa';
+import type { Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
 import { ConversationCache } from './conversation-cache';
 import { clearStickerCache } from './conversation-media';
@@ -45,7 +45,7 @@ export function createConversationController(native: boolean) {
   let loadingFirst = $state(false);
   let loadError = $state(false);
   let replyTo = $state<Message | null>(null);
-  let pinned = $state<string | null>(null);
+  let pinned = $state<PinnedMessage | null>(null);
   let presence = $state<Presence>({ typing: false, online: null });
   let waState = $state<string | null>(native ? null : 'connected');
   let locked = $state(native);
@@ -125,6 +125,7 @@ export function createConversationController(native: boolean) {
     if (current !== revision || chat?.jid !== active.jid) return;
     messages = result.messages;
     nextBefore = result.next_before;
+    pinned = result.pinned ?? null;
     loadingFirst = false;
     loadError = false;
     rememberActive();
@@ -433,10 +434,14 @@ export function createConversationController(native: boolean) {
         }
       },
       applyStatus: (event) => { setMessages(applyStatusEvent(messages, event)); },
-      removeMessage: (id) => { setMessages(removeMessage(messages, id)); },
+      removeMessage: (id) => {
+        if (pinned?.id === id) pinned = null;
+        setMessages(removeMessage(messages, id));
+      },
       applyReaction: (id, reactions) => {
         setMessages(applyReactionEvent(messages, id, reactions));
       },
+      applyPinned: (next) => { pinned = next; },
       applyPresence: (event: PresenceEvent) => {
         const status = chat?.kind === 'direct'
           ? (event.online ?? presence.online)

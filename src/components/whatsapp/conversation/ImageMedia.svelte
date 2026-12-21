@@ -22,7 +22,7 @@
   );
   const frameClass = $derived(
     variant === 'tile'
-      ? 'relative aspect-square w-full overflow-hidden rounded-lg border border-glass-specular/80 '
+      ? 'relative aspect-[3/2] w-full overflow-hidden rounded-lg border border-glass-specular/80 '
         + 'bg-surface-container-lowest/55'
       : variant === 'sticker'
         ? 'relative h-28 w-28 max-w-full overflow-hidden rounded-xl bg-transparent'
@@ -88,7 +88,7 @@
   {#if error}
     <div
       class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-gutter-xs
-        rounded-lg bg-surface-container-lowest/90 p-gutter-xs text-center backdrop-blur-sm"
+        rounded-lg bg-surface-container-lowest/90 p-gutter-xs text-center"
     >
       <span class="font-body text-body-sm text-error">No se pudo descargar</span>
       <button
@@ -101,7 +101,7 @@
   {:else if opening}
     <div
       class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center
-        gap-gutter-xs bg-surface-container-lowest/70 backdrop-blur-sm"
+        gap-gutter-xs bg-surface-container-lowest/70"
       role="status"
     >
       <span class="font-body text-body-sm text-on-surface tabular-nums">

@@ -5,19 +5,13 @@
   import { formatDuration } from '../../../scripts/conversation-logic';
   import { loadThumbnail, openMediaSource } from '../../../scripts/conversation-media';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     message: Message;
   }
   let { message }: Props = $props();
 
-  const ICON = {
-    play: 'M8 5v14l11-7z',
-    pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
-    video:
-      'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 '
-      + '1-.45 1-1v-3.5l4 4v-11l-4 4z',
-  };
   const native = isTauriRuntime();
   const duration = $derived(Math.max(0, message.media?.duration_s ?? 0));
   const progress = $derived(mediaUi.progress[message.id] ?? null);
@@ -109,25 +103,21 @@
             text-on-surface-variant"
           aria-hidden="true"
         >
-          <svg class="h-10 w-10" viewBox="0 0 24 24" fill="currentColor">
-            <path d={ICON.video} />
-          </svg>
+          <Icon name="videocam" class="h-10 w-10" />
         </span>
       {/if}
       <span
         class="absolute left-1/2 top-1/2 inline-flex h-12 w-12 -translate-x-1/2 -translate-y-1/2
           items-center justify-center rounded-full bg-surface-container-lowest/90 text-primary
-          shadow-md backdrop-blur-xl"
+          shadow-md"
         aria-hidden="true"
       >
-        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
-          <path d={demoPlaying ? ICON.pause : ICON.play} />
-        </svg>
+        <Icon name={demoPlaying ? 'pause' : 'play_arrow_fill'} class="h-6 w-6" />
       </span>
       <span
         class="absolute bottom-gutter-xs right-gutter-xs rounded-full border border-glass-specular
           bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface
-          tabular-nums backdrop-blur-md"
+          tabular-nums"
       >{formatDuration(duration)}</span>
       {#if demoPlaying}
         <span
@@ -148,7 +138,7 @@
   {#if error}
     <div
       class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-gutter-xs
-        bg-surface-container-lowest/90 p-gutter-sm text-center backdrop-blur-sm"
+        bg-surface-container-lowest/90 p-gutter-sm text-center"
     >
       <span class="font-body text-body-sm text-error">No se pudo descargar el vídeo</span>
       <button
@@ -161,7 +151,7 @@
   {:else if opening}
     <div
       class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center
-        gap-gutter-xs bg-surface-container-lowest/70 backdrop-blur-sm"
+        gap-gutter-xs bg-surface-container-lowest/70"
       role="status"
     >
       <span class="font-body text-body-sm text-on-surface tabular-nums">

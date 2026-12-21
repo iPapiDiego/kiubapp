@@ -1,6 +1,7 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
-  Message, MessageDeletedEvent, MessageStatusEvent, PresenceEvent, ReactionEvent,
+  ChatPinnedEvent, Message, MessageDeletedEvent, MessageStatusEvent, PinnedMessage,
+  PresenceEvent, ReactionEvent,
 } from '../types/wa';
 import type { ChatSelection } from './conversation-bus';
 
@@ -10,6 +11,7 @@ export interface ConversationEventHandlers {
   applyStatus: (event: MessageStatusEvent) => void;
   removeMessage: (id: string) => void;
   applyReaction: (messageId: string, reactions: ReactionEvent['reactions']) => void;
+  applyPinned: (pinned: PinnedMessage | null) => void;
   applyPresence: (event: PresenceEvent) => void;
 }
 
@@ -54,6 +56,13 @@ export function startConversationEvents(
       const active = handlers.activeChat();
       if (!active || !payload || payload.jid !== active.jid) return;
       handlers.applyPresence(payload);
+    }),
+    listen<ChatPinnedEvent>('wa://chat-pinned', ({ payload }) => {
+      const active = handlers.activeChat();
+      if (!active || !payload || payload.chat_jid !== active.jid) return;
+      const next = payload.pinned;
+      if (next !== null && (typeof next?.id !== 'string' || typeof next?.preview !== 'string')) return;
+      handlers.applyPinned(next ?? null);
     }),
   ])
     .then((fns) => fns.forEach(addListener))

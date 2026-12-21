@@ -1,21 +1,15 @@
 <script lang="ts">
   import type { VoiceRecorderController } from '../../../scripts/voice-recorder.svelte';
   import { formatVoiceTime, waveHeights } from '../../../scripts/voice-logic';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     voice: VoiceRecorderController;
   }
   let { voice }: Props = $props();
 
-  const ICON = {
-    trash: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
-    pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
-    play: 'M8 5v14l11-7z',
-    send: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
-  };
-  const BAR_BUTTON = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full '
-    + 'border border-glass-specular/80 bg-surface-container-lowest/75 text-on-surface shadow-sm '
-    + 'transition-colors duration-state-change hover:bg-surface-container-lowest '
+  const BAR_BUTTON = 'glass-button inline-flex h-11 w-11 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-colors duration-state-change '
     + 'disabled:cursor-default disabled:opacity-40';
   const PRIMARY_BUTTON = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full '
     + 'bg-primary text-on-primary shadow-md ring-1 ring-glass-specular/60 '
@@ -65,9 +59,8 @@
   role="group"
   aria-label="Grabación de nota de voz"
   tabindex="-1"
-  class="flex min-h-[52px] items-center gap-gutter-sm rounded-full border border-glass-specular
-    bg-surface-container-lowest/65 px-gutter-md py-gutter-sm shadow-lg ring-1 ring-glass-specular/60
-    backdrop-blur-2xl"
+  class="glass-float flex min-h-[52px] items-center gap-gutter-sm rounded-full
+    px-gutter-md py-gutter-sm"
 >
   <button
     type="button"
@@ -77,8 +70,7 @@
     onclick={() => voice.cancel()}
     class="{BAR_BUTTON} hover:text-error disabled:hover:text-on-surface"
   >
-    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d={ICON.trash} /></svg>
+    <Icon name="delete" class="h-5 w-5" />
   </button>
 
   <div class="flex min-w-0 flex-1 items-center gap-gutter-sm">
@@ -127,8 +119,7 @@
     onclick={() => voice.togglePause()}
     class={BAR_BUTTON}
   >
-    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d={paused ? ICON.play : ICON.pause} /></svg>
+    <Icon name={paused ? 'play_arrow_fill' : 'pause'} class="h-5 w-5" />
   </button>
 
   <button
@@ -146,8 +137,7 @@
         aria-hidden="true"
       ></span>
     {:else}
-      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON.send} /></svg>
+      <Icon name="arrow_upward" class="h-5 w-5" />
     {/if}
   </button>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Message } from '../../../types/wa';
   import { copyTextFor } from '../../../scripts/conversation-media';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     open: boolean;
@@ -18,23 +19,8 @@
 
   const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
   const ITEM = 'w-full rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg '
-    + 'text-on-surface hover:bg-surface-container-high disabled:cursor-default disabled:opacity-40';
-  const ICON = {
-    reply: 'M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z',
-    smile:
-      'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 '
-      + '11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 '
-      + '0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 '
-      + '1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 '
-      + '4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z',
-    star:
-      'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
-    copy:
-      'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 '
-      + '0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
-    save:
-      'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
-  };
+    + 'text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high '
+    + 'disabled:cursor-default disabled:opacity-40';
 
   let reactOpen = $state(false);
   let copied = $state(false);
@@ -78,8 +64,7 @@
   <div
     role="menu"
     aria-label="Opciones del mensaje"
-    class="fixed z-50 flex w-56 flex-col gap-0.5 rounded-xl border border-glass-specular/90
-      bg-surface-container-lowest/90 p-gutter-xs shadow-lg backdrop-blur-xl"
+    class="glass-menu fixed z-50 flex w-56 flex-col gap-0.5 rounded-xl p-gutter-xs"
     style={`left: ${x}px; top: ${y}px`}
   >
     {#if !readOnly}
@@ -90,9 +75,7 @@
         onclick={() => { onreply(message); onclose(); }}
       >
         <span class="flex items-center gap-gutter-sm">
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.reply} />
-          </svg>Responder</span>
+          <Icon name="reply" class="h-4 w-4" />Responder</span>
       </button>
       <button
         type="button"
@@ -102,9 +85,7 @@
         onclick={() => (reactOpen = !reactOpen)}
       >
         <span class="flex items-center gap-gutter-sm">
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.smile} />
-          </svg>Reaccionar</span>
+          <Icon name="sentiment_satisfied" class="h-4 w-4" />Reaccionar</span>
       </button>
       {#if reactOpen}
         <div class="grid grid-cols-6 gap-1 px-gutter-xs py-gutter-xs" role="group" aria-label="Emojis">
@@ -134,17 +115,13 @@
         onclick={() => { onstar(message); onclose(); }}
       >
         <span class="flex items-center gap-gutter-sm">
-          <svg class="h-4 w-4 {message.starred ? 'text-primary' : ''}" viewBox="0 0 24 24"
-            fill="currentColor" aria-hidden="true">
-            <path d={ICON.star} />
-          </svg>{message.starred ? 'Quitar de destacados' : 'Destacar'}</span>
+          <Icon name="star" class="h-4 w-4 {message.starred ? 'text-primary' : ''}" />
+          {message.starred ? 'Quitar de destacados' : 'Destacar'}</span>
       </button>
     {/if}
     <button type="button" role="menuitem" class={ITEM} disabled={!copyable} onclick={copy}>
       <span class="flex items-center gap-gutter-sm">
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.copy} />
-        </svg>{copied ? 'Copiado' : 'Copiar texto'}</span>
+        <Icon name="content_copy" class="h-4 w-4" />{copied ? 'Copiado' : 'Copiar texto'}</span>
     </button>
     <button
       type="button"
@@ -154,9 +131,7 @@
       onclick={() => { onclose(); void onsave(message); }}
     >
       <span class="flex items-center gap-gutter-sm">
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.save} />
-        </svg>Guardar como</span>
+        <Icon name="download" class="h-4 w-4" />Guardar como</span>
     </button>
   </div>
 {/if}

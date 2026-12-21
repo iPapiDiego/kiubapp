@@ -5,17 +5,13 @@
     formatFileSize, openDocumentSafely, saveMediaAs,
   } from '../../../scripts/conversation-media';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     message: Message;
   }
   let { message }: Props = $props();
 
-  const ICON = {
-    document:
-      'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 '
-      + '16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
-  };
   const native = isTauriRuntime();
   const media = $derived(message.media);
   const name = $derived(media?.file_name || 'Documento');
@@ -49,9 +45,7 @@
       class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full
         bg-primary/15 text-primary"
     >
-      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON.document} />
-      </svg>
+      <Icon name="description" class="h-5 w-5" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col">
       <span class="truncate font-label text-label-md text-on-surface">{name}</span>

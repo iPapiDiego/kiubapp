@@ -54,7 +54,7 @@
   </div>
 {:else if message.kind === 'image'}
   {#if photos}
-    <div class="grid max-w-72 grid-cols-2 gap-gutter-sm">
+    <div class="grid max-w-sm grid-cols-2 gap-gutter-sm">
       {#each photos as item (item.id)}
         <ImageMedia message={item} variant="tile" />
       {/each}

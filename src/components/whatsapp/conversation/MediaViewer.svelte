@@ -1,12 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { closeViewer, mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
-  const ICON = {
-    close:
-      'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 '
-      + '17.59 19 19 17.59 13.41 12z',
-  };
   let closeButton = $state<HTMLButtonElement | null>(null);
 
   onMount(() => {
@@ -33,9 +29,8 @@
       role="dialog"
       aria-modal="true"
       aria-label={mediaUi.viewer.alt || 'Visor de imagen'}
-      class="relative flex max-h-full max-w-full flex-col items-center gap-gutter-sm rounded-2xl
-        border border-glass-specular/90 bg-surface-container-lowest/85 p-gutter-md shadow-lg
-        backdrop-blur-xl"
+      class="glass-menu relative flex max-h-full max-w-full flex-col items-center gap-gutter-sm
+        rounded-2xl p-gutter-md"
     >
       <button
         bind:this={closeButton}
@@ -47,9 +42,7 @@
           rounded-full border border-glass-specular/90 bg-surface-container-lowest text-on-surface
           shadow-md hover:bg-surface-container-high"
       >
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.close} />
-        </svg>
+        <Icon name="close" class="h-5 w-5" />
       </button>
       <img
         src={mediaUi.viewer.url}

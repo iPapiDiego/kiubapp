@@ -2,26 +2,31 @@
   import { onDestroy } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
-  import { formatDuration } from '../../../scripts/conversation-logic';
+  import { formatClock, formatDuration } from '../../../scripts/conversation-logic';
   import {
     audioCoordinator, nextSpeed, openMediaSource, speedLabel,
   } from '../../../scripts/conversation-media';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     message: Message;
   }
   let { message }: Props = $props();
 
-  const WAVE = [0.45, 0.65, 0.9, 0.55, 1, 0.72, 0.85, 0.5, 0.62, 0.8, 0.52, 0.78, 0.95, 0.45, 0.68, 0.55];
-  const ICON = {
-    play: 'M8 5v14l11-7z',
-    pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
-  };
+  const WAVE = [0.45, 0.72, 0.95, 0.55, 0.85, 0.42, 0.7, 0.5, 0.88, 0.6, 0.36, 0.8];
   const native = isTauriRuntime();
   const key = `audio:${message.id}`;
   const duration = $derived(Math.max(1, message.media?.duration_s ?? 0));
   const progress = $derived(mediaUi.progress[message.id] ?? null);
+  const statusKind = $derived.by(() => {
+    if (!message.from_me) return '';
+    if (message.status === 'pending') return 'schedule';
+    if (message.status === 'sent') return 'done';
+    if (message.status === 'delivered' || message.status === 'read') return 'done_all';
+    if (message.status === 'failed') return 'error';
+    return '';
+  });
 
   let playing = $state(false);
   let loading = $state(false);
@@ -108,7 +113,7 @@
   });
 </script>
 
-<div class="flex flex-col gap-gutter-xs px-gutter-xs py-gutter-xs">
+<div class="flex flex-col gap-gutter-xs">
   <div class="flex items-center gap-gutter-md">
     <button
       type="button"
@@ -118,9 +123,7 @@
       class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary
         text-on-primary shadow-sm transition-transform duration-state-change active:scale-95"
     >
-      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={playing ? ICON.pause : ICON.play} />
-      </svg>
+      <Icon name={playing ? 'pause' : 'play_arrow_fill'} class="h-5 w-5" />
     </button>
     <span class="flex h-6 items-center gap-1" aria-hidden="true">
       {#each WAVE as level, index (index)}
@@ -141,9 +144,19 @@
         px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface tabular-nums
         hover:bg-surface-container-high"
     >{speedLabel(speed)}</button>
-    <span class="shrink-0 font-mono text-mono-sm text-on-surface tabular-nums">
-      {loading ? `${progress?.percent ?? 0}%` : formatDuration(playing ? currentTime : duration)}
-    </span>
+    <div class="flex shrink-0 flex-col items-end">
+      <span class="font-mono text-mono-sm text-on-surface tabular-nums">
+        {loading ? `${progress?.percent ?? 0}%` : formatDuration(playing ? currentTime : duration)}
+      </span>
+      <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums
+        {message.from_me ? 'text-on-secondary-container' : 'text-on-surface-variant'}">
+        {formatClock(message.timestamp)}
+        {#if statusKind}
+          <Icon name={statusKind} class="h-[15px] w-[15px]
+            {message.status === 'failed' ? 'text-error' : statusKind === 'done_all' ? 'text-primary' : 'text-on-secondary-container/80'}" />
+        {/if}
+      </span>
+    </div>
   </div>
   {#if error}
     <div class="flex items-center gap-gutter-sm">

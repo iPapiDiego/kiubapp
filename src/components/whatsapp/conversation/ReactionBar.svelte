@@ -22,7 +22,7 @@
   {#each reactions as reaction (reaction.emoji)}
     <span
       class="inline-flex items-center gap-1 rounded-full border border-glass-specular
-        bg-surface-container-lowest/90 px-gutter-sm py-0.5 shadow-sm backdrop-blur-xl
+        bg-surface-container-lowest/90 px-gutter-sm py-0.5 shadow-sm
         {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
     >
       <span class="font-label text-label-sm">{reaction.emoji}</span>
@@ -40,9 +40,8 @@
     <div
       role="menu"
       aria-label="Reacciones"
-      class="absolute bottom-full z-30 mb-gutter-xs flex items-center gap-1 rounded-full
-        border border-glass-specular/90 bg-surface-container-lowest/90 p-gutter-xs shadow-lg
-        backdrop-blur-xl {align === 'right' ? 'right-0' : 'left-0'}"
+      class="glass-menu absolute bottom-full z-30 mb-gutter-xs flex items-center gap-1
+        rounded-full p-gutter-xs {align === 'right' ? 'right-0' : 'left-0'}"
     >
       {#each EMOJIS as emoji (emoji)}
         <button
