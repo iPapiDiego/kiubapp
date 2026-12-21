@@ -68,7 +68,7 @@
       + 'text-left transition-colors duration-state-change';
     if (active) {
       return `${base} bg-surface-container-lowest/70 backdrop-blur-xl `
-        + 'border border-glass-specular ring-1 ring-glass-specular/50 shadow-md';
+        + 'border border-glass-specular ring-1 ring-inset ring-glass-specular/50 shadow-md';
     }
     return `${base} hover:bg-surface-container-lowest/50 border border-transparent `
       + 'hover:border-glass-specular/70';

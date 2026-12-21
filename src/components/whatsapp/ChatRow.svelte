@@ -102,13 +102,13 @@
     const base = 'chat-row flex h-full w-full items-center gap-gutter-md p-gutter-md '
       + 'rounded-lg text-left transition-colors duration-state-change';
     if (active) {
-      const ring = focused ? 'ring-2 ring-primary/60' : 'ring-1 ring-glass-specular/50';
+      const ring = focused ? 'ring-2 ring-inset ring-primary/60' : 'ring-1 ring-inset ring-glass-specular/50';
       return `${base} bg-surface-container-lowest/70 backdrop-blur-xl `
         + `border border-glass-specular ${ring} shadow-md`;
     }
     if (focused) {
       return `${base} bg-surface-container-lowest/50 border border-glass-specular/70 `
-        + 'ring-1 ring-primary/40';
+        + 'ring-1 ring-inset ring-primary/40';
     }
     return `${base} hover:bg-surface-container-lowest/50 border border-transparent `
       + 'hover:border-glass-specular/70';
