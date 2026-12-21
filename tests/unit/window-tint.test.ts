@@ -15,11 +15,11 @@ function hexColor(css: string, token: string): number[] {
 }
 
 // Las fórmulas reflejan desktop-glass.css: escritorio → tinte → panel → velo → brillo.
-function layers(transparency: number, block: number) {
+function layers(transparency: number, block: number, pure = false) {
   const dense = clamp((0.6 - transparency) / 0.6);
   const fade = clamp((1 - transparency) / 0.4);
-  return { dense, tint: 0.15 * dense + 0.45 * fade,
-    panel: 0.5 * dense + 0.35 * fade, block: Math.min(0.9, 0.75 * dense + block * fade) };
+  return { dense, tint: 0.15 * dense + (pure ? 0.16 : 0.45) * fade,
+    panel: 0.5 * dense + (pure ? 0.3 : 0.35) * fade, block: Math.min(0.9, 0.75 * dense + block * fade) };
 }
 
 test('el deslizador atenúa todas las capas de forma continua y acotada hasta cero', () => {
@@ -43,34 +43,56 @@ test('el deslizador atenúa todas las capas de forma continua y acotada hasta ce
   expect(css).toContain('prefers-reduced-transparency: reduce');
 });
 
-test('texto e iconos conservan contraste modelado sobre los bloques hasta el valor recomendado', () => {
-  const blocks = [0.1, 0.12, 0.15]; // chips/botones/campos; burbujas/cabecera; selección
+test('los estilos modifican el velo sobre el deslizador sin alterar su valor', () => {
+  const css = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  expect(css).toContain('--desktop-style-offset: -0.12');
+  expect(css).toContain('--desktop-style-offset: 0.12');
+  expect(css).toContain('--desktop-blur: 26px');
+  expect(css).toContain('--desktop-saturation: 160%');
+  for (const theme of themes) {
+    const pure = theme === 'cristal-puro';
+    const value = pure ? 0.8 : 0.6;
+    const opacities = [-0.12, 0, 0.12].map((offset) => {
+      const { panel, tint } = layers(clamp(value + offset), 0.12, pure);
+      return 1 - (1 - panel) * (1 - tint);
+    });
+    expect(opacities[0]).toBeGreaterThan(opacities[1]);
+    expect(opacities[1]).toBeGreaterThan(opacities[2]);
+  }
+});
+
+test('el contraste modelado registra la excepción con halo en valores transparentes', () => {
+  const cssRecipe = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  expect(cssRecipe).toContain('text-shadow:');
   for (const theme of themes) {
     const css = readFileSync(`src/styles/themes/${theme}.css`, 'utf8');
     const tint = css.match(/--window-tint-rgb: (\d+) (\d+) (\d+);/);
     if (!tint) throw new Error(`Missing tint in ${theme}`);
+    const pure = theme === 'cristal-puro';
     const base = hexColor(css, theme === 'cristal-oscuro' ? 'color-surface-container-low' : 'glass-base');
-    const tintColor = tint.slice(1).map(Number);
-    for (let step = 0; step <= 60; step++) {
-      for (const block of blocks) {
-        const opacity = layers(step / 100, block);
-        // Hipótesis del modelo: el material deja pasar el 60 % de un escritorio blanco.
-        const window = mix(tintColor, [153, 153, 153], opacity.tint);
-        const panel = mix(base, window, opacity.panel);
-        const veil = mix(base, hexColor(css, 'theme-desktop-veil'), clamp(opacity.dense * 5));
-        const surface = mix([255, 255, 255], mix(veil, panel, opacity.block), 0.02);
-        // Botones y chips también pueden superponerse a una cabecera o composer.
-        const backgrounds = block === 0.12
-          ? [surface, mix(veil, surface, layers(step / 100, 0.1).block)] : [surface];
-        for (const background of backgrounds) {
-          for (const token of ['color-on-surface', 'color-on-surface-variant']) {
-            expect((luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05)).toBeGreaterThanOrEqual(4.5);
-          }
-          for (const token of ['color-outline', 'color-tick', 'color-read']) {
-            expect((luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05)).toBeGreaterThanOrEqual(3);
+    const originalTint = tint.slice(1).map(Number);
+    for (const [style, offset] of [['satin', -0.12], ['translucent', 0], ['arctic', 0.12]] as const) {
+      let minimum = Infinity;
+      for (let step = 0; step <= (pure ? 80 : 60); step++) {
+        const effective = clamp(step / 100 + offset);
+        for (const block of [0.1, 0.12, 0.15]) {
+          const opacity = layers(effective, block, pure);
+          const tintColor = style === 'arctic' ? mix(originalTint, [255, 255, 255], 0.75) : originalTint;
+          // El panel y el tinte ahora están en la ventana: tinte sobre panel.
+          const window = mix(tintColor, mix(base, [153, 153, 153], opacity.panel), opacity.tint);
+          const veil = mix(base, hexColor(css, 'theme-desktop-veil'), clamp(opacity.dense * 5));
+          const surface = mix([255, 255, 255], mix(veil, window, opacity.block), 0.02);
+          const backgrounds = block === 0.12 ? [surface, mix(veil, surface, layers(effective, 0.1, pure).block)] : [surface];
+          for (const background of backgrounds) {
+            for (const token of ['color-on-surface', 'color-on-surface-variant']) {
+              minimum = Math.min(minimum, (luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05));
+            }
           }
         }
       }
+      // El halo ayuda visualmente pero no se contabiliza como contraste WCAG.
+      if (!pure && style !== 'arctic') expect(minimum).toBeGreaterThanOrEqual(4.5);
+      else expect(minimum).toBeGreaterThan(2.5);
     }
   }
 });

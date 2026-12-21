@@ -46,11 +46,14 @@ html[data-theme="cristal-puro"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: #0a1018;
+  --theme-glass-transparency-default: 0.8;
+  --theme-desktop-tint-max: 16%;
+  --theme-desktop-panel-max: 30%;
   --theme-desktop-veil: #edf3ff;
   --window-backdrop: desktop;
-  --window-tint: rgb(10 20 34 / 20%);
+  --window-tint: rgb(10 20 34 / 8%);
   --window-tint-rgb: 10 20 34;
-  --window-tint-o: 20%;
+  --window-tint-o: 8%;
   --window-material: popover;
   --window-fallback: #0a1018;
   --prism-base: transparent;

@@ -62,20 +62,33 @@ export function setupGlassPreferences(): void {
   const material = document.getElementById('glass-material') as HTMLSelectElement | null;
   if (!section || !slider || !material) return;
   let pendingFrame = 0;
-  const applyTransparency = (value: number): void => {
+  const updateLabel = (value: number): void => {
     slider.value = String(value);
     slider.setAttribute('aria-valuenow', String(value));
     slider.setAttribute('aria-valuetext', `${value} %`);
     if (output) output.textContent = `${value} %`;
+  };
+  const applyTransparency = (value: number): void => {
+    updateLabel(value);
     document.documentElement.style.setProperty('--glass-transparency', String(value / 100));
   };
   const stored = read(GLASS_TRANSPARENCY_KEY);
-  const initial = parseGlassTransparency(stored, read(GLASS_INTENSITY_KEY));
-  applyTransparency(initial);
-  if (stored === null) write(GLASS_TRANSPARENCY_KEY, String(initial));
+  const legacy = read(GLASS_INTENSITY_KEY);
+  let explicit = stored !== null || legacy !== null;
+  const themeDefault = (): number => {
+    const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--theme-glass-transparency-default'));
+    return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value * 100))) : DEFAULT_GLASS_TRANSPARENCY;
+  };
+  const initial = explicit ? parseGlassTransparency(stored, legacy) : themeDefault();
+  if (explicit) applyTransparency(initial);
+  else updateLabel(initial);
+  if (stored === null && legacy !== null) write(GLASS_TRANSPARENCY_KEY, String(initial));
   material.value = parseGlassMaterial(read(GLASS_MATERIAL_KEY));
   const syncVisibility = (): void => {
     section.hidden = document.documentElement.dataset.windowBackdrop !== 'desktop';
+    if (!explicit) {
+      updateLabel(themeDefault());
+    }
   };
   syncVisibility();
   window.addEventListener('wa-theme-preference', syncVisibility);
@@ -84,6 +97,7 @@ export function setupGlassPreferences(): void {
     slider.setAttribute('aria-valuenow', String(value));
     slider.setAttribute('aria-valuetext', `${value} %`);
     if (output) output.textContent = `${value} %`;
+    explicit = true;
     write(GLASS_TRANSPARENCY_KEY, String(value));
     cancelAnimationFrame(pendingFrame);
     pendingFrame = requestAnimationFrame(() => applyTransparency(value));

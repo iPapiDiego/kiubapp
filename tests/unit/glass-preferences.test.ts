@@ -89,4 +89,40 @@ describe('transparencia y material del cristal', () => {
       expect(section.hidden).toBe(true);
     } finally { Object.assign(globalThis, prior); }
   });
+  test('usa el defecto del tema hasta que se mueva el deslizador', () => {
+    const prior = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage,
+      getComputedStyle: globalThis.getComputedStyle, requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame };
+    const saved = new Map<string, string>();
+    const handlers = new Map<string, () => void>();
+    const events = new Map<string, () => void>();
+    const props = new Map<string, string>();
+    let themeDefault = '0.8';
+    const slider = { value: '', setAttribute() {}, addEventListener: (name: string, fn: () => void) => handlers.set(name, fn) };
+    const nodes: Record<string, unknown> = { 'desktop-glass-controls': { hidden: true }, 'glass-transparency': slider,
+      'glass-transparency-value': { textContent: '' }, 'glass-material': { value: '', addEventListener() {} } };
+    Object.assign(globalThis, {
+      document: { documentElement: { dataset: { windowBackdrop: 'desktop' }, style: { setProperty: (k: string, v: string) => props.set(k, v) } }, getElementById: (id: string) => nodes[id] ?? null },
+      localStorage: { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) },
+      getComputedStyle: () => ({ getPropertyValue: () => themeDefault }),
+      window: { addEventListener: (name: string, fn: () => void) => events.set(name, fn), dispatchEvent() {} },
+      requestAnimationFrame: (fn: () => void) => { fn(); return 1; }, cancelAnimationFrame() {},
+    });
+    try {
+      setupGlassPreferences();
+      expect(slider.value).toBe('80');
+      expect(saved.has('glass-transparency')).toBe(false);
+      expect(props.has('--glass-transparency')).toBe(false);
+      themeDefault = '';
+      events.get('wa-theme-preference')?.();
+      expect(slider.value).toBe('60');
+      slider.value = '73';
+      handlers.get('input')?.();
+      themeDefault = '0.8';
+      events.get('wa-theme-preference')?.();
+      expect(slider.value).toBe('73');
+      expect(saved.get('glass-transparency')).toBe('73');
+      expect(props.get('--glass-transparency')).toBe('0.73');
+    } finally { Object.assign(globalThis, prior); }
+  });
+
 });

@@ -72,9 +72,11 @@
   } else if (Number.isFinite(numberIntensity)) {
     transparency = Math.max(0, Math.min(100, Math.round(60 - (intensity - 50) * 0.3)));
   }
-  if (root.style && typeof root.style.setProperty === 'function') {
+  if ((rawTransparency !== null || Number.isFinite(numberIntensity)) && root.style && typeof root.style.setProperty === 'function') {
     root.style.setProperty('--glass-transparency', String(transparency / 100));
   }
+  var glassStyle = readStored('glass');
+  root.setAttribute('data-glass', glassStyle === 'satin' || glassStyle === 'arctic' ? glassStyle : 'translucent');
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null;
