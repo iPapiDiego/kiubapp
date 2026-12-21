@@ -50,7 +50,7 @@ default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 img-src 'self' data: https: asset: http://asset.localhost;
 media-src 'self' asset: http://asset.localhost;
 connect-src 'self' ipc: http://ipc.localhost;
-font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'
+object-src 'none'; frame-ancestors 'none'; base-uri 'self'
 ```
 
 - `unsafe-inline` en estilos es necesario para los estilos con scope de Astro (`<style>` incrustado).
