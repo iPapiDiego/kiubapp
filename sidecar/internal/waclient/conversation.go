@@ -194,8 +194,8 @@ func (c *Client) markReadChat(parent context.Context, jid types.JID) (any, error
 
 // remainingUnread conserves unread messages that arrived after the snapshot.
 func remainingUnread(current, snapshot, marked int, exhausted bool) int {
-	if exhausted && current <= snapshot {
-		return 0
+	if exhausted {
+		marked = snapshot
 	}
 	current -= marked
 	if current < 0 {
