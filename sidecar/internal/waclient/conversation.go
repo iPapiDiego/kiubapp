@@ -93,19 +93,10 @@ func (c *Client) sendText(ctx context.Context, cli *whatsmeow.Client, jid types.
 	m.Status = &pending
 	var body *waE2E.Message
 	if a.ReplyTo != nil {
-		quoted, err := c.chats.GetMessage(jid.String(), *a.ReplyTo)
-		if err != nil {
-			return nil, err
-		}
-		text := ""
-		if quoted.Text != nil {
-			text = *quoted.Text
-		}
-		body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*a.Text), ContextInfo: &waE2E.ContextInfo{StanzaID: proto.String(quoted.ID), Participant: proto.String(quoted.SenderJID), QuotedMessage: &waE2E.Message{Conversation: proto.String(text)}}}}
-		m.Quoted = &store.Quoted{ID: quoted.ID, SenderName: quoted.SenderName, Preview: text}
-		if len([]rune(m.Quoted.Preview)) > 120 {
-			m.Quoted.Preview = string([]rune(m.Quoted.Preview)[:120])
-		}
+		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
+		body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*a.Text)}}
+		attachQuotedContext(body, ctxInfo)
+		m.Quoted = local
 	} else {
 		body = &waE2E.Message{Conversation: proto.String(*a.Text)}
 	}

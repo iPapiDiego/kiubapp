@@ -7,7 +7,6 @@ import (
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
-	"google.golang.org/protobuf/proto"
 	"path/filepath"
 	"strings"
 	"time"
@@ -71,30 +70,9 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 		m.Media.HasThumb = true
 	}
 	if a.ReplyTo != nil {
-		q, e := c.chats.GetMessage(jid.String(), *a.ReplyTo)
-		if e != nil {
-			return nil, e
-		}
-		text := ""
-		if q.Text != nil {
-			text = *q.Text
-		}
-		ctxInfo := &waE2E.ContextInfo{StanzaID: proto.String(q.ID), Participant: proto.String(q.SenderJID), QuotedMessage: &waE2E.Message{Conversation: proto.String(text)}}
-		switch {
-		case body.ImageMessage != nil:
-			body.ImageMessage.ContextInfo = ctxInfo
-		case body.VideoMessage != nil:
-			body.VideoMessage.ContextInfo = ctxInfo
-		case body.AudioMessage != nil:
-			body.AudioMessage.ContextInfo = ctxInfo
-		case body.DocumentMessage != nil:
-			body.DocumentMessage.ContextInfo = ctxInfo
-		}
-		r := []rune(text)
-		if len(r) > 120 {
-			r = r[:120]
-		}
-		m.Quoted = &store.Quoted{ID: q.ID, SenderName: q.SenderName, Preview: string(r)}
+		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
+		attachQuotedContext(body, ctxInfo)
+		m.Quoted = local
 	}
 	if err = c.chats.PutMessage(m); err != nil {
 		return nil, err
