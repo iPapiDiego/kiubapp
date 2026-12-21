@@ -105,7 +105,7 @@ whatsapp-app/
 ### Prerrequisitos
 
 - [Bun](https://bun.sh/) (`>= 1.5`)
-- [Rust & Cargo](https://www.rust-lang.org/) + `cargo-tauri` v2 *(para `src-tauri/`)*
+- [Rust & Cargo](https://www.rust-lang.org/) *(para `src-tauri/`)*; la CLI de Tauri v2 (`@tauri-apps/cli`) se instala con `bun install`
 - Dependencias del sistema para **Tauri v2** según tu SO ([guía oficial](https://v2.tauri.app/start/prerequisites/)).
 
 ### Instalación y desarrollo
@@ -141,6 +141,15 @@ bun run build
 | `cargo test` | Ejecuta los tests del backend Rust *(en `src-tauri/`)* |
 | `cargo fmt --check` | Comprueba formato de Rust *(en `src-tauri/`)* |
 | `cargo clippy -- -D warnings` | Lint estricto de Rust *(en `src-tauri/`)* |
+
+## ⚙️ Integración Continua (CI)
+
+El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) se ejecuta en `push` a `main`, en cada `pull_request` y de forma manual (`workflow_dispatch`); `concurrency` cancela las corridas anteriores del mismo ref. Usa versiones mayores fijas de las actions y no necesita secretos ni firma.
+
+- **`checks`** (matriz `ubuntu-22.04` y `macos-latest`): en Ubuntu instala las dependencias de Tauri v2 (`libwebkit2gtk-4.1-dev` con `webkit2gtk-4.1 >= 2.38` por la feature `v2_38`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libssl-dev`, `libdbus-1-dev`, `patchelf`, `build-essential`, `curl`, `wget`, `file`, `pkg-config`) y luego ejecuta `bun install --frozen-lockfile`, `bun run build`, `bun test` y, dentro de `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test`.
+- **`linux-bundle`** (Ubuntu 22.04, tras `checks`): compila los paquetes **sin firmar** `.deb` y `.AppImage` con `bun run tauri build --bundles deb,appimage` y los sube al artefacto **`linux-bundles`** (retención de 14 días).
+
+**Descargar los paquetes de Linux**: en GitHub, abre **Actions** → selecciona la corrida → sección **Artifacts** → descarga **`linux-bundles`** (contiene `deb/*.deb` y `appimage/*.AppImage`). También puedes usar `gh run download -n linux-bundles`.
 
 ## 🔐 Seguridad y Privacidad
 

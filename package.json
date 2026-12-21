@@ -11,7 +11,7 @@
     "preview": "bunx --bun astro preview",
     "astro": "bunx --bun astro",
     "test": "bun test",
-    "tauri": "cargo tauri"
+    "tauri": "tauri"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2",
     "@types/bun": "^1.5.0",
     "tailwindcss": "^4.3.5"
   }

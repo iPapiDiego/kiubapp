@@ -89,7 +89,8 @@ Reglas para nuevos comandos:
 ## Configuración del proyecto
 
 - `astro.config.mjs`: integra Tailwind CSS v4 mediante `@tailwindcss/vite`.
-- `package.json`: los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`); `bun test` ejecuta las pruebas y `cargo tauri` lanza la app de escritorio.
+- `package.json`: los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`); `bun test` ejecuta las pruebas y `bun run tauri` (script `tauri`, con `@tauri-apps/cli` en devDependencies) lanza la app de escritorio.
+- `.github/workflows/ci.yml`: CI en GitHub Actions con `checks` (Ubuntu 22.04 y macOS) y `linux-bundle` (`.deb` + AppImage sin firmar como artefacto `linux-bundles`, 14 días); ver la sección CI del [`README.md`](../README.md).
 - `src-tauri/tauri.conf.json`: CSP estricta (la ventana `main` de 1200×800, mínima 800×560, se crea en Rust), `devUrl` en `http://localhost:4321`, `frontendDist` en `../dist` e iconos para macOS/Linux/Windows.
 - `src-tauri/capabilities/default.json`: permisos mínimos de Tauri v2 para la ventana principal.
 - `src-tauri/icons/`: iconos generados con `cargo tauri icon public/favicon.svg` (macOS `.icns`, Windows `.ico`, PNG y recursos de escritorio).
