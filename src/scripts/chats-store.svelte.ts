@@ -2,6 +2,11 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, PresenceEvent, SyncProgressEvent } from '../types/wa';
 import { removeChat, upsertChat } from './chats-logic';
 import { fetchAllChats } from './chats-data';
+import { waLogout, waStatus } from '../lib/tauri/wa';
+import {
+  normalizeHistoryStatus, readHistoryDismissed, shouldResetDismissalOnState,
+  shouldShowHistoryNotice, writeHistoryDismissed, type HistoryStatus,
+} from './history-notice';
 
 type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
 
@@ -14,11 +19,47 @@ export function createChatsStore(native: boolean) {
   let connected = $state(!native);
   let locked = $state(false);
   let loaded = $state(false);
+  let history = $state<HistoryStatus | null>(null);
+  let historyDismissed = $state(readHistoryDismissed());
   let revision = 0;
 
   const unreadTotal = $derived(
     activeChats.reduce((sum, chat) => sum + (chat.unread || 0), 0),
   );
+  const historyNoticeVisible = $derived(
+    shouldShowHistoryNotice({
+      history, connected, loaded, syncPercent, dismissed: historyDismissed,
+    }),
+  );
+
+  function loadHistoryStatus(): void {
+    if (!native) return;
+    void waStatus()
+      .then((status) => {
+        const value = normalizeHistoryStatus(status?.history);
+        if (value) history = value;
+      })
+      .catch(() => {});
+  }
+
+  function dismissHistory(): void {
+    historyDismissed = true;
+    writeHistoryDismissed(true);
+  }
+
+  async function relink(): Promise<boolean> {
+    if (!native) return false;
+    try {
+      const confirmed = await waLogout();
+      if (!confirmed) return false;
+      historyDismissed = false;
+      writeHistoryDismissed(false);
+      history = null;
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   $effect(() => {
     window.dispatchEvent(new CustomEvent('chats-unread-total', { detail: unreadTotal }));
@@ -56,7 +97,10 @@ export function createChatsStore(native: boolean) {
         archivedChats = [];
       }
     } finally {
-      if (current === revision) loaded = true;
+      if (current === revision) {
+        loaded = true;
+        if (native && connected && !locked) loadHistoryStatus();
+      }
     }
   }
 
@@ -94,8 +138,17 @@ export function createChatsStore(native: boolean) {
       locked = false;
     }
     const onState = (event: Event): void => {
-      const detail = (event as CustomEvent<{ state?: string }>).detail;
-      const next = detail?.state === 'connected';
+      const detail = (event as CustomEvent<{ state?: string; history?: unknown }>).detail;
+      const state = detail?.state;
+      const reported = normalizeHistoryStatus(detail?.history);
+      if (reported) history = reported;
+      if (shouldResetDismissalOnState(state)) {
+        historyDismissed = false;
+        writeHistoryDismissed(false);
+        if (state !== 'connected') history = null;
+      }
+      const next = state === 'connected';
+      if (native && next && !connected) loadHistoryStatus();
       if (next === connected) return;
       connected = next;
       if (connected) void refresh();
@@ -107,7 +160,10 @@ export function createChatsStore(native: boolean) {
       if (nextLocked === locked) return;
       locked = nextLocked;
       if (locked) clearData();
-      else void refresh();
+      else {
+        void refresh();
+        loadHistoryStatus();
+      }
     };
     window.addEventListener('wa-state-change', onState);
     window.addEventListener('shell-lock-changed', onLock);
@@ -140,6 +196,7 @@ export function createChatsStore(native: boolean) {
         .then((fns) => fns.forEach(addListener))
         .catch(() => {});
     }
+    if (native && connected && !locked) loadHistoryStatus();
     void refresh();
     return () => {
       disposed = true;
@@ -168,6 +225,11 @@ export function createChatsStore(native: boolean) {
     get loaded() {
       return loaded;
     },
+    get historyNoticeVisible() {
+      return historyNoticeVisible;
+    },
+    dismissHistory,
+    relink,
     refresh,
     start,
   };

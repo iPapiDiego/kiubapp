@@ -185,7 +185,7 @@ function handlePairCode(payload: WaPairCodeEvent): void {
   setMessage('wa-status', 'Código listo. Escríbelo en tu teléfono para vincular.');
 }
 
-function handleState(next: WaState, reconnecting = false): void {
+function handleState(next: WaState, reconnecting = false, history?: WaStateEvent['history']): void {
   if (!isWaState(next)) return;
   hideEngineError();
   const changed = next !== state;
@@ -197,7 +197,7 @@ function handleState(next: WaState, reconnecting = false): void {
   $('connected-placeholder').hidden = !sessionView || connected;
   if (chatsView) chatsView.hidden = !connected;
   window.dispatchEvent(
-    new CustomEvent('wa-state-change', { detail: { state: next, reconnecting } }),
+    new CustomEvent('wa-state-change', { detail: { state: next, reconnecting, history } }),
   );
   if (sessionView) {
     resetQrView();
@@ -280,7 +280,9 @@ async function logout(): Promise<void> {
 async function checkStatus(): Promise<void> {
   try {
     const event = await waStatus();
-    if (event && isWaState(event.state)) handleState(event.state, event.reconnecting === true);
+    if (event && isWaState(event.state)) {
+      handleState(event.state, event.reconnecting === true, event.history);
+    }
   } catch (error) {
     if (isSidecarUnavailable(error)) showEngineError();
     else setMessage('wa-status', 'No se pudo consultar el estado.', true);
@@ -360,7 +362,7 @@ if (!native) {
   void Promise.all([
     listen<WaStateEvent>('wa://state', ({ payload }) => {
       if (payload && isWaState(payload.state)) {
-        handleState(payload.state, payload.reconnecting === true);
+        handleState(payload.state, payload.reconnecting === true, payload.history);
       }
     }),
     listen<WaQrEvent>('wa://qr', ({ payload }) => handleQr(payload)),

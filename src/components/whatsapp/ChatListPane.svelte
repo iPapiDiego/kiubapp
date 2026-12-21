@@ -11,6 +11,7 @@
   import { selectConversation } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
+  import HistoryBanner from './HistoryBanner.svelte';
   import SyncBanner from './SyncBanner.svelte';
 
   const FILTERS: { id: ChatFilter; label: string }[] = [
@@ -167,6 +168,12 @@
     bg-surface-container-lowest/30 p-gutter-lg backdrop-blur-xl"
 >
   <SyncBanner percent={store.syncPercent} />
+  {#if store.historyNoticeVisible}
+    <HistoryBanner
+      onrelink={() => store.relink()}
+      ondismiss={() => store.dismissHistory()}
+    />
+  {/if}
 
   {#if panelView === 'archived'}
     <ArchivedPane chats={store.archivedChats} {now} onback={() => (panelView = 'list')} />
