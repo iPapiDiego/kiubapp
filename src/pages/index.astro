@@ -3,6 +3,16 @@ import AppShell from '../layouts/AppShell.astro';
 import NavRail from '../components/whatsapp/NavRail.astro';
 import SettingsPanel from '../components/whatsapp/SettingsPanel.astro';
 import LockScreen from '../components/whatsapp/LockScreen.astro';
+import LinkDevice from '../components/whatsapp/LinkDevice.astro';
+import ConnectedPlaceholder from '../components/whatsapp/ConnectedPlaceholder.astro';
 ---
 
-<AppShell><NavRail slot="rail" /><SettingsPanel /><LockScreen slot="overlay" /></AppShell>
+<AppShell>
+  <NavRail slot="rail" />
+  <div id="shell-content-area" class="h-full min-h-0">
+    <LinkDevice />
+    <ConnectedPlaceholder />
+  </div>
+  <SettingsPanel />
+  <LockScreen slot="overlay" />
+</AppShell>

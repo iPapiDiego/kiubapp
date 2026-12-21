@@ -11,6 +11,7 @@ import { setupLockScreen, updateLockScreen } from './lock-screen';
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
 const panel = document.querySelector<HTMLElement>('#settings-panel')!;
+const content = document.querySelector<HTMLElement>('#shell-content-area');
 let currentSection = 'chats';
 let locked = false;
 let visiblePanel = 'whatsapp';
@@ -19,6 +20,7 @@ let navigationRequest = 0;
 function renderPanel(value: string): void {
   visiblePanel = value;
   panel.hidden = value !== 'settings';
+  if (content) content.hidden = value === 'settings';
   document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
     const active =
       value === 'settings'

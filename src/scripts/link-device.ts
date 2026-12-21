@@ -1,0 +1,291 @@
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { isTauriRuntime } from '../lib/platform';
+import { waLogout, waPairPhone, waPairQr, waStatus } from '../lib/tauri/wa';
+import type { WaPairCodeEvent, WaQrEvent, WaState, WaStateEvent } from '../types/wa';
+import { formatCountdown, formatPairCode, normalizePhone } from './pairing';
+
+const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const states: WaState[] = ['starting', 'unpaired', 'pairing', 'connecting'];
+states.push('connected', 'disconnected', 'logged_out');
+const native = isTauriRuntime();
+const tabs = [$<HTMLButtonElement>('tab-qr'), $<HTMLButtonElement>('tab-phone')];
+const panels = [$<HTMLElement>('panel-qr'), $<HTMLElement>('panel-phone')];
+let state: WaState | null = null;
+let timer: ReturnType<typeof setInterval> | undefined;
+let deadline = 0;
+let qrBusy = false;
+let qrVisible = false;
+let pairCode = '';
+let disposed = false;
+const listeners: UnlistenFn[] = [];
+
+function isWaState(value: unknown): value is WaState {
+  return typeof value === 'string' && states.includes(value as WaState);
+}
+
+function isSessionState(value: WaState | null): boolean {
+  return value === 'connected' || value === 'connecting' || value === 'disconnected';
+}
+
+function setMessage(id: 'wa-status' | 'connected-status', text: string, error = false): void {
+  const node = $<HTMLElement>(id);
+  node.textContent = text;
+  node.classList.toggle('text-error', error);
+  node.classList.toggle('text-on-surface-variant', !error);
+}
+
+function activateTab(index: number, focusTab = false): void {
+  tabs.forEach((tab, i) => {
+    const active = i === index;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    panels[i].hidden = !active;
+  });
+  if (focusTab) tabs[index].focus();
+}
+
+function stopCountdown(): void {
+  if (timer) clearInterval(timer);
+  timer = undefined;
+}
+
+function showQrPlaceholder(text: string): void {
+  const img = $<HTMLImageElement>('qr-image');
+  img.hidden = true;
+  img.removeAttribute('src');
+  const placeholder = $('qr-placeholder');
+  placeholder.hidden = false;
+  placeholder.textContent = text;
+  $('qr-countdown').textContent = '';
+  $<HTMLButtonElement>('qr-retry').hidden = true;
+}
+
+function resetQrView(): void {
+  stopCountdown();
+  qrVisible = false;
+  showQrPlaceholder('Generando código…');
+}
+
+function clearPairCode(): void {
+  pairCode = '';
+  $('pair-code').textContent = '';
+  $('pair-code-area').hidden = true;
+  $('copy-message').textContent = '';
+}
+
+function tick(): void {
+  if (!qrVisible) return;
+  const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  const countdown = $('qr-countdown');
+  if (remaining > 0) {
+    countdown.textContent = `El código caduca en ${formatCountdown(remaining)}`;
+    return;
+  }
+  stopCountdown();
+  qrVisible = false;
+  showQrPlaceholder('Generando código…');
+  void requestQr();
+}
+
+async function requestQr(): Promise<void> {
+  if (!native || qrBusy || isSessionState(state)) return;
+  qrBusy = true;
+  const retry = $<HTMLButtonElement>('qr-retry');
+  retry.hidden = true;
+  if (!qrVisible) $('qr-placeholder').textContent = 'Generando código…';
+  try {
+    await waPairQr();
+  } catch {
+    if (!isSessionState(state)) {
+      resetQrView();
+      $('qr-placeholder').textContent = 'No se pudo generar el código.';
+      retry.hidden = false;
+      setMessage('wa-status', 'No se pudo generar el código QR. Inténtalo de nuevo.', true);
+    }
+  } finally {
+    qrBusy = false;
+  }
+}
+
+function handleQr(payload: WaQrEvent): void {
+  if (!payload || typeof payload.png !== 'string') return;
+  if (!payload.png.startsWith('data:image/png;base64,')) return;
+  if (isSessionState(state)) return;
+  const img = $<HTMLImageElement>('qr-image');
+  img.src = payload.png;
+  img.hidden = false;
+  qrVisible = true;
+  $('qr-placeholder').hidden = true;
+  $<HTMLButtonElement>('qr-retry').hidden = true;
+  const seconds = Number(payload.expires_in);
+  const ttl = Number.isFinite(seconds) && seconds > 0 ? seconds : 30;
+  deadline = Date.now() + Math.max(0, ttl) * 1000;
+  stopCountdown();
+  tick();
+  if (qrVisible) timer = setInterval(tick, 1000);
+}
+
+function handlePairCode(payload: WaPairCodeEvent): void {
+  if (!payload || typeof payload.code !== 'string') return;
+  const formatted = formatPairCode(payload.code);
+  if (!formatted) return;
+  pairCode = formatted;
+  $('pair-code').textContent = formatted;
+  $('copy-message').textContent = '';
+  $('pair-code-area').hidden = false;
+  activateTab(1);
+  setMessage('wa-status', 'Código listo. Escríbelo en tu teléfono para vincular.');
+}
+
+function handleState(next: WaState): void {
+  if (!isWaState(next)) return;
+  const changed = next !== state;
+  state = next;
+  const sessionView = isSessionState(next);
+  $('link-device').hidden = sessionView;
+  $('connected-placeholder').hidden = !sessionView;
+  if (sessionView) {
+    resetQrView();
+    clearPairCode();
+    setMessage('wa-status', '');
+    if (next === 'connected') setMessage('connected-status', '');
+    else {
+      setMessage('connected-status', next === 'disconnected' ? 'Reconectando…' : 'Conectando…');
+    }
+    return;
+  }
+  setMessage('connected-status', '');
+  if (next === 'starting') {
+    resetQrView();
+    clearPairCode();
+    setMessage('wa-status', 'Iniciando…');
+    return;
+  }
+  if (next === 'pairing') {
+    if (changed) setMessage('wa-status', 'Esperando vinculación…');
+    if (!qrVisible && !qrBusy) void requestQr();
+    return;
+  }
+  clearPairCode();
+  if (changed || (!qrVisible && !qrBusy)) {
+    resetQrView();
+    setMessage('wa-status', '');
+    void requestQr();
+  }
+}
+
+async function submitPhone(): Promise<void> {
+  const input = $<HTMLInputElement>('phone-input');
+  const error = $('phone-error');
+  const digits = normalizePhone(input.value);
+  if (!digits) {
+    error.textContent =
+      'Introduce un número válido: entre 8 y 15 dígitos con el prefijo de país.';
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+    return;
+  }
+  error.textContent = '';
+  input.removeAttribute('aria-invalid');
+  clearPairCode();
+  const button = $<HTMLButtonElement>('phone-submit');
+  button.disabled = true;
+  setMessage('wa-status', 'Solicitando código…');
+  try {
+    await waPairPhone(digits);
+  } catch {
+    setMessage('wa-status', 'No se pudo solicitar el código. Inténtalo de nuevo.', true);
+  } finally {
+    button.disabled = !native;
+  }
+}
+
+async function copyCode(): Promise<void> {
+  if (!pairCode) return;
+  try {
+    await navigator.clipboard.writeText(pairCode);
+    $('copy-message').textContent = 'Código copiado.';
+  } catch {
+    $('copy-message').textContent = 'No se pudo copiar. Selecciona el código manualmente.';
+  }
+}
+
+async function logout(): Promise<void> {
+  if (!native) return;
+  const button = $<HTMLButtonElement>('wa-logout');
+  button.disabled = true;
+  setMessage('connected-status', '');
+  try {
+    if (!(await waLogout())) setMessage('connected-status', 'Operación cancelada.');
+  } catch {
+    setMessage('connected-status', 'No se pudo cerrar la sesión. Inténtalo de nuevo.', true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function setupTabs(): void {
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      activateTab(index);
+      if (index === 1) $<HTMLInputElement>('phone-input').focus();
+      if (index === 0 && native && !qrVisible) void requestQr();
+    });
+    tab.addEventListener('keydown', (event) => {
+      let next = -1;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      activateTab(next, true);
+    });
+  });
+  activateTab(0);
+}
+
+setupTabs();
+$('phone-form').addEventListener('submit', (e) => { e.preventDefault(); void submitPhone(); });
+$('phone-input').addEventListener('input', () => {
+  const input = $<HTMLInputElement>('phone-input');
+  const invalid = input.getAttribute('aria-invalid') === 'true';
+  if (!invalid || !normalizePhone(input.value)) return;
+  $('phone-error').textContent = '';
+  input.removeAttribute('aria-invalid');
+});
+$('copy-code').addEventListener('click', () => void copyCode());
+$('qr-retry').addEventListener('click', () => void requestQr());
+$('wa-logout').addEventListener('click', () => void logout());
+
+if (!native) {
+  const ids = ['phone-submit', 'qr-retry', 'copy-code', 'wa-logout'];
+  ids.forEach((id) => ($<HTMLButtonElement>(id).disabled = true));
+  $('qr-placeholder').textContent = 'Disponible en la aplicación de escritorio.';
+  setMessage('wa-status', 'Disponible en la aplicación de escritorio.');
+} else {
+  const addListener = (unlisten: UnlistenFn): void => {
+    if (disposed) unlisten();
+    else listeners.push(unlisten);
+  };
+  const onHide = (): void => {
+    disposed = true;
+    stopCountdown();
+    listeners.splice(0).forEach((unlisten) => unlisten());
+  };
+  window.addEventListener('pagehide', onHide, { once: true });
+  void Promise.all([
+    listen<WaStateEvent>('wa://state', ({ payload }) => {
+      if (payload && isWaState(payload.state)) handleState(payload.state);
+    }),
+    listen<WaQrEvent>('wa://qr', ({ payload }) => handleQr(payload)),
+    listen<WaPairCodeEvent>('wa://pair-code', ({ payload }) => handlePairCode(payload)),
+  ])
+    .then((fns) => fns.forEach(addListener))
+    .catch(() => setMessage('wa-status', 'No se pudo conectar con WhatsApp.', true));
+  void waStatus()
+    .then((event) => {
+      if (event && isWaState(event.state)) handleState(event.state);
+    })
+    .catch(() => setMessage('wa-status', 'No se pudo consultar el estado.', true));
+}
