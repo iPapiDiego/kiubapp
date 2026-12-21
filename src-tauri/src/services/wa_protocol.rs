@@ -47,8 +47,7 @@ impl ChatsListParams {
     }
 }
 
-/// Accepts standard direct, LID and group identifiers without device suffixes.
-pub fn valid_chat_jid(jid: &str) -> bool {
+fn valid_chat_jid_with(jid: &str, writable: bool) -> bool {
     let Some((user, domain)) = jid.split_once('@') else {
         return false;
     };
@@ -65,8 +64,19 @@ pub fn valid_chat_jid(jid: &str) -> bool {
                 && parts.all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
                 && user.bytes().filter(|c| *c == b'-').count() <= 1
         }
+        "newsletter" | "broadcast" => !writable && user.bytes().all(|c| c.is_ascii_digit()),
         _ => false,
     }
+}
+
+/// Accepts direct, LID, group, channel and broadcast identifiers for read commands.
+pub fn valid_chat_jid(jid: &str) -> bool {
+    valid_chat_jid_with(jid, false)
+}
+
+/// Writes remain limited to direct, LID and group chats.
+pub fn valid_writable_chat_jid(jid: &str) -> bool {
+    valid_chat_jid_with(jid, true)
 }
 
 /// Sidecar response or event; payloads never enter logs.
@@ -151,6 +161,27 @@ mod tests {
             "123@elsewhere",
         ] {
             assert!(!valid_chat_jid(jid));
+        }
+    }
+
+    #[test]
+    fn channels_and_broadcasts_are_read_only() {
+        for jid in ["123@newsletter", "123@broadcast", "51912942303@broadcast"] {
+            assert!(valid_chat_jid(jid));
+            assert!(!valid_writable_chat_jid(jid));
+        }
+        for jid in [
+            "status@broadcast",
+            "abc@newsletter",
+            "abc@broadcast",
+            "123:1@newsletter",
+            "123@newsletter.evil",
+        ] {
+            assert!(!valid_chat_jid(jid));
+            assert!(!valid_writable_chat_jid(jid));
+        }
+        for jid in ["123@s.whatsapp.net", "123@lid", "123@g.us", "123-456@g.us"] {
+            assert!(valid_writable_chat_jid(jid));
         }
     }
 

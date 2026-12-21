@@ -68,3 +68,24 @@ fn validates_gallery_bounds() {
     p.before = Some("x".repeat(2049));
     assert!(!p.valid());
 }
+#[test]
+fn channels_and_broadcasts_are_read_only_in_media_commands() {
+    for jid in ["123@newsletter", "123@broadcast"] {
+        let p = GalleryParams {
+            kinds: vec!["image".into()],
+            chat_jid: Some(jid.into()),
+            before: None,
+            limit: 100,
+        };
+        assert!(p.valid());
+        assert!(validate_target(jid, "m1").is_ok());
+        assert!(validate_writable_target(jid, "m1").is_err());
+        assert!(!valid_send(
+            jid,
+            "image",
+            &None,
+            &None,
+            "550e8400-e29b-41d4-a716-446655440000"
+        ));
+    }
+}

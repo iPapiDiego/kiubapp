@@ -35,6 +35,7 @@ func parseF5(cmd string, raw json.RawMessage) (F5Args, bool) {
 		return a, false
 	}
 	jid := a.JID != nil && validJID(*a.JID)
+	writeJid := a.JID != nil && validWritableJID(*a.JID)
 	id := a.ID != nil && validID(*a.ID)
 	client := false
 	if a.ClientID != nil {
@@ -51,7 +52,7 @@ func parseF5(cmd string, raw json.RawMessage) (F5Args, bool) {
 	case "status_seen":
 		return a, len(fields) == 2 && jid && id
 	case "status_reply":
-		return a, len(fields) == 4 && jid && id && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 65536
+		return a, len(fields) == 4 && writeJid && id && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 65536
 	case "status_post_text":
 		return a, len(fields) == 3 && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 700 && a.Background != nil && colorPattern.MatchString(*a.Background)
 	case "calls_list":

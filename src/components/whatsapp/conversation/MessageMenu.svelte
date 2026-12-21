@@ -12,8 +12,9 @@
     onreact: (emoji: string) => void;
     onstar: (message: Message) => void;
     onsave: (message: Message) => Promise<boolean> | boolean;
+    readOnly?: boolean;
   }
-  let { open, x, y, message, onclose, onreply, onreact, onstar, onsave }: Props = $props();
+  let { open, x, y, message, onclose, onreply, onreact, onstar, onsave, readOnly = false }: Props = $props();
 
   const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
   const ITEM = 'w-full rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg '
@@ -81,62 +82,64 @@
       bg-surface-container-lowest/90 p-gutter-xs shadow-lg backdrop-blur-xl"
     style={`left: ${x}px; top: ${y}px`}
   >
-    <button
-      type="button"
-      role="menuitem"
-      class={ITEM}
-      onclick={() => { onreply(message); onclose(); }}
-    >
-      <span class="flex items-center gap-gutter-sm">
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.reply} />
-        </svg>Responder</span>
-    </button>
-    <button
-      type="button"
-      role="menuitem"
-      aria-expanded={reactOpen}
-      class={ITEM}
-      onclick={() => (reactOpen = !reactOpen)}
-    >
-      <span class="flex items-center gap-gutter-sm">
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.smile} />
-        </svg>Reaccionar</span>
-    </button>
-    {#if reactOpen}
-      <div class="grid grid-cols-6 gap-1 px-gutter-xs py-gutter-xs" role="group" aria-label="Emojis">
-        {#each EMOJIS as emoji (emoji)}
+    {#if !readOnly}
+      <button
+        type="button"
+        role="menuitem"
+        class={ITEM}
+        onclick={() => { onreply(message); onclose(); }}
+      >
+        <span class="flex items-center gap-gutter-sm">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={ICON.reply} />
+          </svg>Responder</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        aria-expanded={reactOpen}
+        class={ITEM}
+        onclick={() => (reactOpen = !reactOpen)}
+      >
+        <span class="flex items-center gap-gutter-sm">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={ICON.smile} />
+          </svg>Reaccionar</span>
+      </button>
+      {#if reactOpen}
+        <div class="grid grid-cols-6 gap-1 px-gutter-xs py-gutter-xs" role="group" aria-label="Emojis">
+          {#each EMOJIS as emoji (emoji)}
+            <button
+              type="button"
+              aria-label={`Reaccionar con ${emoji}`}
+              onclick={() => { onreact(emoji); onclose(); }}
+              class="inline-flex h-8 w-8 items-center justify-center rounded-full text-title-lg
+                hover:bg-surface-container-high"
+            >{emoji}</button>
+          {/each}
+        </div>
+        {#if hasMine}
           <button
             type="button"
-            aria-label={`Reaccionar con ${emoji}`}
-            onclick={() => { onreact(emoji); onclose(); }}
-            class="inline-flex h-8 w-8 items-center justify-center rounded-full text-title-lg
-              hover:bg-surface-container-high"
-          >{emoji}</button>
-        {/each}
-      </div>
-      {#if hasMine}
-        <button
-          type="button"
-          role="menuitem"
-          class={ITEM}
-          onclick={() => { onreact(''); onclose(); }}
-        >Quitar reacción</button>
+            role="menuitem"
+            class={ITEM}
+            onclick={() => { onreact(''); onclose(); }}
+          >Quitar reacción</button>
+        {/if}
       {/if}
+      <button
+        type="button"
+        role="menuitem"
+        class={ITEM}
+        onclick={() => { onstar(message); onclose(); }}
+      >
+        <span class="flex items-center gap-gutter-sm">
+          <svg class="h-4 w-4 {message.starred ? 'text-primary' : ''}" viewBox="0 0 24 24"
+            fill="currentColor" aria-hidden="true">
+            <path d={ICON.star} />
+          </svg>{message.starred ? 'Quitar de destacados' : 'Destacar'}</span>
+      </button>
     {/if}
-    <button
-      type="button"
-      role="menuitem"
-      class={ITEM}
-      onclick={() => { onstar(message); onclose(); }}
-    >
-      <span class="flex items-center gap-gutter-sm">
-        <svg class="h-4 w-4 {message.starred ? 'text-primary' : ''}" viewBox="0 0 24 24"
-          fill="currentColor" aria-hidden="true">
-          <path d={ICON.star} />
-        </svg>{message.starred ? 'Quitar de destacados' : 'Destacar'}</span>
-    </button>
     <button type="button" role="menuitem" class={ITEM} disabled={!copyable} onclick={copy}>
       <span class="flex items-center gap-gutter-sm">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

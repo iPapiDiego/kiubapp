@@ -11,7 +11,6 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"go.mau.fi/whatsmeow/types"
 	"whatsapp-app/sidecar/internal/store"
 )
 
@@ -86,11 +85,7 @@ func Parse(line []byte) (Command, *Error) {
 		}
 		c.List = store.Query{Filter: *fields.Filter, Archived: *fields.Archived, Query: *fields.Query, Limit: *fields.Limit, Cursor: fields.Cursor}
 	case "chat_avatar":
-		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil {
-			return c, fault("invalid_args", "Invalid command arguments")
-		}
-		jid, err := types.ParseJID(c.JID)
-		if err != nil || len(jid.User) > 128 || jid.Device != 0 || jid.String() != c.JID || ((jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer) && !directJIDUser.MatchString(jid.User)) || (jid.Server == types.GroupServer && !groupJIDUser.MatchString(jid.User)) || (jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer && jid.Server != types.GroupServer) {
+		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil || !validJID(c.JID) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 	case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":

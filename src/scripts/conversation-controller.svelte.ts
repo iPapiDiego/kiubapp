@@ -13,8 +13,8 @@ import {
 } from './conversation-media-actions';
 import { clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import {
-  applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, messageIdForClient,
-  reconcileSent, removeMessage, sortMessages, toggleMyReaction, upsertMessage,
+  applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, isReadOnlyKind,
+  messageIdForClient, reconcileSent, removeMessage, sortMessages, toggleMyReaction, upsertMessage,
 } from './conversation-logic';
 
 type Presence = { typing: boolean; online: boolean | null };
@@ -47,6 +47,10 @@ export function createConversationController(native: boolean) {
     messages = []; nextBefore = null; replyTo = null;
     pinned = null; loadingOlder = false; clearMediaUi();
     presence = { typing: false, online: null };
+  }
+
+  function isReadOnly(): boolean {
+    return chat !== null && isReadOnlyKind(chat.kind);
   }
 
   function canMarkRead(): boolean {
@@ -92,7 +96,9 @@ export function createConversationController(native: boolean) {
       presence = demo.presence;
       return;
     }
-    void waSubscribePresence(selection.jid).catch(() => {});
+    if (!isReadOnlyKind(selection.kind)) {
+      void waSubscribePresence(selection.jid).catch(() => {});
+    }
     markReadIfVisible();
     void loadFirstPage(current, selection);
   }
@@ -127,7 +133,7 @@ export function createConversationController(native: boolean) {
 
   async function send(rawText: string): Promise<void> {
     const active = chat;
-    if (!active || !rawText.trim()) return;
+    if (!active || isReadOnlyKind(active.kind) || !rawText.trim()) return;
     const clientId = crypto.randomUUID();
     const pending = createPendingMessage({
       chatJid: active.jid,
@@ -180,20 +186,22 @@ export function createConversationController(native: boolean) {
   };
 
   function sendMedia(kind: SendKind): Promise<boolean> {
-    if (chat) void waSetTyping(chat.jid, false).catch(() => {});
+    if (!chat || isReadOnlyKind(chat.kind)) return Promise.resolve(false);
+    void waSetTyping(chat.jid, false).catch(() => {});
     return sendMediaAction(mediaHost, kind);
   }
 
   function sendDropped(kind: SendKind): Promise<boolean> {
+    if (!chat || isReadOnlyKind(chat.kind)) return Promise.resolve(false);
     return sendDroppedAction(mediaHost, kind);
   }
 
   function toggleStar(message: Message): void {
-    if (chat) toggleStarAction(mediaHost, message);
+    if (chat && !isReadOnlyKind(chat.kind)) toggleStarAction(mediaHost, message);
   }
   function react(message: Message, emoji: string): void {
     const active = chat;
-    if (!active) return;
+    if (!active || isReadOnlyKind(active.kind)) return;
     const mine = message.reactions.find((reaction) => reaction.from_me);
     const removing = emoji === '' || (mine !== undefined && mine.emoji === emoji);
     messages = messages.map((item) =>
@@ -210,10 +218,15 @@ export function createConversationController(native: boolean) {
     }
   }
 
-  function setReply(message: Message | null): void { replyTo = message; }
+  function setReply(message: Message | null): void {
+    if (isReadOnly()) return;
+    replyTo = message;
+  }
 
   function setTyping(typing: boolean): void {
-    if (native && chat) void waSetTyping(chat.jid, typing).catch(() => {});
+    if (native && chat && !isReadOnlyKind(chat.kind)) {
+      void waSetTyping(chat.jid, typing).catch(() => {});
+    }
   }
 
   function getDraft(jid: string): string { return drafts.get(jid); }
@@ -230,7 +243,9 @@ export function createConversationController(native: boolean) {
       locked = nextLocked;
       if (locked) {
         const active = chat;
-        if (native && active) void waSetTyping(active.jid, false).catch(() => {});
+        if (native && active && !isReadOnlyKind(active.kind)) {
+          void waSetTyping(active.jid, false).catch(() => {});
+        }
         chat = null;
         clearConversation();
         drafts.clearAll();
@@ -271,7 +286,9 @@ export function createConversationController(native: boolean) {
       stopEvents();
       stopMedia();
       demoTimers.forEach((timer) => clearTimeout(timer));
-      if (native && chat) void waSetTyping(chat.jid, false).catch(() => {});
+      if (native && chat && !isReadOnlyKind(chat.kind)) {
+        void waSetTyping(chat.jid, false).catch(() => {});
+      }
     };
   }
 

@@ -1,7 +1,7 @@
 //! Comandos de conversación disponibles únicamente desde el shell desbloqueado.
 use crate::{
     commands::wa::{authorize, request},
-    services::wa_protocol::valid_chat_jid,
+    services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
     utils::error::{AppError, AppResult},
 };
 use serde::{Deserialize, Serialize};
@@ -46,7 +46,7 @@ impl MessagesListParams {
 }
 impl SendTextParams {
     fn valid(&self) -> bool {
-        valid_chat_jid(&self.chat_jid)
+        valid_writable_chat_jid(&self.chat_jid)
             && (1..=65536).contains(&self.text.chars().count())
             && self.reply_to.as_ref().map_or(true, |v| valid_id(v))
             && uuid::Uuid::parse_str(&self.client_id).is_ok_and(|v| v.to_string() == self.client_id)
@@ -54,7 +54,7 @@ impl SendTextParams {
 }
 impl ReactionParams {
     fn valid(&self) -> bool {
-        valid_chat_jid(&self.chat_jid)
+        valid_writable_chat_jid(&self.chat_jid)
             && valid_id(&self.message_id)
             && self.emoji.chars().count() <= 8
     }
@@ -112,7 +112,7 @@ pub async fn wa_subscribe_presence(
     app: AppHandle,
     chat_jid: String,
 ) -> AppResult<Value> {
-    if !valid_chat_jid(&chat_jid) {
+    if !valid_writable_chat_jid(&chat_jid) {
         return Err(invalid());
     };
     execute(
@@ -130,7 +130,7 @@ pub async fn wa_set_typing(
     chat_jid: String,
     typing: bool,
 ) -> AppResult<Value> {
-    if !valid_chat_jid(&chat_jid) {
+    if !valid_writable_chat_jid(&chat_jid) {
         return Err(invalid());
     };
     execute(
@@ -213,5 +213,31 @@ mod tests {
             assert!(!valid_url(url))
         }
         assert!(valid_url("https://example.com/"));
+    }
+    #[test]
+    fn allows_reads_but_rejects_writes_for_channels_and_broadcasts() {
+        for jid in ["123@newsletter", "123@broadcast"] {
+            let p = MessagesListParams {
+                chat_jid: jid.into(),
+                limit: 50,
+                before: None,
+            };
+            assert!(p.valid());
+            let p = SendTextParams {
+                chat_jid: jid.into(),
+                text: "x".into(),
+                reply_to: None,
+                client_id: "550e8400-e29b-41d4-a716-446655440000".into(),
+            };
+            assert!(!p.valid());
+            let p = ReactionParams {
+                chat_jid: jid.into(),
+                message_id: "a".into(),
+                emoji: "👍".into(),
+            };
+            assert!(!p.valid());
+            assert!(valid_chat_jid(jid));
+            assert!(!valid_writable_chat_jid(jid));
+        }
     }
 }

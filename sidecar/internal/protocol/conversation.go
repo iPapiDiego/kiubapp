@@ -20,37 +20,59 @@ type Conversation struct {
 	Typing    *bool   `json:"typing"`
 }
 
-func validJID(raw string) bool {
+func validJIDWith(raw string, writable bool) bool {
 	j, e := types.ParseJID(raw)
-	return e == nil && len(j.User) <= 128 && j.Device == 0 && j.String() == raw && ((j.Server == types.DefaultUserServer || j.Server == types.HiddenUserServer) && directJIDUser.MatchString(j.User) || j.Server == types.GroupServer && groupJIDUser.MatchString(j.User))
+	if e != nil || len(j.User) == 0 || len(j.User) > 128 || j.Device != 0 || j.String() != raw {
+		return false
+	}
+	switch j.Server {
+	case types.DefaultUserServer, types.HiddenUserServer:
+		return directJIDUser.MatchString(j.User)
+	case types.GroupServer:
+		return groupJIDUser.MatchString(j.User)
+	case types.NewsletterServer, types.BroadcastServer:
+		return !writable && directJIDUser.MatchString(j.User)
+	}
+	return false
 }
+
+// validJID accepts direct, LID, group, channel and broadcast identifiers for read commands.
+func validJID(raw string) bool { return validJIDWith(raw, false) }
+
+// validWritableJID limits writes to direct, LID and group chats.
+func validWritableJID(raw string) bool { return validJIDWith(raw, true) }
+
 func validID(s string) bool { return len(s) > 0 && len(s) <= 256 }
 func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	var v Conversation
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
-	if d.Decode(&v) != nil || !validJID(v.ChatJID) {
+	if d.Decode(&v) != nil {
 		return v, false
 	}
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		return v, false
 	}
+	read := validJID(v.ChatJID)
+	write := validWritableJID(v.ChatJID)
 	switch cmd {
 	case "messages_list":
-		return v, len(fields) == 3 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && (v.Before == nil || len(*v.Before) <= 2048)
+		return v, read && len(fields) == 3 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && (v.Before == nil || len(*v.Before) <= 2048)
+	case "mark_read":
+		return v, read && len(fields) == 1
 	case "send_text":
-		if len(fields) != 4 || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) {
+		if !write || len(fields) != 4 || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) {
 			return v, false
 		}
 		id, err := uuid.Parse(*v.ClientID)
 		return v, err == nil && id.String() == *v.ClientID
 	case "react":
-		return v, len(fields) == 3 && v.MessageID != nil && validID(*v.MessageID) && v.Emoji != nil && utf8.RuneCountInString(*v.Emoji) <= 8
+		return v, write && len(fields) == 3 && v.MessageID != nil && validID(*v.MessageID) && v.Emoji != nil && utf8.RuneCountInString(*v.Emoji) <= 8
 	case "set_typing":
-		return v, len(fields) == 2 && v.Typing != nil
-	case "mark_read", "subscribe_presence":
-		return v, len(fields) == 1
+		return v, write && len(fields) == 2 && v.Typing != nil
+	case "subscribe_presence":
+		return v, write && len(fields) == 1
 	}
 	return v, false
 }

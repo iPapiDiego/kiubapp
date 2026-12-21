@@ -33,15 +33,16 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 	if json.Unmarshal(raw, &fields) != nil {
 		return a, false
 	}
-	chat := a.ChatJID != nil && validJID(*a.ChatJID)
+	readChat := a.ChatJID != nil && validJID(*a.ChatJID)
+	writeChat := a.ChatJID != nil && validWritableJID(*a.ChatJID)
 	id := a.MessageID != nil && validID(*a.MessageID)
 	switch cmd {
 	case "message_thumb", "media_download":
-		return a, len(fields) == 2 && chat && id
+		return a, len(fields) == 2 && readChat && id
 	case "star":
-		return a, len(fields) == 3 && chat && id && a.Starred != nil
+		return a, len(fields) == 3 && writeChat && id && a.Starred != nil
 	case "send_media":
-		if len(fields) != 6 || !chat || a.Path == nil || len(*a.Path) > 4096 || !strings.HasPrefix(*a.Path, "/") || a.Kind == nil || a.ClientID == nil || a.Caption != nil && utf8.RuneCountInString(*a.Caption) > 65536 || a.ReplyTo != nil && !validID(*a.ReplyTo) {
+		if len(fields) != 6 || !writeChat || a.Path == nil || len(*a.Path) > 4096 || !strings.HasPrefix(*a.Path, "/") || a.Kind == nil || a.ClientID == nil || a.Caption != nil && utf8.RuneCountInString(*a.Caption) > 65536 || a.ReplyTo != nil && !validID(*a.ReplyTo) {
 			return a, false
 		}
 		if *a.Kind != "image" && *a.Kind != "video" && *a.Kind != "audio" && *a.Kind != "document" {
@@ -56,7 +57,7 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 		if cmd == "starred_list" {
 			return a, len(fields) == 2
 		}
-		if len(fields) != 4 || a.Kinds == nil || len(a.Kinds) == 0 || len(a.Kinds) > 6 || a.ChatJID != nil && !chat {
+		if len(fields) != 4 || a.Kinds == nil || len(a.Kinds) == 0 || len(a.Kinds) > 6 || a.ChatJID != nil && !readChat {
 			return a, false
 		}
 		seen := map[string]bool{}

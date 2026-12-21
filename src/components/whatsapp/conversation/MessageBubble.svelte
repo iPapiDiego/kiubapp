@@ -15,8 +15,9 @@
     onreact: (emoji: string) => void;
     onreply: (message: Message) => void;
     onstar: (message: Message) => void;
+    readOnly?: boolean;
   }
-  let { message, group, onreact, onreply, onstar }: Props = $props();
+  let { message, group, onreact, onreply, onstar, readOnly = false }: Props = $props();
 
   const ICON = {
     smile:
@@ -154,33 +155,35 @@
         group-hover:opacity-100 group-focus-within:opacity-100
         {fromMe ? '-left-28' : '-right-28'}"
     >
-      <button
-        type="button"
-        aria-label="Responder"
-        title="Responder"
-        onclick={() => onreply(message)}
-        class="inline-flex h-7 w-7 items-center justify-center rounded-full border
-          border-glass-specular/80 bg-surface-container-lowest/85 text-on-surface-variant
-          shadow-sm backdrop-blur-xl hover:text-on-surface"
-      >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.reply} />
-        </svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Reaccionar"
-        title="Reaccionar"
-        aria-expanded={reactionOpen}
-        onclick={() => { reactionOpen = !reactionOpen; contextOpen = false; }}
-        class="inline-flex h-7 w-7 items-center justify-center rounded-full border
-          border-glass-specular/80 bg-surface-container-lowest/85 text-on-surface-variant
-          shadow-sm backdrop-blur-xl hover:text-on-surface"
-      >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.smile} />
-        </svg>
-      </button>
+      {#if !readOnly}
+        <button
+          type="button"
+          aria-label="Responder"
+          title="Responder"
+          onclick={() => onreply(message)}
+          class="inline-flex h-7 w-7 items-center justify-center rounded-full border
+            border-glass-specular/80 bg-surface-container-lowest/85 text-on-surface-variant
+            shadow-sm backdrop-blur-xl hover:text-on-surface"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={ICON.reply} />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-label="Reaccionar"
+          title="Reaccionar"
+          aria-expanded={reactionOpen}
+          onclick={() => { reactionOpen = !reactionOpen; contextOpen = false; }}
+          class="inline-flex h-7 w-7 items-center justify-center rounded-full border
+            border-glass-specular/80 bg-surface-container-lowest/85 text-on-surface-variant
+            shadow-sm backdrop-blur-xl hover:text-on-surface"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={ICON.smile} />
+          </svg>
+        </button>
+      {/if}
       <button
         type="button"
         aria-label="Más opciones"
@@ -203,7 +206,7 @@
         reactions={message.reactions}
         {fromMe}
         align={fromMe ? 'right' : 'left'}
-        open={reactionOpen}
+        open={reactionOpen && !readOnly}
         onclose={() => (reactionOpen = false)}
         onpick={(emoji) => onreact(emoji)}
       />
@@ -218,6 +221,7 @@
     onreply={onreply}
     onreact={onreact}
     onstar={onstar}
+    {readOnly}
     onsave={(item) => saveMediaAs(isTauriRuntime(), item)}
   />
 </div>

@@ -1,4 +1,4 @@
-import type { Message, MessageStatusEvent, Reaction } from '../types/wa';
+import type { Chat, Message, MessageStatusEvent, Reaction } from '../types/wa';
 
 export interface DayGroup {
   key: string;
@@ -25,6 +25,22 @@ const KIND_LABEL: Record<Message['kind'], string> = {
   deleted: 'Mensaje eliminado',
   unsupported: 'Mensaje no compatible',
 };
+
+/** Canales y listas de difusión se muestran en modo solo lectura. */
+export function isReadOnlyKind(kind: Chat['kind']): boolean {
+  return kind === 'channel' || kind === 'broadcast';
+}
+
+/** Texto de estado de la cabecera; los canales no muestran cifrado. */
+export function conversationStatusText(
+  kind: Chat['kind'],
+  presence: { typing: boolean; online: boolean | null },
+): string {
+  if (kind === 'channel') return '';
+  if (presence.online) return 'En línea · Cifrado de extremo a extremo';
+  if (presence.typing) return 'Escribiendo…';
+  return 'Cifrado de extremo a extremo';
+}
 
 export function sortMessages(messages: readonly Message[]): Message[] {
   return [...messages].sort(

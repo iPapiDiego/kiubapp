@@ -1,4 +1,5 @@
 import type { Chat, Message } from '../types/wa';
+import { isReadOnlyKind } from './conversation-logic';
 
 export interface DemoConversation {
   messages: Message[];
@@ -143,7 +144,9 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
   return {
     messages,
     pinned: PINNED,
-    presence: { typing: chat.kind !== 'group', online: true },
+    presence: isReadOnlyKind(chat.kind)
+      ? { typing: false, online: null }
+      : { typing: chat.kind !== 'group', online: true },
     nextBefore: null,
   };
 }

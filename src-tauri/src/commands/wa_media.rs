@@ -1,7 +1,7 @@
 //! Operaciones de multimedia: selección nativa y acceso restringido a caché.
 use crate::{
     commands::wa::{authorize, request},
-    services::wa_protocol::valid_chat_jid,
+    services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
     utils::error::{AppError, AppResult},
 };
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,13 @@ fn valid_id(id: &str) -> bool {
 }
 fn validate_target(jid: &str, id: &str) -> AppResult<()> {
     if valid_chat_jid(jid) && valid_id(id) {
+        Ok(())
+    } else {
+        Err(invalid())
+    }
+}
+fn validate_writable_target(jid: &str, id: &str) -> AppResult<()> {
+    if valid_writable_chat_jid(jid) && valid_id(id) {
         Ok(())
     } else {
         Err(invalid())
@@ -121,7 +128,7 @@ pub async fn wa_star(
     message_id: String,
     starred: bool,
 ) -> AppResult<Value> {
-    validate_target(&chat_jid, &message_id)?;
+    validate_writable_target(&chat_jid, &message_id)?;
     execute(
         &window,
         &app,
@@ -209,7 +216,7 @@ fn valid_send(
     reply: &Option<String>,
     client_id: &str,
 ) -> bool {
-    valid_chat_jid(jid)
+    valid_writable_chat_jid(jid)
         && matches!(kind, "image" | "video" | "audio" | "document")
         && caption
             .as_ref()

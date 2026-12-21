@@ -1,4 +1,4 @@
-import type { Message } from '../types/wa';
+import type { Chat, Message } from '../types/wa';
 import { normalizeSearch } from './chats-logic';
 import {
   countLabel,
@@ -13,7 +13,14 @@ export type { MediaFilter } from './media-format';
 
 export interface ChatMeta {
   name: string;
-  kind: 'direct' | 'group';
+  kind: Chat['kind'];
+}
+
+const CHAT_KINDS: readonly Chat['kind'][] = ['direct', 'group', 'channel', 'broadcast'];
+
+/** Conserva el tipo real del chat; valores desconocidos se tratan como directos. */
+export function normalizeChatKind(value: unknown): Chat['kind'] {
+  return CHAT_KINDS.includes(value as Chat['kind']) ? (value as Chat['kind']) : 'direct';
 }
 
 export interface GalleryQuery {
@@ -27,7 +34,7 @@ export interface GalleryFolder {
   name: string;
   count: number;
   summary: string;
-  kind: 'all' | 'direct' | 'group';
+  kind: 'all' | Chat['kind'];
 }
 
 

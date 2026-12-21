@@ -15,6 +15,7 @@
     onreact: (message: Message, emoji: string) => void;
     onreply: (message: Message) => void;
     onstar: (message: Message) => void;
+    readOnly?: boolean;
   }
   let {
     messages,
@@ -26,6 +27,7 @@
     onreact,
     onreply,
     onstar,
+    readOnly = false,
   }: Props = $props();
 
   type Row =
@@ -59,7 +61,7 @@
         });
       }
     }
-    if (typing) out.push({ key: 'typing', kind: 'typing' });
+    if (typing && !readOnly) out.push({ key: 'typing', kind: 'typing' });
     return out;
   });
 
@@ -256,6 +258,7 @@
                   onreact={(emoji) => onreact(row.message, emoji)}
                   onreply={onreply}
                   {onstar}
+                  {readOnly}
                 />
               {/if}
             </div>

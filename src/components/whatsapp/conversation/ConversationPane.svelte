@@ -6,6 +6,7 @@
   import galleryIcon from '../../../assets/icons/perm_media.svg?raw';
   import { loadChatAvatar } from '../../../scripts/chat-avatar';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
+  import { conversationStatusText, isReadOnlyKind } from '../../../scripts/conversation-logic';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { initialsFor } from '../../../scripts/chats-logic';
   import Composer from './Composer.svelte';
@@ -31,12 +32,9 @@
   let avatar = $state<string | null>(null);
 
   const chat = $derived(store.chat);
+  const readOnly = $derived(chat !== null && isReadOnlyKind(chat.kind));
   const statusText = $derived(
-    store.presence.online
-      ? 'En línea · Cifrado de extremo a extremo'
-      : store.presence.typing
-        ? 'Escribiendo…'
-        : 'Cifrado de extremo a extremo',
+    chat ? conversationStatusText(chat.kind, store.presence) : '',
   );
 
   $effect(() => {
@@ -86,7 +84,7 @@
                 <span class="font-title text-title-md">{initialsFor(chat.name)}</span>
               {/if}
             </div>
-            {#if store.presence.online}
+            {#if store.presence.online && !readOnly}
               <span
                 class="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-whatsapp-accent
                   border-2 border-surface-container-lowest"
@@ -98,30 +96,36 @@
           <div class="flex min-w-0 flex-col">
             <div class="flex items-center gap-gutter-xs">
               <h2 class="truncate font-title text-title-lg text-on-surface">{chat.name}</h2>
-              <span
-                class="inline-flex shrink-0 text-primary [&>svg]:h-4 [&>svg]:w-4"
-                role="img"
-                aria-label="Cifrado de extremo a extremo"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d={ICON.verified} />
-                </svg>
-              </span>
+              {#if chat.kind !== 'channel'}
+                <span
+                  class="inline-flex shrink-0 text-primary [&>svg]:h-4 [&>svg]:w-4"
+                  role="img"
+                  aria-label="Cifrado de extremo a extremo"
+                >
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d={ICON.verified} />
+                  </svg>
+                </span>
+              {/if}
             </div>
-            <p class="truncate font-body text-body-sm text-primary">{statusText}</p>
+            {#if statusText}
+              <p class="truncate font-body text-body-sm text-primary">{statusText}</p>
+            {/if}
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-gutter-xs">
-          <button type="button" disabled title="Próximamente" aria-label="Iniciar videollamada"
-            class={ACTION_BUTTON}>
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d={ICON.video} /></svg>
-          </button>
-          <button type="button" disabled title="Próximamente" aria-label="Llamar por voz"
-            class={ACTION_BUTTON}>
-            <span class="inline-flex h-5 w-5 [&>svg]:h-full [&>svg]:w-full"
-              aria-hidden="true">{@html callIcon}</span>
-          </button>
+          {#if !readOnly}
+            <button type="button" disabled title="Próximamente" aria-label="Iniciar videollamada"
+              class={ACTION_BUTTON}>
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d={ICON.video} /></svg>
+            </button>
+            <button type="button" disabled title="Próximamente" aria-label="Llamar por voz"
+              class={ACTION_BUTTON}>
+              <span class="inline-flex h-5 w-5 [&>svg]:h-full [&>svg]:w-full"
+                aria-hidden="true">{@html callIcon}</span>
+            </button>
+          {/if}
           <button type="button" disabled title="Próximamente" aria-label="Buscar en este chat"
             class={ACTION_BUTTON}>
             <span class="inline-flex h-5 w-5 [&>svg]:h-full [&>svg]:w-full"
@@ -168,19 +172,32 @@
         onreact={(message, emoji) => store.react(message, emoji)}
         onreply={(message) => store.setReply(message)}
         onstar={(message) => store.toggleStar(message)}
+        {readOnly}
       />
-      <Composer
-        initialDraft={store.getDraft(chat.jid)}
-        reply={store.replyTo}
-        droppedCount={mediaUi.dropped}
-        onchange={(value) => store.setDraft(chat.jid, value)}
-        onsend={(text) => void store.send(text)}
-        onsendmedia={(kind) => store.sendMedia(kind)}
-        onsenddropped={(kind) => store.sendDropped(kind)}
-        ondismissdropped={() => { mediaUi.dropped = 0; }}
-        ontyping={(typing) => store.setTyping(typing)}
-        oncancelreply={() => store.setReply(null)}
-      />
+      {#if readOnly}
+        <footer class="z-20 mx-gutter-lg mb-gutter-lg">
+          <p
+            class="rounded-full border border-glass-specular/70 bg-surface-container-lowest/55
+              px-gutter-lg py-gutter-sm text-center font-body text-body-sm
+              text-on-surface-variant shadow-sm backdrop-blur-xl"
+          >
+            Solo lectura en esta app
+          </p>
+        </footer>
+      {:else}
+        <Composer
+          initialDraft={store.getDraft(chat.jid)}
+          reply={store.replyTo}
+          droppedCount={mediaUi.dropped}
+          onchange={(value) => store.setDraft(chat.jid, value)}
+          onsend={(text) => void store.send(text)}
+          onsendmedia={(kind) => store.sendMedia(kind)}
+          onsenddropped={(kind) => store.sendDropped(kind)}
+          ondismissdropped={() => { mediaUi.dropped = 0; }}
+          ontyping={(typing) => store.setTyping(typing)}
+          oncancelreply={() => store.setReply(null)}
+        />
+      {/if}
     {/key}
     <MediaViewer />
   {/if}

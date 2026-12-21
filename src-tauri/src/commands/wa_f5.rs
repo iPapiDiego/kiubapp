@@ -1,7 +1,7 @@
 //! Contratos y confirmaciones para perfil, estados, comunidades y llamadas.
 use crate::{
     commands::wa::{authorize, request},
-    services::wa_protocol::valid_chat_jid,
+    services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
     utils::error::{AppError, AppResult},
 };
 use serde::{Deserialize, Serialize};
@@ -140,7 +140,7 @@ pub struct StatusReply {
 }
 impl StatusReply {
     fn valid(&self) -> bool {
-        valid_chat_jid(&self.jid)
+        valid_writable_chat_jid(&self.jid)
             && valid_id(&self.id)
             && (1..=65536).contains(&self.text.chars().count())
             && valid_uuid(&self.client_id)
@@ -245,5 +245,17 @@ mod tests {
         p.background = "#123456".into();
         p.client_id = "bad".into();
         assert!(!p.valid());
+    }
+    #[test]
+    fn status_reply_rejects_channels_and_broadcasts() {
+        for jid in ["123@newsletter", "123@broadcast"] {
+            let p = StatusReply {
+                jid: jid.into(),
+                id: "s1".into(),
+                text: "hola".into(),
+                client_id: "550e8400-e29b-41d4-a716-446655440000".into(),
+            };
+            assert!(!p.valid());
+        }
     }
 }

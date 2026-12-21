@@ -17,6 +17,7 @@ import type {
   Message,
 } from '../types/wa';
 import type { ChatMeta } from './media-logic';
+import { normalizeChatKind } from './media-logic';
 
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 5;
@@ -71,7 +72,7 @@ function readChatMeta(raw: unknown): Record<string, ChatMeta> {
   if (!Array.isArray(parsed)) return map;
   for (const item of parsed as Partial<Chat>[]) {
     if (item && typeof item.jid === 'string' && typeof item.name === 'string') {
-      map[item.jid] = { name: item.name, kind: item.kind === 'group' ? 'group' : 'direct' };
+      map[item.jid] = { name: item.name, kind: normalizeChatKind(item.kind) };
     }
   }
   return map;
@@ -140,7 +141,7 @@ async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
   );
   for (const result of await Promise.all(requests)) {
     for (const chat of result?.chats ?? []) {
-      map[chat.jid] = { name: chat.name, kind: chat.kind === 'group' ? 'group' : 'direct' };
+      map[chat.jid] = { name: chat.name, kind: normalizeChatKind(chat.kind) };
     }
   }
   return map;
