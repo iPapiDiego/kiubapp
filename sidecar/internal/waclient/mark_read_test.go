@@ -87,6 +87,8 @@ func TestMarkReadDoesNothingWithZeroUnread(t *testing.T) {
 func TestMarkReadRequiresConnectionWithUnread(t *testing.T) {
 	c := clientWithFake(t, &fakeConnection{}, func(string, any) {})
 	jid := types.NewJID("123", types.DefaultUserServer)
+	sender := types.NewJID("111", types.DefaultUserServer).String()
+	putReadMessage(t, c.chats, jid, "a1", sender, 100, false)
 	if _, err := c.chats.Update(jid.String(), func(chat *store.Chat) { chat.Unread = 1 }); err != nil {
 		t.Fatal(err)
 	}

@@ -67,17 +67,40 @@ fn parses_and_filters_sensitive_events_only_when_locked() {
     for (event, topic) in [
         ("chat_remove", "wa://chat-remove"),
         ("sync_progress", "wa://sync-progress"),
+        ("message_status", "wa://message-status"),
+        ("message_deleted", "wa://message-deleted"),
+        ("status_update", "wa://status-update"),
+        ("profile_update", "wa://profile-update"),
     ] {
         let line = format!(
             r#"{{"v":1,"event":"{event}","data":{{"jid":"123@lid","chat":{{"jid":"123@lid"}}}}}}"#
         );
-        assert_eq!(bridge.handle(parse(&line), true).unwrap().0, topic);
+        assert!(bridge.handle(parse(&line), true).is_none());
         assert_eq!(bridge.handle(parse(&line), false).unwrap().0, topic);
     }
     let line = r#"{"v":1,"event":"state","data":{"state":"connected"}}"#;
     assert_eq!(
         bridge.handle(parse(line), true).unwrap(),
         ("wa://state", json!({"state":"connected"}))
+    );
+    assert_eq!(
+        bridge.handle(parse(line), false).unwrap(),
+        ("wa://state", json!({"state":"connected"}))
+    );
+    let detailed = r#"{"v":1,"event":"state","data":{"state":"connecting","reconnecting":true,"jid":"123@lid","history":"complete"}}"#;
+    assert_eq!(
+        bridge.handle(parse(detailed), true).unwrap(),
+        (
+            "wa://state",
+            json!({"state":"connecting","reconnecting":true})
+        )
+    );
+    assert_eq!(
+        bridge.handle(parse(detailed), false).unwrap(),
+        (
+            "wa://state",
+            json!({"state":"connecting","reconnecting":true,"jid":"123@lid","history":"complete"})
+        )
     );
     assert!(wa_protocol::parse(br#"{"v":2,"event":"qr","data":{}}"#).is_none());
 }
@@ -129,14 +152,16 @@ fn validates_lid_event_identifiers() {
 #[test]
 fn suppresses_conversation_content_when_locked() {
     let bridge = BridgeState::default();
-    for event in ["message_upsert", "reaction", "media_progress"] {
+    for event in [
+        "message_upsert",
+        "reaction",
+        "media_progress",
+        "message_status",
+        "message_deleted",
+    ] {
         let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
         assert!(bridge.handle(parse(&line), true).is_none());
         assert!(bridge.handle(parse(&line), false).is_some());
-    }
-    for event in ["message_status", "message_deleted"] {
-        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
-        assert!(bridge.handle(parse(&line), true).is_some());
     }
 }
 
