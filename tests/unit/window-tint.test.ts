@@ -131,7 +131,16 @@ test('el contraste modelado registra la excepción con halo en valores transpare
         }
       }
       // El halo ayuda visualmente pero no se contabiliza como contraste WCAG.
-      if (!pure && style !== 'arctic') expect(minimum).toBeGreaterThanOrEqual(4.5);
+      // Cristal oscuro: excepción acotada por orden de Diego (fidelidad al
+      // mockup). Sus tokens para igualar el mockup quedan por debajo de AA en
+      // el modelo conservador; se fijan como suelo los valores medidos hoy
+      // (Satinado 4,3586, Translúcido 3,0233, Ártico 2,1346) para que no
+      // empeoren sin avisar. El resto de temas sigue exigiendo 4,5 (Satinado/
+      // Translúcido) y 2,5 (Ártico); aviso en docs/THEMES.md.
+      if (theme === 'cristal-oscuro') {
+        const floor = { satin: 4.3586, translucent: 3.0233, arctic: 2.1346 }[style];
+        expect(minimum).toBeGreaterThanOrEqual(floor);
+      } else if (!pure && style !== 'arctic') expect(minimum).toBeGreaterThanOrEqual(4.5);
       else if (!pure) expect(minimum).toBeGreaterThan(2.5);
       // Cristal puro: la fidelidad al mockup manda. El mockup usa texto blanco
       // sobre velos blancos (bg-white/10-15) y ventana transparente; sobre un
@@ -202,11 +211,16 @@ test('los contenedores de escritorio no añaden fondos ni efectos sobre la venta
     const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!selector.includes('data-window-backdrop') || !selector.includes('desktop') || !target.test(selector) || /::(?:before|after)/.test(selector)) continue;
-      // Cristal puro replica el mockup: riel y lista llevan bg-white/5 sobre la
-      // ventana transparente (documentado en docs/THEMES.md). El resto de temas
-      // de escritorio mantiene los contenedores sin fondo ni efectos.
-      if (selector.includes("data-theme='cristal-puro'")) continue;
+      // Excepción acotada por orden de Diego (fidelidad al mockup): solo los
+      // temas cuyo mockup rellena rail/lista pueden declarar fondo
+      // (background*) en reglas que mencionen .glass-rail/.glass-panel,
+      // incluidos los controles dentro de ellos que aproximan el compuesto del
+      // mockup. Son los cinco temas de escritorio con mockup propio; el resto
+      // de contenedores (.glass-main, .macos-glass, #shell-content…) y los
+      // efectos (box-shadow, backdrop-filter) siguen exigiéndose transparent/none.
+      const railListFilled = ['grafito-oscuro', 'oled', 'cristal-oscuro', 'cristal-puro', 'macos'].some((theme) => selector.includes(`data-theme='${theme}'`)) && /\.glass-(?:rail|panel)(?![\w-])/.test(selector);
       for (const [, property, value] of declarations.matchAll(/(?:^|;)\s*(background(?:-color|-image)?|box-shadow|(?:-webkit-)?backdrop-filter)\s*:\s*([^;]+)/g)) {
+        if (railListFilled && property.startsWith('background')) continue;
         expect(['transparent', 'none']).toContain(value.trim());
       }
     }
