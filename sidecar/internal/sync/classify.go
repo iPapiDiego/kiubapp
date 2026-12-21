@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"whatsapp-app/sidecar/internal/store"
 )
 
@@ -99,28 +100,43 @@ func futureProofInner(m *waE2E.Message) *waE2E.FutureProofMessage {
 	return nil
 }
 
+var nonContentFields = map[protoreflect.Name]struct{}{
+	"senderKeyDistributionMessage":               {},
+	"fastRatchetKeySenderKeyDistributionMessage": {},
+	"messageContextInfo":                         {},
+	"pinInChatMessage":                           {},
+	"keepInChatMessage":                          {},
+	"pollUpdateMessage":                          {},
+	"pollAddOptionMessage":                       {},
+	"encReactionMessage":                         {},
+	"encEventResponseMessage":                    {},
+	"encCommentMessage":                          {},
+	"albumMessage":                               {},
+	"stickerSyncRmrMessage":                      {},
+	"groupRootKeyShare":                          {},
+	"rootSecretDistributeMessage":                {},
+	"messageHistoryBundle":                       {},
+	"messageHistoryNotice":                       {},
+	"call":                                       {},
+	"callLogMesssage":                            {},
+	"bcallMessage":                               {},
+	"scheduledCallCreationMessage":               {},
+	"scheduledCallEditMessage":                   {},
+}
+
 func isNonContentOnly(core *waE2E.Message) bool {
-	return core.GetSenderKeyDistributionMessage() != nil ||
-		core.GetFastRatchetKeySenderKeyDistributionMessage() != nil ||
-		core.GetMessageContextInfo() != nil ||
-		core.GetPinInChatMessage() != nil ||
-		core.GetKeepInChatMessage() != nil ||
-		core.GetPollUpdateMessage() != nil ||
-		core.GetPollAddOptionMessage() != nil ||
-		core.GetEncReactionMessage() != nil ||
-		core.GetEncEventResponseMessage() != nil ||
-		core.GetEncCommentMessage() != nil ||
-		core.GetAlbumMessage() != nil ||
-		core.GetStickerSyncRmrMessage() != nil ||
-		core.GetGroupRootKeyShare() != nil ||
-		core.GetRootSecretDistributeMessage() != nil ||
-		core.GetMessageHistoryBundle() != nil ||
-		core.GetMessageHistoryNotice() != nil ||
-		core.GetCall() != nil ||
-		core.GetCallLogMesssage() != nil ||
-		core.GetBcallMessage() != nil ||
-		core.GetScheduledCallCreationMessage() != nil ||
-		core.GetScheduledCallEditMessage() != nil
+	if core == nil || len(core.ProtoReflect().GetUnknown()) > 0 {
+		return false
+	}
+	only := true
+	core.ProtoReflect().Range(func(fd protoreflect.FieldDescriptor, _ protoreflect.Value) bool {
+		if _, ok := nonContentFields[fd.Name()]; !ok {
+			only = false
+			return false
+		}
+		return true
+	})
+	return only
 }
 
 func pollCreationMessage(core *waE2E.Message) *waE2E.PollCreationMessage {
