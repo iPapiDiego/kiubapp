@@ -25,17 +25,18 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 
 - ✅ **Configuración base lista**: Bun + lockfile, Tailwind CSS v4, Tauri v2 (`src-tauri/`), capabilities mínimas, iconos macOS/Linux/Windows, tests base y documentación técnica.
 - ✅ **Backend inicial**: instancia única, caché en memoria con TTL y límite, limpieza de caché en disco, validación de URLs oficiales de WhatsApp Web y comandos IPC tipados.
-- ✅ **WhatsApp Web**: ventana nativa con sesión persistente, navegación restringida y enlaces externos en el navegador del sistema.
+- ✅ **Vinculación Fase 1**: sidecar Go con whatsmeow + puente Rust y pantalla local para vincular por QR o número de teléfono; la webview remota de WhatsApp Web no se crea en esta fase (se conserva para llamadas).
+- ✅ **Shell local y bloqueo**: barra con secciones locales (Chats y Ajustes activos; el resto «Próximamente»), bloqueo opcional por PIN fail-closed y reconexión con «Reconectando…».
 - ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Limpiar caché/Cerrar sesión/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
-- 🚧 **Próximos pasos**: llavero del SO y actualización firmada.
+- 🚧 **Próximos pasos**: lista de chats y mensajes, llamadas y actualización firmada.
 
 ## ✨ Objetivos y Características
 
 - ⚡ **Alto rendimiento en Linux y macOS**: mínimo JavaScript en el cliente, comandos IPC asíncronos y optimizaciones específicas para **WebKitGTK** (Linux) y **WKWebView** (macOS).
 - 🚀 **Caché inteligente y arranque rápido**: caché de recursos gestionada por la WebView, caché ligera en memoria en Rust (con límite y TTL) y precarga de configuración antes de mostrar la ventana.
-- 🔒 **Privacidad y seguridad local**: sesión persistente en el perfil privado de Linux o el almacén predeterminado de WKWebView en macOS, CSP estricta, permisos mínimos en Tauri v2 (`capabilities/`), navegación restringida a dominios oficiales y sin logs de datos sensibles.
+- 🔒 **Privacidad y seguridad local**: sesión de WhatsApp en el almacén privado del sidecar (`app_data_dir()/wa`, 0700/0600) y limpieza del almacén anterior al cerrar sesión, CSP estricta, capabilities mínimas en Tauri v2, navegación restringida a dominios oficiales y sin logs de datos sensibles.
 - 🧱 **Instancia única y ciclo de vida nativo**: `tauri-plugin-single-instance`, bandeja del sistema con menú, ocultación de ventana al cerrar sin perder la sesión y salida real solo desde «Salir»/`Cmd/Ctrl+Q`.
-- 🧹 **Control de datos**: la bandeja permite limpiar la caché sin cerrar sesión o borrar todos los datos de navegación tras confirmación nativa. La implementación de Linux no se ha compilado en Linux.
+- 🧹 **Control de datos**: la bandeja permite limpiar la caché sin cerrar sesión o cerrar sesión tras confirmación nativa (logout del sidecar con plazo de 15 s y limpieza del almacén anterior). La implementación de Linux no se ha compilado en Linux.
 - 🧩 **Arquitectura modular**: separación estricta por capas y archivos mantenibles (objetivo 150–300 líneas, tope máximo 500 líneas).
 
 ## 🛠️ Stack Tecnológico
@@ -44,7 +45,8 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 | :--- | :--- |
 | **Desktop / Core** | [Tauri v2](https://v2.tauri.app/) + **Rust** |
 | **Frontend** | [Astro](https://astro.build/) + [Tailwind CSS](https://tailwindcss.com/) + **TypeScript** |
-| **Integración** | **WhatsApp Web** (gestionado desde Tauri v2) |
+| **Integración** | **WhatsApp Web** (gestionado desde Tauri v2; en Fase 1, sidecar Go con whatsmeow) |
+| **Sidecar Fase 1** | **Go** (`sidecar/`, protocolo NDJSON v1 y SQLite privada) |
 | **Runtime / Gestor / Tests** | [Bun](https://bun.sh/) (`bun test`) + `cargo test` |
 | **Plataformas objetivo** | **macOS** (WKWebView) y **Linux** (WebKitGTK) |
 
@@ -80,6 +82,9 @@ whatsapp-app/
 ├── tests/                      # Tests con `bun test`
 │   ├── unit/
 │   └── integration/
+├── sidecar/                    # Sidecar Go (whatsmeow + protocolo NDJSON v1)
+│   ├── main.go
+│   └── internal/{protocol,waclient}/
 └── src-tauri/                  # Backend Tauri v2 (Rust)
     ├── Cargo.toml
     ├── tauri.conf.json
@@ -148,6 +153,9 @@ Crear el certificado una sola vez:
 | `bun run tauri dev` | Ejecuta la app de escritorio en modo desarrollo |
 | `bun run tauri build` | Compila la app de escritorio para distribución |
 | `bun test` | Ejecuta los tests de TypeScript/frontend |
+| `bunx tsc --noEmit` | Comprueba los tipos TypeScript |
+| `go test ./...` | Ejecuta los tests del sidecar Go *(en `sidecar/`)* |
+| `scripts/build-sidecar.sh` | Genera `src-tauri/binaries/wa-sidecar-<triple>` |
 | `cargo check` | Verifica compilación de Rust *(en `src-tauri/`)* |
 | `cargo test` | Ejecuta los tests del backend Rust *(en `src-tauri/`)* |
 | `cargo fmt --check` | Comprueba formato de Rust *(en `src-tauri/`)* |
@@ -157,18 +165,19 @@ Crear el certificado una sola vez:
 
 El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) se ejecuta en `push` a `main`, en cada `pull_request` y de forma manual (`workflow_dispatch`); `concurrency` cancela las corridas anteriores del mismo ref. Usa versiones mayores fijas de las actions y no necesita secretos ni firma.
 
-- **`checks`** (matriz `ubuntu-22.04` y `macos-latest`): en Ubuntu instala las dependencias de Tauri v2 (`libwebkit2gtk-4.1-dev` con `webkit2gtk-4.1 >= 2.38` por la feature `v2_38`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libssl-dev`, `libdbus-1-dev`, `patchelf`, `build-essential`, `curl`, `wget`, `file`, `pkg-config`) y luego ejecuta `bun install --frozen-lockfile`, `bun run build`, `bun test` y, dentro de `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test`.
-- **`linux-bundle`** (Ubuntu 22.04, tras `checks`): compila los paquetes **sin firmar** `.deb` y `.AppImage` con `bun run tauri build --bundles deb,appimage` y los sube al artefacto **`linux-bundles`** (retención de 14 días).
+- **`checks`** (matriz `ubuntu-22.04` y `macos-latest`): en Ubuntu instala las dependencias de Tauri v2 (`libwebkit2gtk-4.1-dev` con `webkit2gtk-4.1 >= 2.38` por la feature `v2_38`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libssl-dev`, `libdbus-1-dev`, `patchelf`, `build-essential`, `curl`, `wget`, `file`, `pkg-config`) y Go (`sidecar/go.mod`); ejecuta `bun install --frozen-lockfile`, `bun run build`, `bun test`, `bunx tsc --noEmit`, `go vet ./...` y `go test ./...` en `sidecar/`, `scripts/build-sidecar.sh` y, dentro de `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test`.
+- **`linux-bundle`** (Ubuntu 22.04, tras `checks`): genera el sidecar con `scripts/build-sidecar.sh`, compila los paquetes **sin firmar** `.deb` y `.AppImage` con `bun run tauri build --bundles deb,appimage` y los sube al artefacto **`linux-bundles`** (retención de 14 días).
 
 **Descargar los paquetes de Linux**: en GitHub, abre **Actions** → selecciona la corrida → sección **Artifacts** → descarga **`linux-bundles`** (contiene `deb/*.deb` y `appimage/*.AppImage`). También puedes usar `gh run download -n linux-bundles`.
 
 ## 🔐 Seguridad y Privacidad
 
-- La sesión persiste en el perfil privado de `app_data_dir()` en Linux (`0700`) y en el almacén predeterminado de WKWebView en macOS.
-- Los secretos propios de la app (si se añaden, como PIN o tokens) se guardan en el **llavero del sistema** (macOS Keychain / Linux Secret Service vía `keyring`).
-- No se registran cookies, tokens, contenido de mensajes ni rutas privadas en logs.
-- La navegación interna se restringe a el host HTTPS exacto `web.whatsapp.com`; los enlaces externos se abren en el navegador del sistema y los popups no confiables se bloquean.
-- CSP estricta y capabilities de mínimo privilegio en Tauri v2 (`src-tauri/capabilities/default.json`).
+- En la Fase 1 la sesión de WhatsApp vive en `app_data_dir()/wa/session.db` (sidecar; directorio `0700`, archivo `0600`); al cerrar sesión se limpia el almacén de la WebView anterior.
+- El PIN se guarda como hash Argon2id en el **llavero del sistema** (macOS Keychain / Linux Secret Service vía `keyring`); nunca en texto plano.
+- No se registran cookies, tokens, contenido de mensajes, números, QR, códigos ni rutas privadas en logs; el sidecar usa logger noop y Rust descarta su stderr.
+- Mientras la app está bloqueada, los comandos `wa_*` y `whatsapp_navigate` se rechazan y los eventos `qr`/`pair-code` no se reenvían a la UI; el bloqueo es fail-closed (overlay visible hasta confirmar `lockStatus`).
+- La navegación interna se restringe (cuando exista la vista remota) al host HTTPS exacto `web.whatsapp.com`; los enlaces externos se abren en el navegador del sistema y los popups no confiables se bloquean.
+- CSP estricta y capability `shell` mínima en Tauri v2 (`src-tauri/capabilities/default.json`).
 
 ## 📐 Convenciones
 
@@ -180,14 +189,10 @@ Las reglas completas de desarrollo, Git, modularidad, diseño UI (`ui-ux-pro-max
   <sub>Hecho con cuidado para macOS y Linux • Rendimiento y privacidad primero</sub>
 </div>
 
-El shell incluye navegación lateral (Chats, Llamadas, Estados, Canales, Comunidades, Multimedia, Archivados y Destacados con Cmd/Ctrl+1–8), ajustes locales y bloqueo opcional por PIN (desactivado por defecto). En Ajustes se puede activar o cambiar el PIN, configurar el tiempo de inactividad, limpiar la caché y cerrar sesión; la pantalla de bloqueo admite teclado físico y numérico en pantalla.
+El shell ocupa toda la ventana en la Fase 1: la barra lateral cambia secciones locales (Chats muestra la vinculación o «Conectado», Ajustes el panel local y Llamadas, Estados, Canales, Comunidades, Multimedia, Archivados, Destacados y Perfil un marcador «Próximamente»; Cmd/Ctrl+1–8). La pantalla de vinculación muestra QR con cuenta atrás (espera el siguiente evento y solo pide uno nuevo tras 30 s) o código por número de teléfono; «Reconectando…» aparece con `reconnecting: true` y `sidecar_unavailable` muestra «No se pudo iniciar el motor de WhatsApp» con Reintentar. El bloqueo por PIN es fail-closed: `LockScreen` arranca visible y cubre todo hasta que `lockStatus()` confirma que no hay bloqueo.
 
 En macOS el shell utiliza transparencia y material nativo mediante la API privada de Tauri, autorizada para uso personal; en Linux emplea superficies sólidas.
 
 ### Sidecar de vinculación
 
-El sidecar de WhatsApp requiere la versión de Go indicada en `sidecar/go.mod`. Ejecuta `scripts/build-sidecar.sh` para generar el binario local que necesita Tauri; su protocolo y la protección de la sesión se describen en `docs/ARCHITECTURE.md` y `docs/SECURITY_AND_CACHE.md`. Las comprobaciones independientes se ejecutan en `sidecar/` con `go vet ./...` y `go test ./...`.
-
-### Sidecar de vinculación
-
-Ejecuta `scripts/build-sidecar.sh` antes de iniciar o empaquetar la aplicación para generar el binario del triple Rust anfitrión. Sin él las pruebas Rust de desarrollo pueden compilar, pero la conexión permanece indisponible hasta generar el ejecutable. La sesión se guarda en el directorio privado de datos de la aplicación, separada de la caché.
+El sidecar Go (`sidecar/`, whatsmeow + SQLite privada en `app_data_dir()/wa`) requiere la versión de Go de `sidecar/go.mod`. Ejecuta `scripts/build-sidecar.sh` antes de iniciar o empaquetar para generar el binario del triple Rust anfitrión; sin él la vinculación queda indisponible y la UI ofrece Reintentar. `pair_qr` es idempotente mientras hay un QR activo y whatsmeow rota los códigos por la misma conexión; `logout` tiene un plazo remoto de 15 s, borra el dispositivo local con plazo de 5 s (`local_delete_failed` si falla) y, tras un cierre correcto, Rust limpia el almacén de la WebView anterior. Los eventos `qr` y `pair-code` no se reenvían con la app bloqueada; el protocolo y la seguridad están en `docs/ARCHITECTURE.md` y `docs/SECURITY_AND_CACHE.md`. Comprobaciones independientes: `go vet ./...` y `go test ./...` en `sidecar/`.

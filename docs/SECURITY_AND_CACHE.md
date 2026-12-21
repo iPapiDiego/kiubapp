@@ -4,10 +4,10 @@ Guía de las medidas de seguridad, persistencia local y estrategia de caché de 
 
 ## Persistencia local y sesión
 
-- **Datos de sesión/WebView**: Linux usa un directorio privado `webview` dentro de `app_data_dir()`; macOS usa el almacén persistente predeterminado de WKWebView para mantener compatibilidad anterior a macOS 14, sin `profile_identifier`.
-- **Permisos en Unix (macOS/Linux)**: `services/cache.rs::ensure_private_dir` crea los directorios con `0700`. Se aplica a `app_data_dir()` y `app_cache_dir()` durante el `setup` de `lib.rs`.
+- **Sesión del sidecar (Fase 1)**: la sesión de WhatsApp vive en `app_data_dir()/wa/session.db`, gestionada por `wa-sidecar`; el almacén `webview` (Linux) o WKWebView (macOS) anterior solo se conserva como legado y se limpia al cerrar sesión.
+- **Permisos en Unix (macOS/Linux)**: `services/cache.rs::ensure_private_dir` crea con `0700` `app_data_dir()`, `app_cache_dir()` (en `setup`) y `app_data_dir()/wa` (en cada arranque del supervisor); el sidecar refuerza `0700` en el directorio y `0600` en `session.db`.
 - **Secretos propios** (PIN/bloqueo local, tokens de integraciones futuras): usar el llavero del sistema operativo (macOS Keychain / Linux Secret Service vía `keyring`), nunca archivos en texto plano.
-- **Logs**: `src/lib/logger.ts` y los errores de Rust solo registran mensajes estáticos; nunca cookies, tokens, contenido de mensajes ni rutas privadas del usuario.
+- **Logs**: `src/lib/logger.ts` y los errores de Rust solo registran mensajes estáticos; nunca cookies, tokens, contenido de mensajes ni rutas privadas del usuario. El sidecar usa whatsmeow con logger noop, los errores de protocolo son genéricos, Rust descarta su stderr y nunca guarda stdout; los QR, códigos y números no entran en logs.
 
 ## Caché
 
@@ -24,14 +24,18 @@ Capas previstas y su estado actual:
 
 | Acción | Comando | Efecto |
 | :--- | :--- | :--- |
-| **Limpiar caché** | `clear_app_cache` (`clearAppCache()`) | Vacía `MemoryCache`, el contenido de `app_cache_dir()` y los tipos de caché de la WebView; recarga tras el callback nativo. No selecciona cookies ni IndexedDB. |
-| **Cerrar sesión y borrar datos locales** | `logout_and_clear_data` (`logoutAndClearData()`) | Pide confirmación, elimina todos los tipos del almacén WebView y navega a WhatsApp Web tras el callback; cancelar no modifica datos. |
+| **Limpiar caché** | `clear_app_cache` (`clearAppCache()`) | Vacía `MemoryCache`, el contenido de `app_cache_dir()` y los tipos de caché de la WebView si existe (no en la Fase 1); no selecciona cookies ni IndexedDB. |
+| **Cerrar sesión y borrar datos locales** | `logout_and_clear_data` (`logoutAndClearData()`) / `wa_logout` | Pide confirmación nativa y envía `logout` al sidecar: plazo remoto de 15 s; si expira, borra el dispositivo local con plazo de 5 s (`local_delete_failed` si falla, `logout_timeout` si el borrado tuvo éxito, `logout_busy` si ya había un cierre en curso). Tras el cierre correcto limpia el almacén de la WebView anterior (`clear_legacy_session`: macOS `WKWebsiteDataStore` predeterminado con plazo de 30 s; Linux `app_data_dir()/webview` validado); cancelar no modifica datos. |
 
 `clear_disk_cache` valida rutas canónicas y rechaza componentes ascendentes y enlaces simbólicos antes de eliminar archivos/carpetas en el directorio de caché. `ensure_private_dir` mantiene los permisos `0700` en Unix.
 
 ### Instancia única
 
 `tauri-plugin-single-instance` (`lib.rs`) enfoca la ventana principal ante un segundo lanzamiento, evitando que dos procesos escriban a la vez en la misma sesión o caché.
+
+### Reconexión y errores del puente
+
+`WaBridge` supervisa el sidecar con espera creciente (1–30 s; vuelve a 1 s si el proceso fue estable ≥60 s). Al morir el proceso tras una conexión previa emite `wa://state` con `{"state":"connecting","reconnecting":true}`; `wa_status` responde igual durante caídas breves (`failures < 2`) y, si el puente no está disponible o agota el plazo de 30 s, devuelve `AppError::SidecarUnavailable`, serializado como `sidecar_unavailable` sin detalles internos. La UI muestra «Reconectando…» con `reconnecting: true` y «No se pudo iniciar el motor de WhatsApp» con Reintentar ante `sidecar_unavailable`.
 
 ## Seguridad en runtime
 
@@ -50,12 +54,7 @@ font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self
 
 ### Capabilities (mínimo privilegio)
 
-`src-tauri/capabilities/default.json` concede a la ventana `main` únicamente:
-
-- `core:default`
-- `core:window:allow-show`, `core:window:allow-hide`, `core:window:allow-set-focus`
-
-Cualquier permiso nuevo debe justificarse y evitar wildcards.
+`src-tauri/capabilities/default.json` define la capacidad `shell` para la webview local con `core:event:allow-listen` y `core:event:allow-unlisten` (escuchar/desuscribir eventos); en la Fase 1 no existe webview remota. Los comandos de vinculación (`wa_*`), `whatsapp_navigate` y cierre de sesión validan etiqueta `shell`, URL local y estado desbloqueado. Cualquier permiso nuevo debe justificarse y evitar wildcards.
 
 ### Avisos nativos, badge y bandeja
 
@@ -69,41 +68,44 @@ Cualquier permiso nuevo debe justificarse y evitar wildcards.
 - La política de `services/navigation.rs` permite internamente solo HTTPS con host exacto `web.whatsapp.com` y `about:blank`; bloquea hosts similares y esquemas peligrosos.
 - HTTP, HTTPS externos y `mailto:` se abren fuera mediante `tauri-plugin-opener`; las ventanas nuevas se deniegan.
 - No hay capabilities remotas: WhatsApp Web no obtiene acceso IPC. La CSP local permanece intacta.
+- En la Fase 1 la webview remota `whatsapp` no se crea al arrancar; esta política y `create_remote_view` se conservan para fases siguientes.
 
 ### Frontera IPC y errores
 
 - Los comandos validan la entrada (p. ej. `is_allowed_whatsapp_url` rechaza URLs vacías con `AppError::InvalidInput`).
-- `AppError` (`thiserror`) se serializa como cadena hacia el frontend; los mensajes no exponen rutas privadas ni secretos.
+- `AppError` (`thiserror`) se serializa como cadena hacia el frontend; los mensajes no exponen rutas privadas ni secretos. Los fallos del puente se reducen a `AppError::SidecarUnavailable` (`sidecar_unavailable`, incluido el timeout) o a un error genérico, sin reenviar datos del protocolo.
+- Los eventos `qr` y `pair_code` se consultan y emiten de forma atómica con el estado de bloqueo (`LockService::with_lock_state`); si la app está bloqueada se descartan y no llegan a la UI. `wa://state` solo transporta el estado de conexión y sigue llegando.
 - Código específico de SO aislado en `src-tauri/src/platform/` mediante `#[cfg(target_os = "macos")]` y `#[cfg(target_os = "linux")]`.
 
 ## Verificación de seguridad y pruebas
 
-- Pruebas Rust (`cargo test` en `src-tauri/`): validación de URLs oficiales/bloqueadas, comportamiento de `MemoryCache` (TTL, capacidad, limpieza), lógica de no leídos (título, aviso genérico) y visibilidad única de la ventana.
-- Pruebas TS (`bun test`): helpers de plataforma y exportación de wrappers IPC.
+- Pruebas Rust (`cargo test` en `src-tauri/`): validación de URLs, `MemoryCache`, no leídos, visibilidad única, PIN/backoff y `services/wa_bridge_state_tests.rs` (reconexión, `sidecar_unavailable`, supresión de eventos con bloqueo).
+- Pruebas Go (`go test ./...` y `go vet ./...` en `sidecar/`): protocolo y `waclient` (idempotencia de `pair_qr`, logout con plazo y borrado local).
+- Pruebas TS (`bun test`): helpers de plataforma, pairing, secciones locales, bloqueo fail-closed y estado de vinculación/reconexión.
 - Checklist completo antes de cerrar cambios en [`CLAUDE.md`](../CLAUDE.md).
 
 ## Pendientes recomendados
 
-- Bloqueo local opcional al inicio/inactividad (PIN o biometría del SO).
+- Verificar en sesión real macOS y Linux el borrado del almacén antiguo al cerrar sesión y los plazos de logout.
 - Verificar la implementación de WebKitGTK mediante compilación y pruebas en Linux.
 - Actualizador firmado para distribución.
 
-En macOS, WKWebsiteDataStore administra por separado los tipos de caché, cookies e IndexedDB; en Linux WebsiteDataManager los administra en el perfil WebKitGTK. El borrado de sesión usa la API nativa del almacén y no elimina el perfil Linux mientras está abierto. Para cerrar sesión, primero se descarga la página navegando a about:blank y se espera su carga; después se borra el almacén y se recarga tras el callback nativo. Los fallos o tiempos de espera se notifican sin confirmar el borrado; debe verificarse el flujo completo en una prueba de integración. El código Linux aún no se ha compilado en Linux.
+En la Fase 1 el cierre de sesión del sidecar elimina su dispositivo local; además `clear_legacy_session` limpia el almacén de la WebView anterior aunque ya no exista: en macOS usa `WKWebsiteDataStore.defaultDataStore` (plazo de 30 s en el hilo principal) y en Linux borra `app_data_dir()/webview` tras validar que está dentro del directorio raíz, no es symlink y no tiene componentes ascendentes. Un fallo de limpieza devuelve error genérico. El código Linux aún no se ha compilado en Linux.
 
 ### PIN local
 
 El PIN opcional admite 4–8 dígitos ASCII. Argon2id genera un hash con sal aleatoria; únicamente el hash se guarda en Keychain (macOS) o Secret Service (Linux) mediante `keyring`. Las preferencias no secretas se guardan en `app_data_dir` con directorio 0700 y archivo 0600 en Unix. El estado activado se deriva de la presencia del hash en el llavero: si el archivo JSON no existe o es inválido se usan valores por defecto y, si hay hash, se inicia bloqueada. Si el llavero no está disponible, el arranque falla sin mostrar WhatsApp. Tras cinco intentos fallidos se espera 30 segundos y la espera se duplica con cada fallo posterior; el contador y la fecha de reintento se persisten en el JSON. Las operaciones devuelven errores genéricos y el PIN solo se desactiva tras eliminar el hash del llavero.
 
-El bloqueo mantiene oculta la ventana remota y no sustituye el cifrado de disco ni protege frente a modificación local o borrado del JSON de intentos, ni frente a cambios del reloj del sistema. La interfaz local permite configurar y verificar el PIN, sin mostrar detalles internos de los errores; la espera entre intentos se presenta mediante una cuenta atrás. Linux requiere un servicio Secret Service disponible y no se ha validado aquí en una sesión Linux real.
+El bloqueo de la Fase 1 es fail-closed: `LockScreen` se renderiza visible por defecto cubriendo toda la ventana, `#app-shell` queda `inert` y `shell.ts` consulta `lockStatus()` al inicio con un plazo de 3 s (`scripts/lock-state.ts`). Si la consulta falla o tarda más, la pantalla sigue bloqueada; solo se oculta cuando `lockStatus` confirma `locked: false` (`enabled: false`) y una respuesta tardía se aplica salvo que un evento `app-lock-changed` más reciente la haya sustituido. Mientras está bloqueado, los comandos `wa_*` y `whatsapp_navigate` se rechazan y el puente suprime `qr` y `pair_code` hacia la UI. El bloqueo no sustituye el cifrado de disco ni protege frente a modificación local o borrado del JSON de intentos, ni frente a cambios del reloj del sistema. La interfaz local permite configurar y verificar el PIN, sin mostrar detalles internos de los errores; la espera entre intentos se presenta mediante una cuenta atrás. Linux requiere un servicio Secret Service disponible y no se ha validado aquí en una sesión Linux real.
 
 ### Aislamiento de webviews
 
-La capacidad `shell` se limita a la webview local y a escuchar eventos; `whatsapp` no tiene capacidad remota. Los comandos de navegación y bloqueo validan la etiqueta y URL local del llamador. La navegación de WhatsApp mantiene la lista de destinos, incluidas Llamadas y Multimedia, y la política de enlaces externos; no se recibe JavaScript del frontend. El tema se empaqueta como CSS y se inserta al cargar mediante un script local, sujeto a la CSP de la página remota. El bloqueo oculta la webview remota, manteniendo visible la interfaz local.
+En la Fase 1 solo existe la webview local `shell`, con capacidad mínima para escuchar/desuscribir eventos; la webview remota `whatsapp` no se crea al arrancar y su código de navegación (lista de destinos, incluidas Llamadas y Multimedia, política de enlaces externos y tema CSS sujeto a CSP) se conserva sin uso para fases siguientes. Los comandos de vinculación (`wa_*`), `whatsapp_navigate` y cierre de sesión validan la etiqueta del llamador, la URL local y el estado desbloqueado. El bloqueo cubre la interfaz local con el overlay opaco de `LockScreen` y mantiene `#app-shell` inerte; los eventos `qr` y `pair_code` no se reenvían con la app bloqueada.
 
 En macOS se habilita la API privada de Tauri para transparencia y el material nativo de la ventana; el shell usa superficies translúcidas y Linux conserva superficies sólidas. Esta configuración corresponde a distribución personal, no a Mac App Store.
 
 ## Sesión del sidecar
 
-El sidecar guarda `session.db` en el directorio privado suministrado por `--data-dir`, con permisos 0700 para el directorio y 0600 para la base de datos. SQLite usa `modernc.org/sqlite`, implementado en Go sin CGO, con claves foráneas activadas; los datos de sesión no están cifrados en disco en esta fase y quien tenga acceso a la cuenta local puede leerlos. El cierre de sesión remota elimina la sesión si WhatsApp confirma la operación; un fallo remoto conserva los datos y devuelve un error. Los QR y códigos viajan únicamente por el canal de eventos, nunca por logs; los errores y logs técnicos son genéricos. La variable `WA_SIDECAR_LOG` controla el umbral de stderr, por defecto `warn`. No debe guardarse stdout en registros, pues transporta datos de vinculación sensibles.
+El sidecar guarda `session.db` en el directorio privado suministrado por `--data-dir`, con permisos 0700 para el directorio y 0600 para la base de datos. SQLite usa `modernc.org/sqlite`, implementado en Go sin CGO, con claves foráneas activadas; los datos de sesión no están cifrados en disco en esta fase y quien tenga acceso a la cuenta local puede leerlos. El cierre de sesión remoto tiene un plazo de 15 s y no bloquea el lector de órdenes (`logout_busy` si ya hay un cierre en curso); si expira, desconecta y borra el dispositivo local con un plazo de 5 s: si el borrado local falla devuelve `local_delete_failed` sin confirmar el cierre; si expira el plazo con borrado local correcto emite `logged_out` y responde `logout_timeout`; un fallo remoto sin timeout conserva los datos (`logout_failed`). `pair_qr` es idempotente con un QR activo y el canal QR de whatsmeow rota los códigos sin reconectar. Los QR y códigos viajan únicamente por el canal de eventos (`qr` y `pair_code` se suprimen con la app bloqueada), nunca por logs; los errores y logs técnicos son genéricos. La variable `WA_SIDECAR_LOG` controla el umbral de stderr, por defecto `warn`. No debe guardarse stdout en registros, pues transporta datos de vinculación sensibles.
 
-El puente entrega al sidecar `app_data_dir()/wa`, preparado con permisos 0700; esta ruta permanece separada de la caché, por lo que limpiarla no elimina la sesión. El proceso se inicia desde Rust sin permisos de shell para el frontend y stderr se descarta. Las respuestas de error se convierten en errores genéricos; los datos de vinculación no se escriben en logs.
+El puente entrega al sidecar `app_data_dir()/wa`, preparado con permisos 0700; esta ruta permanece separada de la caché, por lo que limpiarla no elimina la sesión. El proceso se inicia desde Rust sin permisos de shell para el frontend y stderr se descarta. Las respuestas de error se convierten en errores genéricos (`sidecar_unavailable` cuando el puente no está disponible o agota el plazo, sin detalles internos); los datos de vinculación no se escriben en logs. Tras un cierre de sesión correcto, Rust limpia el almacén de la WebView anterior con `session::clear_legacy_session`.

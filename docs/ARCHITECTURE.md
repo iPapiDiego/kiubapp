@@ -30,9 +30,9 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | `pages/` | Rutas de Astro (`index.astro`, futuras vistas como `settings.astro`). |
 | `layouts/Layout.astro` | Layout base HTML (`lang="es"`), título e importación de `styles/global.css`. |
 | `components/ui/` | Componentes reutilizables (botones, modales, inputs). |
-| `components/whatsapp/` | Componentes del shell y de la vista de WhatsApp Web. |
-| `scripts/` | Lógica cliente TypeScript ligera (eventos, atajos de teclado). |
-| `lib/tauri/` | Wrappers tipados sobre `invoke` (`app.ts`, `whatsapp.ts`, `index.ts`). |
+| `components/whatsapp/` | Componentes del shell, vinculación (`LinkDevice`, `ConnectedPlaceholder`, `ComingSoon`) y bloqueo (`LockScreen`). |
+| `scripts/` | Lógica cliente TypeScript ligera (vinculación, secciones, bloqueo, atajos). |
+| `lib/tauri/` | Wrappers tipados sobre `invoke` (`app.ts`, `lock.ts`, `shell.ts`, `wa.ts`, `whatsapp.ts`). |
 | `lib/platform.ts` | Detección de plataforma, runtime Tauri y modificador nativo (`Cmd`/`Ctrl`). |
 | `lib/logger.ts` | Logging ligero sin datos sensibles. |
 | `styles/global.css` | Entrada de Tailwind CSS v4 y variables de tema (`--wa-accent`, etc.). |
@@ -44,19 +44,23 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | :--- | :--- |
 | `main.rs` | Entrypoint binario; llama a `whatsapp_app_lib::run()`. |
 | `lib.rs` | Builder de Tauri: plugins (`single-instance`, `opener`, `notification`), `MemoryCache` gestionado, handlers de menú/ventana, `setup`, `invoke_handler` y bucle de eventos por plataforma. |
-| `commands/app.rs` | `get_app_info`, `clear_app_cache` y `logout_and_clear_data` (con confirmación). |
+| `commands/app.rs` | `get_app_info`, `clear_app_cache` y `logout_and_clear_data` (confirmación y cierre de sesión). |
+| `commands/wa.rs` | `wa_status`, `wa_pair_qr`, `wa_pair_phone` y `wa_logout`; `confirm_and_logout` compartido con bandeja y menú. |
 | `commands/whatsapp.rs` | `get_whatsapp_config`, `is_allowed_whatsapp_url` y `validate_whatsapp_url` (lista blanca de dominios HTTPS oficiales). |
 | `services/cache.rs` | `MemoryCache` (capacidad máxima + TTL), `ensure_private_dir` (permisos `0700` en Unix) y `clear_disk_cache`. |
 | `services/navigation.rs` | Política de navegación principal, ventanas nuevas y user agent por plataforma. |
 | `services/window.rs` | Ventana `main` (UA, navegación restringida, `show_once` a los 4 s y `on_document_title_changed` para badge/tooltip/aviso), menú macOS (app + Edición con `PredefinedMenuItem`) y cierre = ocultar. |
 | `services/unread.rs` | `unread_from_title`, `should_notify` y `notification_body`: contador sin leer a partir del título y decisión de aviso genérico. |
 | `services/tray.rs` | Bandeja y menú de acciones de ventana y datos. |
-| `services/session.rs` | Confirmación nativa y coordinación asíncrona del borrado y recarga. |
+| `services/session.rs` | Confirmación nativa, borrado de la WebView y `clear_legacy_session` del almacén anterior al cerrar sesión. |
+| `services/wa_bridge.rs` | Supervisor del sidecar (`--data-dir`, espera creciente, `shutdown` al salir) y correlación de órdenes con plazo de 30 s. |
+| `services/wa_bridge_state.rs` | Estado comprobable del puente: pendientes, reconexión (`reconnecting`), supresión de `qr`/`pair_code` con bloqueo y errores tipados. |
+| `services/wa_protocol.rs` | Mensajes NDJSON v1 (`Request`, `Message`) y límite de 1 MiB. |
 | `services/notifications.rs` | Placeholder de notificaciones nativas. |
 | `platform/mod.rs` | `apply_platform_setup`, `handle_run_event` y `current_platform`. |
-| `platform/macos.rs` | Ajustes específicos de macOS (WKWebView, dock, menús, Keychain) y `RunEvent::Reopen` para mostrar/enfocar la ventana. |
-| `platform/linux.rs` | Ajustes específicos de Linux (WebKitGTK, tray, Secret Service). |
-| `utils/error.rs` | `AppError` (`thiserror` + `Serialize`) y alias `AppResult<T>`. |
+| `platform/macos.rs` | Ajustes específicos de macOS (WKWebView, dock, menús, Keychain), `RunEvent::Reopen` y `clear_legacy_store` (WKWebsiteDataStore). |
+| `platform/linux.rs` | Ajustes específicos de Linux (WebKitGTK, tray, Secret Service) y `clear_legacy_store` del perfil `webview`. |
+| `utils/error.rs` | `AppError` (`thiserror` + `Serialize`, incluido `SidecarUnavailable`) y alias `AppResult<T>`. |
 
 ## Contratos IPC
 
@@ -64,9 +68,13 @@ Guía técnica de la estructura, capas y contratos de `whatsapp-app`: cliente de
 | :--- | :--- | :--- | :--- |
 | `get_app_info` | `getAppInfo()` | `AppInfo` | Nombre, versión y plataforma actual. |
 | `clear_app_cache` | `clearAppCache()` | `ClearCacheResult` | Limpia caché en memoria y disco sin cerrar sesión. |
-| `logout_and_clear_data` | `logoutAndClearData()` | `LogoutResult` | Confirma y borra los datos de navegación. |
+| `logout_and_clear_data` | `logoutAndClearData()` | `LogoutResult` | Confirma, cierra sesión en el sidecar y limpia el almacén anterior. |
 | `get_whatsapp_config` | `getWhatsAppConfig()` | `WhatsAppConfig` | URL base y dominios permitidos de WhatsApp Web. |
 | `is_allowed_whatsapp_url(url)` | `isAllowedWhatsAppUrl(url)` | `boolean` | Valida si una URL es navegable internamente. |
+| `wa_status` | `waStatus()` | `WaStateEvent` | Estado del sidecar; `reconnecting: true` si ya hubo conexión; error `sidecar_unavailable` si no está disponible. |
+| `wa_pair_qr` | `waPairQr()` | `Record<string, unknown>` | Inicia o renueva el QR; idempotente si ya hay un QR activo. |
+| `wa_pair_phone(phone)` | `waPairPhone(phone)` | `Record<string, unknown>` | Inicia vinculación por teléfono (8–15 dígitos con prefijo). |
+| `wa_logout` | `waLogout()` | `boolean` | Confirmación nativa, cierre remoto con plazo y limpieza del almacén anterior. |
 
 Reglas para nuevos comandos:
 
@@ -80,8 +88,8 @@ Reglas para nuevos comandos:
 
 1. `tauri-plugin-single-instance` muestra y enfoca la ventana principal si se intenta abrir una segunda instancia (evita escrituras concurrentes en sesión/caché).
 2. `lib.rs` registra `MemoryCache` (256 entradas, TTL 300 s) como estado gestionado y los handlers globales de menú (`handle_menu_event`) y ventana (`handle_window_event`: `CloseRequested` se cancela y oculta la ventana).
-3. `setup` aplica ajustes de plataforma, asegura directorios privados (`0700`), registra el menú de app solo en macOS (submenú de app y submenú «Edición» con `PredefinedMenuItem` para Cmd+C/V/X/A/Z; atajos `Cmd+R` recarga, `Cmd+W` oculta, `Cmd+Q` sale), crea la ventana `main` oculta con WhatsApp Web y su política de navegación, y crea la bandeja (icono PNG/template, «Mostrar», «Recargar», «Salir»; clic izquierdo muestra/enfoca).
-4. La ventana se muestra al finalizar la carga o tras 4 s como respaldo; Linux usa un perfil privado dentro de `app_data_dir()` y macOS el almacén predeterminado de WKWebView.
+3. `setup` aplica ajustes de plataforma, asegura directorios privados (`0700`), crea `LockService`, arranca `WaBridge` con `app_data_dir()/wa` (sidecar con `--data-dir`), registra el menú de app solo en macOS (submenú de app y submenú «Edición» con `PredefinedMenuItem` para Cmd+C/V/X/A/Z; atajos `Cmd+R` recarga, `Cmd+W` oculta, `Cmd+Q` sale), crea la ventana `main` oculta con el shell local (en la Fase 1 no se crea la webview remota de WhatsApp Web), emite el estado inicial de bloqueo y crea la bandeja (icono PNG/template, «Mostrar», «Recargar», «Limpiar caché», «Cerrar sesión», «Salir»; clic izquierdo muestra/enfoca).
+4. La ventana se muestra al finalizar la carga del shell o tras 4 s como respaldo; al salir (`RunEvent::Exit`) se llama a `WaBridge::shutdown`, que envía `shutdown` al sidecar y lo mata si no termina.
 5. `on_document_title_changed` extrae el prefijo `(N)` del título, actualiza el badge del Dock (macOS) y el tooltip de la bandeja, y muestra un aviso nativo genérico (`tauri-plugin-notification`, solo en Rust) si el conteo sube y la ventana no tiene foco.
 6. Cerrar la ventana la oculta sin destruir la sesión; la salida real solo ocurre desde «Salir» de la bandeja/menú o `Cmd/Ctrl+Q`. En macOS, `RunEvent::Reopen` (`platform/macos.rs`) vuelve a mostrar y enfocar la ventana al pulsar el Dock.
 7. `invoke_handler` expone los comandos IPC.
@@ -92,20 +100,21 @@ Reglas para nuevos comandos:
 - `package.json`: los scripts de Astro usan el runtime de Bun (`bunx --bun astro ...`); `bun test` ejecuta las pruebas y `bun run tauri` (script `tauri`, con `@tauri-apps/cli` en devDependencies) lanza la app de escritorio.
 - `.github/workflows/ci.yml`: CI en GitHub Actions con `checks` (Ubuntu 22.04 y macOS) y `linux-bundle` (`.deb` + AppImage sin firmar como artefacto `linux-bundles`, 14 días); ver la sección CI del [`README.md`](../README.md).
 - `src-tauri/tauri.conf.json`: CSP estricta (la ventana `main` de 1200×800, mínima 800×560, se crea en Rust), `devUrl` en `http://localhost:4321`, `frontendDist` en `../dist` e iconos para macOS/Linux/Windows.
-- `src-tauri/capabilities/default.json`: permisos mínimos de Tauri v2 para la ventana principal.
+- `src-tauri/capabilities/default.json`: capacidad `shell` mínima (escuchar/desuscribir eventos) para la webview local; la webview remota no existe en la Fase 1.
 - `src-tauri/icons/`: iconos generados con `cargo tauri icon public/favicon.svg` (macOS `.icns`, Windows `.ico`, PNG y recursos de escritorio).
 
 ## Pruebas y verificación
 
-- Frontend/TS: `tests/unit/` y `tests/integration/` con `bun test`.
-- Backend Rust: pruebas unitarias inline con `#[cfg(test)]` en `commands/whatsapp.rs`, `services/cache.rs` y `services/window.rs`; pruebas de integración en `tests/navigation_policy.rs`; ejecutar `cargo test` dentro de `src-tauri/`.
-- Antes de cerrar una tarea ejecutar el checklist de [`CLAUDE.md`](../CLAUDE.md) y re-indexar `codebase-memory-mcp`.
+- Frontend/TS: `tests/unit/` (plataforma, PIN/atajos, pairing, secciones locales, bloqueo fail-closed y estado de vinculación) y `tests/integration/` con `bun test`; `bunx tsc --noEmit` y `bun run build` en CI.
+- Backend Rust: pruebas unitarias en `commands/whatsapp.rs`, `services/cache.rs`, `services/window.rs` y `services/wa_bridge_state_tests.rs` (reconexión, `sidecar_unavailable`, supresión con bloqueo); de integración en `tests/navigation_policy.rs`; `cargo test` dentro de `src-tauri/`.
+- Sidecar Go: `go test ./...` y `go vet ./...` en `sidecar/` (protocolo y `waclient`); `scripts/build-sidecar.sh` genera el binario antes de compilar Tauri; todo se ejecuta en el job `checks` del CI.
+- Antes de cerrar una tarea ejecutar el checklist de [`CLAUDE.md`](../CLAUDE.md).
 
 ## Estado actual y pendientes
 
 Implementado: esqueleto completo, Tailwind, Tauri v2, instancia única, caché en memoria y limpieza de caché en disco, validación de URL de WhatsApp Web, comandos IPC base, iconos, tests y documentación.
 
-Implementado también: WebView de WhatsApp, navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, y reapertura desde el Dock en macOS.
+Implementado también (fases previas, conservado para llamadas): WebView de WhatsApp, navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, y reapertura desde el Dock en macOS. En la Fase 1 el shell ocupa toda la ventana y la vinculación usa el sidecar Go con el puente Rust.
 
 Pendiente para próximas iteraciones: validación completa en Linux y actualizador firmado.
 
@@ -113,26 +122,28 @@ La limpieza de datos usa los callbacks de WKWebsiteDataStore (macOS) y WebsiteDa
 
 ### Bloqueo local opcional
 
-`services::lock` consulta el llavero y carga el plazo y los intentos antes de crear la ventana remota; si existe el hash arranca bloqueado. Las rutas de mostrar desde carga, bandeja, menú, segunda instancia y activación consultan el mismo estado sincronizado. Al bloquear se oculta `main` y se emite `app-lock-changed` con `LockStatus` (`enabled`, `locked`, `timeoutMinutes`, `retryAfterSeconds`). La futura UI local debe consultar `lock_status` al iniciar (el evento inicial puede haberse producido antes de que escuche). `unlock` muestra WhatsApp después de verificar el PIN.
+`services::lock` consulta el llavero y carga el plazo y los intentos al arrancar; si existe el hash arranca bloqueado. Al cambiar el estado se emite `app-lock-changed` con `LockStatus` (`enabled`, `locked`, `timeoutMinutes`, `retryAfterSeconds`) y se sincroniza la visibilidad de la webview remota cuando exista. Los comandos `wa_*` y `whatsapp_navigate` rechazan llamadas bloqueadas; `unlock` verifica el PIN y muestra la ventana principal. La UI aplica bloqueo fail-closed: `LockScreen` se renderiza visible por defecto sobre toda la ventana, `#app-shell` queda `inert` y `shell.ts` consulta `lockStatus()` al iniciar con un plazo de 3 s (`scripts/lock-state.ts`); si falla o vence el plazo sigue bloqueada y solo se oculta cuando `lockStatus` confirma `locked: false` (`enabled: false`). Una respuesta tardía se aplica salvo que un evento de bloqueo más reciente la haya sustituido (`lockRevision`). Los listeners de `app-lock-changed` actualizan el overlay y la espera entre intentos.
 
-Los comandos asíncronos `lock_status`, `enable_pin`, `change_pin`, `disable_pin`, `unlock`, `lock_now` y `set_lock_timeout` tienen wrappers en `src/lib/tauri/lock.ts`. Solo aceptan ventanas locales etiquetadas `settings` o `lock`; la ventana remota no está autorizada. Es necesario crear esas ventanas locales y sus capabilities mínimas al implementar la UI; todavía no existen. Timeout: 1–1440 minutos, 5 por defecto. Solo se detecta tiempo sin foco/oculto, no inactividad real mientras WhatsApp conserva el foco; al cambiar el timeout se reinicia ese contador; un solo temporizador asíncrono cancelable gestiona los cambios de foco.
+Los comandos asíncronos `lock_status`, `enable_pin`, `change_pin`, `disable_pin`, `unlock`, `lock_now` y `set_lock_timeout` tienen wrappers en `src/lib/tauri/lock.ts`; `commands/lock.rs::authorize` solo admite la webview local `shell` con URL local. Timeout: 1–1440 minutos, 5 por defecto. Solo se detecta tiempo sin foco/oculto, no inactividad real mientras WhatsApp conserva el foco; al cambiar el timeout se reinicia ese contador; un solo temporizador asíncrono cancelable gestiona los cambios de foco. El puente lee el estado de bloqueo de forma atómica con `with_lock_state` para suprimir eventos sensibles.
 
-### Shell y WhatsApp en webviews separadas
+### Shell local y vista remota (fases siguientes)
 
-La ventana nativa `main` contiene el shell local `shell` a tamaño completo y la webview remota `whatsapp` a la derecha de una barra de 72 puntos lógicos. Al cambiar el tamaño se actualizan ambas geometrías. `show_panel` selecciona WhatsApp o ajustes; `whatsapp_navigate` admite únicamente secciones enumeradas y ejecuta selectores fijos sobre atributos de la página oficial. Las secciones incluyen Llamadas y Multimedia; Cmd/Ctrl+1–8 sigue el orden de la barra. El CSS oculta el contenedor de navegación nativo y conserva sus botones para el puente. Esos selectores pueden dejar de funcionar si WhatsApp cambia su interfaz. `panel-changed` publica el panel seleccionado y `app-lock-changed` el bloqueo; al bloquear se oculta la webview remota y se conserva el panel para el desbloqueo. La limpieza de datos opera sobre la webview remota.
+En la Fase 1 la ventana nativa `main` contiene solo el shell local `shell` a tamaño completo: la webview remota `whatsapp` no se crea al arrancar y `create_remote_view` (junto con `whatsapp_navigate`, sus selectores fijos y la política de navegación externa) se conserva sin uso para futuras llamadas. `show_panel` mantiene el panel seleccionado (`whatsapp` o `settings`), `panel-changed` publica el cambio y `app-lock-changed` el bloqueo. Al cambiar el tamaño se ajusta el shell y se ignoran las vistas ausentes.
 
-El CSS compilado desde `resources/whatsapp-theme.css` se instala mediante un script de inicialización local en cada navegación, al estar disponible el DOM. La política CSP de WhatsApp puede impedir estilos insertados dinámicamente; debe comprobarse contra la versión real de la página. En macOS la ventana y la webview local son transparentes sobre el material nativo UnderWindowBackground; se habilita la API privada autorizada para esta aplicación personal, mientras Linux mantiene el fondo sólido. La API multiwebview de Tauri requiere la característica `unstable`.
+Cuando se reactive la vista remota, el CSS de `resources/whatsapp-theme.css` se instalará al cargar el DOM (sujeto a la CSP de WhatsApp) y `navigation.rs` mantendrá solo `web.whatsapp.com` como host interno. En macOS la ventana y la webview local son transparentes sobre el material nativo UnderWindowBackground (API privada autorizada para uso personal); Linux mantiene superficies sólidas.
 
 ### Interfaz local del shell
 
-`AppShell.astro` compone la barra de 72 px, el panel de ajustes y la pantalla de bloqueo. Los scripts `shell`, `settings` y `lock-screen` conectan los controles a los wrappers IPC y escuchan los eventos de panel y bloqueo; los listeners se liberan al salir. Los atajos usan Cmd en macOS y Ctrl en Linux; el PIN admite de cuatro a ocho dígitos y la pantalla de bloqueo muestra el tiempo de espera. Fuera de Tauri los controles nativos permanecen deshabilitados.
+`AppShell.astro` compone la barra de 72 px, el área de contenido, el panel de ajustes y la pantalla de bloqueo. `index.astro` muestra `LinkDevice.astro` o `ConnectedPlaceholder.astro` en el área de contenido según el estado del sidecar y añade `ComingSoon.astro` (marca «Próximamente» con el nombre de la sección). `shell.ts` ya no llama a `whatsappNavigate`: las secciones de la barra son locales mediante `scripts/sections.ts`; Chats muestra la vinculación o «Conectado», Ajustes abre el panel de siempre y Llamadas, Estados, Canales, Comunidades, Multimedia, Archivados, Destacados y Perfil muestran «Próximamente», sin errores en pantalla. Cmd/Ctrl+1–8 y Cmd/Ctrl+, navegan entre secciones locales y `showPanel` sincroniza el panel con Rust. Los scripts `shell`, `settings`, `lock-screen` y `link-device` conectan los controles con los wrappers IPC y escuchan los eventos; listeners y temporizadores se liberan al salir. Fuera de Tauri los controles nativos quedan deshabilitados sin romper la vista.
 
-`index.astro` muestra `LinkDevice.astro` o `ConnectedPlaceholder.astro` en el área de contenido según el estado recibido por `link-device.ts`; abrir Ajustes oculta esa área. `wa://state`, `wa://qr` y `wa://pair-code` actualizan la pantalla: QR con cuenta atrás y refresco, pestaña para vincular con número, código copiable, estados con `aria-live` y cierre de sesión. La validación del número (8–15 dígitos) y el formato del código viven en `scripts/pairing.ts`. Fuera de Tauri los controles de vinculación quedan deshabilitados.
+`link-device.ts` escucha `wa://state`, `wa://qr` y `wa://pair-code`: `connected`, `connecting` y `disconnected` muestran `ConnectedPlaceholder` con «Conectado», «Conectando…» o «Reconectando…» (este último también cuando `connecting` llega con `reconnecting: true`); el resto de estados vuelve a la vinculación. Si `waStatus()` rechaza con `sidecar_unavailable` (cadena o código serializado), se muestra «No se pudo iniciar el motor de WhatsApp» con un botón Reintentar que vuelve a consultar el estado. Al caducar la cuenta atrás del QR no se invoca `wa_pair_qr`: se muestra «Actualizando código…» y se espera el siguiente `wa://qr`; solo tras 30 s sin código nuevo (`QR_REFRESH_FALLBACK_MS`) se pide una vez, aprovechando que `pair_qr` es idempotente con un QR activo. La validación del número (8–15 dígitos), el formato del código y los helpers de estado viven en `scripts/pairing.ts` y `scripts/link-device-state.ts`.
 
 ## Sidecar de WhatsApp (fase 1)
 
-El proceso Go `wa-sidecar` gestiona la sesión de whatsmeow de forma aislada. El puente lo inicia con `--data-dir` y se comunica mediante NDJSON UTF-8 por stdin/stdout, con líneas de hasta 1 MiB y protocolo versionado `v:1`. Las órdenes `status`, `pair_qr`, `pair_phone`, `logout` y `shutdown` reciben respuestas identificadas por `id`; los eventos independientes notifican estado, QR, código de vinculación, vinculación y errores. Un único escritor serializa respuestas y eventos concurrentes. La sesión se reanuda al arrancar y whatsmeow gestiona la reconexión automática; QR y códigos se generan bajo demanda. `scripts/build-sidecar.sh` genera el ejecutable para el triple anfitrión de Rust antes de compilar Tauri.
+El proceso Go `wa-sidecar` gestiona la sesión de whatsmeow de forma aislada. El puente lo inicia con `--data-dir` y se comunica mediante NDJSON UTF-8 por stdin/stdout, con líneas de hasta 1 MiB y protocolo versionado `v:1`. Las órdenes `status`, `pair_qr`, `pair_phone`, `logout` y `shutdown` reciben respuestas identificadas por `id`; los eventos independientes notifican estado, QR, código de vinculación, vinculación y errores. Un único escritor serializa respuestas y eventos concurrentes. La sesión se reanuda al arrancar y whatsmeow gestiona la reconexión automática.
 
-El puente Rust inicia el ejecutable nativo con `--data-dir`, correlaciona órdenes por UUID con plazo de 30 s y limita cada línea a 1 MiB. Si el proceso termina, publica `wa://state` con `connecting` y reintenta con espera creciente; en la salida envía `shutdown` y limita el tiempo de espera. La vista local recibe `wa://state`, `wa://qr` y `wa://pair-code`. Los comandos `wa_status`, `wa_pair_qr`, `wa_pair_phone` y `wa_logout` solo admiten el shell local desbloqueado; el último pide confirmación nativa. El shell ocupa toda la ventana y la vista web remota se conserva para futuras llamadas sin crearse al inicio.
+`pair_qr` es idempotente: si ya hay una vinculación por QR activa, responde `ok` sin reconectar ni reiniciar el canal; el canal QR de whatsmeow rota los códigos por la misma conexión. `pair_phone` reinicia la vinculación con el número validado (8–15 dígitos) y emite `pair_code`. `logout` se ejecuta de forma asíncrona (`BeginLogout`) para no bloquear el lector de órdenes: responde `logout_busy` si ya hay un cierre en curso; el cierre remoto tiene un plazo de 15 s y, si expira, desconecta y borra el dispositivo local con un plazo propio de 5 s. Si el borrado local falla devuelve `local_delete_failed` y no confirma el cierre; si el cierre remoto falla sin timeout devuelve `logout_failed` conservando la sesión; si expira el plazo con borrado local correcto emite `logged_out` y responde `logout_timeout`. Un cierre correcto emite `logged_out` y responde `ok`.
 
-Para desarrollo, ejecutar `scripts/build-sidecar.sh` antes de arrancar: genera `src-tauri/binaries/wa-sidecar-<triple>`. El bundle declara `bundle.externalBin` y Tauri instala `wa-sidecar` junto al ejecutable. Si falta el binario, las pruebas Rust de desarrollo siguen compilando, pero la vinculación queda indisponible y el supervisor reintenta; el empaquetado de distribución requiere generarlo primero.
+El puente Rust inicia el ejecutable nativo con `--data-dir`, correlaciona órdenes por UUID con plazo de 30 s y limita cada línea a 1 MiB. El estado de transporte vive en `services/wa_bridge_state.rs`: guarda fallos y si ya hubo conexión (`ever_connected`); tras un corte publica `wa://state` con `connecting` (y `reconnecting: true` si ya hubo conexión), reinicia la espera creciente a 1 s cuando el proceso fue estable ≥60 s y responde a `wa_status` con `reconnecting: true` mientras la caída es breve. Si el puente no está disponible o agota el plazo, `wa_status` devuelve `AppError::SidecarUnavailable`, serializado como `sidecar_unavailable`, y la UI ofrece Reintentar. La vista local recibe `wa://state`, `wa://qr` y `wa://pair-code`; los eventos `qr` y `pair_code` se consultan y reenvían de forma atómica con el estado de bloqueo (`LockService::with_lock_state`) y se suprimen si la app está bloqueada, mientras que `wa://state` sigue llegando. Los comandos `wa_status`, `wa_pair_qr`, `wa_pair_phone` y `wa_logout` solo admiten el shell local desbloqueado; `wa_logout` pide confirmación nativa y, tras el cierre correcto del sidecar, llama a `session::clear_legacy_session` para borrar el almacén de la WebView anterior (macOS `WKWebsiteDataStore` predeterminado con plazo de 30 s; Linux `app_data_dir()/webview` validado sin enlaces ni componentes ascendentes). En la salida, `WaBridge::shutdown` envía `shutdown` y fuerza la terminación si hace falta.
+
+Para desarrollo, ejecutar `scripts/build-sidecar.sh` antes de arrancar: genera `src-tauri/binaries/wa-sidecar-<triple>`. El bundle declara `bundle.externalBin` y Tauri instala `wa-sidecar` junto al ejecutable. Si falta el binario, las pruebas Rust de desarrollo siguen compilando, pero la vinculación queda indisponible y la UI muestra el error de motor con Reintentar; el empaquetado de distribución requiere generarlo primero.
