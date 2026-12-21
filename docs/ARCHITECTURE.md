@@ -171,3 +171,5 @@ El sidecar mantiene una barrera de operaciones de cuenta: al iniciar el cierre d
 Los REVOKE de grupo ajenos al autor se comprueban de forma asíncrona contra los administradores obtenidos de `GetGroupInfo`; la verificación usa una caché de cinco segundos, invalidación ante cambios de grupo y límites de concurrencia y frecuencia. Las ediciones siguen exigiendo al autor.
 
 Los eventos llevan una generación de conexión: al sustituir una sesión se ignoran los callbacks que lleguen tarde desde la conexión anterior. La lectura local de un chat sin mensajes entrantes guardados también elimina el contador obsoleto sin conexión ni recibos.
+
+La limpieza de cuenta y la sustitución de conexión viven en `waclient/account_cleanup.go`; `sync/receipt.go` concentra la aplicación de recibos de mensaje.
