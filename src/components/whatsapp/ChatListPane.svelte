@@ -155,6 +155,7 @@
     const next = reconcileChatSelection({
       activeJid,
       focusedJid,
+      existingJids: store.activeChats.map((chat) => chat.jid),
       visibleJids: visible.map((chat) => chat.jid),
       allowAutoSelect: !native,
     });

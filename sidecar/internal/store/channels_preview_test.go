@@ -36,8 +36,11 @@ func TestFallbackNamesForChannelsAndBroadcasts(t *testing.T) {
 	if got := KindForJID(parseTestJID(t, "12345@broadcast")); got != "broadcast" {
 		t.Fatalf("broadcast kind = %q", got)
 	}
-	if !IsRealChat(Chat{Kind: "channel"}) || !IsRealChat(Chat{Kind: "broadcast"}) {
-		t.Fatal("channels and broadcasts must not be contact-only chats")
+	if IsRealChat(Chat{Kind: "channel"}) || IsRealChat(Chat{Kind: "broadcast"}) {
+		t.Fatal("channels and broadcasts without last message must not be real chats")
+	}
+	if !IsRealChat(Chat{Kind: "channel", Last: &Last{}}) || !IsRealChat(Chat{Kind: "broadcast", Last: &Last{}}) {
+		t.Fatal("channels and broadcasts with last message must be real chats")
 	}
 	if IsRealChat(Chat{Kind: "status", Last: &Last{}}) {
 		t.Fatal("status broadcasts must not be real chats")
