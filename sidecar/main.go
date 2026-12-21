@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"whatsapp-app/sidecar/internal/protocol"
@@ -21,6 +22,8 @@ func main() {
 		logTechnical("error", "Could not initialize session store")
 		os.Exit(1)
 	}
+	avatars := newAvatarPool(client.Avatar, filepath.Join(*dir, "avatars"), avatarWorkers)
+	defer avatars.close()
 	defer client.Close()
 	client.Start()
 	err = protocol.ReadLines(os.Stdin, func(line []byte) bool {
@@ -48,14 +51,13 @@ func main() {
 			}
 		case "chat_avatar":
 			c := command
-			go func() {
-				avatar, err := client.Avatar(c.JID)
+			avatars.request(c.JID, func(avatar *string, err error) {
 				if err != nil {
 					_ = w.Failure(c.ID, &protocol.Error{Code: "avatar_unavailable", Message: "Avatar unavailable"})
 				} else {
 					_ = w.Success(c.ID, map[string]any{"png": avatar})
 				}
-			}()
+			})
 		case "set_presence":
 			c := command
 			available := c.Conversation.Available != nil && *c.Conversation.Available
