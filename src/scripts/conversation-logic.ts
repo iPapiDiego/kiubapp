@@ -305,13 +305,150 @@ export class DraftStore {
   }
 }
 
+const ROW_PADDING = 4;
+const BUBBLE_PADDING = 24;
+const BUBBLE_BORDER = 2;
+const CHILD_GAP = 4;
+const META_HEIGHT = 16;
+const LINE_HEIGHT = 20;
+const QUOTE_HEIGHT = 44;
+const CHAR_WIDTH = 7;
+const MEDIA_KINDS: ReadonlySet<Message['kind']> = new Set([
+  'image', 'video', 'audio', 'voice', 'document', 'sticker',
+]);
+
+export interface HeightEstimateOptions {
+  group?: readonly Message[];
+  /** Ancho visible de la lista en px; sin valor usa un escritorio típico. */
+  width?: number;
+}
+
+export interface ScrollAnchor {
+  key: string;
+  /** Distancia entre el inicio de la fila y el borde superior del viewport. */
+  offset: number;
+}
+
+function estimateTextLines(text: string, charsPerLine: number): number {
+  const limit = Math.max(8, Math.floor(charsPerLine));
+  let lines = 0;
+  for (const paragraph of text.split('\n')) {
+    lines += Math.max(1, Math.ceil(Array.from(paragraph).length / limit));
+  }
+  return lines;
+}
+
+function mediaCaption(message: Message, group: readonly Message[]): string {
+  if (group.length > 1) {
+    for (let i = group.length - 1; i >= 0; i -= 1) {
+      const value = group[i]?.caption?.trim();
+      if (value) return value;
+    }
+    return '';
+  }
+  return message.caption?.trim() ?? '';
+}
+
+function mediaHeight(message: Message, group: readonly Message[], innerWidth: number): number {
+  if (message.media === null && MEDIA_KINDS.has(message.kind)) return 46;
+  if (message.kind === 'image') {
+    if (group.length > 1) {
+      const tileWidth = Math.max(60, (innerWidth - 8) / 2);
+      const rows = Math.ceil(group.length / 2);
+      return rows * ((tileWidth * 10) / 16) + (rows - 1) * 8;
+    }
+    return (Math.min(288, innerWidth) * 3) / 4;
+  }
+  if (message.kind === 'video') return 192;
+  if (message.kind === 'audio' || message.kind === 'voice') return 36;
+  if (message.kind === 'document') return 90;
+  if (message.kind === 'sticker') return 176;
+  return 62;
+}
+
 /** Altura estimada para la virtualización antes de medir el DOM real. */
-export function estimateMessageHeight(message: Message): number {
-  const body = message.text ?? message.caption ?? '';
-  const lines = Math.max(1, Math.ceil(Array.from(body).length / 34));
-  let height = 50 + lines * 20;
-  if (message.quoted) height += 52;
-  if (message.media) height += 78;
-  if (message.reactions.length > 0) height += 26;
-  return height;
+export function estimateMessageHeight(
+  message: Message,
+  options: HeightEstimateOptions = {},
+): number {
+  const group = options.group && options.group.length > 1 ? options.group : [];
+  const listWidth = options.width && options.width > 0 ? options.width : 720;
+  const contentWidth = Math.max(200, listWidth - 48);
+  const bubbleMax = contentWidth * 0.72;
+  const padH = message.from_me ? 32 : 24;
+  const quote = message.quoted ? QUOTE_HEIGHT : 0;
+  const reactions = message.reactions.length > 0
+    ? 12 + (Math.ceil(message.reactions.length / 4) - 1) * 24
+    : 0;
+  if (message.kind === 'deleted') return 50 + LINE_HEIGHT + quote + reactions;
+  if (message.kind === 'text') {
+    const body = message.text ?? '';
+    const inner = Math.max(80, bubbleMax - padH - BUBBLE_BORDER - 8);
+    const lines = body.trim() ? estimateTextLines(body, inner / CHAR_WIDTH) : 0;
+    const bodyHeight = lines > 0 ? CHILD_GAP + lines * LINE_HEIGHT : 0;
+    return ROW_PADDING + BUBBLE_PADDING + BUBBLE_BORDER + META_HEIGHT
+      + quote + bodyHeight + reactions;
+  }
+  const isVoice = message.kind === 'voice' || message.kind === 'audio';
+  const isSticker = message.kind === 'sticker';
+  const paddingV = isSticker ? 0 : BUBBLE_PADDING;
+  const border = isSticker ? 0 : BUBBLE_BORDER;
+  const mediaInner = Math.max(120, Math.min(444, bubbleMax) - padH - BUBBLE_BORDER);
+  const mediaH = mediaHeight(message, group, mediaInner);
+  const caption = mediaCaption(message, group);
+  let bubbleWidth = Math.min(288 + padH + BUBBLE_BORDER, bubbleMax);
+  if (isSticker) bubbleWidth = 176;
+  else if (message.kind === 'image' && group.length > 1) {
+    bubbleWidth = Math.min(444, bubbleMax);
+  } else if (isVoice) bubbleWidth = Math.min(300, bubbleMax);
+  const bubblePadH = isSticker ? 0 : padH + BUBBLE_BORDER;
+  const captionInner = Math.max(
+    80,
+    bubbleWidth - bubblePadH - (isVoice ? 0 : 56) - 8,
+  );
+  const captionLines = caption ? estimateTextLines(caption, captionInner / CHAR_WIDTH) : 0;
+  const bottom = captionLines > 0
+    ? CHILD_GAP + captionLines * LINE_HEIGHT
+    : isVoice ? 0 : CHILD_GAP + META_HEIGHT;
+  return ROW_PADDING + paddingV + border + quote + mediaH + bottom + reactions;
+}
+
+function rowAtOffset(offsets: readonly number[], y: number): number {
+  let low = 0;
+  let high = offsets.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if ((offsets[mid] ?? 0) <= y) low = mid + 1;
+    else high = mid;
+  }
+  return Math.min(offsets.length - 1, Math.max(0, low - 1));
+}
+
+/** Fila visible en el borde superior del viewport; se usa como ancla de scroll. */
+export function pickScrollAnchor(
+  keys: readonly string[],
+  offsets: readonly number[],
+  scrollTop: number,
+): ScrollAnchor | null {
+  if (keys.length === 0) return null;
+  const index = Math.min(keys.length - 1, rowAtOffset(offsets, scrollTop));
+  const key = keys[index];
+  if (key === undefined) return null;
+  return { key, offset: (offsets[index] ?? 0) - scrollTop };
+}
+
+/**
+ * Calcula el scrollTop que conserva el offset visible del ancla cuando se
+ * anteponen filas o cambian las alturas por encima del viewport.
+ */
+export function resolveAnchoredScrollTop(
+  keys: readonly string[],
+  offsets: readonly number[],
+  anchor: ScrollAnchor,
+  maxScrollTop: number,
+): number | null {
+  const index = keys.indexOf(anchor.key);
+  if (index < 0) return null;
+  const target = (offsets[index] ?? 0) - anchor.offset;
+  return Math.min(Math.max(0, target), Math.max(0, maxScrollTop));
 }

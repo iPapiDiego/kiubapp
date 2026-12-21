@@ -1,7 +1,14 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import type { Message } from '../../../types/wa';
-  import { estimateMessageHeight, groupMessagesByDay } from '../../../scripts/conversation-logic';
+  import {
+    estimateMessageHeight,
+    groupMessagesByDay,
+    pickScrollAnchor,
+    resolveAnchoredScrollTop,
+    type ScrollAnchor,
+  } from '../../../scripts/conversation-logic';
   import { groupPhotoRuns } from '../../../scripts/conversation-media';
   import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
@@ -43,14 +50,20 @@
     | { key: string; kind: 'typing' };
 
   const OVERSCAN = 3;
+  const DAY_ROW_HEIGHT = 28;
+  const TYPING_ROW_HEIGHT = 30;
+  const LOAD_OLDER_MARGIN = 1;
   const typingName = $derived(chatName.split(/\s+/)[0] || chatName);
   let now = $state(Math.floor(Date.now() / 1000));
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
+  let viewportWidth = $state(720);
   let atBottom = $state(true);
-  let measured = $state<Record<string, number>>({});
-  let pendingAnchor: { key: string; offset: number } | null = null;
+  const measured = new SvelteMap<string, number>();
+  let queuedHeights = new Map<string, number>();
+  let measureFrame: number | null = null;
+  let scrollAnchor: ScrollAnchor | null = null;
   let olderPending = false;
   let initialised = false;
 
@@ -75,10 +88,14 @@
 
   const heights = $derived(
     rows.map((row) => {
-      if (row.kind === 'day') return measured[row.key] ?? 48;
-      if (row.kind === 'typing') return measured[row.key] ?? 44;
-      if (row.group) return measured[row.key] ?? 250;
-      return measured[row.key] ?? estimateMessageHeight(row.message);
+      const known = measured.get(row.key);
+      if (known !== undefined) return known;
+      if (row.kind === 'day') return DAY_ROW_HEIGHT;
+      if (row.kind === 'typing') return TYPING_ROW_HEIGHT;
+      return estimateMessageHeight(row.message, {
+        group: row.group,
+        width: viewportWidth,
+      });
     }),
   );
 
@@ -113,12 +130,28 @@
   const visibleRows = $derived(rows.slice(range.start, range.end));
   const baseY = $derived(layout.out[range.start] ?? 0);
 
+  function queueHeight(key: string, height: number): void {
+    if (!(height > 0)) return;
+    const known = queuedHeights.get(key) ?? measured.get(key);
+    if (known !== undefined && Math.abs(known - height) <= 0.5) return;
+    queuedHeights.set(key, height);
+    if (measureFrame !== null) return;
+    measureFrame = requestAnimationFrame(() => {
+      measureFrame = null;
+      const entries = [...queuedHeights];
+      queuedHeights.clear();
+      for (const [pendingKey, value] of entries) {
+        const current = measured.get(pendingKey);
+        if (current === undefined || Math.abs(current - value) > 0.5) {
+          measured.set(pendingKey, value);
+        }
+      }
+    });
+  }
+
   function measure(node: HTMLElement, key: string) {
     const update = () => {
-      const height = node.getBoundingClientRect().height;
-      if (height > 0 && Math.abs((measured[key] ?? 0) - height) > 0.5) {
-        measured = { ...measured, [key]: height };
-      }
+      queueHeight(key, node.getBoundingClientRect().height);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -126,9 +159,14 @@
     return { destroy: () => observer.disconnect() };
   }
 
+  function rowKeys(): string[] {
+    return rows.map((row) => row.key);
+  }
+
   function scrollToBottom(): void {
     const el = scroller;
     if (!el) return;
+    scrollAnchor = null;
     el.scrollTop = el.scrollHeight;
     scrollTop = el.scrollTop;
     atBottom = true;
@@ -136,11 +174,7 @@
 
   function loadOlder(): void {
     if (!hasMore || loadingOlder || olderPending || !scroller) return;
-    const index = range.start;
-    const row = rows[index];
-    if (row) {
-      pendingAnchor = { key: row.key, offset: (layout.out[index] ?? 0) - scrollTop };
-    }
+    scrollAnchor = pickScrollAnchor(rowKeys(), layout.out, scroller.scrollTop) ?? scrollAnchor;
     olderPending = true;
     onloadolder?.();
   }
@@ -151,28 +185,43 @@
     scrollTop = el.scrollTop;
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
     atBottom = distance < 64;
-    if (el.scrollTop < 96 && hasMore && !loadingOlder && !olderPending) loadOlder();
+    scrollAnchor = atBottom
+      ? null
+      : pickScrollAnchor(rowKeys(), layout.out, el.scrollTop);
+    const threshold = Math.max(96, el.clientHeight * LOAD_OLDER_MARGIN);
+    if (
+      hasMore && !loadingOlder && !olderPending &&
+      el.scrollTop < threshold && (!atBottom || el.scrollTop <= 0)
+    ) {
+      loadOlder();
+    }
   }
 
   $effect(() => {
-    const anchor = pendingAnchor;
     const offsets = layout.out;
-    if (!anchor) return;
-    const index = rows.findIndex((row) => row.key === anchor.key);
-    if (index < 0) return;
-    pendingAnchor = null;
     const el = scroller;
-    if (!el) return;
-    const target = Math.max(0, (offsets[index] ?? 0) - anchor.offset);
-    el.scrollTop = target;
-    scrollTop = target;
+    if (!el || !initialised || atBottom) return;
+    const anchor = scrollAnchor;
+    if (!anchor) return;
+    const keys = rowKeys();
+    const target = resolveAnchoredScrollTop(
+      keys,
+      offsets,
+      anchor,
+      el.scrollHeight - el.clientHeight,
+    );
+    if (target === null) {
+      scrollAnchor = pickScrollAnchor(keys, offsets, el.scrollTop);
+      return;
+    }
+    if (Math.abs(target - el.scrollTop) > 0.5) {
+      el.scrollTop = target;
+      scrollTop = target;
+    }
   });
 
   $effect(() => {
-    if (!loadingOlder && olderPending) {
-      olderPending = false;
-      pendingAnchor = null;
-    }
+    if (!loadingOlder && olderPending) olderPending = false;
   });
 
   $effect(() => {
@@ -193,11 +242,17 @@
     const el = scroller;
     if (!el) return;
     viewportHeight = el.clientHeight;
+    viewportWidth = el.clientWidth;
     const observer = new ResizeObserver(() => {
       viewportHeight = el.clientHeight;
+      viewportWidth = el.clientWidth;
     });
     observer.observe(el);
     return () => observer.disconnect();
+  });
+
+  onDestroy(() => {
+    if (measureFrame !== null) cancelAnimationFrame(measureFrame);
   });
 
   onMount(() => {
@@ -253,11 +308,6 @@
         Aún no hay mensajes
       </p>
     {:else}
-      {#if loadingOlder}
-        <p class="pb-gutter-md text-center font-body text-body-sm text-on-surface-variant">
-          Cargando mensajes anteriores…
-        </p>
-      {/if}
       <div class="relative w-full" style={`height: ${layout.total}px`}>
         <div
           class="absolute inset-x-0 flex flex-col"
@@ -304,6 +354,17 @@
       </div>
     {/if}
   </div>
+  {#if loadingOlder}
+    <p
+      role="status"
+      class="pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center"
+    >
+      <span
+        class="glass-chip rounded-full px-gutter-md py-gutter-xs font-body text-body-sm
+          text-on-surface-variant"
+      >Cargando mensajes anteriores…</span>
+    </p>
+  {/if}
   {#if !atBottom && rows.length > 0}
     <button
       type="button"
