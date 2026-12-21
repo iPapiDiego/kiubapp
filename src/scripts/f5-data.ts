@@ -102,7 +102,7 @@ export function onProfileUpdate(callback: () => void): () => void {
   };
 }
 
-/** Ejecuta la carga cuando el shell está desbloqueado y conectado. */
+/** Ejecuta la carga cada vez que el shell pasa a desbloqueado y conectado. */
 export function whenShellReady(load: () => void): () => void {
   if (!isTauriRuntime()) {
     load();
@@ -111,12 +111,12 @@ export function whenShellReady(load: () => void): () => void {
   const ready = (): boolean =>
     document.documentElement.dataset.locked === 'false' &&
     document.documentElement.dataset.waState === 'connected';
-  if (ready()) {
-    load();
-    return () => {};
-  }
+  let wasReady = ready();
+  if (wasReady) load();
   const onReady = (): void => {
-    if (ready()) load();
+    const next = ready();
+    if (next && !wasReady) load();
+    wasReady = next;
   };
   window.addEventListener('shell-lock-changed', onReady);
   window.addEventListener('wa-state-change', onReady);

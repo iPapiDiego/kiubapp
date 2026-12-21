@@ -113,6 +113,7 @@ export function createChatsStore(native: boolean) {
     archivedChats = [];
     contactResults = [];
     presence = {};
+    syncPercent = null;
     loaded = false;
   }
 

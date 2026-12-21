@@ -126,7 +126,7 @@ El puente entrega al sidecar `app_data_dir()/wa`, preparado con permisos 0700, y
 
 Limpiar la caché multimedia no espera a las descargas en curso: invalida su generación para que no puedan volver a publicar archivos después del borrado.
 
-El filtro de eventos durante el bloqueo deja pasar únicamente el estado de conexión sin identificadores; al desbloquear, las vistas actualizan sus listas. La limpieza de caché requiere una ventana autorizada y la aplicación desbloqueada.
+El filtro de eventos durante el bloqueo deja pasar únicamente el estado de conexión sin identificadores; al desbloquear se recargan chats, estados, llamadas, galería, destacados, comunidades y perfil, la conversación se cierra al bloquear y recarga la primera página al reabrirse, la vinculación reconsulta el estado y el QR, y se descarta el progreso de sincronización anterior. La limpieza de caché requiere una ventana autorizada y la aplicación desbloqueada.
 
 El puente limita la memoria dedicada a cada línea y descarta líneas excesivas sin dejar de procesar las siguientes.
 

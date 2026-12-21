@@ -34,6 +34,10 @@ function isWaState(value: unknown): value is WaState {
   return typeof value === 'string' && states.includes(value as WaState);
 }
 
+function appLocked(): boolean {
+  return document.documentElement.dataset.locked !== 'false';
+}
+
 function setMessage(id: 'wa-status' | 'connected-status', text: string, error = false): void {
   const node = $<HTMLElement>(id);
   node.textContent = text;
@@ -132,7 +136,7 @@ function tick(): void {
 }
 
 async function requestQr(placeholderText = 'Generando código…'): Promise<void> {
-  if (!native || qrBusy || isSessionState(state)) return;
+  if (!native || qrBusy || isSessionState(state) || appLocked()) return;
   qrBusy = true;
   qrRequested = true;
   const retry = $<HTMLButtonElement>('qr-retry');
@@ -207,13 +211,17 @@ function handleState(next: WaState, reconnecting = false, history?: WaStateEvent
     return;
   }
   setMessage('connected-status', '');
-  if (next === 'starting') {
+  syncQrFlow(changed);
+}
+
+function syncQrFlow(changed: boolean): void {
+  if (state === 'starting') {
     resetQrView();
     clearPairCode();
     setMessage('wa-status', 'Iniciando…');
     return;
   }
-  if (next === 'pairing') {
+  if (state === 'pairing') {
     if (changed) setMessage('wa-status', 'Esperando vinculación…');
     if (!qrVisible && !qrBusy && !qrAwaiting && !qrRequested) void requestQr();
     return;
@@ -224,6 +232,18 @@ function handleState(next: WaState, reconnecting = false, history?: WaStateEvent
     setMessage('wa-status', '');
     void requestQr();
   }
+}
+
+function onLockChanged(event: Event): void {
+  const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
+  if (nextLocked || !native) return;
+  if (state === null) {
+    void checkStatus();
+    return;
+  }
+  if (isSessionState(state)) return;
+  if (!qrVisible) resetQrView();
+  syncQrFlow(false);
 }
 
 async function submitPhone(): Promise<void> {
@@ -284,6 +304,7 @@ async function checkStatus(): Promise<void> {
       handleState(event.state, event.reconnecting === true, event.history);
     }
   } catch (error) {
+    if (appLocked()) return;
     if (isSidecarUnavailable(error)) showEngineError();
     else setMessage('wa-status', 'No se pudo consultar el estado.', true);
   }
@@ -356,9 +377,11 @@ if (!native) {
     disposed = true;
     stopCountdown();
     stopQrFallback();
+    window.removeEventListener('shell-lock-changed', onLockChanged);
     listeners.splice(0).forEach((unlisten) => unlisten());
   };
   window.addEventListener('pagehide', onHide, { once: true });
+  window.addEventListener('shell-lock-changed', onLockChanged);
   void Promise.all([
     listen<WaStateEvent>('wa://state', ({ payload }) => {
       if (payload && isWaState(payload.state)) {
