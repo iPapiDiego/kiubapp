@@ -159,7 +159,7 @@
   --glass-float-o: 65%;
   --glass-field-o: 55%;
   --glass-field-focus-o: 85%;
-  --glass-menu-o: 90%;
+  --glass-menu-o: 97%;
   --glass-row-o: 72%;
   --glass-card-o: 55%;
   --glass-bubble-in-o: 68%;
@@ -367,7 +367,7 @@ html[data-glass='satin'] {
   --glass-float-o: 82%;
   --glass-field-o: 75%;
   --glass-field-focus-o: 92%;
-  --glass-menu-o: 95%;
+  --glass-menu-o: 97%;
   --glass-row-o: 88%;
   --glass-card-o: 75%;
   --glass-bubble-in-o: 84%;
@@ -384,7 +384,7 @@ html[data-glass='arctic'] {
   --glass-float-o: 42%;
   --glass-field-o: 34%;
   --glass-field-focus-o: 60%;
-  --glass-menu-o: 72%;
+  --glass-menu-o: 96%;
   --glass-row-o: 55%;
   --glass-card-o: 38%;
   --glass-bubble-in-o: 46%;

@@ -20,7 +20,7 @@
   const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
   const ITEM = 'w-full rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg '
     + 'text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high '
-    + 'disabled:cursor-default disabled:opacity-40';
+    + 'focus-visible:outline-primary disabled:cursor-default disabled:opacity-40';
 
   let reactOpen = $state(false);
   let copied = $state(false);
@@ -95,7 +95,8 @@
               aria-label={`Reaccionar con ${emoji}`}
               onclick={() => { onreact(emoji); onclose(); }}
               class="inline-flex h-8 w-8 items-center justify-center rounded-full text-title-lg
-                hover:bg-surface-container-high"
+                hover:bg-surface-container-high focus-visible:bg-surface-container-high
+                focus-visible:outline-primary"
             >{emoji}</button>
           {/each}
         </div>
