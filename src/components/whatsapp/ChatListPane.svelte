@@ -211,7 +211,8 @@
   function chipClass(active: boolean): string {
     const base = 'glass-chip inline-flex shrink-0 items-center justify-center rounded-full '
       + 'px-gutter-md py-gutter-xs font-label text-label-md '
-      + 'transition-colors duration-state-change';
+      + 'transition-colors duration-state-change focus-visible:outline-2 '
+      + 'focus-visible:outline-offset-2 focus-visible:outline-primary';
     return active
       ? `${base} text-on-secondary-container`
       : `${base} text-on-surface hover:bg-surface-container-lowest/85`;
@@ -421,11 +422,17 @@
           placeholder:text-on-surface-variant focus-visible:outline-none" />
     </form>
 
-    <div class="flex flex-nowrap items-center gap-gutter-xs overflow-hidden" role="group"
-      aria-label="Filtrar conversaciones">
+    <div
+      class="-mx-gutter-md -my-gutter-sm flex flex-nowrap snap-x snap-proximity items-center
+        gap-gutter-xs overflow-x-auto overflow-y-hidden px-gutter-md py-gutter-sm
+        scroll-px-gutter-md overscroll-x-contain [scrollbar-width:none]
+        [&::-webkit-scrollbar]:hidden"
+      role="group"
+      aria-label="Filtrar conversaciones"
+    >
       {#each FILTERS as item (item.id)}
         <button type="button" aria-pressed={filter === item.id} onclick={() => setFilter(item.id)}
-          class={chipClass(filter === item.id)}>{item.label}</button>
+          class="{chipClass(filter === item.id)} snap-start">{item.label}</button>
       {/each}
     </div>
 
