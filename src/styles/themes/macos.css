@@ -1,7 +1,8 @@
 /*
  * Tema Liquid Glass macOS. Mockup: chats_principales_liquid_glass_macos.
  * Tinte azul violeta tenue con laterales y burbujas oscuras translúcidas.
- * Incluye valores de cristal propios (opcionales) descritos en docs/THEMES.md.
+ * Incluye valores de cristal propios (opcionales) descritos en
+ * docs/THEMES.md.
  */
 html[data-theme="macos"] {
   --color-primary: #7bda9a;
@@ -30,9 +31,9 @@ html[data-theme="macos"] {
   --color-surface-container: #1c211c;
   --color-surface-container-high: #262b26;
   --color-surface-container-highest: #313631;
-  --color-on-surface: #f4f8f3;
+  --color-on-surface: #ffffff;
   --color-surface-variant: #3f4940;
-  --color-on-surface-variant: #e9f2e8;
+  --color-on-surface-variant: #ffffff;
   --color-outline: #e9f2e8;
   --color-outline-variant: #3f4940;
   --color-inverse-surface: #dfe4dc;
@@ -45,6 +46,10 @@ html[data-theme="macos"] {
   --color-glass-specular: rgb(255 255 255 / 0.14);
   --wa-accent: #25d366;
   --glass-base: #000000;
+  /* Valor por defecto de Transparencia: 60. En el modelo de desktop-glass.css
+     es el punto exacto donde --desktop-fade = 1 y --desktop-dense = 0, de modo
+     que cada bloque usa las opacidades del mockup (negro 20-55 %, blanco 10-20 %). */
+  --theme-glass-transparency-default: 0.6;
   --theme-desktop-veil: #e5e4fa;
   --window-backdrop: desktop;
   --window-tint: rgb(24 25 49 / 25%);
@@ -55,30 +60,36 @@ html[data-theme="macos"] {
   --prism-base: transparent;
   --prism-image: none;
 
-  /* Cristal propio del tema con superficies oscuras locales. */
-  --theme-glass-window-c: #151729;
-  --theme-glass-window-o: 0%;
-  --theme-glass-rail-c: #151729;
-  --theme-glass-rail-o: 52%;
-  --theme-glass-panel-c: #151729;
-  --theme-glass-panel-o: 52%;
-  --theme-glass-main-c: #151729;
-  --theme-glass-main-o: 52%;
-  --theme-glass-float-c: #151729;
-  --theme-glass-float-o: 53%;
-  --theme-glass-field-c: #151729;
-  --theme-glass-field-o: 53%;
-  --theme-glass-field-focus-o: 65%;
+  /* Sombras exactas de Tailwind usadas por el mockup (sm/md/lg/xl). */
+  --cp-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --cp-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --cp-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --cp-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  /* Cristal propio del tema: superficies oscuras del mockup. */
+  --theme-glass-window-c: #ffffff;
+  --theme-glass-window-o: 10%;
+  --theme-glass-rail-c: #000000;
+  --theme-glass-rail-o: 20%;
+  --theme-glass-panel-c: #000000;
+  --theme-glass-panel-o: 20%;
+  --theme-glass-main-c: #000000;
+  --theme-glass-main-o: 0%;
+  --theme-glass-float-c: #000000;
+  --theme-glass-float-o: 25%;
+  --theme-glass-field-c: #ffffff;
+  --theme-glass-field-o: 10%;
+  --theme-glass-field-focus-o: 15%;
   --theme-glass-menu-c: #000000;
   --theme-glass-menu-o: 88%;
-  --theme-glass-row-c: #151729;
-  --theme-glass-row-o: 53%;
-  --theme-glass-card-c: #151729;
-  --theme-glass-card-o: 53%;
-  --theme-glass-bubble-in-c: #151729;
-  --theme-glass-bubble-in-o: 53%;
-  --theme-glass-bubble-out-c: #102019;
-  --theme-glass-bubble-out-o: 62%;
+  --theme-glass-row-c: #000000;
+  --theme-glass-row-o: 30%;
+  --theme-glass-card-c: #000000;
+  --theme-glass-card-o: 25%;
+  --theme-glass-bubble-in-c: #000000;
+  --theme-glass-bubble-in-o: 30%;
+  --theme-glass-bubble-out-c: #000000;
+  --theme-glass-bubble-out-o: 45%;
   --theme-glass-chip-c: #ffffff;
   --theme-glass-chip-o: 10%;
   --theme-glass-chip-active-c: #ffffff;
@@ -86,7 +97,7 @@ html[data-theme="macos"] {
   --theme-glass-chip-active-text: #ffffff;
   --theme-glass-button-c: #ffffff;
   --theme-glass-button-o: 10%;
-  --theme-glass-button-hover-o: 15%;
+  --theme-glass-button-hover-o: 20%;
   --theme-glass-specular-top: rgb(255 255 255 / 0.32);
   --theme-glass-specular-bottom: rgb(255 255 255 / 0.06);
   --theme-glass-reflection: rgb(255 255 255 / 0.09);
@@ -95,4 +106,506 @@ html[data-theme="macos"] {
   --theme-glass-blur-window: 40px;
   --theme-glass-blur-float: 40px;
   --theme-glass-blur-menu: 32px;
+}
+
+/* ==========================================================================
+   Liquid Glass macOS: fidelidad exacta al mockup
+   chats_principales_liquid_glass_macos_whatsapp_liquid_glass.html
+   Los selectores se limitan a html[data-window-backdrop='desktop']
+   [data-theme='macos']; el resto de temas no cambia.
+   ========================================================================== */
+
+/* Modelo de transparencia propio de macos.
+   En el valor por defecto (60) --desktop-dense = 0 y --desktop-fade = 1:
+   ventana blanca al 10 %, riel y lista negros al 20 %, bloques negros al
+   25-55 % y controles blancos al 10-20 %, como el mockup. Al subir el
+   deslizador (>60) todo se desvanece hasta 0 en 100; al bajarlo (<60) la
+   ventana y los bloques viran a la base oscura #0c1626. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root {
+  --desktop-panel-color: color-mix(in srgb, #0c1626 calc(var(--desktop-dense) * 100%), #ffffff);
+  --desktop-panel-o: clamp(0%, calc(90% * var(--desktop-dense) + 10% * var(--desktop-fade)), 90%);
+  --desktop-veil-color: #ffffff;
+}
+/* Sin material nativo (navegador/Linux), el mockup tiene backdrop-filter
+   anidado en todos los bloques: en Chrome eso recompone el blanco 10 % de la
+   ventana una vez más (equivalente exacto a blanco 19 %). Sin filtros
+   anidados por rendimiento se aproxima con ese 19 % en el valor por defecto;
+   con platform-macos se mantiene el 10 % nominal sobre el material nativo. */
+html[data-window-backdrop='desktop'][data-theme='macos']:not(.platform-macos):root {
+  --desktop-panel-o: clamp(0%, calc(90% * var(--desktop-dense) + 19% * var(--desktop-fade)), 90%);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-window {
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 28px;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  overflow: hidden;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root:not(.platform-macos) .glass-window {
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+}
+
+/* Columnas: negro al 20 % sobre la ventana (el mockup usa backdrop-blur-2xl;
+   se omite el filtro anidado por rendimiento WebKit y se aproxima con
+   relleno + borde). */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #app-shell :is(.glass-rail, .glass-panel) {
+  background-color: color-mix(in srgb, color-mix(in srgb, #0c1626 calc(var(--desktop-dense) * 100%), #000000) clamp(0%, calc(75% * var(--desktop-dense) + 20% * var(--desktop-fade)), 90%), transparent);
+  border-color: rgb(255 255 255 / 0.1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #app-shell :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-bar) {
+  text-shadow: none;
+  font-weight: 400;
+  color: #ffffff;
+}
+
+/* Bloques base: el mockup usa negro 25-55 % (cabecera, fijado, día, entrada,
+   salida, reacción, composer) o blanco 10-20 % (buscador, chips, botones).
+   Cada bloque fija --mac-block-c y --desktop-block-o; sin bisel especular,
+   sin degradado de reflejo y sin filtros anidados. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {
+  --mac-block-c: #ffffff;
+  --desktop-veil-color: color-mix(in srgb, #0c1626 calc(var(--desktop-dense) * 100%), var(--mac-block-c));
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 10%) * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  background-image: none;
+  box-shadow: var(--cp-shadow, var(--cp-shadow-sm));
+  border: 1px solid var(--cp-border, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: none;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-field, .glass-button, .glass-tint) {
+  --cp-shadow: var(--cp-shadow-sm);
+  --cp-border: transparent;
+}
+
+/* Cabecera flotante y composer: negro 25 %, borde blanco 15 %, shadow-xl. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-float {
+  --mac-block-c: #000000;
+  --desktop-block-o: 25%;
+  --cp-border: rgb(255 255 255 / 0.15);
+  --cp-shadow: var(--cp-shadow-xl);
+  border-radius: 9999px;
+}
+/* Buscador y campos: blanco 10 %, borde blanco 10 %, shadow-sm. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-field {
+  --mac-block-c: #ffffff;
+  --desktop-block-o: 10%;
+  --cp-border: rgb(255 255 255 / 0.1);
+  --cp-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-field:focus-within {
+  background-color: rgb(255 255 255 / 0.15);
+  border-color: rgb(255 255 255 / 0.25);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-button {
+  --mac-block-c: #ffffff;
+  --desktop-block-o: 10%;
+  --cp-shadow: var(--cp-shadow-sm);
+  border-width: 0;
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-card {
+  --mac-block-c: #000000;
+  --desktop-block-o: 25%;
+  --cp-border: rgb(255 255 255 / 0.1);
+  --cp-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-chip {
+  --mac-block-c: #ffffff;
+  --desktop-block-o: 10%;
+  --cp-shadow: none;
+  border-width: 0;
+  box-shadow: none;
+  color: rgb(255 255 255 / 0.85);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-chip[aria-pressed='true'] {
+  --mac-block-c: #ffffff;
+  --desktop-block-o: 20%;
+  --cp-shadow: var(--cp-shadow-sm);
+  color: #ffffff;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-row-active {
+  --mac-block-c: #000000;
+  --desktop-block-o: 30%;
+  --cp-border: rgb(255 255 255 / 0.1);
+  --cp-shadow: var(--cp-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in {
+  --mac-block-c: #000000;
+  --desktop-block-o: 30%;
+  --cp-border: rgb(255 255 255 / 0.1);
+  --cp-shadow: var(--cp-shadow-lg);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-out {
+  --mac-block-c: #000000;
+  --desktop-block-o: 45%;
+  --cp-border: rgb(255 255 255 / 0.15);
+  --cp-shadow: var(--cp-shadow-lg);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-tint {
+  --mac-block-c: #ffffff;
+  --desktop-block-o: 10%;
+  --cp-shadow: none;
+  --cp-border: transparent;
+}
+/* Los controles dentro del riel y de la lista tienen backdrop-filter en el
+   mockup: en Chrome eso recompone el negro 20 % de la columna una vez más.
+   Sin filtros anidados se aproxima con una capa inferior negra al 20 % bajo
+   el relleno propio del control. */
+html[data-window-backdrop='desktop'][data-theme='macos']:not(.platform-macos):root:root #app-shell :is(.glass-rail, .glass-panel) :is(.glass-button:not([aria-current='page']), .glass-field, .glass-chip, .glass-row-active) {
+  background-color: transparent;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent), color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent)),
+    linear-gradient(rgb(0 0 0 / calc(0.2 * var(--desktop-fade))), rgb(0 0 0 / calc(0.2 * var(--desktop-fade))));
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:not(.platform-macos):root:root #app-shell :is(.glass-rail, .glass-panel) .glass-field:focus-within {
+  background-color: transparent;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.15)),
+    linear-gradient(rgb(0 0 0 / calc(0.2 * var(--desktop-fade))), rgb(0 0 0 / calc(0.2 * var(--desktop-fade))));
+}
+
+/* Ventana: controles nativos de macOS y riel. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #nav-rail .mac-title-space {
+  display: block;
+  height: 12px;
+}
+/* En el respaldo web (sin ventana nativa de macOS) se dibujan los tres puntos
+   decorativos del mockup; con platform-macos los controles son los nativos. */
+html[data-window-backdrop='desktop'][data-theme='macos']:not(.platform-macos):root:root #nav-rail .mac-title-space {
+  width: 48px;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  background-position: 0 50%, 18px 50%, 36px 50%;
+  background-image:
+    radial-gradient(circle, rgb(255 178 183 / 0.85) 5.6px, transparent 6px),
+    radial-gradient(circle, rgb(255 255 255 / 0.35) 5.6px, transparent 6px),
+    radial-gradient(circle, rgb(37 211 102 / 0.95) 5.6px, transparent 6px);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
+  background-color: #7bda9a;
+  color: #00391c;
+  border-width: 0;
+  box-shadow: var(--cp-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #nav-rail [data-section='profile'] {
+  background-color: rgb(255 255 255 / 0.15);
+  border: 1px solid rgb(255 255 255 / 0.15);
+  color: #ffffff;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root :is(#rail-unread, #rail-archived-count) {
+  border-color: #000000;
+  padding-inline: 6px;
+}
+
+/* Lista: cabecera, buscador, filtros y filas. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside > header h1 {
+  color: #ffffff;
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside > header .glass-tint {
+  border-width: 0;
+  padding-block: 2px;
+  color: #7bda9a;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside form[role='search'] {
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside form[role='search'] > span {
+  color: rgb(255 255 255 / 0.65);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside form[role='search'] input {
+  color: #ffffff;
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside form[role='search'] input::placeholder {
+  color: rgb(255 255 255 / 0.55);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside [role='group'] {
+  margin: 0;
+  padding: 0 0 2px;
+  gap: 4px;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside [role='group'] .glass-chip {
+  border-width: 0;
+  box-shadow: none;
+  color: rgb(255 255 255 / 0.85);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root aside [role='group'] .glass-chip[aria-pressed='true'] {
+  color: #ffffff;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row {
+  color: #ffffff;
+  font-weight: 400;
+}
+/* El mockup no dibuja borde en las filas inactivas (72 px) y sí en la activa
+   (74 px). Se ajusta también el contenedor virtualizado para que el ritmo
+   vertical coincida con el del mockup (4 px de separación). */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row:not(.glass-row-active) {
+  border-width: 0;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #chats-view [role='listbox'] .relative > div.absolute > div {
+  height: 76px !important;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root #chats-view [role='listbox'] .relative > div.absolute > div:has(.glass-row-active) {
+  height: 78px !important;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row > div:first-child > div:first-child {
+  border: 0;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row:has([aria-label='Silenciado']) > div:first-child > div:first-child {
+  background-color: rgb(255 255 255 / 0.15);
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row [role='img'][aria-label='En línea'] {
+  border: 2px solid #000000;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row span.font-title {
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row .font-body.text-body-sm.text-on-surface {
+  color: rgb(255 255 255 / 0.85);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row .font-body.text-body-sm.text-on-surface-variant {
+  color: rgb(255 255 255 / 0.65);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row > div.flex-1 > div:first-child > span:last-child.text-on-surface-variant {
+  color: rgb(255 255 255 / 0.6);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row[aria-selected='true'] .font-body.text-body-sm,
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row[aria-selected='true'] :is(.text-primary, .text-on-surface, .text-on-surface-variant) {
+  color: #aeffc4;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row :is(.text-read, .text-tick) {
+  color: #7bda9a;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .chat-row span.rounded-full.bg-primary {
+  padding-inline: 6px;
+  color: #00391c;
+}
+
+/* Conversación: cabecera, fijado y stream. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] > div:first-child {
+  margin-top: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] footer {
+  margin-bottom: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] header .glass-button {
+  --desktop-block-o: 15%;
+  --cp-border: transparent;
+  --cp-shadow: var(--cp-shadow-sm);
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] header .relative.shrink-0 > div:first-child {
+  border: 0;
+  background-color: rgb(28 46 38 / 0.9);
+  box-shadow: var(--cp-shadow-sm);
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] header [role='img'][aria-label='En línea'] {
+  border: 2px solid #000000;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] header h2 {
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] header h2 + span {
+  width: 15px;
+  height: 15px;
+}
+/* Franja Fijado: negro 25 %, borde blanco 10 %, shadow-sm; textos del mockup. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] .glass-field {
+  --mac-block-c: #000000;
+  --desktop-block-o: 25%;
+  --cp-border: rgb(255 255 255 / 0.1);
+  --cp-shadow: var(--cp-shadow-sm);
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] .glass-field .text-on-surface {
+  color: rgb(255 255 255 / 0.95);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] .glass-field .text-on-surface-variant {
+  color: rgb(255 255 255 / 0.75);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] {
+  padding-block: 12px;
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .absolute.inset-x-0 > div {
+  padding-bottom: 12px;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-chip {
+  --mac-block-c: #000000;
+  --desktop-block-o: 25%;
+  --cp-border: rgb(255 255 255 / 0.1);
+  --cp-shadow: var(--cp-shadow-sm);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.95);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-chip .text-on-surface-variant {
+  color: rgb(255 255 255 / 0.85);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-chip span.bg-primary {
+  background-color: #7bda9a;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-chip span[class*='bg-primary/70'] {
+  background-color: rgb(123 218 154 / 0.7);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-chip span[class*='bg-primary/40'] {
+  background-color: rgb(123 218 154 / 0.4);
+}
+
+/* Burbujas: citas, metadatos, fotos, reacción y nota de voz. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in,
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-out {
+  color: #ffffff;
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root :is(.glass-bubble-in, .glass-bubble-out) > span.self-end {
+  display: flex;
+  line-height: 0;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in > span.self-end > span {
+  color: rgb(255 255 255 / 0.75);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-out > span.self-end > span {
+  color: rgb(255 255 255 / 0.85);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-out > span.self-end > span :is(.text-read, .text-tick, svg, span) {
+  color: #aeffc4;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root :is(.glass-bubble-in, .glass-bubble-out) :is(.text-on-surface, .text-on-surface-variant) {
+  color: inherit;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .glass-tint {
+  --mac-block-c: #000000;
+  --desktop-block-o: 25%;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .glass-tint > span:first-child {
+  background-color: #aeffc4;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .glass-tint .text-primary {
+  color: #aeffc4;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .glass-tint .text-on-surface-variant {
+  color: rgb(255 255 255 / 0.9);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) {
+  width: 100%;
+  padding: 8px;
+  gap: 8px;
+  border-radius: 24px 24px 24px 8px;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .relative.flex.max-w-\[72\%\]:has(.grid.grid-cols-2) {
+  width: 470px;
+  max-width: 68%;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .grid.grid-cols-2 > div {
+  aspect-ratio: auto;
+  height: 160px;
+  border: 0;
+  border-radius: 16px;
+  background-color: transparent;
+  box-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full {
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 8px 4px;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full > span {
+  color: rgb(255 255 255 / 0.75);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root [role='log'] [class~='-mt-3'] .glass-tint {
+  --mac-block-c: #000000;
+  --desktop-block-o: 55%;
+  --cp-border: rgb(255 255 255 / 0.15);
+  --cp-shadow: var(--cp-shadow-sm);
+  background-color: rgb(0 0 0 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 9999px;
+  box-shadow: var(--cp-shadow-sm);
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in button[aria-label^='Velocidad'] {
+  --mac-block-c: #ffffff;
+  --desktop-block-o: 20%;
+  --cp-border: transparent;
+  --cp-shadow: none;
+  margin-inline: 0;
+  padding: 2px 8px;
+  border: 0;
+  box-shadow: none;
+  color: #ffffff;
+  font-weight: 500;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span {
+  background-color: rgb(255 255 255 / 0.4);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span:nth-child(-n + 5) {
+  background-color: #7bda9a;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .font-body.text-body-sm.text-on-surface-variant {
+  color: rgb(255 255 255 / 0.75);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .text-mono-sm {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* Composer. */
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Enviar foto o vídeo']) {
+  color: rgb(255 255 255 / 0.7);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] footer form textarea {
+  color: #ffffff;
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] footer form textarea::placeholder {
+  color: rgb(255 255 255 / 0.55);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-label='Conversación activa'] footer form button[aria-label='Enviar mensaje'] {
+  color: #00391c;
+  --tw-ring-color: transparent;
+  box-shadow: var(--cp-shadow-md);
+}
+
+/* prefers-reduced-transparency: superficies opacas derivadas del respaldo,
+   sin filtros (el mockup se reproduce solo en el valor por defecto normal). */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root :is(.glass-window, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, .glass-bar, .glass-tint) {
+    background-color: color-mix(in srgb, var(--window-fallback, #0c1626) 94%, var(--color-surface-container-high)) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root #app-shell :is(.glass-rail, .glass-panel) {
+    background-color: transparent !important;
+  }
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
+    background-color: #7bda9a !important;
+    color: #00391c !important;
+  }
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root .chat-row span.rounded-full.bg-primary,
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root main[aria-label='Conversación activa'] footer form button[aria-label='Enviar mensaje'],
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root .glass-bubble-in button[aria-label='Reproducir audio'] {
+    background-color: #7bda9a !important;
+    color: #00391c !important;
+  }
 }
