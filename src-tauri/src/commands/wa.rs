@@ -3,6 +3,7 @@ use crate::{
     services::{
         lock::LockService,
         wa_bridge::{BridgeError, WaBridge},
+        wa_protocol::{valid_chat_jid, ChatsListParams},
     },
     utils::error::{AppError, AppResult},
 };
@@ -61,6 +62,37 @@ pub async fn wa_pair_phone(window: Webview, app: AppHandle, phone: String) -> Ap
         ));
     }
     request(app, "pair_phone", json!({"phone":phone})).await
+}
+/// Lists chats for the trusted unlocked shell, with bounded pagination.
+#[tauri::command]
+pub async fn wa_chats_list(
+    window: Webview,
+    app: AppHandle,
+    params: ChatsListParams,
+) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    if !params.valid() {
+        return Err(AppError::InvalidInput(
+            "Parámetros de chats inválidos".into(),
+        ));
+    }
+    let data = request(app.clone(), "chats_list", json!(params)).await?;
+    authorize(&window, &app)?;
+    Ok(data)
+}
+
+/// Retrieves a chat avatar for the trusted unlocked shell.
+#[tauri::command]
+pub async fn wa_chat_avatar(window: Webview, app: AppHandle, jid: String) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    if !valid_chat_jid(&jid) {
+        return Err(AppError::InvalidInput(
+            "Identificador de chat inválido".into(),
+        ));
+    }
+    let data = request(app.clone(), "chat_avatar", json!({"jid": jid})).await?;
+    authorize(&window, &app)?;
+    Ok(data)
 }
 /// Confirms with a native dialog before logging out.
 #[tauri::command]

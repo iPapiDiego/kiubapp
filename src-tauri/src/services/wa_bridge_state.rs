@@ -136,6 +136,10 @@ impl BridgeState {
                 }
                 Some(("wa://state", data))
             }
+            "chat_upsert" if !locked => Some(("wa://chat-upsert", data)),
+            "chat_remove" => Some(("wa://chat-remove", data)),
+            "presence" if !locked => Some(("wa://presence", data)),
+            "sync_progress" => Some(("wa://sync-progress", data)),
             "qr" if !locked => Some(("wa://qr", data)),
             "pair_code" if !locked => Some(("wa://pair-code", data)),
             _ => None,

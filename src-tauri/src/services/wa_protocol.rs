@@ -14,6 +14,61 @@ pub struct Request<'a> {
     pub args: Value,
 }
 
+/// Validated request parameters for paginated chat lists.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatsListParams {
+    pub filter: ChatFilter,
+    pub archived: bool,
+    pub query: String,
+    pub limit: u16,
+    pub cursor: Option<String>,
+}
+
+/// Supported chat list filters.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatFilter {
+    All,
+    Unread,
+    Favorites,
+    Groups,
+}
+
+impl ChatsListParams {
+    /// Bounds untrusted IPC input before it is sent to the sidecar.
+    pub fn valid(&self) -> bool {
+        self.query.chars().count() <= 100
+            && (1..=200).contains(&self.limit)
+            && self
+                .cursor
+                .as_ref()
+                .map_or(true, |cursor| cursor.chars().count() <= 256)
+    }
+}
+
+/// Accepts standard direct and group identifiers without device suffixes.
+pub fn valid_chat_jid(jid: &str) -> bool {
+    let Some((user, domain)) = jid.split_once('@') else {
+        return false;
+    };
+    if user.is_empty() || user.len() > 128 {
+        return false;
+    }
+    match domain {
+        "s.whatsapp.net" => user.bytes().all(|c| c.is_ascii_digit()),
+        "g.us" => {
+            let mut parts = user.split('-');
+            parts
+                .next()
+                .is_some_and(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+                && parts.all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+                && user.bytes().filter(|c| *c == b'-').count() <= 1
+        }
+        _ => false,
+    }
+}
+
 /// Sidecar response or event; payloads never enter logs.
 #[derive(Deserialize)]
 pub struct Message {
@@ -38,6 +93,63 @@ pub fn parse(line: &[u8]) -> Option<Message> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn validates_chat_filters_pagination_and_query() {
+        let valid = json!({"filter":"all", "archived":false, "query":"", "limit":1, "cursor":null});
+        for filter in ["all", "unread", "favorites", "groups"] {
+            let mut input = valid.clone();
+            input["filter"] = json!(filter);
+            assert!(serde_json::from_value::<ChatsListParams>(input)
+                .unwrap()
+                .valid());
+        }
+        let mut input = valid.clone();
+        input["filter"] = json!("other");
+        assert!(serde_json::from_value::<ChatsListParams>(input).is_err());
+        for limit in [0, 201] {
+            let mut input = valid.clone();
+            input["limit"] = json!(limit);
+            assert!(!serde_json::from_value::<ChatsListParams>(input)
+                .unwrap()
+                .valid());
+        }
+        let mut input = valid.clone();
+        input["limit"] = json!(200);
+        input["query"] = json!("é".repeat(100));
+        input["cursor"] = json!("a".repeat(256));
+        assert!(serde_json::from_value::<ChatsListParams>(input.clone())
+            .unwrap()
+            .valid());
+        input["query"] = json!("é".repeat(101));
+        assert!(!serde_json::from_value::<ChatsListParams>(input)
+            .unwrap()
+            .valid());
+        let mut input = valid;
+        input["cursor"] = json!("a".repeat(257));
+        assert!(!serde_json::from_value::<ChatsListParams>(input)
+            .unwrap()
+            .valid());
+    }
+
+    #[test]
+    fn validates_chat_identifiers() {
+        for jid in ["123@s.whatsapp.net", "123@g.us", "123-456@g.us"] {
+            assert!(valid_chat_jid(jid));
+        }
+        for jid in [
+            "@g.us",
+            "a@s.whatsapp.net",
+            "123:1@s.whatsapp.net",
+            "123@@g.us",
+            "123-@g.us",
+            "-123@g.us",
+            "123--4@g.us",
+            "123@elsewhere",
+        ] {
+            assert!(!valid_chat_jid(jid));
+        }
+    }
 
     #[test]
     fn serializes_request() {

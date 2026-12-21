@@ -61,6 +61,8 @@ pub fn run() {
             commands::wa::wa_pair_qr,
             commands::wa::wa_pair_phone,
             commands::wa::wa_logout,
+            commands::wa::wa_chats_list,
+            commands::wa::wa_chat_avatar,
             commands::shell::whatsapp_navigate,
             commands::shell::show_panel,
             commands::lock::lock_status,

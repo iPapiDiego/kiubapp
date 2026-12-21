@@ -52,9 +52,22 @@ fn timeout_removes_waiter_and_disconnect_notifies_it() {
 #[test]
 fn parses_and_filters_sensitive_events_only_when_locked() {
     let bridge = BridgeState::default();
-    for (event, topic) in [("qr", "wa://qr"), ("pair_code", "wa://pair-code")] {
+    for (event, topic) in [
+        ("qr", "wa://qr"),
+        ("pair_code", "wa://pair-code"),
+        ("chat_upsert", "wa://chat-upsert"),
+        ("presence", "wa://presence"),
+    ] {
         let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
         assert!(bridge.handle(parse(&line), true).is_none());
+        assert_eq!(bridge.handle(parse(&line), false).unwrap().0, topic);
+    }
+    for (event, topic) in [
+        ("chat_remove", "wa://chat-remove"),
+        ("sync_progress", "wa://sync-progress"),
+    ] {
+        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
+        assert_eq!(bridge.handle(parse(&line), true).unwrap().0, topic);
         assert_eq!(bridge.handle(parse(&line), false).unwrap().0, topic);
     }
     let line = r#"{"v":1,"event":"state","data":{"state":"connected"}}"#;
