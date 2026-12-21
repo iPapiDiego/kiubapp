@@ -5,6 +5,7 @@ import arrow_back from '../assets/icons/arrow_back.svg?raw';
 import arrow_downward from '../assets/icons/arrow_downward.svg?raw';
 import arrow_upward from '../assets/icons/arrow_upward.svg?raw';
 import backspace from '../assets/icons/backspace.svg?raw';
+import beach_access from '../assets/icons/beach_access.svg?raw';
 import call from '../assets/icons/call.svg?raw';
 import call_made from '../assets/icons/call_made.svg?raw';
 import call_received from '../assets/icons/call_received.svg?raw';
@@ -68,6 +69,7 @@ import settings from '../assets/icons/settings.svg?raw';
 import share from '../assets/icons/share.svg?raw';
 import sort from '../assets/icons/sort.svg?raw';
 import star from '../assets/icons/star.svg?raw';
+import storage from '../assets/icons/storage.svg?raw';
 import verified_user from '../assets/icons/verified_user.svg?raw';
 import videocam from '../assets/icons/videocam.svg?raw';
 import visibility_off from '../assets/icons/visibility_off.svg?raw';
@@ -83,6 +85,7 @@ export const ICONS = {
   arrow_downward,
   arrow_upward,
   backspace,
+  beach_access,
   call,
   call_made,
   call_received,
@@ -146,6 +149,7 @@ export const ICONS = {
   share,
   sort,
   star,
+  storage,
   verified_user,
   videocam,
   visibility_off,

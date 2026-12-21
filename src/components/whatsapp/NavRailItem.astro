@@ -19,10 +19,8 @@ const iconSize = variant === 'top' ? 'h-[22px] w-[22px]' : 'h-5 w-5';
   aria-current={active ? 'page' : undefined}
   title={label}
   class:list={[
-    'rail-item relative inline-flex shrink-0 items-center justify-center rounded-full ' +
-      'border border-glass-specular/75 bg-surface-container-lowest/45 text-on-surface ' +
-      'shadow-sm backdrop-blur-md transition-all duration-state-change ' +
-      'hover:bg-surface-container-lowest/80 active:scale-95',
+    'rail-item glass-button relative inline-flex shrink-0 items-center justify-center rounded-full ' +
+      'text-on-surface transition-all duration-state-change active:scale-95',
     size,
   ]}
 >

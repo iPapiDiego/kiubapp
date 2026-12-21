@@ -1,32 +1,24 @@
 ---
 import NavRailItem from './NavRailItem.astro';
-import calls from '../../assets/icons/call.svg?raw';
-import media from '../../assets/icons/perm_media.svg?raw';
-import status from '../../assets/icons/donut_large.svg?raw';
-import starred from '../../assets/icons/star.svg?raw';
-import settings from '../../assets/icons/settings.svg?raw';
+import { ICONS } from '../../lib/icons';
 
-const chatFilled =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">' +
-  '<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
 const top = [
-  { label: 'Chats', section: 'chats', icon: chatFilled, badgeId: 'rail-unread' },
-  { label: 'Llamadas', section: 'calls', icon: calls },
-  { label: 'Estados', section: 'status', icon: status },
-  { label: 'Galería', section: 'media', icon: media },
+  { label: 'Chats', section: 'chats', icon: ICONS.chat_bubble_fill, badgeId: 'rail-unread' },
+  { label: 'Llamadas', section: 'calls', icon: ICONS.call },
+  { label: 'Estados', section: 'status', icon: ICONS.donut_large },
+  { label: 'Galería', section: 'media', icon: ICONS.photo_library },
 ];
 const bottom = [
-  { label: 'Destacados', section: 'starred', icon: starred, variant: 'bottom' as const },
-  { label: 'Ajustes', section: 'settings', icon: settings, variant: 'bottom' as const },
+  { label: 'Destacados', section: 'starred', icon: ICONS.star, variant: 'bottom' as const },
+  { label: 'Ajustes', section: 'settings', icon: ICONS.settings, variant: 'bottom' as const },
 ];
 ---
 
 <nav
   aria-label="Navegación principal"
   id="nav-rail"
-  class="scrollbar-overlay flex min-h-0 flex-col items-center justify-between gap-gutter-md
-    overflow-y-auto border-r border-glass-specular/60 bg-surface-container-lowest/25
-    px-gutter-sm py-gutter-xl backdrop-blur-xl"
+  class="scrollbar-overlay glass-rail flex min-h-0 flex-col items-center justify-between gap-gutter-md
+    overflow-y-auto border-r px-gutter-sm py-gutter-xl"
 >
   <div class="flex w-full flex-col items-center gap-gutter-xl">
     <div aria-hidden="true" class="mac-title-space hidden h-7 shrink-0"></div>
