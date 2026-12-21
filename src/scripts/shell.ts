@@ -8,7 +8,7 @@ import { shortcutSection } from './shortcuts';
 import { setupSettings, updateSettings } from './settings';
 import { setupLockScreen, updateLockScreen } from './lock-screen';
 import { LOCK_STATUS_TIMEOUT_MS, lockCheckOutcome } from './lock-state';
-import { sectionView } from './sections';
+import { railSection, sectionView } from './sections';
 import { canShowData } from './data-state';
 import { chatPanelView, onChatPanelViewChange, setChatPanelView } from './conversation-bus';
 
@@ -52,13 +52,14 @@ function syncActiveRail(): void {
   const data = document.documentElement.dataset;
   const showSettings = data.locked === 'false' && visiblePanel === 'settings';
   const archived = currentSection === 'chats' && chatPanelView() === 'archived';
+  const activeSection = railSection(currentSection);
   document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
     const section = button.dataset.section;
     const active = showSettings
       ? section === 'settings'
       : archived
         ? section === 'archived'
-        : section === currentSection;
+        : section === activeSection;
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });

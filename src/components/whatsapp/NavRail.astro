@@ -56,3 +56,15 @@ const bottom = [
     </button>
   </div>
 </nav>
+
+<style>
+  #nav-rail [data-section='profile'][aria-current='page'],
+  #nav-rail [data-section='profile'][aria-current='page']:hover {
+    border-color: var(--color-glass-specular);
+    background-color: color-mix(in srgb, var(--color-secondary-container) 90%, transparent);
+    color: var(--color-on-secondary-container);
+    box-shadow:
+      0 0 0 2px var(--color-primary),
+      0 4px 6px -1px color-mix(in srgb, var(--color-shadow) 14%, transparent);
+  }
+</style>

@@ -21,8 +21,8 @@
 
   let { group, now, status, error, oncall, onopenchat }: Props = $props();
 
-  const CARD = 'glass-card flex flex-wrap items-center justify-between gap-gutter-md rounded-2xl '
-    + 'p-gutter-lg';
+  const CARD = 'glass-card flex flex-wrap items-center justify-between gap-gutter-sm rounded-2xl '
+    + 'p-gutter-md lg:p-gutter-lg';
   const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
     + 'rounded-full text-on-surface transition-colors duration-state-change disabled:opacity-50';
 
@@ -90,7 +90,7 @@
           </p>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-gutter-sm">
+      <div class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-gutter-sm">
         <button
           type="button"
           onclick={() => oncall('voice')}
@@ -130,7 +130,7 @@
           </p>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-gutter-sm">
+      <div class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-gutter-sm">
         <span class="font-label text-label-sm text-on-surface-variant">Próximamente</span>
         <button
           type="button"
