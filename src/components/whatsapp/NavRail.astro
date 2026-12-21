@@ -1,5 +1,6 @@
 ---
 import NavRailItem from './NavRailItem.astro';
+import ProfileRailAvatar from './profile/ProfileRailAvatar.svelte';
 import { ICONS } from '../../lib/icons';
 
 const top = [
@@ -46,12 +47,12 @@ const bottom = [
       data-section="profile"
       aria-label="Tu perfil"
       title="Tu perfil"
-      class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full
-        border-2 border-glass-specular bg-secondary-container/90 font-label text-label-md
-        text-on-secondary-container shadow-sm transition-opacity duration-state-change
-        hover:opacity-90"
+      class="rail-item relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden
+        rounded-full border-2 border-glass-specular bg-secondary-container/90 font-label
+        text-label-md text-on-secondary-container shadow-sm transition-all
+        duration-state-change hover:opacity-90 active:scale-95"
     >
-      <span aria-hidden="true">YO</span>
+      <ProfileRailAvatar client:load />
     </button>
   </div>
 </nav>

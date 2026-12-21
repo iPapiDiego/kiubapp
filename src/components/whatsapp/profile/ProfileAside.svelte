@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { WaProfile } from '../../../types/wa';
   import Icon from '../../ui/Icon.svelte';
+  import ProfileAvatar from './ProfileAvatar.svelte';
 
   interface Props {
     profile: WaProfile;
@@ -43,11 +44,7 @@
           border-glass-specular bg-primary-container font-headline text-display-lg
           text-on-primary-container shadow-lg"
       >
-        {#if profile.avatar}
-          <img src={profile.avatar} alt="" class="h-full w-full object-cover" />
-        {:else}
-          <span aria-hidden="true">YO</span>
-        {/if}
+        <ProfileAvatar avatar={profile.avatar} />
       </div>
       <button
         type="button"
