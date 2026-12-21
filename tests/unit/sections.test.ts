@@ -10,12 +10,12 @@ describe('secciones locales del shell', () => {
     expect(sectionView('profile')).toEqual({ kind: 'content', label: 'Perfil' });
     expect(sectionView('calls')).toEqual({ kind: 'content', label: 'Llamadas' });
     expect(sectionView('status')).toEqual({ kind: 'content', label: 'Estados' });
+    expect(sectionView('communities')).toEqual({ kind: 'content', label: 'Comunidades' });
   });
 
   test('las demás secciones muestran Próximamente con su nombre', () => {
     const comingSoon = [
       'channels',
-      'communities',
       'archived',
     ] as const;
     for (const section of comingSoon) {

@@ -14,6 +14,7 @@ import StarredView from '../components/whatsapp/starred/StarredView.svelte';
 import ProfileView from '../components/whatsapp/profile/ProfileView.svelte';
 import CallsView from '../components/whatsapp/calls/CallsView.svelte';
 import StatusView from '../components/whatsapp/status/StatusView.svelte';
+import CommunitiesView from '../components/whatsapp/communities/CommunitiesView.svelte';
 ---
 
 <AppShell>
@@ -44,6 +45,9 @@ import StatusView from '../components/whatsapp/status/StatusView.svelte';
     </section>
     <section id="status-view" hidden class="h-full min-h-0">
       <StatusView client:only="svelte" />
+    </section>
+    <section id="communities-view" hidden class="h-full min-h-0">
+      <CommunitiesView client:only="svelte" />
     </section>
   </div>
   <ComingSoon />

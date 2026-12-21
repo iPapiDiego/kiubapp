@@ -3,6 +3,7 @@ import { isTauriRuntime } from '../lib/platform';
 import {
   waCallReject,
   waCallsList,
+  waCommunitiesList,
   waMediaOpen,
   waMessageThumb,
   waOpenOfficialCall,
@@ -18,6 +19,7 @@ import {
 } from '../lib/tauri/wa';
 import type {
   WaCall,
+  WaCommunity,
   WaIncomingCall,
   WaProfile,
   WaStatusGroup,
@@ -257,4 +259,28 @@ export function onStatusUpdate(callback: () => void): () => void {
     active = false;
     unlisten?.();
   };
+}
+
+let demoCommunities: WaCommunity[] | null = null;
+
+async function demoCommunitiesFixture(): Promise<WaCommunity[]> {
+  if (demoCommunities) return structuredClone(demoCommunities);
+  const mod = await import('../../tests/fixtures/f5-communities.json?raw');
+  const raw = (mod as { default?: unknown }).default ?? mod;
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    demoCommunities = Array.isArray(parsed) ? (parsed as WaCommunity[]) : [];
+  } catch {
+    demoCommunities = [];
+  }
+  return structuredClone(demoCommunities);
+}
+
+/** Comunidades y sus grupos; fixture local en demo. */
+export async function loadCommunities(force = false): Promise<WaCommunity[]> {
+  if (!isTauriRuntime()) {
+    if (force) demoCommunities = null;
+    return demoCommunitiesFixture();
+  }
+  return waCommunitiesList();
 }

@@ -41,7 +41,8 @@ export function sectionView(section: string): SectionView {
     section === 'starred' ||
     section === 'profile' ||
     section === 'calls' ||
-    section === 'status'
+    section === 'status' ||
+    section === 'communities'
   ) {
     return { kind: 'content', label: sectionLabels[section] };
   }
