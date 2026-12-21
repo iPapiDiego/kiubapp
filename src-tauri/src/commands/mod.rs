@@ -3,4 +3,5 @@
 pub mod app;
 pub mod lock;
 pub mod shell;
+pub mod wa;
 pub mod whatsapp;

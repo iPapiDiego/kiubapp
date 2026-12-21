@@ -53,7 +53,9 @@ pub async fn clear_app_cache(
     let disk_entries_cleared = clear_disk_cache(&cache_dir)
         .map_err(|_| AppError::Internal("No se pudo limpiar la caché".into()))?;
 
-    crate::services::session::clear_webview(&app, false).await?;
+    if app.get_webview("whatsapp").is_some() {
+        crate::services::session::clear_webview(&app, false).await?;
+    }
 
     Ok(ClearCacheResult {
         memory_entries_cleared,
@@ -64,7 +66,10 @@ pub async fn clear_app_cache(
 /// Solicita confirmación y borra todos los datos locales de la sesión WebView.
 #[tauri::command]
 pub async fn logout_and_clear_data(
+    window: tauri::Webview,
     app: AppHandle,
 ) -> AppResult<crate::services::session::LogoutResult> {
-    crate::services::session::confirm_and_logout(app).await
+    crate::commands::lock::authorize(&window)?;
+    let cleared = crate::commands::wa::confirm_and_logout(app).await?;
+    Ok(crate::services::session::LogoutResult { cleared })
 }

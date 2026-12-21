@@ -8,4 +8,6 @@ pub mod session;
 pub mod shell;
 pub mod tray;
 pub mod unread;
+pub mod wa_bridge;
+pub mod wa_protocol;
 pub mod window;

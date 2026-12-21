@@ -43,6 +43,11 @@ pub fn run() {
                     eprintln!("No se pudo preparar un directorio privado de la aplicación");
                 }
             }
+            let wa_dir = app.path().app_data_dir()?.join("wa");
+            app.manage(services::wa_bridge::WaBridge::start(
+                app.handle().clone(),
+                wa_dir,
+            ));
             services::window::create_app_menu(app)?;
             services::window::create_main_window(app)?;
             if let Ok(status) = app.state::<services::lock::LockService>().status() {
@@ -52,6 +57,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::wa::wa_status,
+            commands::wa::wa_pair_qr,
+            commands::wa::wa_pair_phone,
+            commands::wa::wa_logout,
             commands::shell::whatsapp_navigate,
             commands::shell::show_panel,
             commands::lock::lock_status,
@@ -70,6 +79,11 @@ pub fn run() {
 
     match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app_handle
+                    .state::<std::sync::Arc<services::wa_bridge::WaBridge>>()
+                    .shutdown();
+            }
             platform::handle_run_event(app_handle, &event);
         }),
         Err(_) => eprintln!("Error al iniciar WhatsApp"),

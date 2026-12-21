@@ -19,6 +19,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": ["binaries/wa-sidecar"],
     "macOS": {
       "signingIdentity": "WhatsApp Dev"
     },

@@ -1,0 +1,83 @@
+//! Trusted shell commands for sidecar connection and pairing.
+use crate::{
+    services::{lock::LockService, wa_bridge::WaBridge},
+    utils::error::{AppError, AppResult},
+};
+use serde_json::{json, Value};
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, Webview};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+fn authorize(window: &Webview, app: &AppHandle) -> AppResult<()> {
+    super::lock::authorize(window)?;
+    if app.state::<LockService>().status()?.locked {
+        return Err(AppError::LockError);
+    }
+    Ok(())
+}
+async fn request(app: AppHandle, cmd: &'static str, args: Value) -> AppResult<Value> {
+    let bridge = app.state::<Arc<WaBridge>>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || bridge.request(cmd, args))
+        .await
+        .map_err(|_| error())?
+        .map_err(|_| error())
+}
+fn error() -> AppError {
+    AppError::Internal("No se pudo comunicar con WhatsApp".into())
+}
+/// Returns the current sidecar connection state.
+#[tauri::command]
+pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    Ok(request(app, "status", json!({}))
+        .await
+        .unwrap_or_else(|_| json!({"state":"connecting"})))
+}
+/// Starts QR pairing.
+#[tauri::command]
+pub async fn wa_pair_qr(window: Webview, app: AppHandle) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    request(app, "pair_qr", json!({})).await
+}
+/// Starts pairing using a country-prefixed phone number.
+#[tauri::command]
+pub async fn wa_pair_phone(window: Webview, app: AppHandle, phone: String) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    if !(8..=15).contains(&phone.len()) || !phone.bytes().all(|c| c.is_ascii_digit()) {
+        return Err(AppError::InvalidInput(
+            "El número debe contener de 8 a 15 dígitos".into(),
+        ));
+    }
+    request(app, "pair_phone", json!({"phone":phone})).await
+}
+/// Confirms with a native dialog before logging out.
+#[tauri::command]
+pub async fn wa_logout(window: Webview, app: AppHandle) -> AppResult<bool> {
+    authorize(&window, &app)?;
+    confirm_and_logout(app).await
+}
+/// Shared logout flow for the shell and tray.
+pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
+    if app.state::<LockService>().status()?.locked {
+        return Err(AppError::LockError);
+    }
+    let (send, recv) = std::sync::mpsc::channel();
+    app.dialog()
+        .message("¿Cerrar la sesión de WhatsApp y borrar los datos de vinculación?")
+        .title("Cerrar sesión")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancel)
+        .show(move |accepted| {
+            let _ = send.send(accepted);
+        });
+    let accepted = tauri::async_runtime::spawn_blocking(move || recv.recv().unwrap_or(false))
+        .await
+        .map_err(|_| error())?;
+    if !accepted {
+        return Ok(false);
+    }
+    if app.state::<LockService>().status()?.locked {
+        return Err(AppError::LockError);
+    }
+    request(app, "logout", json!({})).await?;
+    Ok(true)
+}

@@ -52,10 +52,8 @@ fn open_external(app: &AppHandle, url: &tauri::Url) {
     }
 }
 
-/// Crea la ventana principal con WhatsApp Web y su política de navegación.
+/// Crea la ventana principal y el shell local de tamaño completo.
 pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
-    let url = tauri::Url::parse("https://web.whatsapp.com")
-        .map_err(|_| AppError::Internal("URL inicial inválida".into()))?;
     let window_builder = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
         .title(APP_TITLE)
         .inner_size(1200.0, 800.0)
@@ -64,8 +62,15 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let window_builder = crate::platform::macos_window_builder(window_builder);
     let window = window_builder.build()?;
+    let shown = Arc::new(AtomicBool::new(false));
+    let page_shown = Arc::clone(&shown);
     let shell_builder =
-        tauri::webview::WebviewBuilder::new("shell", WebviewUrl::App("index.html".into()));
+        tauri::webview::WebviewBuilder::new("shell", WebviewUrl::App("index.html".into()))
+            .on_page_load(move |view, payload| {
+                if payload.event() == PageLoadEvent::Finished {
+                    show_once(&view.window(), &page_shown);
+                }
+            });
     #[cfg(target_os = "macos")]
     let shell_builder = crate::platform::macos_shell_builder(shell_builder);
     window.add_child(
@@ -73,6 +78,18 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(1200.0, 800.0),
     )?;
+    std::thread::spawn(move || {
+        std::thread::sleep(FIRST_SHOW_FALLBACK);
+        show_once(&window, &shown);
+    });
+    Ok(())
+}
+
+/// Conserva la vista web remota para una futura integración de llamadas.
+#[allow(dead_code)]
+fn create_remote_view(app: &App, window: Window) -> Result<(), Box<dyn std::error::Error>> {
+    let url = tauri::Url::parse("https://web.whatsapp.com")
+        .map_err(|_| AppError::Internal("URL inicial inválida".into()))?;
     let navigation_app = app.handle().clone();
     let popup_app = app.handle().clone();
     let shown = Arc::new(AtomicBool::new(false));
@@ -256,10 +273,7 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         MENU_ID_LOGOUT => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if crate::services::session::confirm_and_logout(app)
-                    .await
-                    .is_err()
-                {
+                if crate::commands::wa::confirm_and_logout(app).await.is_err() {
                     eprintln!("No se pudieron borrar los datos de sesión");
                 }
             });
@@ -321,7 +335,7 @@ fn hide_main_window(app: &AppHandle) {
 }
 
 fn reload_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview("whatsapp") {
+    if let Some(window) = app.get_webview("shell") {
         if window.reload().is_err() {
             eprintln!("No se pudo recargar la ventana principal");
         }

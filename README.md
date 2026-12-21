@@ -187,3 +187,7 @@ En macOS el shell utiliza transparencia y material nativo mediante la API privad
 ### Sidecar de vinculación
 
 El sidecar de WhatsApp requiere la versión de Go indicada en `sidecar/go.mod`. Ejecuta `scripts/build-sidecar.sh` para generar el binario local que necesita Tauri; su protocolo y la protección de la sesión se describen en `docs/ARCHITECTURE.md` y `docs/SECURITY_AND_CACHE.md`. Las comprobaciones independientes se ejecutan en `sidecar/` con `go vet ./...` y `go test ./...`.
+
+### Sidecar de vinculación
+
+Ejecuta `scripts/build-sidecar.sh` antes de iniciar o empaquetar la aplicación para generar el binario del triple Rust anfitrión. Sin él las pruebas Rust de desarrollo pueden compilar, pero la conexión permanece indisponible hasta generar el ejecutable. La sesión se guarda en el directorio privado de datos de la aplicación, separada de la caché.

@@ -1,0 +1,244 @@
+//! Supervises the sidecar and correlates bounded protocol requests and events.
+use super::{
+    cache::ensure_private_dir,
+    wa_protocol::{self, Request},
+};
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    io::{BufRead, BufReader, Read, Write},
+    path::PathBuf,
+    process::{ChildStdin, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Sender},
+        Arc, Condvar, Mutex,
+    },
+    thread,
+    time::Duration,
+};
+use tauri::{AppHandle, Emitter};
+
+const TIMEOUT: Duration = Duration::from_secs(30);
+/// Error genérico del puente, sin datos del protocolo.
+#[derive(Debug)]
+pub struct BridgeError;
+#[derive(Clone, Copy)]
+enum Control {
+    Closed,
+    Stop,
+}
+type Pending = HashMap<String, Sender<Result<Value, BridgeError>>>;
+
+/// Shared bridge state; no sensitive messages are logged.
+#[derive(Default)]
+pub struct WaBridge {
+    stdin: Mutex<Option<ChildStdin>>,
+    pending: Mutex<Pending>,
+    stopping: AtomicBool,
+    active: Mutex<bool>,
+    control: Mutex<Option<Sender<Control>>>,
+    finished: Condvar,
+}
+
+impl WaBridge {
+    /// Starts a supervisor thread and keeps it alive for the application lifetime.
+    pub fn start(app: AppHandle, data_dir: PathBuf) -> Arc<Self> {
+        let bridge = Arc::new(Self::default());
+        let worker = bridge.clone();
+        thread::spawn(move || worker.supervise(app, data_dir));
+        bridge
+    }
+
+    fn binary() -> Option<PathBuf> {
+        #[cfg(debug_assertions)]
+        {
+            let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("binaries")
+                .join(format!("wa-sidecar-{}", env!("WA_TARGET")));
+            if dev.is_file() {
+                return Some(dev);
+            }
+        }
+        std::env::current_exe()
+            .ok()?
+            .parent()
+            .map(|p| p.join("wa-sidecar"))
+    }
+
+    fn supervise(self: Arc<Self>, app: AppHandle, data_dir: PathBuf) {
+        let mut delay = 1;
+        while !self.stopping.load(Ordering::Acquire) {
+            if ensure_private_dir(&data_dir).is_ok() {
+                if let Some(binary) = Self::binary() {
+                    if let Ok(mut child) = Command::new(binary)
+                        .arg("--data-dir")
+                        .arg(&data_dir)
+                        .stdin(Stdio::piped())
+                        .stdout(Stdio::piped())
+                        .stderr(Stdio::null())
+                        .spawn()
+                    {
+                        if let Ok(mut active) = self.active.lock() {
+                            *active = true;
+                        }
+                        if let (Some(stdin), Some(stdout)) =
+                            (child.stdin.take(), child.stdout.take())
+                        {
+                            if let Ok(mut slot) = self.stdin.lock() {
+                                *slot = Some(stdin);
+                            }
+                            let bridge = self.clone();
+                            let app = app.clone();
+                            let (control_tx, control_rx) = mpsc::channel();
+                            if let Ok(mut control) = self.control.lock() {
+                                *control = Some(control_tx.clone());
+                            }
+                            thread::spawn(move || {
+                                bridge.read_output(&app, stdout);
+                                let _ = control_tx.send(Control::Closed);
+                            });
+                            let stopping = self.stopping.load(Ordering::Acquire)
+                                || matches!(control_rx.recv(), Ok(Control::Stop));
+                            if stopping
+                                && matches!(
+                                    control_rx.recv_timeout(Duration::from_secs(3)),
+                                    Ok(Control::Stop)
+                                )
+                            {
+                                let _ = control_rx.recv_timeout(Duration::from_secs(3));
+                            }
+                            if let Ok(mut control) = self.control.lock() {
+                                *control = None;
+                            }
+                        }
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        if let Ok(mut active) = self.active.lock() {
+                            *active = false;
+                            self.finished.notify_all();
+                        }
+                        if let Ok(mut slot) = self.stdin.lock() {
+                            *slot = None;
+                        }
+                        if let Ok(mut pending) = self.pending.lock() {
+                            pending.clear();
+                        }
+                    }
+                }
+            }
+            if self.stopping.load(Ordering::Acquire) {
+                break;
+            }
+            let _ = app.emit_to("shell", "wa://state", json!({"state":"connecting"}));
+            thread::sleep(Duration::from_secs(delay));
+            delay = (delay * 2).min(30);
+        }
+    }
+
+    fn read_output(&self, app: &AppHandle, stdout: impl Read) {
+        let mut reader = BufReader::new(stdout);
+        loop {
+            let mut line = Vec::new();
+            match reader
+                .by_ref()
+                .take((wa_protocol::MAX_LINE + 2) as u64)
+                .read_until(b'\n', &mut line)
+            {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            if line.last() != Some(&b'\n') {
+                break;
+            }
+            line.pop();
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+            let Some(message) = wa_protocol::parse(&line) else {
+                continue;
+            };
+            if let (Some(id), Some(ok)) = (message.id, message.ok) {
+                if let Ok(mut pending) = self.pending.lock() {
+                    if let Some(sender) = pending.remove(&id) {
+                        let _ = sender.send(if ok {
+                            Ok(message.data)
+                        } else {
+                            Err(BridgeError)
+                        });
+                    }
+                }
+            } else if let Some(event) = message.event {
+                let topic = match event.as_str() {
+                    "state" => "wa://state",
+                    "qr" => "wa://qr",
+                    "pair_code" => "wa://pair-code",
+                    _ => continue,
+                };
+                let _ = app.emit_to("shell", topic, message.data);
+            }
+        }
+    }
+
+    /// Sends a command and waits for its matching response with a deadline.
+    pub fn request(&self, cmd: &str, args: Value) -> Result<Value, BridgeError> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut bytes = serde_json::to_vec(&Request {
+            v: 1,
+            id: &id,
+            cmd,
+            args,
+        })
+        .map_err(|_| BridgeError)?;
+        bytes.push(b'\n');
+        let (send, recv) = mpsc::channel();
+        self.pending
+            .lock()
+            .map_err(|_| BridgeError)?
+            .insert(id.clone(), send);
+        let sent = self
+            .stdin
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.as_mut().map(|stdin| stdin.write_all(&bytes).is_ok()))
+            .unwrap_or(false);
+        let result = if sent {
+            recv.recv_timeout(TIMEOUT).unwrap_or(Err(BridgeError))
+        } else {
+            Err(BridgeError)
+        };
+        if let Ok(mut pending) = self.pending.lock() {
+            pending.remove(&id);
+        }
+        result
+    }
+
+    /// Asks the sidecar to shut down and bounds the wait before forced termination.
+    pub fn shutdown(&self) {
+        self.stopping.store(true, Ordering::Release);
+        if let Ok(mut slot) = self.stdin.lock() {
+            if let Some(stdin) = slot.as_mut() {
+                let id = uuid::Uuid::new_v4().to_string();
+                if let Ok(mut line) = serde_json::to_vec(&Request {
+                    v: 1,
+                    id: &id,
+                    cmd: "shutdown",
+                    args: json!({}),
+                }) {
+                    line.push(b'\n');
+                    let _ = stdin.write_all(&line);
+                }
+            }
+        }
+        if let Ok(control) = self.control.lock() {
+            if let Some(control) = control.as_ref() {
+                let _ = control.send(Control::Stop);
+            }
+        }
+        if let Ok(active) = self.active.lock() {
+            let _ = self
+                .finished
+                .wait_timeout_while(active, Duration::from_secs(4), |active| *active);
+        }
+    }
+}

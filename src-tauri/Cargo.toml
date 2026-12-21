@@ -12,6 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+serde_json = "1"
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png", "unstable", "macos-private-api"] }
@@ -21,6 +22,7 @@ tauri-plugin-notification = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
 thiserror = "2"
 tokio = { version = "1.55.0", default-features = false, features = ["time"] }
 argon2 = { version = "0.5", features = ["std"] }
