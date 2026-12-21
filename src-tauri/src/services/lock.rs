@@ -335,26 +335,13 @@ impl LockService {
                 reschedule = inner.unfocused_at.is_some();
             }
         }
-        if inner.locked {
-            if let Some(window) = app.get_webview_window("main") {
-                window.hide().map_err(|_| AppError::LockError)?;
-            }
-        }
+        crate::services::shell::sync_visibility(app, inner.locked)?;
         let status = Self::status_inner(&inner);
         let _ = app.emit("app-lock-changed", &status);
         if reschedule {
             Self::reschedule_timer(&mut inner, app.clone(), false);
         }
         Ok(status)
-    }
-    /// Impide mostrar la ventana mientras el estado esté bloqueado.
-    pub fn show_if_unlocked(&self, window: &tauri::WebviewWindow) {
-        if let Ok(inner) = self.inner.lock() {
-            if !inner.locked {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }
     }
     /// Cancela el temporizador anterior y programa uno por pérdida de foco.
     pub fn focus_changed(&self, app: AppHandle, focused: bool) {
@@ -392,9 +379,7 @@ impl LockService {
                     >= Duration::from_secs(u64::from(inner.prefs.timeout_minutes) * 60)
             {
                 inner.locked = true;
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
-                }
+                let _ = crate::services::shell::sync_visibility(&app, true);
                 let _ = app.emit("app-lock-changed", Self::status_inner(&inner));
             }
         }));

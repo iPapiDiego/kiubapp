@@ -17,12 +17,16 @@ use tauri::menu::{MenuBuilder, MenuEvent, MenuItemBuilder};
 #[cfg(target_os = "macos")]
 use tauri::menu::{PredefinedMenuItem, SubmenuBuilder};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent};
+use tauri::{
+    App, AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowEvent,
+};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 /// Etiqueta de la ventana principal.
 pub const MAIN_WINDOW_LABEL: &str = "main";
+/// Ancho lógico reservado a la barra lateral.
+pub const SIDEBAR_WIDTH: f64 = 72.0;
 
 /// Nombre visible de la aplicación en ventana, bandeja y avisos.
 pub(crate) const APP_TITLE: &str = "WhatsApp";
@@ -36,24 +40,9 @@ fn claim_first_show(shown: &AtomicBool) -> bool {
     !shown.swap(true, Ordering::AcqRel)
 }
 
-fn show_once(window: &tauri::WebviewWindow, shown: &AtomicBool) {
+fn show_once(window: &Window, shown: &AtomicBool) {
     if claim_first_show(shown) {
-        window
-            .app_handle()
-            .state::<crate::services::lock::LockService>()
-            .show_if_unlocked(window);
-    }
-}
-
-#[cfg(test)]
-mod window_visibility_tests {
-    use super::*;
-
-    #[test]
-    fn only_first_caller_may_show_window() {
-        let shown = AtomicBool::new(false);
-        assert!(claim_first_show(&shown));
-        assert!(!claim_first_show(&shown));
+        let _ = window.show();
     }
 }
 
@@ -67,18 +56,29 @@ fn open_external(app: &AppHandle, url: &tauri::Url) {
 pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let url = tauri::Url::parse("https://web.whatsapp.com")
         .map_err(|_| AppError::Internal("URL inicial inválida".into()))?;
+    let window = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
+        .title(APP_TITLE)
+        .inner_size(1200.0, 800.0)
+        .min_inner_size(800.0, 560.0)
+        .visible(false)
+        .build()?;
+    window.add_child(
+        tauri::webview::WebviewBuilder::new("shell", WebviewUrl::App("index.html".into())),
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(1200.0, 800.0),
+    )?;
     let navigation_app = app.handle().clone();
     let popup_app = app.handle().clone();
     let shown = Arc::new(AtomicBool::new(false));
     let page_shown = Arc::clone(&shown);
     let unread = Arc::new(AtomicU32::new(0));
-    let title_unread = Arc::clone(&unread);
-    let window = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::External(url))
-        .title(APP_TITLE)
-        .inner_size(1200.0, 800.0)
-        .min_inner_size(800.0, 560.0)
-        .visible(false)
+    let css = serde_json::to_string(include_str!("../../resources/whatsapp-theme.css"))?;
+    let script = format!(
+        r#"(()=>{{const css={css}; const install=()=>{{if(!document.head)return; let style=document.getElementById('whatsapp-app-theme'); if(!style){{style=document.createElement('style');style.id='whatsapp-app-theme';document.head.appendChild(style)}} style.textContent=css;}}; if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{{once:true}});else install();}})();"#
+    );
+    let builder = tauri::webview::WebviewBuilder::new("whatsapp", WebviewUrl::External(url))
         .user_agent(webview_user_agent())
+        .initialization_script(script)
         .on_navigation(move |url| match navigation_action(url) {
             LinkAction::Allow => true,
             LinkAction::OpenExternal => {
@@ -87,32 +87,43 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
             }
             LinkAction::Block => false,
         })
-        .on_new_window(move |url, _features| {
+        .on_new_window(move |url, _| {
             if new_window_action(&url) == LinkAction::OpenExternal {
                 open_external(&popup_app, &url);
             }
             NewWindowResponse::Deny
         })
-        .on_document_title_changed(move |window, title| {
-            handle_title_change(&window, &title, &title_unread);
+        .on_document_title_changed(move |view, title| {
+            handle_title_change(&view.window(), &title, &unread)
         })
-        .on_page_load(move |window, payload| {
+        .on_page_load(move |view, payload| {
             if payload.event() == PageLoadEvent::Finished {
                 if payload.url().as_str() == "about:blank" {
-                    crate::services::session::blank_page_loaded(window.app_handle());
+                    crate::services::session::blank_page_loaded(view.app_handle());
                 }
-                show_once(&window, &page_shown);
+                show_once(&view.window(), &page_shown);
             }
         });
     #[cfg(target_os = "linux")]
-    let window = {
+    let builder = {
         let data_dir = app.path().app_data_dir()?;
         cache::ensure_private_dir(&data_dir)?;
         let profile_dir = data_dir.join("webview");
         cache::ensure_private_dir(&profile_dir)?;
-        window.data_directory(profile_dir)
+        builder.data_directory(profile_dir)
     };
-    let window = window.build()?;
+    let view = window.add_child(
+        builder,
+        LogicalPosition::new(SIDEBAR_WIDTH, 0.0),
+        LogicalSize::new(1200.0 - SIDEBAR_WIDTH, 800.0),
+    )?;
+    if app
+        .state::<crate::services::lock::LockService>()
+        .status()?
+        .locked
+    {
+        view.hide()?;
+    }
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_SHOW_FALLBACK);
         show_once(&window, &shown);
@@ -178,7 +189,7 @@ pub fn create_app_menu(_app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-fn handle_title_change(window: &tauri::WebviewWindow, title: &str, previous: &AtomicU32) {
+fn handle_title_change(window: &Window, title: &str, previous: &AtomicU32) {
     let count = unread_from_title(title);
     let previous_count = previous.swap(count, Ordering::AcqRel);
     update_tray_tooltip(window.app_handle(), count);
@@ -257,6 +268,20 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if window.label() != MAIN_WINDOW_LABEL {
         return;
     }
+    if let WindowEvent::Resized(size) = event {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let size = size.to_logical::<f64>(scale);
+        if let Some(shell) = window.app_handle().get_webview("shell") {
+            let _ = shell.set_size(size);
+        }
+        if let Some(view) = window.app_handle().get_webview("whatsapp") {
+            let _ = view.set_position(LogicalPosition::new(SIDEBAR_WIDTH, 0.0));
+            let _ = view.set_size(LogicalSize::new(
+                (size.width - SIDEBAR_WIDTH).max(0.0),
+                size.height,
+            ));
+        }
+    }
     if let WindowEvent::Focused(focused) = event {
         window
             .app_handle()
@@ -275,24 +300,36 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
 
 /// Muestra y enfoca la ventana principal si existe.
 pub fn show_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-        app.state::<crate::services::lock::LockService>()
-            .show_if_unlocked(&window);
+    if let Some(window) = app.get_window(MAIN_WINDOW_LABEL) {
+        let _ = window.show();
+        let _ = window.set_focus();
     }
 }
 
 fn hide_main_window(app: &AppHandle) {
     app.state::<crate::services::lock::LockService>()
         .focus_changed(app.clone(), false);
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+    if let Some(window) = app.get_window(MAIN_WINDOW_LABEL) {
         let _ = window.hide();
     }
 }
 
 fn reload_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+    if let Some(window) = app.get_webview("whatsapp") {
         if window.reload().is_err() {
             eprintln!("No se pudo recargar la ventana principal");
         }
+    }
+}
+
+#[cfg(test)]
+mod window_visibility_tests {
+    use super::*;
+
+    #[test]
+    fn only_first_caller_may_show_window() {
+        let shown = AtomicBool::new(false);
+        assert!(claim_first_show(&shown));
+        assert!(!claim_first_show(&shown));
     }
 }

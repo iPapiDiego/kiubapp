@@ -5,6 +5,7 @@ pub mod lock;
 pub mod navigation;
 pub mod notifications;
 pub mod session;
+pub mod shell;
 pub mod tray;
 pub mod unread;
 pub mod window;

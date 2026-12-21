@@ -40,7 +40,7 @@ pub fn blank_page_loaded(app: &AppHandle) {
     }
 }
 
-async fn unload_page(app: &AppHandle, window: &tauri::WebviewWindow) -> AppResult<()> {
+async fn unload_page(app: &AppHandle, window: &tauri::Webview) -> AppResult<()> {
     let (send, receive) = std::sync::mpsc::channel();
     *app.state::<ClearState>()
         .blank_ready
@@ -77,7 +77,7 @@ pub async fn clear_webview(app: &AppHandle, all: bool) -> AppResult<()> {
         return Err(error());
     }
     let _guard = ClearGuard(&state);
-    let window = app.get_webview_window("main").ok_or_else(error)?;
+    let window = app.get_webview("whatsapp").ok_or_else(error)?;
     if all {
         unload_page(app, &window).await?;
     }

@@ -131,13 +131,12 @@ fn c4_new_window_external_allowed_and_whatsapp_blocked() {
         );
     }
 
-    for raw in ["https://example.com"] {
-        assert_ne!(
-            new_window_action(&parse(raw)),
-            LinkAction::Block,
-            "no debe bloquear {raw}"
-        );
-    }
+    let raw = "https://example.com";
+    assert_ne!(
+        new_window_action(&parse(raw)),
+        LinkAction::Block,
+        "no debe bloquear {raw}"
+    );
 
     for raw in [
         "https://web.whatsapp.com",

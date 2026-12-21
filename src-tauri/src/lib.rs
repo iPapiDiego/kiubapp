@@ -29,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(MemoryCache::new(MEMORY_CACHE_CAPACITY, MEMORY_CACHE_TTL))
         .manage(services::session::ClearState::default())
+        .manage(services::shell::PanelState::default())
         .on_menu_event(services::window::handle_menu_event)
         .on_window_event(services::window::handle_window_event)
         .setup(|app| {
@@ -51,6 +52,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::shell::whatsapp_navigate,
+            commands::shell::show_panel,
             commands::lock::lock_status,
             commands::lock::enable_pin,
             commands::lock::change_pin,
