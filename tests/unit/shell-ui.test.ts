@@ -12,7 +12,11 @@ describe('atajos del shell', () => {
   const key = (key: string, metaKey = false, ctrlKey = false, shiftKey = false) => ({ key, metaKey, ctrlKey, shiftKey, altKey: false });
   test('usa la tecla nativa de cada plataforma', () => {
     expect(shortcutSection(key('1', true), 'macos')).toBe('chats');
-    expect(shortcutSection(key('6', false, true), 'linux')).toBe('starred');
+    const sections = ['chats', 'calls', 'status', 'channels', 'communities', 'media', 'archived', 'starred'] as const;
+    sections.forEach((section, index) => {
+      expect(shortcutSection(key(String(index + 1), true), 'macos')).toBe(section);
+      expect(shortcutSection(key(String(index + 1), false, true), 'linux')).toBe(section);
+    });
     expect(shortcutSection(key(',', false, true), 'linux')).toBe('settings');
     expect(shortcutSection(key('1', false, true), 'macos')).toBeNull();
     expect(shortcutSection(key('1', true, false, true), 'macos')).toBeNull();

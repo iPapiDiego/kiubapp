@@ -2,9 +2,11 @@ import type { AppPlatform } from '../types';
 import type { WhatsAppSection } from '../types/shell';
 const sections: WhatsAppSection[] = [
   'chats',
+  'calls',
   'status',
   'channels',
   'communities',
+  'media',
   'archived',
   'starred',
 ];

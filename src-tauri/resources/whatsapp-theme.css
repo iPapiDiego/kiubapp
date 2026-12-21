@@ -141,3 +141,11 @@ h1, h2, h3, [role="heading"] {
   background-color: var(--glass-raised);
   box-shadow: inset 0 0 0 1px var(--glass-border);
 }
+
+/* Barra global de WhatsApp, distinta del panel #side de la lista de chats.
+ * Los botones siguen en el DOM para whatsapp_navigate. Comprobar en el
+ * inspector que el nav contiene Chats y Llamadas y que #side sigue visible;
+ * WhatsApp puede cambiar los atributos entre versiones. */
+:is(nav, [role="navigation"]):has(:is([aria-label="Chats"], [title="Chats"])):has(:is([aria-label="Calls"], [title="Calls"], [aria-label="Llamadas"], [title="Llamadas"])) {
+  display: none !important;
+}

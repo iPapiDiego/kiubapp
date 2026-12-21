@@ -1,6 +1,8 @@
 ---
 import NavRailItem from './NavRailItem.astro';
 import chat from '../../assets/icons/chat.svg?raw';
+import calls from '../../assets/icons/call.svg?raw';
+import media from '../../assets/icons/perm_media.svg?raw';
 import status from '../../assets/icons/donut_large.svg?raw';
 import channels from '../../assets/icons/campaign.svg?raw';
 import communities from '../../assets/icons/groups.svg?raw';
@@ -10,9 +12,11 @@ import profile from '../../assets/icons/person.svg?raw';
 import settings from '../../assets/icons/settings.svg?raw';
 const top = [
   { label: 'Chats', section: 'chats', icon: chat },
+  { label: 'Llamadas', section: 'calls', icon: calls },
   { label: 'Estados', section: 'status', icon: status },
   { label: 'Canales', section: 'channels', icon: channels },
   { label: 'Comunidades', section: 'communities', icon: communities },
+  { label: 'Multimedia', section: 'media', icon: media },
   { label: 'Archivados', section: 'archived', icon: archived },
   { label: 'Destacados', section: 'starred', icon: starred },
 ];
