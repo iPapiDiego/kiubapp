@@ -257,17 +257,17 @@
           <span
             role="status"
             aria-live="polite"
-            class="inline-flex min-w-0 items-center gap-gutter-xs font-label text-label-sm
-              text-on-surface-variant"
+            class="inline-flex shrink-0 items-center gap-gutter-xs font-label text-label-sm
+              whitespace-nowrap text-on-surface-variant"
           >
             <span
               class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary motion-safe:animate-pulse"
               aria-hidden="true"
             ></span>
-            <span class="truncate">Conectando…</span>
+            <span>Conectando…</span>
           </span>
         {/if}
-        {#if store.unreadTotal > 0}
+        {#if store.unreadTotal > 0 && !store.connecting}
           <span
             class="shrink-0 rounded-full border border-glass-specular/80
               bg-surface-container-lowest/60 px-gutter-sm py-0.5 font-label
