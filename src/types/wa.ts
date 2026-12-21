@@ -88,3 +88,12 @@ export interface WaCommunity { jid: string; name: string; avatar_available: bool
 export interface WaCall { id: string; chat_jid: string; name: string; direction: 'in' | 'out' | 'missed'; kind: 'voice' | 'video'; timestamp: number; duration_s: number | null }
 export interface WaCallsParams { before: string | null; limit: number }
 export interface WaIncomingCall { chat_jid: string; name: string; kind: 'voice' | 'video' }
+
+/** Metadatos públicos de un archivo soltado; la ruta permanece en Rust. */
+export interface DroppedFile {
+  batchId: string;
+  index: number;
+  name: string;
+  kind: 'image' | 'video' | 'audio' | 'document';
+  error?: string;
+}

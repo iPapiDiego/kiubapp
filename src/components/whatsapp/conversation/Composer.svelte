@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import type { Message } from '../../../types/wa';
+  import type { DroppedFile, Message } from '../../../types/wa';
   import { messagePreview } from '../../../scripts/conversation-logic';
   import { type SendKind } from '../../../scripts/conversation-media';
   import type { VoiceRecorderController } from '../../../scripts/voice-recorder.svelte';
@@ -14,7 +14,7 @@
   interface Props {
     initialDraft?: string;
     reply?: Message | null;
-    droppedCount?: number;
+    droppedFiles?: DroppedFile[];
     voice: VoiceRecorderController;
     onchange: (value: string) => void;
     onsend: (text: string) => void;
@@ -27,7 +27,7 @@
   let {
     initialDraft = '',
     reply = null,
-    droppedCount = 0,
+    droppedFiles = [],
     voice,
     onchange,
     onsend,
@@ -189,9 +189,9 @@
 </script>
 
 <footer class="z-20 mx-gutter-lg mb-gutter-sm">
-  {#if droppedCount > 0}
+  {#if droppedFiles.length > 0}
     <DroppedBar
-      count={droppedCount}
+      files={droppedFiles}
       busy={mediaBusy}
       onpick={(kind) => void pickKind(kind, true)}
       ondismiss={() => ondismissdropped?.()}

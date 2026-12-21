@@ -1,5 +1,5 @@
 import { waPickAndSend, waSendDropped, waStar } from '../lib/tauri/wa';
-import type { Message } from '../types/wa';
+import type { DroppedFile, Message } from '../types/wa';
 import {
   applyStatusEvent, reconcileSent, removeMessage, upsertMessage,
 } from './conversation-logic';
@@ -15,8 +15,8 @@ export interface MediaActionHost {
   clearReply: () => void;
   getCaption: (jid: string) => string;
   clearDraft: (jid: string) => void;
-  dropped: () => number;
-  setDropped: (count: number) => void;
+  dropped: () => DroppedFile[];
+  setDropped: (files: DroppedFile[]) => void;
   scheduleDemo: (id: string, jid: string) => void;
 }
 
@@ -66,27 +66,28 @@ export async function sendMediaAction(
 }
 
 export async function sendDroppedAction(
-  host: MediaActionHost,
-  kind: SendKind,
+  host: MediaActionHost, _kind: SendKind, sendFile = waSendDropped,
 ): Promise<boolean> {
   const jid = host.chatJid;
-  const count = host.dropped();
-  if (!host.native || !jid || count <= 0) return false;
+  const original = host.dropped();
+  const files = original.map((file) => ({ ...file }));
+  if (!host.native || !jid || files.length === 0) return false;
   const caption = host.getCaption(jid).trim() || null;
   const replyId = host.getReply()?.id ?? null;
-  host.setDropped(0);
   let sent = 0;
-  for (let index = 0; index < count; index += 1) {
+  const failed: DroppedFile[] = [];
+  for (const file of files) {
+    if (!host.isCurrent(jid)) break;
     try {
-      const result = await waSendDropped(
-        index, jid, kind, caption, replyId, crypto.randomUUID(),
-      );
+      const result = await sendFile(file.index, jid, file.kind,
+        sent === 0 ? caption : null, sent === 0 ? replyId : null, crypto.randomUUID(), file.batchId);
       if (host.isCurrent(jid)) host.setMessages(upsertMessage(host.getMessages(), result.message));
       sent += 1;
     } catch {
-      // Archivo inválido o caducado: se omite y se mantiene el resto.
+      failed.push({ ...file, error: 'No se pudo enviar. Inténtalo de nuevo.' });
     }
   }
+  if (host.isCurrent(jid) && host.dropped() === original) host.setDropped(failed);
   if (sent > 0) {
     host.clearDraft(jid);
     if (host.isCurrent(jid)) host.clearReply();

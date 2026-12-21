@@ -4,7 +4,7 @@
   import { loadChatAvatar } from '../../../scripts/chat-avatar';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
   import { conversationStatusText, isReadOnlyKind } from '../../../scripts/conversation-logic';
-  import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import { clearDropped, mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { initialsFor, supportsOnlinePresence } from '../../../scripts/chats-logic';
   import { createVoiceRecorder } from '../../../scripts/voice-recorder.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -74,6 +74,9 @@
   class="glass-main absolute inset-0 z-10 flex h-full min-h-0 min-w-0 flex-col justify-between
     text-on-surface"
 >
+  {#if mediaUi.dragging && chat && !readOnly}
+    <div aria-live="polite" class="pointer-events-none absolute inset-4 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-surface-container/90 text-on-surface">Suelta los archivos para adjuntarlos</div>
+  {/if}
   {#if chat}
     <div class="z-20 mx-gutter-lg mt-gutter-sm flex flex-col gap-gutter-xs">
       <header
@@ -204,13 +207,13 @@
         <Composer
           initialDraft={store.getDraft(chat.jid)}
           reply={store.replyTo}
-          droppedCount={mediaUi.dropped}
+          droppedFiles={mediaUi.dropped}
           {voice}
           onchange={(value) => store.setDraft(chat.jid, value)}
           onsend={(text) => void store.send(text)}
           onsendmedia={(kind) => store.sendMedia(kind)}
           onsenddropped={(kind) => store.sendDropped(kind)}
-          ondismissdropped={() => { mediaUi.dropped = 0; }}
+          ondismissdropped={clearDropped}
           ontyping={(typing) => store.setTyping(typing)}
           oncancelreply={() => store.setReply(null)}
         />

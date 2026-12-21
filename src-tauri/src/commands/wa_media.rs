@@ -141,18 +141,18 @@ fn valid_attachment(path: &Path, kind: &str) -> bool {
     if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
         return false;
     };
-    if path
-        .ancestors()
-        .any(|p| fs::symlink_metadata(p).map_or(true, |v| v.file_type().is_symlink()))
-    {
-        return false;
+    // Solo se admiten enlaces de directorio del sistema conocidos en macOS.
+    for ancestor in path.ancestors() {
+        let Ok(metadata) = fs::symlink_metadata(ancestor) else { return false; };
+        if metadata.file_type().is_symlink()
+            && !(cfg!(target_os = "macos") && matches!(ancestor.to_str(), Some("/tmp" | "/var" | "/etc")))
+        {
+            return false;
+        }
     }
-    let Ok(info) = fs::symlink_metadata(path) else {
-        return false;
-    };
-    if !info.file_type().is_file() {
-        return false;
-    };
+    let Ok(real) = path.canonicalize() else { return false; };
+    let Ok(info) = fs::metadata(&real) else { return false; };
+    if !info.is_file() { return false; }
     let limit = if matches!(kind, "image" | "video") {
         64 * 1024 * 1024
     } else {
@@ -407,73 +407,12 @@ pub struct DroppedFiles(std::sync::Mutex<DropState>);
 struct DropState {
     files: Vec<Option<PathBuf>>,
     expires: Option<std::time::Instant>,
+    active: bool,
+    batch_id: Option<String>,
 }
-pub fn capture_drop(view: &Webview, event: &tauri::WebviewEvent) {
-    use tauri::Emitter;
-    if view.label() != "shell" {
-        return;
-    };
-    let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event else {
-        return;
-    };
-    let app = view.app_handle();
-    let unlocked = app
-        .state::<crate::services::lock::LockService>()
-        .status()
-        .is_ok_and(|v| !v.locked);
-    let state = app.state::<DroppedFiles>();
-    if let Ok(mut dropped) = state.0.lock() {
-        dropped.files.clear();
-        dropped.expires = None;
-        if unlocked {
-            dropped.files = paths.iter().take(20).cloned().map(Some).collect();
-            dropped.expires = Some(std::time::Instant::now() + std::time::Duration::from_secs(120));
-            let _ = app.emit_to(
-                "shell",
-                "wa://files-dropped",
-                json!({"count":dropped.files.len()}),
-            );
-        }
-    };
-}
-#[tauri::command]
-#[allow(clippy::too_many_arguments)] // Parámetros explícitos del contrato IPC.
-pub async fn wa_send_dropped(
-    window: Webview,
-    app: AppHandle,
-    index: usize,
-    chat_jid: String,
-    kind: String,
-    caption: Option<String>,
-    reply_to: Option<String>,
-    client_id: String,
-) -> AppResult<Value> {
-    authorize(&window, &app)?;
-    if !valid_send(&chat_jid, &kind, &caption, &reply_to, &client_id) {
-        return Err(invalid());
-    };
-    let path = {
-        let state = app.state::<DroppedFiles>();
-        let mut dropped = state.0.lock().map_err(|_| invalid())?;
-        if dropped
-            .expires
-            .is_none_or(|expires| std::time::Instant::now() > expires)
-        {
-            dropped.files.clear();
-            return Err(invalid());
-        }
-        dropped
-            .files
-            .get_mut(index)
-            .and_then(Option::take)
-            .ok_or_else(invalid)?
-    };
-    if !valid_attachment(&path, &kind) {
-        return Err(invalid());
-    };
-    let path = path.to_str().ok_or_else(invalid)?;
-    execute(&window,&app,"send_media",json!({"chat_jid":chat_jid,"path":path,"kind":kind,"caption":caption,"reply_to":reply_to,"client_id":client_id})).await
-}
+#[path = "wa_drop.rs"]
+pub mod drop_files;
+pub use drop_files::capture_drop;
 
 #[cfg(test)]
 #[path = "wa_media_tests.rs"]

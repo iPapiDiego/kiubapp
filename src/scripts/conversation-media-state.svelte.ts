@@ -1,5 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { MediaProgressEvent, MediaSource } from '../types/wa';
+import { waClearDropped } from '../lib/tauri/wa';
+import type { DroppedFile, MediaProgressEvent, MediaSource } from '../types/wa';
 import { progressFromEvent, type MediaProgress } from './conversation-media';
 
 export interface ViewerState {
@@ -12,7 +13,8 @@ export interface ViewerState {
 export const mediaUi = $state({
   progress: {} as Record<string, MediaProgress>,
   viewer: null as ViewerState | null,
-  dropped: 0,
+  dropped: [] as DroppedFile[],
+  dragging: false,
 });
 
 export function updateMediaProgress(event: MediaProgressEvent): void {
@@ -31,7 +33,14 @@ export function clearMediaProgress(messageId: string): void {
 export function clearMediaUi(): void {
   mediaUi.progress = {};
   mediaUi.viewer = null;
-  mediaUi.dropped = 0;
+  clearDropped();
+}
+
+export function clearDropped(): void {
+  const batchId = mediaUi.dropped[0]?.batchId;
+  mediaUi.dropped = [];
+  mediaUi.dragging = false;
+  if (batchId) void waClearDropped(undefined, batchId).catch(() => {});
 }
 
 export function openViewer(source: MediaSource, alt: string): void {
@@ -43,9 +52,10 @@ export function closeViewer(): void {
 }
 
 /** Escucha progreso de descarga y archivos soltados (solo Tauri). */
-export function startMediaEvents(native: boolean): () => void {
+export function startMediaEvents(native: boolean, canDrop: () => boolean): () => void {
   if (!native) return () => {};
   let disposed = false;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
   const listeners: UnlistenFn[] = [];
   const addListener = (fn: UnlistenFn): void => {
     if (disposed) fn();
@@ -53,15 +63,29 @@ export function startMediaEvents(native: boolean): () => void {
   };
   void Promise.all([
     listen<MediaProgressEvent>('wa://media-progress', ({ payload }) => updateMediaProgress(payload)),
-    listen<{ count?: number }>('wa://files-dropped', ({ payload }) => {
-      const count = Number(payload?.count);
-      mediaUi.dropped = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+    listen<boolean>('wa://drag-state', ({ payload }) => {
+      mediaUi.dragging = payload === true && canDrop();
+    }),
+    listen<{ files?: DroppedFile[] }>('wa://files-dropped', ({ payload }) => {
+      mediaUi.dragging = false;
+      if (!canDrop()) {
+        const batchId = payload?.files?.[0]?.batchId;
+        if (batchId) void waClearDropped(undefined, batchId).catch(() => {});
+        return;
+      }
+      mediaUi.dropped = Array.isArray(payload?.files) ? payload.files : [];
+      if (expiry) clearTimeout(expiry);
+      const batchId = mediaUi.dropped[0]?.batchId;
+      if (batchId) expiry = setTimeout(() => {
+        if (mediaUi.dropped[0]?.batchId === batchId) clearDropped();
+      }, 120_000);
     }),
   ])
     .then((fns) => fns.forEach(addListener))
     .catch(() => {});
   return () => {
     disposed = true;
+    if (expiry) clearTimeout(expiry);
     listeners.forEach((unlisten) => unlisten());
   };
 }

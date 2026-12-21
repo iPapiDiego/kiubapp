@@ -1,6 +1,6 @@
 import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
-  waMarkRead, waMessagesList, waReact, waSendText, waSetTyping, waSubscribePresence,
+  waClearDropped, waMarkRead, waMessagesList, waReact, waSendText, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
 import type { Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
@@ -15,7 +15,7 @@ import type { SendKind } from './conversation-media';
 import {
   sendDroppedAction, sendMediaAction, toggleStarAction, type MediaActionHost,
 } from './conversation-media-actions';
-import { clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
+import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import { startPresence } from './presence';
 import {
   applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, isReadOnlyKind,
@@ -57,12 +57,10 @@ export function createConversationController(native: boolean) {
   const cache = new ConversationCache();
 
   const online = $derived(waState === 'connected');
-
   function rememberActive(): void {
     if (!native || locked || !chat) return;
     cache.set(chat.jid, { messages, nextBefore });
   }
-
   function clearConversation(): void {
     revision += 1;
     demoTimers.forEach((timer) => clearTimeout(timer));
@@ -74,11 +72,9 @@ export function createConversationController(native: boolean) {
     presence = { typing: false, online: null };
     pendingRead = false;
   }
-
   function isReadOnly(): boolean {
     return chat !== null && isReadOnlyKind(chat.kind);
   }
-
   function canMarkRead(): boolean {
     if (!native || !chat || locked) return false;
     const area = document.querySelector<HTMLElement>('#shell-content-area');
@@ -86,7 +82,6 @@ export function createConversationController(native: boolean) {
     if (area?.hidden || view?.hidden) return false;
     return document.visibilityState === 'visible' && document.hasFocus();
   }
-
   function markReadIfVisible(): boolean {
     if (!canMarkRead() || !chat) return false;
     const jid = chat.jid;
@@ -97,7 +92,6 @@ export function createConversationController(native: boolean) {
       .catch(() => {});
     return true;
   }
-
   function atConversationBottom(): boolean {
     const log = document.querySelector<HTMLElement>('#conversation-slot [role="log"]');
     if (!log) return true;
@@ -131,7 +125,6 @@ export function createConversationController(native: boolean) {
     rememberActive();
     markReadIfVisible();
   }
-
   function retryFirstPage(): void {
     if (!native || !chat || loadingFirst) return;
     const active = chat;
@@ -140,15 +133,14 @@ export function createConversationController(native: boolean) {
     const current = revision;
     void loadFirstPage(current, active);
   }
-
   function reportActiveChat(): void {
     if (!native) return;
     const content = document.querySelector<HTMLElement>('#shell-content-area');
     const view = document.querySelector<HTMLElement>('#chats-view');
     const open = !locked && chat && !content?.hidden && !view?.hidden ? chat.jid : null;
     void waSetActiveChat(open).catch(() => {});
+    void waClearDropped(Boolean(open && chat && !isReadOnlyKind(chat.kind))).catch(() => {});
   }
-
   function openSelection(selection: ChatSelection | null): void {
     if (!selection) { chat = null; clearConversation(); reportActiveChat(); return; }
     if (locked) return;
@@ -203,7 +195,6 @@ export function createConversationController(native: boolean) {
       if (current === revision) loadingOlder = false;
     }
   }
-
   function finishDemo(id: string, chatJid: string): void {
     const schedule = (delay: number, status: 'sent' | 'delivered' | 'read') => {
       demoTimers.push(setTimeout(() => {
@@ -279,7 +270,7 @@ export function createConversationController(native: boolean) {
     getCaption: (jid) => drafts.get(jid),
     clearDraft: (jid) => drafts.clear(jid),
     dropped: () => mediaUi.dropped,
-    setDropped: (count) => { mediaUi.dropped = count; },
+    setDropped: (files) => { mediaUi.dropped = files; },
     scheduleDemo: (id, jid) => finishDemo(id, jid),
   };
 
@@ -364,7 +355,11 @@ export function createConversationController(native: boolean) {
       locked = false;
     }
     const off = onConversationChange((selection) => openSelection(selection));
-    const stopMedia = startMediaEvents(native);
+    const stopMedia = startMediaEvents(native, () => {
+      const area = document.querySelector<HTMLElement>('#shell-content-area');
+      const view = document.querySelector<HTMLElement>('#chats-view');
+      return !!chat && !locked && !isReadOnlyKind(chat.kind) && !area?.hidden && !view?.hidden;
+    });
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
       if (nextLocked === locked) return;
@@ -395,6 +390,7 @@ export function createConversationController(native: boolean) {
     };
     const stopPresence = startPresence();
     const onViewChange = (): void => {
+      clearDropped();
       reportActiveChat();
     };
     const onState = (event: Event): void => {

@@ -32,7 +32,7 @@ export const waMediaOpen = (chatJid: string, messageId: string): Promise<import(
 export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boolean> => invoke('wa_media_save_as', { chatJid, messageId });
 export const waOpenDocument = (chatJid: string, messageId: string): Promise<void> => invoke('wa_open_document', { chatJid, messageId });
 export const waPickAndSend = (chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message } | null> => invoke('wa_pick_and_send', { chatJid, kind, caption, replyTo, clientId });
-export const waSendDropped = (index: number, chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId });
+export const waSendDropped = (index: number, chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string, batchId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId, batchId });
 
 /** Perfil, estados, comunidades y llamadas del dispositivo vinculado. */
 export const waProfileGet = (): Promise<import('../../types/wa').WaProfile> => invoke('wa_profile_get');
@@ -49,3 +49,6 @@ export const waCommunitiesList = (): Promise<import('../../types/wa').WaCommunit
 export const waCallsList = (params: import('../../types/wa').WaCallsParams): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_list', { params });
 export const waCallReject = (callId: string): Promise<Record<string, never>> => invoke('wa_call_reject', { callId });
 export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_official_call');
+
+/** Descarta las rutas del último arrastre nativo. */
+export const waClearDropped = (active?: boolean, batchId?: string): Promise<void> => invoke('wa_clear_dropped', { active, batchId });
