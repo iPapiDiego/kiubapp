@@ -36,6 +36,7 @@ func (w *whatsmeowConnection) deleteDevice(ctx context.Context) error {
 
 func newConnection(container *sqlstore.Container, handler func(any)) connection {
 	cli := whatsmeow.NewClient(container.NewDevice(), nil)
+	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
 	cli.AddEventHandler(handler)

@@ -78,3 +78,18 @@ func TestConcurrentWriter(t *testing.T) {
 		t.Fatal("invalid error response")
 	}
 }
+
+func TestChatCommands(t *testing.T) {
+	valid := []string{`{"v":1,"id":"1","cmd":"chats_list","args":{"filter":"all","archived":false,"query":"","limit":20,"cursor":null}}`, `{"v":1,"id":"1","cmd":"chat_avatar","args":{"jid":"12345678@s.whatsapp.net"}}`}
+	for _, line := range valid {
+		if _, err := Parse([]byte(line)); err != nil {
+			t.Fatalf("valid command rejected: %v", err)
+		}
+	}
+	invalid := []string{`{"v":1,"id":"1","cmd":"chats_list","args":{"filter":"bad","archived":false,"query":"","limit":20}}`, `{"v":1,"id":"1","cmd":"chats_list","args":{"filter":"all","archived":false,"query":"","limit":201}}`, `{"v":1,"id":"1","cmd":"chat_avatar","args":{"jid":"wrong"}}`}
+	for _, line := range invalid {
+		if _, err := Parse([]byte(line)); err == nil {
+			t.Fatal("invalid command accepted")
+		}
+	}
+}

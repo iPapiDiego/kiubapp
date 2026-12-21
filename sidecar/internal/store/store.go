@@ -1,0 +1,247 @@
+// Package store guarda exclusivamente la lista de chats y el último mensaje.
+package store
+
+import (
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
+	_ "modernc.org/sqlite"
+)
+
+type Last struct {
+	Preview   string  `json:"preview"`
+	FromMe    bool    `json:"from_me"`
+	Timestamp int64   `json:"timestamp"`
+	Status    *string `json:"status"`
+	ID        string  `json:"-"`
+}
+type Chat struct {
+	JID      string `json:"jid"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Last     *Last  `json:"last"`
+	Unread   int    `json:"unread"`
+	Pinned   bool   `json:"pinned"`
+	Archived bool   `json:"archived"`
+	Muted    bool   `json:"muted"`
+	Favorite bool   `json:"favorite"`
+}
+type Query struct {
+	Filter   string  `json:"filter"`
+	Archived bool    `json:"archived"`
+	Query    string  `json:"query"`
+	Limit    int     `json:"limit"`
+	Cursor   *string `json:"cursor"`
+}
+type Page struct {
+	Chats      []Chat  `json:"chats"`
+	NextCursor *string `json:"next_cursor"`
+}
+type Store struct {
+	db *sql.DB
+	mu sync.Mutex
+}
+
+// Open crea una base privada y aplica las migraciones idempotentes.
+func Open(dir string) (*Store, error) {
+	p := filepath.Join(dir, "chats.db")
+	f, e := os.OpenFile(p, os.O_CREATE|os.O_RDWR, 0600)
+	if e != nil {
+		return nil, e
+	}
+	e = f.Chmod(0600)
+	if e != nil {
+		f.Close()
+		return nil, e
+	}
+	if e = f.Close(); e != nil {
+		return nil, e
+	}
+	uri := (&url.URL{Scheme: "file", Path: p}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	db, e := sql.Open("sqlite", uri)
+	if e != nil {
+		return nil, e
+	}
+	db.SetMaxOpenConns(1)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL); PRAGMA user_version=1;`)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	return &Store{db: db}, nil
+}
+func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) get(jid string) (Chat, error) {
+	var b []byte
+	var c Chat
+	e := s.db.QueryRow("SELECT data FROM chats WHERE jid=?", jid).Scan(&b)
+	if e != nil {
+		return c, e
+	}
+	e = json.Unmarshal(b, &c)
+	if e == nil && c.Last != nil {
+		e = s.db.QueryRow("SELECT id FROM last_message WHERE jid=?", jid).Scan(&c.Last.ID)
+	}
+	return c, e
+}
+func (s *Store) Get(jid string) (Chat, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.get(jid) }
+func (s *Store) put(c Chat) error {
+	b, e := json.Marshal(c)
+	if e != nil {
+		return e
+	}
+	tx, e := s.db.Begin()
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	if _, e = tx.Exec("INSERT INTO chats(jid,data) VALUES(?,?) ON CONFLICT(jid) DO UPDATE SET data=excluded.data", c.JID, b); e != nil {
+		return e
+	}
+	if c.Last != nil {
+		_, e = tx.Exec("INSERT INTO last_message(jid,id) VALUES(?,?) ON CONFLICT(jid) DO UPDATE SET id=excluded.id", c.JID, c.Last.ID)
+	} else {
+		_, e = tx.Exec("DELETE FROM last_message WHERE jid=?", c.JID)
+	}
+	if e != nil {
+		return e
+	}
+	return tx.Commit()
+}
+
+// Update serializa lectura y escritura para no perder eventos concurrentes.
+func (s *Store) Update(jid string, fn func(*Chat)) (Chat, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, e := s.get(jid)
+	if e != nil && !errors.Is(e, sql.ErrNoRows) {
+		return c, e
+	}
+	if errors.Is(e, sql.ErrNoRows) {
+		c = Chat{JID: jid, Name: jid, Kind: "direct"}
+		if strings.HasSuffix(jid, "@g.us") {
+			c.Kind = "group"
+		}
+	}
+	fn(&c)
+	return c, s.put(c)
+}
+func (s *Store) Delete(jid string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, e := s.db.Exec("DELETE FROM chats WHERE jid=?", jid)
+	return e
+}
+func (s *Store) Clear() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, e := s.db.Exec("DELETE FROM chats")
+	return e
+}
+func folded(x string) string {
+	var b strings.Builder
+	for _, r := range norm.NFD.String(strings.ToLower(x)) {
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+type cursor struct {
+	P bool   `json:"p"`
+	T int64  `json:"t"`
+	J string `json:"j"`
+	F string `json:"f"`
+	A bool   `json:"a"`
+	Q string `json:"q"`
+}
+
+func stamp(c Chat) int64 {
+	if c.Last != nil {
+		return c.Last.Timestamp
+	}
+	return 0
+}
+func before(a, b Chat) bool {
+	if a.Pinned != b.Pinned {
+		return a.Pinned
+	}
+	if stamp(a) != stamp(b) {
+		return stamp(a) > stamp(b)
+	}
+	return a.JID < b.JID
+}
+
+// List devuelve una página estable con un cursor ligado a los filtros.
+func (s *Store) List(q Query) (Page, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	result := Page{Chats: []Chat{}}
+	var cur cursor
+	if q.Cursor != nil {
+		b, e := base64.RawURLEncoding.DecodeString(*q.Cursor)
+		if e != nil || json.Unmarshal(b, &cur) != nil || cur.J == "" || cur.F != q.Filter || cur.A != q.Archived || cur.Q != q.Query {
+			return result, errors.New("invalid cursor")
+		}
+	}
+	rows, e := s.db.Query("SELECT data FROM chats")
+	if e != nil {
+		return result, e
+	}
+	var all []Chat
+	for rows.Next() {
+		var b []byte
+		var c Chat
+		if e = rows.Scan(&b); e == nil {
+			e = json.Unmarshal(b, &c)
+		}
+		if e != nil {
+			rows.Close()
+			return result, e
+		}
+		if c.Archived != q.Archived || !strings.Contains(folded(c.Name), folded(q.Query)) {
+			continue
+		}
+		if q.Filter == "unread" && c.Unread == 0 || q.Filter == "favorites" && !c.Favorite || q.Filter == "groups" && c.Kind != "group" {
+			continue
+		}
+		all = append(all, c)
+	}
+	e = rows.Err()
+	rows.Close()
+	if e != nil {
+		return result, e
+	}
+	sort.Slice(all, func(i, j int) bool { return before(all[i], all[j]) })
+	if q.Cursor != nil {
+		key := Chat{JID: cur.J, Pinned: cur.P, Last: &Last{Timestamp: cur.T}}
+		i := 0
+		for i < len(all) && !before(key, all[i]) {
+			i++
+		}
+		all = all[i:]
+	}
+	if len(all) > q.Limit {
+		all = all[:q.Limit]
+		last := all[len(all)-1]
+		b, _ := json.Marshal(cursor{last.Pinned, stamp(last), last.JID, q.Filter, q.Archived, q.Query})
+		v := base64.RawURLEncoding.EncodeToString(b)
+		result.NextCursor = &v
+	}
+	result.Chats = all
+	if result.Chats == nil {
+		result.Chats = []Chat{}
+	}
+	return result, nil
+}

@@ -10,6 +10,9 @@ import (
 	"regexp"
 	"sync"
 	"unicode/utf8"
+
+	"go.mau.fi/whatsmeow/types"
+	"whatsapp-app/sidecar/internal/store"
 )
 
 const MaxLine = 1 << 20
@@ -20,6 +23,8 @@ type Command struct {
 	Cmd   string          `json:"cmd"`
 	Args  json.RawMessage `json:"args"`
 	Phone string          `json:"-"`
+	List  store.Query     `json:"-"`
+	JID   string          `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -59,6 +64,28 @@ func Parse(line []byte) (Command, *Error) {
 		}
 	case "pair_phone":
 		if len(args) != 1 || json.Unmarshal(args["phone"], &c.Phone) != nil || !phonePattern.MatchString(c.Phone) {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "chats_list":
+		var fields struct {
+			Filter   *string `json:"filter"`
+			Archived *bool   `json:"archived"`
+			Query    *string `json:"query"`
+			Limit    *int    `json:"limit"`
+			Cursor   *string `json:"cursor"`
+		}
+		decoder := json.NewDecoder(bytes.NewReader(c.Args))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&fields) != nil || fields.Filter == nil || fields.Archived == nil || fields.Query == nil || fields.Limit == nil || (*fields.Filter != "all" && *fields.Filter != "unread" && *fields.Filter != "favorites" && *fields.Filter != "groups") || utf8.RuneCountInString(*fields.Query) > 100 || *fields.Limit < 1 || *fields.Limit > 200 || fields.Cursor != nil && len(*fields.Cursor) > 2048 {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+		c.List = store.Query{Filter: *fields.Filter, Archived: *fields.Archived, Query: *fields.Query, Limit: *fields.Limit, Cursor: fields.Cursor}
+	case "chat_avatar":
+		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+		jid, err := types.ParseJID(c.JID)
+		if err != nil || jid.User == "" || jid.Device != 0 || (jid.Server != types.DefaultUserServer && jid.Server != types.GroupServer && jid.Server != types.HiddenUserServer) || jid.String() != c.JID {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 	default:

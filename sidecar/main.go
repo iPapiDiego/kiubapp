@@ -38,6 +38,20 @@ func main() {
 			} else {
 				_ = w.Success(command.ID, empty)
 			}
+		case "chats_list":
+			page, err := client.Chats(command.List)
+			if err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "invalid_args", Message: "Invalid command arguments"})
+			} else {
+				_ = w.Success(command.ID, page)
+			}
+		case "chat_avatar":
+			avatar, err := client.Avatar(command.JID)
+			if err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "avatar_unavailable", Message: "Avatar unavailable"})
+			} else {
+				_ = w.Success(command.ID, map[string]any{"png": avatar})
+			}
 		case "logout":
 			err := client.BeginLogout(func(err error) {
 				switch {

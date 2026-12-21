@@ -13,13 +13,19 @@ import (
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
+	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	_ "modernc.org/sqlite"
+	"whatsapp-app/sidecar/internal/store"
+	chatsync "whatsapp-app/sidecar/internal/sync"
 )
 
 type Emit func(string, any)
 type Client struct {
 	mu         sync.Mutex
+	chats      *store.Store
+	syncer     *chatsync.Engine
+	dataDir    string
 	state      string
 	pairing    bool
 	pairPhone  string
@@ -77,8 +83,27 @@ func Open(dir string, emit Emit) (*Client, error) {
 		db.Close()
 		return nil, err
 	}
+	chats, err := store.Open(dir)
+	if err != nil {
+		cancel()
+		db.Close()
+		return nil, err
+	}
 	cli := whatsmeow.NewClient(device, nil)
 	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
+	c.chats = chats
+	c.dataDir = dir
+	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, Name: func(jid types.JID) string {
+		info, err := device.Contacts.GetContact(ctx, jid)
+		if err != nil {
+			return ""
+		}
+		if info.FullName != "" {
+			return info.FullName
+		}
+		return info.PushName
+	}}
+	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
 	cli.AddEventHandler(c.onEvent)
@@ -111,6 +136,9 @@ func (c *Client) Start() {
 	}()
 }
 func (c *Client) onEvent(event any) {
+	if c.syncer != nil {
+		c.syncer.Handle(event)
+	}
 	switch event.(type) {
 	case *events.Connected:
 		c.setState("connected")
@@ -160,6 +188,14 @@ func (c *Client) logout(timeout time.Duration) error {
 	c.stopPair()
 	if !c.client.hasDevice() {
 		c.client.disconnect()
+		if c.chats != nil {
+			if err := c.chats.Clear(); err != nil {
+				return ErrLocalDelete
+			}
+			if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
+				return ErrLocalDelete
+			}
+		}
 		c.setState("logged_out")
 		return nil
 	}
@@ -179,6 +215,14 @@ func (c *Client) logout(timeout time.Duration) error {
 	} else if err != nil {
 		return errors.New("logout failed")
 	}
+	if c.chats != nil {
+		if err := c.chats.Clear(); err != nil {
+			return ErrLocalDelete
+		}
+		if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
+			return ErrLocalDelete
+		}
+	}
 	c.client = newConnection(c.container, c.onEvent)
 	c.setState("logged_out")
 	if timedOut {
@@ -188,4 +232,15 @@ func (c *Client) logout(timeout time.Duration) error {
 }
 
 // Close cancela las operaciones y espera antes de cerrar SQLite.
-func (c *Client) Close() { c.cancel(); c.wg.Wait(); c.client.disconnect(); _ = c.db.Close() }
+func (c *Client) Close() {
+	c.cancel()
+	c.wg.Wait()
+	c.client.disconnect()
+	_ = c.db.Close()
+	if c.chats != nil {
+		_ = c.chats.Close()
+	}
+}
+
+// Chats devuelve la página de chats almacenados localmente.
+func (c *Client) Chats(q store.Query) (store.Page, error) { return c.chats.List(q) }

@@ -1,0 +1,279 @@
+// Package sync transforma eventos de whatsmeow en resúmenes persistentes.
+package sync
+
+import (
+	"strings"
+	"time"
+
+	"go.mau.fi/whatsmeow/appstate"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"whatsapp-app/sidecar/internal/store"
+)
+
+type Engine struct {
+	Store *store.Store
+	Emit  func(string, any)
+	Name  func(types.JID) string
+}
+
+func (e *Engine) update(jid types.JID, f func(*store.Chat)) {
+	if jid.IsEmpty() {
+		return
+	}
+	c, err := e.Store.Update(jid.ToNonAD().String(), f)
+	if err == nil {
+		e.Emit("chat_upsert", map[string]any{"chat": c})
+	}
+}
+func preview(m *waE2E.Message) string {
+	if m == nil {
+		return "Mensaje"
+	}
+	s := m.GetConversation()
+	if s == "" && m.GetExtendedTextMessage() != nil {
+		s = m.GetExtendedTextMessage().GetText()
+	}
+	if s == "" {
+		switch {
+		case m.GetImageMessage() != nil:
+			s = "📷 Foto"
+		case m.GetVideoMessage() != nil:
+			s = "📹 Video"
+		case m.GetAudioMessage() != nil:
+			s = "🎤 Audio"
+		case m.GetDocumentMessage() != nil:
+			s = "📄 Documento"
+		case m.GetStickerMessage() != nil:
+			s = "Sticker"
+		case m.GetContactMessage() != nil:
+			s = "Contacto"
+		case m.GetLocationMessage() != nil:
+			s = "Ubicación"
+		default:
+			s = "Mensaje"
+		}
+	}
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > 120 {
+		r = r[:120]
+	}
+	return string(r)
+}
+func status(s string) *string { return &s }
+func (e *Engine) Handle(event any) {
+	switch v := event.(type) {
+	case *events.AppState:
+		if len(v.Index) > 0 && v.Index[0] == appstate.IndexFavorites && v.SyncActionValue != nil && v.GetFavoritesAction() != nil {
+			e.favorites(v)
+		}
+	case *events.HistorySync:
+		e.history(v)
+	case *events.Message:
+		e.message(v)
+	case *events.Receipt:
+		e.receipt(v)
+	case *events.Pin:
+		if v.Action != nil {
+			e.update(v.JID, func(c *store.Chat) { c.Pinned = v.Action.GetPinned() })
+		}
+	case *events.Archive:
+		if v.Action != nil {
+			e.update(v.JID, func(c *store.Chat) { c.Archived = v.Action.GetArchived() })
+		}
+	case *events.Mute:
+		if v.Action != nil {
+			e.update(v.JID, func(c *store.Chat) { c.Muted = v.Action.GetMuted() })
+		}
+	case *events.MarkChatAsRead:
+		if v.Action != nil {
+			e.update(v.JID, func(c *store.Chat) {
+				if v.Action.GetRead() {
+					c.Unread = 0
+				} else if c.Unread == 0 {
+					c.Unread = 1
+				}
+			})
+		}
+	case *events.DeleteChat:
+		if e.Store.Delete(v.JID.ToNonAD().String()) == nil {
+			e.Emit("chat_remove", map[string]any{"jid": v.JID.ToNonAD().String()})
+		}
+	case *events.PushName:
+		if v.NewPushName != "" {
+			e.update(v.JID, func(c *store.Chat) {
+				if e.Name != nil {
+					if n := e.Name(v.JID); n != "" {
+						c.Name = n
+						return
+					}
+				}
+				c.Name = v.NewPushName
+			})
+		}
+	case *events.Contact:
+		if v.Action != nil {
+			n := v.Action.GetFullName()
+			if n == "" {
+				n = v.Action.GetFirstName()
+			}
+			if n != "" {
+				e.update(v.JID, func(c *store.Chat) { c.Name = n })
+			}
+		}
+	case *events.GroupInfo:
+		if v.Name != nil {
+			e.update(v.JID, func(c *store.Chat) { c.Name = v.Name.Name })
+		}
+	case *events.ChatPresence:
+		e.Emit("presence", map[string]any{"jid": v.Chat.ToNonAD().String(), "typing": v.State == types.ChatPresenceComposing, "online": nil})
+	case *events.Presence:
+		e.Emit("presence", map[string]any{"jid": v.From.ToNonAD().String(), "typing": false, "online": !v.Unavailable})
+	}
+}
+func (e *Engine) message(v *events.Message) {
+	jid := v.Info.Chat.ToNonAD()
+	if jid.IsEmpty() {
+		return
+	}
+	e.update(jid, func(c *store.Chat) {
+		if c.Name == c.JID && e.Name != nil {
+			if n := e.Name(jid); n != "" {
+				c.Name = n
+			}
+		}
+		if c.Last == nil || v.Info.Timestamp.Unix() >= c.Last.Timestamp {
+			if c.Last != nil && c.Last.ID == v.Info.ID {
+				return
+			}
+			last := &store.Last{Preview: preview(v.Message), FromMe: v.Info.IsFromMe, Timestamp: v.Info.Timestamp.Unix(), ID: v.Info.ID}
+			if last.FromMe {
+				last.Status = status("sent")
+			} else {
+				c.Unread++
+			}
+			c.Last = last
+		}
+	})
+}
+func (e *Engine) receipt(v *events.Receipt) {
+	e.update(v.Chat, func(c *store.Chat) {
+		if c.Last == nil {
+			return
+		}
+		for _, id := range v.MessageIDs {
+			if id != c.Last.ID {
+				continue
+			}
+			if c.Last.FromMe {
+				switch v.Type {
+				case types.ReceiptTypeDelivered:
+					if c.Last.Status == nil || *c.Last.Status != "read" {
+						c.Last.Status = status("delivered")
+					}
+				case types.ReceiptTypeRead, types.ReceiptTypePlayed:
+					c.Last.Status = status("read")
+				}
+			} else if v.Type == types.ReceiptTypeReadSelf {
+				c.Unread = 0
+			}
+		}
+	})
+}
+func (e *Engine) history(v *events.HistorySync) {
+	if v.Data == nil {
+		return
+	}
+	for _, h := range v.Data.GetConversations() {
+		jid, err := types.ParseJID(h.GetID())
+		if err != nil || jid.IsEmpty() {
+			continue
+		}
+		e.update(jid, func(c *store.Chat) {
+			name := h.GetName()
+			if name == "" {
+				name = h.GetDisplayName()
+			}
+			if e.Name != nil {
+				if n := e.Name(jid); n != "" {
+					name = n
+				}
+			}
+			if name != "" {
+				c.Name = name
+			}
+			if h.UnreadCount != nil {
+				c.Unread = int(h.GetUnreadCount())
+			}
+			if h.Archived != nil {
+				c.Archived = h.GetArchived()
+			}
+			if h.Pinned != nil {
+				c.Pinned = h.GetPinned() > 0
+			}
+			if h.MuteEndTime != nil {
+				c.Muted = h.GetMuteEndTime() > uint64(time.Now().Unix())
+			}
+			for _, hm := range h.GetMessages() {
+				m := hm.GetMessage()
+				if m == nil || m.GetMessage() == nil {
+					continue
+				}
+				t := int64(m.GetMessageTimestamp())
+				if c.Last != nil && c.Last.Timestamp >= t {
+					continue
+				}
+				key := m.GetKey()
+				last := &store.Last{Preview: preview(m.GetMessage()), Timestamp: t, FromMe: key.GetFromMe(), ID: key.GetID()}
+				if last.FromMe {
+					last.Status = status("sent")
+				}
+				c.Last = last
+			}
+		})
+	}
+	p := v.Data.GetProgress()
+	if p > 100 {
+		p = 100
+	}
+	e.Emit("sync_progress", map[string]any{"percent": p})
+}
+
+// favorites aplica la lista completa publicada por app state.
+func (e *Engine) favorites(v *events.AppState) {
+	wanted := map[string]types.JID{}
+	for _, item := range v.GetFavoritesAction().GetFavorites() {
+		jid, err := types.ParseJID(item.GetID())
+		if err == nil && !jid.IsEmpty() {
+			jid = jid.ToNonAD()
+			wanted[jid.String()] = jid
+		}
+	}
+	for _, archived := range []bool{false, true} {
+		q := store.Query{Filter: "all", Archived: archived, Limit: 200}
+		for {
+			p, err := e.Store.List(q)
+			if err != nil {
+				return
+			}
+			for _, c := range p.Chats {
+				_, ok := wanted[c.JID]
+				if c.Favorite != ok {
+					jid, err := types.ParseJID(c.JID)
+					if err == nil {
+						e.update(jid, func(c *store.Chat) { c.Favorite = ok })
+					}
+				}
+				delete(wanted, c.JID)
+			}
+			if p.NextCursor == nil {
+				break
+			}
+			q.Cursor = p.NextCursor
+		}
+	}
+	for _, jid := range wanted {
+		e.update(jid, func(c *store.Chat) { c.Favorite = true })
+	}
+}
