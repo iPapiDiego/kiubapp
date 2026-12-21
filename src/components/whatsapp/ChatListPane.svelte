@@ -8,8 +8,8 @@
     type ChatsViewParams,
   } from '../../scripts/chats-logic';
   import { createChatsStore } from '../../scripts/chats-store.svelte';
-  import { reconcileChatSelection } from '../../scripts/chats-selection';
-  import { selectConversation } from '../../scripts/conversation-bus';
+  import { reconcileChatSelection, resolveArchivedSelection } from '../../scripts/chats-selection';
+  import { onUnarchiveRequest, selectConversation } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
   import HistoryBanner from './HistoryBanner.svelte';
@@ -116,6 +116,12 @@
   function openArchived(): void {
     menuOpen = false;
     panelView = 'archived';
+    selectedContactJid = null;
+    focusedJid = null;
+    activeJid = resolveArchivedSelection(
+      null,
+      store.archivedChats.map((chat) => chat.jid),
+    );
   }
 
   function menuItems(): HTMLButtonElement[] {
@@ -199,6 +205,16 @@
   }
 
   $effect(() => {
+    if (panelView !== 'archived') return;
+    const next = resolveArchivedSelection(
+      activeJid,
+      store.archivedChats.map((chat) => chat.jid),
+    );
+    if (next !== activeJid) activeJid = next;
+    if (focusedJid !== null) focusedJid = null;
+  });
+
+  $effect(() => {
     const next = reconcileChatSelection({
       activeJid,
       focusedJid,
@@ -230,6 +246,7 @@
       jid: activeChat.jid,
       name: activeChat.name,
       kind: activeChat.kind,
+      archived: activeChat.archived,
     });
   });
 
@@ -258,6 +275,15 @@
   onMount(() => {
     const stop = store.start();
     const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const stopUnarchive = onUnarchiveRequest((jid) => {
+      if (!store.unarchive(jid)) return;
+      if (panelView === 'archived' && activeJid === jid) {
+        activeJid = resolveArchivedSelection(
+          null,
+          store.archivedChats.map((chat) => chat.jid),
+        );
+      }
+    });
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
       if (!nextLocked) return;
@@ -268,6 +294,7 @@
     window.addEventListener('shell-lock-changed', onLock);
     return () => {
       stop();
+      stopUnarchive();
       clearInterval(clock);
       window.removeEventListener('shell-lock-changed', onLock);
     };

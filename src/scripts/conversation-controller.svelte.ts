@@ -145,7 +145,7 @@ export function createConversationController(native: boolean) {
     if (!selection) { chat = null; clearConversation(); reportActiveChat(); return; }
     if (locked) return;
     if (chat && chat.jid === selection.jid) {
-      if (chat.name !== selection.name || chat.kind !== selection.kind) chat = { ...selection };
+      if (chat.name !== selection.name || chat.kind !== selection.kind || !!chat.archived !== !!selection.archived) chat = { ...selection };
       return;
     }
     chat = { ...selection };

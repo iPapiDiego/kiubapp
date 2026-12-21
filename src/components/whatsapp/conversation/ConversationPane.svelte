@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
   import { loadChatAvatar } from '../../../scripts/chat-avatar';
+  import { requestUnarchive } from '../../../scripts/conversation-bus';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
   import { conversationStatusText, isReadOnlyKind } from '../../../scripts/conversation-logic';
   import { clearDropped, mediaUi } from '../../../scripts/conversation-media-state.svelte';
@@ -121,24 +122,38 @@
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-gutter-xs">
-          {#if !readOnly}
-            <button type="button" disabled title="Próximamente" aria-label="Iniciar videollamada"
-              class={ACTION_BUTTON}>
-              <Icon name="videocam" class="h-[19px] w-[19px]" />
+          {#if chat.archived}
+            <button
+              type="button"
+              onclick={() => requestUnarchive(chat.jid)}
+              class="inline-flex min-h-9 items-center gap-gutter-xs rounded-full bg-primary
+                px-gutter-lg py-gutter-xs font-label text-label-md text-on-primary shadow-sm
+                transition-all duration-state-change hover:opacity-95 active:scale-95
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <Icon name="unarchive" class="h-[18px] w-[18px]" />
+              <span>Desarchivar</span>
             </button>
-            <button type="button" disabled title="Próximamente" aria-label="Llamar por voz"
+          {:else}
+            {#if !readOnly}
+              <button type="button" disabled title="Próximamente" aria-label="Iniciar videollamada"
+                class={ACTION_BUTTON}>
+                <Icon name="videocam" class="h-[19px] w-[19px]" />
+              </button>
+              <button type="button" disabled title="Próximamente" aria-label="Llamar por voz"
+                class={ACTION_BUTTON}>
+                <Icon name="call" class="h-[19px] w-[19px]" />
+              </button>
+            {/if}
+            <button type="button" disabled title="Próximamente" aria-label="Buscar en este chat"
               class={ACTION_BUTTON}>
-              <Icon name="call" class="h-[19px] w-[19px]" />
+              <Icon name="search" class="h-[19px] w-[19px]" />
+            </button>
+            <button type="button" disabled title="Próximamente"
+              aria-label="Archivos multimedia compartidos" class={ACTION_BUTTON}>
+              <Icon name="photo_library" class="h-[19px] w-[19px]" />
             </button>
           {/if}
-          <button type="button" disabled title="Próximamente" aria-label="Buscar en este chat"
-            class={ACTION_BUTTON}>
-            <Icon name="search" class="h-[19px] w-[19px]" />
-          </button>
-          <button type="button" disabled title="Próximamente"
-            aria-label="Archivos multimedia compartidos" class={ACTION_BUTTON}>
-            <Icon name="photo_library" class="h-[19px] w-[19px]" />
-          </button>
         </div>
       </header>
 

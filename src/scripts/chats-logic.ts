@@ -134,6 +134,20 @@ export function removeChat(chats: readonly Chat[], jid: string): Chat[] {
   return chats.filter((chat) => chat.jid !== jid);
 }
 
+/** Devuelve un chat archivado a la lista activa; null si no estaba archivado. */
+export function unarchiveChat(
+  active: readonly Chat[],
+  archived: readonly Chat[],
+  jid: string,
+): { active: Chat[]; archived: Chat[] } | null {
+  const chat = archived.find((item) => item.jid === jid);
+  if (!chat) return null;
+  return {
+    active: upsertChat(active, { ...chat, archived: false }),
+    archived: removeChat(archived, jid),
+  };
+}
+
 /** Hora relativa de la lista: hoy HH:MM, ayer «Ayer», resto «d mmm». */
 export function formatChatTime(timestamp: number, nowSeconds: number): string {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return '';

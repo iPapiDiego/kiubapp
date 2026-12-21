@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
-import { isDirectPresenceJid, removeChat, sortChats, upsertChat } from './chats-logic';
+import { isDirectPresenceJid, removeChat, sortChats, unarchiveChat, upsertChat } from './chats-logic';
 import { fetchChatsPage } from './chats-data';
 import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
 import {
@@ -197,6 +197,15 @@ export function createChatsStore(native: boolean) {
     archivedChats = removeChat(archivedChats, jid);
   }
 
+  /** Saca el chat de archivados y lo muestra en la lista activa. */
+  function unarchive(jid: string): boolean {
+    const next = unarchiveChat(activeChats, archivedChats, jid);
+    if (!next) return false;
+    activeChats = next.active;
+    archivedChats = next.archived;
+    return true;
+  }
+
   function updatePresence(event: PresenceEvent): void {
     const online = isDirectPresenceJid(event.jid) ? (event.online ?? null) : null;
     presence = {
@@ -341,6 +350,7 @@ export function createChatsStore(native: boolean) {
     dismissHistory,
     relink,
     searchContacts,
+    unarchive,
     refresh,
     start,
   };

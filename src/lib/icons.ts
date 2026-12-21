@@ -72,6 +72,7 @@ import share from '../assets/icons/share.svg?raw';
 import sort from '../assets/icons/sort.svg?raw';
 import star from '../assets/icons/star.svg?raw';
 import storage from '../assets/icons/storage.svg?raw';
+import unarchive from '../assets/icons/unarchive.svg?raw';
 import verified_user from '../assets/icons/verified_user.svg?raw';
 import videocam from '../assets/icons/videocam.svg?raw';
 import visibility_off from '../assets/icons/visibility_off.svg?raw';
@@ -154,6 +155,7 @@ export const ICONS = {
   sort,
   star,
   storage,
+  unarchive,
   verified_user,
   videocam,
   visibility_off,

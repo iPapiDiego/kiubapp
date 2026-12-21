@@ -34,3 +34,15 @@ export function reconcileChatSelection(input: ChatSelectionInput): ChatSelection
     keptFocused ?? (activeJid !== null && visible.has(activeJid) ? activeJid : null);
   return { activeJid, focusedJid };
 }
+
+/**
+ * Elige el chat abierto dentro de Archivados: conserva el actual si sigue
+ * archivado y, si no, abre el primero de la lista (o null si está vacía).
+ */
+export function resolveArchivedSelection(
+  activeJid: string | null,
+  archivedJids: readonly string[],
+): string | null {
+  if (activeJid !== null && archivedJids.includes(activeJid)) return activeJid;
+  return archivedJids[0] ?? null;
+}
