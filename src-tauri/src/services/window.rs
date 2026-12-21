@@ -262,7 +262,10 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 let cache = app.state::<crate::services::cache::MemoryCache>();
-                if crate::commands::app::clear_app_cache(app.clone(), cache)
+                let Some(window) = app.get_webview("shell") else {
+                    return;
+                };
+                if crate::commands::app::clear_app_cache(window, app.clone(), cache)
                     .await
                     .is_err()
                 {

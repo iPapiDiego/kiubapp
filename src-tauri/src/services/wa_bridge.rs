@@ -162,27 +162,12 @@ impl WaBridge {
             let Some(message) = wa_protocol::parse(&line) else {
                 continue;
             };
-            if matches!(
-                message.event.as_deref(),
-                Some(
-                    "qr" | "pair_code"
-                        | "chat_upsert"
-                        | "presence"
-                        | "message_upsert"
-                        | "reaction"
-                        | "media_progress"
-                        | "call_incoming"
-                )
-            ) {
-                let lock = app.state::<crate::services::lock::LockService>();
-                let _ = lock.with_lock_state(|locked| {
-                    if let Some((topic, data)) = self.state.handle(message, locked) {
-                        let _ = app.emit_to("shell", topic, data);
-                    }
-                });
-            } else if let Some((topic, data)) = self.state.handle(message, false) {
-                let _ = app.emit_to("shell", topic, data);
-            }
+            let lock = app.state::<crate::services::lock::LockService>();
+            let _ = lock.with_lock_state(|locked| {
+                if let Some((topic, data)) = self.state.handle(message, locked) {
+                    let _ = app.emit_to("shell", topic, data);
+                }
+            });
         }
     }
 

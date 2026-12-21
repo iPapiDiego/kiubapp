@@ -161,3 +161,5 @@ El puente Rust inicia el ejecutable nativo con `--data-dir`, correlaciona órden
 Para desarrollo, ejecutar `scripts/build-sidecar.sh` antes de arrancar: genera `src-tauri/binaries/wa-sidecar-<triple>`. El bundle declara `bundle.externalBin` y Tauri instala `wa-sidecar` junto al ejecutable. Si falta el binario, las pruebas Rust de desarrollo siguen compilando, pero la vinculación queda indisponible y la UI muestra el error de motor con Reintentar; el empaquetado de distribución requiere generarlo primero.
 
 La caché multimedia coordina las descargas simultáneas de un mismo archivo sin mantener su mutex durante la red. La limpieza cambia la generación de caché e impide publicar resultados de descargas anteriores.
+
+Los comandos de información y limpieza exigen la webview local autorizada; la limpieza también exige desbloqueo, incluido el acceso desde el menú nativo. El puente filtra los eventos bajo el mismo bloqueo del estado de privacidad y, mientras la app está bloqueada, solo comunica el estado de conexión sin identificadores.

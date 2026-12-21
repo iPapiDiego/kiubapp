@@ -30,21 +30,24 @@ pub struct ClearCacheResult {
 
 /// Devuelve información básica de la aplicación y la plataforma actual.
 #[tauri::command]
-pub fn get_app_info(app: AppHandle) -> AppInfo {
+pub fn get_app_info(window: tauri::Webview, app: AppHandle) -> AppResult<AppInfo> {
+    super::lock::authorize(&window)?;
     let package = app.package_info();
-    AppInfo {
+    Ok(AppInfo {
         name: package.name.clone(),
         version: package.version.to_string(),
         platform: platform::current_platform(),
-    }
+    })
 }
 
 /// Limpia la caché en memoria y en disco sin cerrar la sesión de WhatsApp Web.
 #[tauri::command]
 pub async fn clear_app_cache(
+    window: tauri::Webview,
     app: AppHandle,
     cache: State<'_, MemoryCache>,
 ) -> AppResult<ClearCacheResult> {
+    super::wa::authorize(&window, &app)?;
     let cache_dir = app
         .path()
         .app_cache_dir()

@@ -118,6 +118,12 @@ impl BridgeState {
         }
         let event = message.event?;
         let mut data = message.data;
+        if locked && event != "state" {
+            return None;
+        }
+        if locked {
+            data = json!({"state": data.get("state")?, "reconnecting": data.get("reconnecting").and_then(Value::as_bool).unwrap_or(false)});
+        }
         match event.as_str() {
             "state" => {
                 let incoming = data.get("state")?.as_str()?;
@@ -191,3 +197,7 @@ impl BridgeState {
 #[cfg(test)]
 #[path = "wa_bridge_state_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_lock_tests.rs"]
+mod wa_bridge_lock_tests;

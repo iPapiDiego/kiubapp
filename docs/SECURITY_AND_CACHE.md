@@ -125,3 +125,5 @@ El sidecar guarda `session.db` y `chats.db` en el directorio privado suministrad
 El puente entrega al sidecar `app_data_dir()/wa`, preparado con permisos 0700, y `app_cache_dir()/wa-media` como `--cache-dir`; la sesión permanece separada de la caché, por lo que limpiarla no elimina `session.db` ni `chats.db`. El proceso se inicia desde Rust sin permisos de shell para el frontend y stderr se descarta. Las respuestas de error se convierten en errores genéricos (`sidecar_unavailable` cuando el puente no está disponible o agota el plazo, sin detalles internos); los datos de vinculación no se escriben en logs. Tras un cierre de sesión correcto, Rust limpia el almacén de la WebView anterior con `session::clear_legacy_session`.
 
 Limpiar la caché multimedia no espera a las descargas en curso: invalida su generación para que no puedan volver a publicar archivos después del borrado.
+
+El filtro de eventos durante el bloqueo deja pasar únicamente el estado de conexión sin identificadores; al desbloquear, las vistas actualizan sus listas. La limpieza de caché requiere una ventana autorizada y la aplicación desbloqueada.
