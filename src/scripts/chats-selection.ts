@@ -4,7 +4,7 @@ export interface ChatSelectionSnapshot {
 }
 
 export interface ChatSelectionInput extends ChatSelectionSnapshot {
-  /** Chats existentes en el store, visibles o no con el filtro o búsqueda actual. */
+  /** Chats existentes (activos y archivados), visibles o no con el filtro o búsqueda actual. */
   existingJids: readonly string[];
   /** Chats visibles con el filtro y la búsqueda actuales. */
   visibleJids: readonly string[];

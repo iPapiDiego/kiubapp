@@ -61,7 +61,11 @@
     focusedJid ? visible.findIndex((chat) => chat.jid === focusedJid) : -1,
   );
   const activeChat = $derived(
-    activeJid ? store.activeChats.find((chat) => chat.jid === activeJid) ?? null : null,
+    activeJid
+      ? store.activeChats.find((chat) => chat.jid === activeJid)
+        ?? store.archivedChats.find((chat) => chat.jid === activeJid)
+        ?? null
+      : null,
   );
   const contactMatches = $derived.by((): Chat[] => {
     if (panelView !== 'list' || filter !== 'all' || !query.trim()) return [];
@@ -104,6 +108,12 @@
   function selectContact(jid: string): void {
     selectedContactJid = jid;
     activeJid = null;
+  }
+
+  function openArchivedChat(jid: string): void {
+    activeJid = jid;
+    selectedContactJid = null;
+    focusedJid = null;
   }
 
   function openSection(section: string): void {
@@ -155,7 +165,10 @@
     const next = reconcileChatSelection({
       activeJid,
       focusedJid,
-      existingJids: store.activeChats.map((chat) => chat.jid),
+      existingJids: [
+        ...store.activeChats.map((chat) => chat.jid),
+        ...store.archivedChats.map((chat) => chat.jid),
+      ],
       visibleJids: visible.map((chat) => chat.jid),
       allowAutoSelect: !native,
     });
@@ -164,11 +177,7 @@
   });
 
   $effect(() => {
-    if (panelView !== 'list') {
-      selectConversation(null);
-      return;
-    }
-    if (selectedContact) {
+    if (panelView === 'list' && selectedContact) {
       selectConversation({
         jid: selectedContact.jid,
         name: selectedContact.name,
@@ -246,6 +255,9 @@
       chats={store.archivedChats}
       loaded={store.archivedLoaded}
       {now}
+      openJid={activeJid}
+      presence={store.presence}
+      onselect={openArchivedChat}
       onback={() => (panelView = 'list')}
     />
   {:else}
