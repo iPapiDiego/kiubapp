@@ -1,7 +1,10 @@
-import { lockStatus, unlock } from '../lib/tauri/lock';
+import { lockStatus, retryLock, unlock } from '../lib/tauri/lock';
 import type { LockStatus } from '../types';
+import { keyringBlocked } from './lock-state';
 import { validPin } from './pin';
 
+const KEYRING_MESSAGE =
+  'El llavero del sistema no está disponible. La aplicación sigue bloqueada y no mostrará datos. Reintenta cuando el llavero esté disponible.';
 const get = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 let timer: ReturnType<typeof setInterval> | undefined;
 let deadline = 0;
@@ -26,10 +29,26 @@ export function updateLockScreen(status: LockStatus): void {
   const wasHidden = screen.hidden;
   screen.hidden = !status.locked;
   get('app-shell').inert = status.locked;
+  const form = get<HTMLFormElement>('unlock-form');
+  const keyringError = get<HTMLElement>('lock-keyring-error');
+  const blocked = keyringBlocked(status);
+  form.hidden = blocked;
+  keyringError.hidden = !blocked;
   if (!status.locked) {
     if (timer) clearInterval(timer);
     timer = undefined;
     get<HTMLInputElement>('unlock-pin').value = '';
+    return;
+  }
+  if (blocked) {
+    if (timer) clearInterval(timer);
+    timer = undefined;
+    get('unlock-message').textContent = '';
+    const message = get('lock-keyring-message');
+    if (message.textContent !== KEYRING_MESSAGE) message.textContent = KEYRING_MESSAGE;
+    if (wasHidden || !screen.contains(document.activeElement)) {
+      get<HTMLButtonElement>('lock-retry').focus();
+    }
     return;
   }
   if (wasHidden || !screen.contains(document.activeElement)) {
@@ -52,6 +71,9 @@ export function setupLockScreen(
     event.preventDefault();
     void submitUnlock();
   });
+  get('lock-retry').addEventListener('click', () => {
+    void retryKeyring();
+  });
   window.addEventListener(
     'pagehide',
     () => {
@@ -59,6 +81,24 @@ export function setupLockScreen(
     },
     { once: true },
   );
+}
+async function retryKeyring(): Promise<void> {
+  if (!native) return;
+  const button = get<HTMLButtonElement>('lock-retry');
+  if (button.disabled) return;
+  button.disabled = true;
+  const message = get('lock-keyring-message');
+  message.textContent = 'Comprobando el llavero del sistema…';
+  try {
+    const next = await retryLock();
+    onStatus(next);
+    if (keyringBlocked(next)) message.textContent = KEYRING_MESSAGE;
+  } catch {
+    message.textContent =
+      'No se pudo acceder al llavero. Inténtalo de nuevo cuando esté disponible.';
+  } finally {
+    button.disabled = false;
+  }
 }
 async function submitUnlock(): Promise<void> {
   if (!native || Date.now() < deadline) return;
@@ -76,8 +116,9 @@ async function submitUnlock(): Promise<void> {
     try {
       const latest = await lockStatus();
       onStatus(latest);
-      if (!latest.retryAfterSeconds)
+      if (!latest.retryAfterSeconds && !keyringBlocked(latest)) {
         get('unlock-message').textContent = 'PIN incorrecto o desbloqueo no disponible.';
+      }
     } catch {
       get('unlock-message').textContent = 'No se pudo desbloquear. Inténtalo de nuevo.';
     }

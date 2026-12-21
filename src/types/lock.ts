@@ -4,4 +4,6 @@ export interface LockStatus {
   locked: boolean;
   timeoutMinutes: number;
   retryAfterSeconds: number;
+  /** El llavero del sistema no respondió; la app sigue bloqueada y ofrece reintentar. */
+  keyringUnavailable?: boolean;
 }

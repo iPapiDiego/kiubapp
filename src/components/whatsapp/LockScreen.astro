@@ -32,4 +32,33 @@ import lock from '../../assets/icons/lock.svg?raw';
       >Desbloquear</button
     >
   </form>
+  <div
+    id="lock-keyring-error"
+    hidden
+    role="alert"
+    aria-labelledby="lock-keyring-title"
+    class="flex w-full max-w-sm flex-col items-center gap-gutter-lg rounded-xl border
+      border-outline-variant bg-surface-container-lowest p-section text-center"
+  >
+    <span class="h-8 w-8 text-error" aria-hidden="true" set:html={lock} />
+    <div>
+      <h1 id="lock-keyring-title" class="font-headline text-headline-lg"
+        >No se pudo acceder al llavero</h1
+      >
+      <p
+        id="lock-keyring-message"
+        class="mt-gutter-sm text-body-md text-on-surface-variant"
+      >
+        El llavero del sistema no está disponible. La aplicación sigue bloqueada y no mostrará
+        datos. Reintenta cuando el llavero esté disponible.
+      </p>
+    </div>
+    <button
+      id="lock-retry"
+      type="button"
+      class="w-full rounded-full bg-primary px-gutter-xl py-gutter-md text-on-primary
+        disabled:opacity-50"
+      >Reintentar</button
+    >
+  </div>
 </section>

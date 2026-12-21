@@ -10,3 +10,8 @@ export function lockCheckOutcome(status: LockStatus | null, timedOut: boolean): 
   if (status) return status.locked ? 'locked' : 'unlocked';
   return timedOut ? 'locked' : 'pending';
 }
+
+/** El llavero no respondió: la pantalla sigue bloqueada con aviso y reintento. */
+export function keyringBlocked(status: LockStatus | null): boolean {
+  return status !== null && status.locked && status.keyringUnavailable === true;
+}

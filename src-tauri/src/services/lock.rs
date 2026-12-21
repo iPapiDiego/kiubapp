@@ -1,95 +1,25 @@
 //! PIN local opcional, preferencias privadas y estado de intentos persistente.
-use crate::services::cache::ensure_private_dir;
+mod keyring;
+mod storage;
+
 use crate::utils::error::{AppError, AppResult};
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
-use serde::{Deserialize, Serialize};
+use keyring::{KeyringStore, PinStore};
+use serde::Serialize;
+#[cfg(test)]
+use std::fs;
+#[cfg(test)]
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::{
-    fs,
     path::PathBuf,
     sync::{Mutex, OnceLock},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
+use storage::{read_state, retry_deadline, unix_seconds, write_state, Preferences, StoredState};
 use tauri::{AppHandle, Emitter, Manager};
-
-const SERVICE: &str = "com.whatsapp-app.desktop";
-const ACCOUNT: &str = "local-pin";
-
-trait PinStore: Send + Sync {
-    fn get(&self) -> AppResult<String>;
-    fn exists(&self) -> AppResult<bool> {
-        self.get().map(|_| true)
-    }
-    fn set(&self, hash: &str) -> AppResult<()>;
-    fn delete(&self) -> AppResult<()>;
-}
-struct KeyringStore;
-impl KeyringStore {
-    fn entry() -> AppResult<keyring::Entry> {
-        keyring::Entry::new(SERVICE, ACCOUNT).map_err(|_| AppError::LockError)
-    }
-}
-impl PinStore for KeyringStore {
-    fn get(&self) -> AppResult<String> {
-        Self::entry()?
-            .get_password()
-            .map_err(|_| AppError::LockError)
-    }
-    fn exists(&self) -> AppResult<bool> {
-        match Self::entry()?.get_password() {
-            Ok(_) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
-            Err(_) => Err(AppError::LockError),
-        }
-    }
-    fn set(&self, hash: &str) -> AppResult<()> {
-        Self::entry()?
-            .set_password(hash)
-            .map_err(|_| AppError::LockError)
-    }
-    fn delete(&self) -> AppResult<()> {
-        match Self::entry()?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(_) => Err(AppError::LockError),
-        }
-    }
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Preferences {
-    enabled: bool,
-    timeout_minutes: u32,
-}
-impl Default for Preferences {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            timeout_minutes: 5,
-        }
-    }
-}
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct StoredState {
-    timeout_minutes: u32,
-    #[serde(default)]
-    failures: u32,
-    #[serde(default)]
-    retry_until: Option<u64>,
-}
-
-impl Default for StoredState {
-    fn default() -> Self {
-        Self {
-            timeout_minutes: 5,
-            failures: 0,
-            retry_until: None,
-        }
-    }
-}
 
 /// Estado no sensible expuesto a la futura interfaz local.
 #[derive(Clone, Serialize)]
@@ -99,6 +29,7 @@ pub struct LockStatus {
     pub locked: bool,
     pub timeout_minutes: u32,
     pub retry_after_seconds: u64,
+    pub keyring_unavailable: bool,
 }
 struct Inner {
     prefs: Preferences,
@@ -129,12 +60,6 @@ fn verify_pin(pin: &str, hash: &str) -> bool {
             .is_ok()
     })
 }
-fn unix_seconds() -> AppResult<u64> {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_secs())
-        .map_err(|_| AppError::LockError)
-}
 fn wait_seconds(failures: u32) -> u64 {
     if failures < 5 {
         0
@@ -146,42 +71,36 @@ fn wait_seconds(failures: u32) -> u64 {
 static FOCUS_TIMER: OnceLock<Mutex<Option<tauri::async_runtime::JoinHandle<()>>>> = OnceLock::new();
 
 impl LockService {
-    /// Consulta el llavero antes de crear o mostrar la ventana remota.
-    pub fn new(path: PathBuf) -> AppResult<Self> {
-        Self::with_store(path, Box::new(KeyringStore))
+    /// Crea el servicio aunque el llavero no esté disponible (fail-closed).
+    pub fn new(path: PathBuf) -> Self {
+        match Self::with_store(path.clone(), Box::new(KeyringStore::new())) {
+            Ok(service) => service,
+            Err(_) => Self {
+                path,
+                store: Box::new(KeyringStore::unavailable()),
+                inner: Mutex::new(Inner {
+                    prefs: Preferences::default(),
+                    locked: true,
+                    failures: 0,
+                    retry_at: None,
+                    unfocused_at: None,
+                }),
+            },
+        }
     }
 
     fn with_store(path: PathBuf, store: Box<dyn PinStore>) -> AppResult<Self> {
-        let enabled = store.exists()?;
-        let stored = match fs::read(&path) {
-            Ok(data) => match serde_json::from_slice::<StoredState>(&data) {
-                Ok(value) if (1..=1440).contains(&value.timeout_minutes) => value,
-                _ => {
-                    eprintln!("No se pudieron leer las preferencias de bloqueo; se usarán valores predeterminados");
-                    StoredState::default()
-                }
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => StoredState::default(),
-            Err(_) => {
-                eprintln!("No se pudieron leer las preferencias de bloqueo; se usarán valores predeterminados");
-                StoredState::default()
-            }
-        };
+        let has_pin = store.exists().ok();
+        let stored = read_state(&path);
         let now = unix_seconds()?;
-        let remaining = stored.retry_until.unwrap_or(0).saturating_sub(now);
-        let retry_at = if remaining == 0 {
-            None
-        } else {
-            Instant::now().checked_add(Duration::from_secs(remaining))
-        };
-        if remaining > 0 && retry_at.is_none() {
-            return Err(AppError::LockError);
-        }
+        let (_, retry_at) = retry_deadline(stored.retry_until, now)?;
+        let enabled = has_pin.unwrap_or(false);
+        let locked = has_pin.unwrap_or(true);
         Ok(Self {
             path,
             store,
             inner: Mutex::new(Inner {
-                locked: enabled,
+                locked,
                 prefs: Preferences {
                     enabled,
                     timeout_minutes: stored.timeout_minutes,
@@ -193,15 +112,13 @@ impl LockService {
         })
     }
     fn save(&self, inner: &Inner) -> AppResult<()> {
-        let parent = self.path.parent().ok_or(AppError::LockError)?;
-        ensure_private_dir(parent).map_err(|_| AppError::LockError)?;
         let retry_until = match inner.retry_at {
             Some(at) if at > Instant::now() => {
                 let remaining = at.saturating_duration_since(Instant::now());
-                let deadline = SystemTime::now()
+                let deadline = std::time::SystemTime::now()
                     .checked_add(remaining)
                     .ok_or(AppError::LockError)?
-                    .duration_since(UNIX_EPOCH)
+                    .duration_since(std::time::UNIX_EPOCH)
                     .map_err(|_| AppError::LockError)?;
                 Some(
                     deadline
@@ -216,27 +133,7 @@ impl LockService {
             failures: inner.failures,
             retry_until,
         };
-        let bytes = serde_json::to_vec(&stored).map_err(|_| AppError::LockError)?;
-        let temp = self.path.with_extension("tmp");
-        use std::io::Write;
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(&temp).map_err(|_| AppError::LockError)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            file.set_permissions(fs::Permissions::from_mode(0o600))
-                .map_err(|_| AppError::LockError)?;
-        }
-        file.write_all(&bytes)
-            .and_then(|_| file.sync_all())
-            .map_err(|_| AppError::LockError)?;
-        fs::rename(temp, &self.path).map_err(|_| AppError::LockError)
+        write_state(&self.path, &stored)
     }
     fn status_inner(inner: &Inner) -> LockStatus {
         LockStatus {
@@ -250,14 +147,43 @@ impl LockService {
                     remaining.as_secs() + u64::from(remaining.subsec_nanos() > 0)
                 })
                 .unwrap_or(0),
+            keyring_unavailable: false,
         }
+    }
+    fn current_status(&self, inner: &Inner) -> LockStatus {
+        let mut status = Self::status_inner(inner);
+        status.keyring_unavailable = self.store.is_unavailable();
+        status
     }
     /// Devuelve el estado sin exponer credenciales.
     pub fn status(&self) -> AppResult<LockStatus> {
         self.inner
             .lock()
-            .map(|i| Self::status_inner(&i))
+            .map(|i| self.current_status(&i))
             .map_err(|_| AppError::LockError)
+    }
+    /// Reintenta acceder al llavero sin bucles automáticos; si no está disponible sigue bloqueado.
+    pub fn retry(&self) -> AppResult<LockStatus> {
+        let mut inner = self.inner.lock().map_err(|_| AppError::LockError)?;
+        let stored = read_state(&self.path);
+        let now = unix_seconds()?;
+        let (_, retry_at) = retry_deadline(stored.retry_until, now)?;
+        match self.store.exists() {
+            Ok(enabled) => {
+                inner.prefs.enabled = enabled;
+                inner.prefs.timeout_minutes = stored.timeout_minutes;
+                inner.failures = stored.failures;
+                inner.retry_at = retry_at;
+                inner.unfocused_at = None;
+                inner.locked = enabled;
+            }
+            Err(_) => {
+                inner.prefs.enabled = false;
+                inner.locked = true;
+                inner.unfocused_at = None;
+            }
+        }
+        Ok(self.current_status(&inner))
     }
     /// Ejecuta una operación sensible mientras el estado de bloqueo no puede cambiar.
     pub(crate) fn with_lock_state<T>(&self, action: impl FnOnce(bool) -> T) -> AppResult<T> {
@@ -292,6 +218,9 @@ impl LockService {
     /// Aplica una operación validada y sincroniza la visibilidad de la ventana.
     pub fn apply(&self, app: &AppHandle, operation: Operation) -> AppResult<LockStatus> {
         let mut inner = self.inner.lock().map_err(|_| AppError::LockError)?;
+        if self.store.is_unavailable() {
+            return Err(AppError::LockError);
+        }
         let mut reschedule = false;
         match operation {
             Operation::Enable(pin) => {
@@ -341,7 +270,7 @@ impl LockService {
             }
         }
         crate::services::shell::sync_visibility(app, inner.locked)?;
-        let status = Self::status_inner(&inner);
+        let status = self.current_status(&inner);
         let _ = app.emit("app-lock-changed", &status);
         if reschedule {
             Self::reschedule_timer(&mut inner, app.clone(), false);
@@ -385,7 +314,8 @@ impl LockService {
             {
                 inner.locked = true;
                 let _ = crate::services::shell::sync_visibility(&app, true);
-                let _ = app.emit("app-lock-changed", Self::status_inner(&inner));
+                let status = state.current_status(&inner);
+                let _ = app.emit("app-lock-changed", status);
             }
         }));
     }
@@ -476,3 +406,7 @@ mod tests {
 #[cfg(test)]
 #[path = "lock_persistence_tests.rs"]
 mod persistence_tests;
+
+#[cfg(test)]
+#[path = "lock_availability_tests.rs"]
+mod availability_tests;

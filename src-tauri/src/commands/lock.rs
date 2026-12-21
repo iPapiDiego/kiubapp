@@ -1,7 +1,8 @@
 //! IPC for a future trusted local settings or lock window.
 use crate::services::lock::{LockService, LockStatus, Operation};
 use crate::utils::error::{AppError, AppResult};
-use tauri::{AppHandle, Manager, Webview};
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Manager, Webview};
 
 pub(crate) fn authorize(window: &Webview) -> AppResult<()> {
     let url = window.url().map_err(|_| AppError::LockError)?;
@@ -78,4 +79,29 @@ pub async fn set_lock_timeout(
     minutes: u32,
 ) -> AppResult<LockStatus> {
     execute(window, app, Some(Operation::Timeout(minutes))).await
+}
+/// Reintenta el llavero tras un fallo de arranque; no se usa automáticamente.
+#[tauri::command]
+pub async fn retry_lock(window: Webview, app: AppHandle) -> AppResult<LockStatus> {
+    authorize(&window)?;
+    let worker = app.clone();
+    let status =
+        tauri::async_runtime::spawn_blocking(move || worker.state::<LockService>().retry())
+            .await
+            .map_err(|_| AppError::LockError)??;
+    crate::services::shell::sync_visibility(&app, status.locked)?;
+    if !status.keyring_unavailable {
+        let data_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|_| AppError::LockError)?
+            .join("wa");
+        let bridge = app
+            .state::<Arc<crate::services::wa_bridge::WaBridge>>()
+            .inner()
+            .clone();
+        bridge.ensure_started(app.clone(), data_dir);
+    }
+    let _ = app.emit("app-lock-changed", &status);
+    Ok(status)
 }
