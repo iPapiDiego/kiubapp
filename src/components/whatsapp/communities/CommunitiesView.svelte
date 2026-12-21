@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isTauriRuntime } from '../../../lib/platform';
   import type { WaCommunity, WaCommunityGroup } from '../../../types/wa';
   import { initialsFor } from '../../../scripts/chats-logic';
   import {
@@ -16,6 +17,7 @@
   import { loadCommunities, whenShellReady } from '../../../scripts/f5-data';
   import { GROUP_ICONS, ICON, ICON_BUTTON } from './communities-icons';
   import CommunitiesList from './CommunitiesList.svelte';
+  const demo = !isTauriRuntime();
   let communities = $state<WaCommunity[]>([]);
   let loading = $state(true);
   let error = $state('');
@@ -150,11 +152,13 @@
             <span class="flex min-w-0 flex-col gap-0.5">
               <span class="flex items-center gap-gutter-sm">
                 <span class="font-title text-title-md text-on-surface">Avisos de la comunidad</span>
-                <span
-                  class="shrink-0 rounded-full bg-secondary-container px-gutter-sm py-gutter-xs
-                    font-label text-label-sm text-primary"
-                  >Fijado</span
-                >
+                {#if demo}
+                  <span
+                    class="shrink-0 rounded-full bg-secondary-container px-gutter-sm py-gutter-xs
+                      font-label text-label-sm text-primary"
+                    >Fijado</span
+                  >
+                {/if}
               </span>
               <span class="truncate text-body-sm text-on-surface-variant">
                 {announcementPreview(selected)}

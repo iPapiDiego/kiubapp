@@ -57,7 +57,7 @@
     message.kind === 'image' || message.kind === 'video' || message.kind === 'sticker',
   );
   const isDocument = $derived(message.kind === 'document');
-  const preview = $derived(isMedia ? previewFor(message, thumb) : null);
+  const preview = $derived(isMedia ? previewFor(message, thumb, !isTauriRuntime()) : null);
   const text = $derived(messagePreviewText(message));
   const senderName = $derived(message.from_me ? 'Tú' : message.sender_name || 'Desconocido');
   const time = $derived(formatMediaTime(message.timestamp, now));

@@ -92,8 +92,11 @@ describe('lógica de Llamadas', () => {
     expect(formatCallListTime(earlier, NOW)).toBe('18 dic');
     expect(formatCallDate(today, NOW)).toBe('Hoy, 13:10');
     expect(formatCallDate(earlier, NOW)).toBe('18 dic, 12:00');
-    expect(callSubtitle(calls[0]!, NOW)).toBe('Hoy, 21:00 · Calidad HD');
-    expect(callSubtitle(calls[1]!, NOW)).toBe('16 dic, 22:00 · Cifrada');
+    expect(callSubtitle(calls[0]!, NOW)).toBe('Hoy, 21:00');
+    expect(callSubtitle(calls[1]!, NOW)).toBe('16 dic, 22:00');
+    expect(callSummary(call({ id: 'nodur', direction: 'out', duration_s: null }))).toBe(
+      'Videollamada saliente',
+    );
     expect(shortName('Sofía Martínez')).toBe('Sofía');
   });
 });

@@ -26,7 +26,10 @@ export function regularGroups(community: WaCommunity): WaCommunityGroup[] {
 export function communityMeta(community: WaCommunity): string {
   const groups = community.groups.length;
   const members = community.member_count;
-  return `Comunidad · ${members} ${members === 1 ? 'participante' : 'participantes'} · ${groups} ${groups === 1 ? 'grupo' : 'grupos'}`;
+  const parts = ['Comunidad'];
+  if (members > 0) parts.push(`${members} ${members === 1 ? 'participante' : 'participantes'}`);
+  parts.push(`${groups} ${groups === 1 ? 'grupo' : 'grupos'}`);
+  return parts.join(' · ');
 }
 
 /** Subtítulo de la lista: «Avisos · 4 grupos · 18 miembros». */
@@ -34,7 +37,9 @@ export function communityListSummary(community: WaCommunity): string {
   const groups = community.groups.length;
   const members = community.member_count;
   const prefix = findAnnouncement(community) ? 'Avisos · ' : '';
-  return `${prefix}${groups} ${groups === 1 ? 'grupo' : 'grupos'} · ${members} ${members === 1 ? 'miembro' : 'miembros'}`;
+  const base = `${prefix}${groups} ${groups === 1 ? 'grupo' : 'grupos'}`;
+  if (members <= 0) return base;
+  return `${base} · ${members} ${members === 1 ? 'miembro' : 'miembros'}`;
 }
 
 export function communityActivityTime(community: WaCommunity, nowSeconds: number): string {

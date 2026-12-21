@@ -78,7 +78,7 @@
       >
       <div class="min-w-0">
         <h2 class="truncate font-headline text-headline-md text-on-surface">{group.name}</h2>
-        <p class="truncate text-body-sm text-primary">Disponible para llamada HD</p>
+        <p class="truncate text-body-sm text-primary">Se abre en la app oficial de WhatsApp</p>
       </div>
     </div>
     <div class="flex shrink-0 items-center gap-gutter-xs">
@@ -125,7 +125,7 @@
         <div class="min-w-0">
           <h3 class="font-title text-title-lg text-on-surface">Iniciar llamada con {first}</h3>
           <p class="text-body-sm text-on-surface-variant">
-            Audio espacial y vídeo cifrado de extremo a extremo
+            Se abre en la app oficial de WhatsApp
           </p>
         </div>
       </div>

@@ -16,6 +16,7 @@
     onedit: (field: ProfileField) => void;
     oncancel: (field: ProfileField) => void;
     onsave: () => void;
+    demo?: boolean;
   }
 
   let {
@@ -32,6 +33,7 @@
     onedit,
     oncancel,
     onsave,
+    demo = false,
   }: Props = $props();
 
   const ICON = {
@@ -208,11 +210,13 @@
         <p class="font-label text-label-md text-primary">Teléfono</p>
         <p class="font-title text-title-lg text-on-surface">{profile.phone_formatted}</p>
       </div>
-      <span
-        class="shrink-0 rounded-full bg-secondary-container px-gutter-md py-gutter-xs
-          font-label text-label-md text-primary"
-        >Verificado</span
-      >
+      {#if demo}
+        <span
+          class="shrink-0 rounded-full bg-secondary-container px-gutter-md py-gutter-xs
+            font-label text-label-md text-primary"
+          >Verificado</span
+        >
+      {/if}
     </section>
   </div>
 </main>

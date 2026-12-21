@@ -33,7 +33,7 @@
   const isAudio = $derived(kind === 'audio' || kind === 'voice');
   const isDocument = $derived(kind === 'document');
   const isLink = $derived(kind === 'text');
-  const preview = $derived(previewFor(message, thumb));
+  const preview = $derived(previewFor(message, thumb, !isTauriRuntime()));
   const visual = $derived(isImage ? (source?.url ?? preview) : null);
   const fileName = $derived(message.media?.file_name || 'Archivo');
   const size = $derived(formatFileSize(message.media?.size ?? 0));

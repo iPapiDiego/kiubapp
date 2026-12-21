@@ -148,9 +148,9 @@ export function formatCallDuration(seconds: number | null): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** Fecha real de la llamada; sin calidad ni cifrado no verificables. */
 export function callSubtitle(call: WaCall, nowSeconds: number): string {
-  const date = formatCallDate(call.timestamp, nowSeconds);
-  return `${date} · ${call.kind === 'video' ? 'Calidad HD' : 'Cifrada'}`;
+  return formatCallDate(call.timestamp, nowSeconds);
 }
 
 export function shortName(name: string): string {

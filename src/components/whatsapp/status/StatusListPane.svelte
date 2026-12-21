@@ -86,7 +86,7 @@
     </span>
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="truncate font-title text-title-md text-on-surface">Mi estado</span>
-      <span class="truncate text-body-sm text-on-surface-variant">Añadir una foto o texto</span>
+      <span class="truncate text-body-sm text-on-surface-variant">Añadir un texto</span>
     </span>
   </button>
 

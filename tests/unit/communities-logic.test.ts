@@ -63,6 +63,11 @@ describe('lógica de Comunidades', () => {
     expect(communityMeta(groups[0]!)).toBe('Comunidad · 18 participantes · 2 grupos');
     expect(communityListSummary(groups[0]!)).toBe('Avisos · 2 grupos · 18 miembros');
     expect(communityListSummary(groups[1]!)).toBe('1 grupo · 12 miembros');
+    const unknown = community('c4', 'Sin datos', [
+      { jid: 'g5', name: 'General', last: null, is_announcement: false },
+    ], 0);
+    expect(communityMeta(unknown)).toBe('Comunidad · 1 grupo');
+    expect(communityListSummary(unknown)).toBe('1 grupo');
     expect(announcementPreview(groups[0]!)).toBe('Sofía: Confirmado el barco');
     expect(announcementPreview(groups[1]!)).toBe('Sin avisos recientes');
     expect(groupPreview(groups[0]!.groups[1]!)).toBe('Sofía: Subí las fotos');

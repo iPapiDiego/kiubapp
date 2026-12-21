@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { WaStatusGroup, WaStatusItem } from '../../../types/wa';
+  import { isTauriRuntime } from '../../../lib/platform';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { formatStatusDate, statusPreviewDataUrl, statusTime, shortName } from './status-helpers';
 
@@ -52,7 +53,7 @@
   };
   const preview = $derived(
     item.kind === 'image' || item.kind === 'video'
-      ? (mediaUrl ?? mediaThumb ?? statusPreviewDataUrl(item))
+      ? (mediaUrl ?? mediaThumb ?? (isTauriRuntime() ? null : statusPreviewDataUrl(item)))
       : null,
   );
   const isText = $derived(item.kind === 'text');
@@ -156,6 +157,14 @@
             {statusTime(item.timestamp)}
           </span>
         </div>
+      </div>
+    {:else}
+      <div
+        class="flex aspect-[4/3] max-h-[55vh] w-full max-w-lg items-center justify-center
+          rounded-2xl border border-glass-specular bg-surface-container-low p-gutter-xl
+          text-center text-body-sm text-on-surface-variant"
+      >
+        Vista previa no disponible
       </div>
     {/if}
   </div>

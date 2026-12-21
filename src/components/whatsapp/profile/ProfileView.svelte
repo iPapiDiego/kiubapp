@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isTauriRuntime } from '../../../lib/platform';
   import type { WaProfile } from '../../../types/wa';
   import type { ProfileField } from '../../../scripts/profile-logic';
   import {
@@ -20,6 +21,7 @@
   import ProfileQrDialog from './ProfileQrDialog.svelte';
 
   const EMPTY: WaProfile = { name: '', about: '', phone_formatted: '', avatar: null };
+  const demo = !isTauriRuntime();
 
   let profile = $state<WaProfile>({ ...EMPTY });
   let draftName = $state('');
@@ -160,7 +162,7 @@
 </script>
 
 <div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
-  <ProfileAside {profile} onopenqr={openQr} onphoto={photoHint} />
+  <ProfileAside {profile} {demo} onopenqr={openQr} onphoto={photoHint} />
   {#if loading}
     <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
       <p class="text-body-sm text-on-surface-variant">Cargando perfil…</p>
@@ -177,6 +179,7 @@
       {canSave}
       {status}
       {error}
+      {demo}
       onedit={startEdit}
       oncancel={cancelEdit}
       onsave={save}

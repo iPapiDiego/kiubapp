@@ -48,8 +48,13 @@ export function demoPreview(message: Message): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export function previewFor(message: Message, loaded?: string | null): string | null {
+export function previewFor(
+  message: Message,
+  loaded?: string | null,
+  allowDemo = true,
+): string | null {
   if (loaded) return loaded;
+  if (!allowDemo) return null;
   if (message.kind === 'image' || message.kind === 'video' || message.kind === 'sticker') {
     return demoPreview(message);
   }

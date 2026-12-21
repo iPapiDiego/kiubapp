@@ -3,11 +3,12 @@
 
   interface Props {
     profile: WaProfile;
+    demo?: boolean;
     onopenqr: () => void;
     onphoto: () => void;
   }
 
-  let { profile, onopenqr, onphoto }: Props = $props();
+  let { profile, demo = false, onopenqr, onphoto }: Props = $props();
 
   const ICON = {
     qr: 'M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm-6 6h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2z'
@@ -84,7 +85,9 @@
     </div>
     <div>
       <p class="font-headline text-headline-md text-on-surface">{profile.name || 'Tu perfil'}</p>
-      <p class="mt-0.5 text-body-sm text-primary">Disponible · En línea</p>
+      {#if demo}
+        <p class="mt-0.5 text-body-sm text-primary">Disponible · En línea</p>
+      {/if}
       <p class="mt-0.5 text-body-sm text-on-surface-variant">Cámbiala desde tu teléfono</p>
     </div>
   </div>
