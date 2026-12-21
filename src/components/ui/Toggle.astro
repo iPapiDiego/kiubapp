@@ -1,6 +1,29 @@
 ---
-interface Props { id: string; label: string; checked?: boolean; }
+interface Props {
+  id: string;
+  label: string;
+  checked?: boolean;
+}
 const { id, label, checked = false } = Astro.props;
 ---
-<button type="button" {id} role="switch" aria-label={label} aria-checked={checked ? 'true' : 'false'} class="toggle h-11 min-w-14 rounded-full border-2 border-outline bg-surface-container-high p-gutter-xs text-on-surface" ><span class="toggle-thumb block h-6 w-6 rounded-full bg-outline"></span></button>
-<style>.toggle[aria-checked="true"] { background: var(--color-primary); border-color: var(--color-primary); }.toggle[aria-checked="true"] .toggle-thumb { background: var(--color-on-primary); transform: translateX(20px); }</style>
+
+<button
+  type="button"
+  {id}
+  role="switch"
+  aria-label={label}
+  aria-checked={checked ? 'true' : 'false'}
+  class="toggle h-11 min-w-14 rounded-full border-2 border-outline bg-surface-container-high
+    p-gutter-xs text-on-surface"
+  ><span class="toggle-thumb block h-6 w-6 rounded-full bg-outline"></span></button
+>
+<style>
+  .toggle[aria-checked='true'] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+  .toggle[aria-checked='true'] .toggle-thumb {
+    background: var(--color-on-primary);
+    transform: translateX(20px);
+  }
+</style>

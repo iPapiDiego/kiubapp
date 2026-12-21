@@ -8,12 +8,31 @@ import archived from '../../assets/icons/archive.svg?raw';
 import starred from '../../assets/icons/star.svg?raw';
 import profile from '../../assets/icons/person.svg?raw';
 import settings from '../../assets/icons/settings.svg?raw';
-const top = [{label:'Chats',section:'chats',icon:chat}, {label:'Estados',section:'status',icon:status}, {label:'Canales',section:'channels',icon:channels}, {label:'Comunidades',section:'communities',icon:communities}, {label:'Archivados',section:'archived',icon:archived}, {label:'Destacados',section:'starred',icon:starred}];
+const top = [
+  { label: 'Chats', section: 'chats', icon: chat },
+  { label: 'Estados', section: 'status', icon: status },
+  { label: 'Canales', section: 'channels', icon: channels },
+  { label: 'Comunidades', section: 'communities', icon: communities },
+  { label: 'Archivados', section: 'archived', icon: archived },
+  { label: 'Destacados', section: 'starred', icon: starred },
+];
 ---
-<nav aria-label="Navegación principal" id="nav-rail" class="flex min-h-0 flex-col items-center gap-gutter-xs overflow-y-auto border-r border-outline-variant bg-surface-container-low/95 py-gutter-sm">
+
+<nav
+  aria-label="Navegación principal"
+  id="nav-rail"
+  class="flex min-h-0 flex-col items-center gap-gutter-xs overflow-y-auto border-r
+    border-outline-variant bg-surface-container-low macos-glass py-gutter-sm"
+>
   <div aria-hidden="true" class="mac-title-space hidden h-7 shrink-0"></div>
   {top.map((item, i) => <NavRailItem {...item} active={i === 0} />)}
-  <p id="navigation-message" role="status" aria-live="polite" class="break-words px-gutter-xs text-center text-label-sm text-error"></p>
+  <p
+    id="navigation-message"
+    role="status"
+    aria-live="polite"
+    class="break-words px-gutter-xs text-center text-label-sm text-error"
+  >
+  </p>
   <div class="min-h-4 flex-1"></div>
   <NavRailItem label="Perfil" section="profile" icon={profile} />
   <NavRailItem label="Ajustes" section="settings" icon={settings} />

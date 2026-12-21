@@ -6,7 +6,9 @@ export function setupPinPads(): void {
   document.querySelectorAll<HTMLElement>('[data-pin-pad]').forEach((pad) => {
     const input = pad.querySelector<HTMLInputElement>('[data-pin-input]');
     if (!input) return;
-    input.addEventListener('input', () => { input.value = input.value.replace(/[^0-9]/g, '').slice(0, 8); });
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/[^0-9]/g, '').slice(0, 8);
+    });
     pad.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!button) return;

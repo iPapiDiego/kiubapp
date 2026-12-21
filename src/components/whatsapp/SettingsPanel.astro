@@ -4,29 +4,106 @@ import ListRow from '../ui/ListRow.astro';
 import Toggle from '../ui/Toggle.astro';
 import PinPad from '../ui/PinPad.astro';
 ---
-<div id="settings-panel" hidden class="h-full overflow-y-auto bg-surface-container-low p-page-margin text-on-surface">
+
+<div
+  id="settings-panel"
+  hidden
+  class="h-full overflow-y-auto bg-surface-container-low macos-glass p-page-margin text-on-surface"
+>
   <div class="mx-auto max-w-3xl space-y-section pb-section">
-    <header><p class="text-label-lg text-on-surface-variant">Tu aplicación</p><h1 class="mt-gutter-xs font-headline text-display-lg">Ajustes</h1><p class="mt-gutter-sm text-body-lg text-on-surface-variant">Administra tu privacidad y tus datos locales.</p></header>
+    <header>
+      <p class="text-label-lg text-on-surface-variant">Tu aplicación</p>
+      <h1 class="mt-gutter-xs font-headline text-display-lg">Ajustes</h1>
+      <p class="mt-gutter-sm text-body-lg text-on-surface-variant">
+        Administra tu privacidad y tus datos locales.
+      </p>
+    </header>
     <SectionCard title="Bloqueo con PIN">
-      <ListRow title="Proteger con PIN" description="Solicitar un PIN para abrir la aplicación."><Toggle id="pin-toggle" label="Activar bloqueo con PIN" /></ListRow>
-      <ListRow title="Cambiar PIN"><button id="pin-change" type="button" class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg hover:bg-surface-container-high">Cambiar PIN</button></ListRow>
-      <ListRow title="Bloquear por inactividad" description="Tiempo de espera antes del bloqueo automático."><label class="sr-only" for="lock-timeout">Minutos de inactividad</label><select id="lock-timeout" class="rounded-md border border-outline bg-surface-container-low px-gutter-md py-gutter-md text-on-surface">{[1,5,15,30,60].map((m) => <option value={m}>{m} min</option>)}</select></ListRow>
-      <ListRow title="Bloqueo inmediato"><button id="lock-now" type="button" class="rounded-full bg-primary px-gutter-lg py-gutter-md text-label-lg text-on-primary">Bloquear ahora</button></ListRow>
-      <p id="lock-settings-message" role="status" aria-live="polite" class="py-gutter-sm text-body-md text-error"></p>
+      <ListRow title="Proteger con PIN" description="Solicitar un PIN para abrir la aplicación.">
+        <Toggle id="pin-toggle" label="Activar bloqueo con PIN" />
+      </ListRow>
+      <ListRow title="Cambiar PIN">
+        <button
+          id="pin-change"
+          type="button"
+          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
+            hover:bg-surface-container-high"
+        >Cambiar PIN</button>
+      </ListRow>
+      <ListRow
+        title="Bloquear por inactividad"
+        description="Tiempo de espera antes del bloqueo automático."
+      >
+        <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
+        <select
+          id="lock-timeout"
+          class="rounded-md border border-outline bg-surface-container-low px-gutter-md
+            py-gutter-md text-on-surface"
+        >
+          {[1, 5, 15, 30, 60].map((m) => <option value={m}>{m} min</option>)}
+        </select>
+      </ListRow>
+      <ListRow title="Bloqueo inmediato">
+        <button
+          id="lock-now"
+          type="button"
+          class="rounded-full bg-primary px-gutter-lg py-gutter-md text-label-lg text-on-primary"
+        >Bloquear ahora</button>
+      </ListRow>
+      <p
+        id="lock-settings-message"
+        role="status"
+        aria-live="polite"
+        class="py-gutter-sm text-body-md text-error"
+      ></p>
     </SectionCard>
     <SectionCard title="Datos">
-      <ListRow title="Limpiar caché" description="Libera espacio sin cerrar tu sesión."><button id="clear-cache" type="button" class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg hover:bg-surface-container-high">Limpiar caché</button></ListRow>
-      <ListRow title="Cerrar sesión y borrar datos" description="Elimina los datos locales de esta aplicación."><button id="logout" type="button" class="rounded-full border border-error px-gutter-lg py-gutter-md text-label-lg text-error hover:bg-error-container">Cerrar sesión</button></ListRow>
+      <ListRow title="Limpiar caché" description="Libera espacio sin cerrar tu sesión.">
+        <button
+          id="clear-cache"
+          type="button"
+          class="rounded-full border border-outline px-gutter-lg py-gutter-md text-label-lg
+            hover:bg-surface-container-high"
+        >Limpiar caché</button>
+      </ListRow>
+      <ListRow
+        title="Cerrar sesión y borrar datos"
+        description="Elimina los datos locales de esta aplicación."
+      >
+        <button
+          id="logout"
+          type="button"
+          class="rounded-full border border-error px-gutter-lg py-gutter-md text-label-lg
+            text-error hover:bg-error-container"
+        >Cerrar sesión</button>
+      </ListRow>
       <p id="data-message" role="status" aria-live="polite" class="py-gutter-sm text-body-md"></p>
     </SectionCard>
-    <SectionCard title="Acerca de"><ListRow title="WhatsApp" description="Aplicación de escritorio"><span id="app-version" class="text-body-md text-on-surface-variant"></span></ListRow></SectionCard>
+    <SectionCard title="Acerca de">
+      <ListRow title="WhatsApp" description="Aplicación de escritorio">
+        <span id="app-version" class="text-body-md text-on-surface-variant"></span>
+      </ListRow>
+    </SectionCard>
   </div>
 </div>
-<dialog id="pin-dialog" aria-labelledby="pin-dialog-title" class="m-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-xl text-on-surface backdrop:bg-scrim/60">
+<dialog
+  id="pin-dialog"
+  aria-labelledby="pin-dialog-title"
+  class="m-auto rounded-xl border border-outline-variant bg-surface-container-lowest
+    p-gutter-xl text-on-surface backdrop:bg-scrim/60"
+>
   <form id="pin-form" class="flex flex-col gap-gutter-md">
     <h2 id="pin-dialog-title" class="font-headline text-headline-md">Configurar PIN</h2>
     <PinPad id="settings-pin" label="PIN" />
     <p id="pin-dialog-error" aria-live="polite" class="text-body-md text-error"></p>
-    <div class="flex justify-end gap-gutter-sm"><button type="button" id="pin-cancel" class="rounded-full px-gutter-lg py-gutter-md">Cancelar</button><button type="submit" class="rounded-full bg-primary px-gutter-lg py-gutter-md text-on-primary">Continuar</button></div>
+    <div class="flex justify-end gap-gutter-sm">
+      <button type="button" id="pin-cancel" class="rounded-full px-gutter-lg py-gutter-md">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        class="rounded-full bg-primary px-gutter-lg py-gutter-md text-on-primary"
+      >Continuar</button>
+    </div>
   </form>
 </dialog>

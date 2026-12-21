@@ -56,14 +56,20 @@ fn open_external(app: &AppHandle, url: &tauri::Url) {
 pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let url = tauri::Url::parse("https://web.whatsapp.com")
         .map_err(|_| AppError::Internal("URL inicial inválida".into()))?;
-    let window = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
+    let window_builder = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
         .title(APP_TITLE)
         .inner_size(1200.0, 800.0)
         .min_inner_size(800.0, 560.0)
-        .visible(false)
-        .build()?;
+        .visible(false);
+    #[cfg(target_os = "macos")]
+    let window_builder = crate::platform::macos_window_builder(window_builder);
+    let window = window_builder.build()?;
+    let shell_builder =
+        tauri::webview::WebviewBuilder::new("shell", WebviewUrl::App("index.html".into()));
+    #[cfg(target_os = "macos")]
+    let shell_builder = crate::platform::macos_shell_builder(shell_builder);
     window.add_child(
-        tauri::webview::WebviewBuilder::new("shell", WebviewUrl::App("index.html".into())),
+        shell_builder,
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(1200.0, 800.0),
     )?;

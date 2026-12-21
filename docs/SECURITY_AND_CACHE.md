@@ -99,3 +99,5 @@ El bloqueo mantiene oculta la ventana remota y no sustituye el cifrado de disco 
 ### Aislamiento de webviews
 
 La capacidad `shell` se limita a la webview local y a escuchar eventos; `whatsapp` no tiene capacidad remota. Los comandos de navegación y bloqueo validan la etiqueta y URL local del llamador. La navegación de WhatsApp mantiene la lista de destinos y la política de enlaces externos; no se recibe JavaScript del frontend. El tema se empaqueta como CSS y se inserta al cargar mediante un script local, sujeto a la CSP de la página remota. El bloqueo oculta la webview remota, manteniendo visible la interfaz local.
+
+En macOS se habilita la API privada de Tauri para transparencia y el material nativo de la ventana; el shell usa superficies translúcidas y Linux conserva superficies sólidas. Esta configuración corresponde a distribución personal, no a Mac App Store.

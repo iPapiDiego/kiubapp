@@ -1,5 +1,14 @@
 ---
-interface Props { label: string; }
+interface Props {
+  label: string;
+}
 const { label } = Astro.props;
 ---
-<span role="img" aria-label={label} class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-secondary-container font-title text-title-lg text-on-surface">{label.slice(0, 1).toUpperCase()}</span>
+
+<span
+  role="img"
+  aria-label={label}
+  class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-secondary-container
+    font-title text-title-lg text-on-surface"
+  >{label.slice(0, 1).toUpperCase()}</span
+>

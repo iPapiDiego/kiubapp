@@ -1,13 +1,54 @@
 ---
-interface Props { id: string; label: string; }
+interface Props {
+  id: string;
+  label: string;
+}
 const { id, label } = Astro.props;
 ---
+
 <div class="pin-pad w-full max-w-64" data-pin-pad>
   <label for={id} class="block text-body-md">{label}</label>
-  <input {id} data-pin-input type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]*" maxlength="8" aria-describedby={`${id}-hint`} class="my-gutter-md w-full rounded-md border border-outline bg-surface-container-low px-gutter-md py-gutter-md text-center text-title-lg tracking-widest text-on-surface" />
-  <p id={`${id}-hint`} class="mb-gutter-md text-body-sm text-on-surface-variant">Entre 4 y 8 dígitos.</p>
+  <input
+    {id}
+    data-pin-input
+    type="password"
+    inputmode="numeric"
+    autocomplete="off"
+    pattern="[0-9]*"
+    maxlength="8"
+    aria-describedby={`${id}-hint`}
+    class="my-gutter-md w-full rounded-md border border-outline bg-surface-container-low
+      px-gutter-md py-gutter-md text-center text-title-lg tracking-widest text-on-surface"
+  />
+  <p id={`${id}-hint`} class="mb-gutter-md text-body-sm text-on-surface-variant">
+    Entre 4 y 8 dígitos.
+  </p>
   <div class="grid grid-cols-3 gap-gutter-sm">
-    {[1,2,3,4,5,6,7,8,9].map((n) => <button type="button" data-digit={n} class="h-12 rounded-md bg-surface-container-high text-title-lg hover:bg-surface-container-highest">{n}</button>)}
-    <span></span><button type="button" data-digit="0" class="h-12 rounded-md bg-surface-container-high text-title-lg hover:bg-surface-container-highest">0</button><button type="button" data-delete aria-label="Borrar último dígito" class="h-12 rounded-md bg-surface-container-high text-title-lg hover:bg-surface-container-highest">⌫</button>
+    {
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+        <button
+          type="button"
+          data-digit={n}
+          class="h-12 rounded-md bg-surface-container-high text-title-lg
+            hover:bg-surface-container-highest"
+        >
+          {n}
+        </button>
+      ))
+    }
+    <span></span>
+    <button
+      type="button"
+      data-digit="0"
+      class="h-12 rounded-md bg-surface-container-high text-title-lg
+        hover:bg-surface-container-highest"
+    >0</button>
+    <button
+      type="button"
+      data-delete
+      aria-label="Borrar último dígito"
+      class="h-12 rounded-md bg-surface-container-high text-title-lg
+        hover:bg-surface-container-highest"
+    >⌫</button>
   </div>
 </div>

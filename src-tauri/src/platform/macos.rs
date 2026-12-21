@@ -7,6 +7,26 @@ pub fn setup(_app: &App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Prepara la ventana transparente con material nativo de macOS.
+pub(crate) fn macos_window_builder(
+    builder: tauri::window::WindowBuilder<'_, tauri::Wry, tauri::App>,
+) -> tauri::window::WindowBuilder<'_, tauri::Wry, tauri::App> {
+    use tauri::window::{Effect, EffectsBuilder};
+
+    builder.transparent(true).effects(
+        EffectsBuilder::new()
+            .effect(Effect::UnderWindowBackground)
+            .build(),
+    )
+}
+
+/// Deja pasar el material nativo a través de la webview local.
+pub(crate) fn macos_shell_builder(
+    builder: tauri::webview::WebviewBuilder<tauri::Wry>,
+) -> tauri::webview::WebviewBuilder<tauri::Wry> {
+    builder.transparent(true)
+}
+
 /// Muestra y enfoca la ventana principal cuando macOS reabre la aplicación desde el Dock.
 pub fn handle_run_event(app: &AppHandle, event: &RunEvent) {
     if let RunEvent::Reopen { .. } = event {

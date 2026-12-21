@@ -20,10 +20,14 @@ function renderPanel(value: string): void {
   visiblePanel = value;
   panel.hidden = value !== 'settings';
   document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
-    const active = value === 'settings' ? button.dataset.section === 'settings' : button.dataset.section === currentSection;
+    const active =
+      value === 'settings'
+        ? button.dataset.section === 'settings'
+        : button.dataset.section === currentSection;
     button.classList.toggle('bg-primary', active);
     button.classList.toggle('text-on-primary', active);
-    if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   });
 }
 function renderLock(status: LockStatus): void {
@@ -45,7 +49,10 @@ async function navigate(section: string): Promise<void> {
         if (visiblePanel !== 'whatsapp') await showPanel('whatsapp');
         await whatsappNavigate(section as WhatsAppSection);
       }
-      if (request === navigationRequest) { currentSection = section; renderPanel('whatsapp'); }
+      if (request === navigationRequest) {
+        currentSection = section;
+        renderPanel('whatsapp');
+      }
     }
   } catch {
     const message = document.querySelector<HTMLElement>('#navigation-message');
@@ -55,7 +62,10 @@ async function navigate(section: string): Promise<void> {
 setupPinPads();
 setupSettings(native, renderLock);
 setupLockScreen(native, renderLock);
-if (detectPlatform() === 'macos') document.querySelector('.mac-title-space')?.classList.remove('hidden');
+if (detectPlatform() === 'macos') {
+  document.documentElement.classList.add('platform-macos');
+  document.querySelector('.mac-title-space')?.classList.remove('hidden');
+}
 rail.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-section]');
   if (button?.dataset.section) void navigate(button.dataset.section);
@@ -71,18 +81,36 @@ rail.addEventListener('keydown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (locked || document.querySelector<HTMLDialogElement>('#pin-dialog')?.open) return;
   const section = shortcutSection(event, detectPlatform());
-  if (section) { event.preventDefault(); void navigate(section); }
+  if (section) {
+    event.preventDefault();
+    void navigate(section);
+  }
 });
 if (native) {
   const listeners: UnlistenFn[] = [];
   let disposed = false;
-  const addListener = (unlisten: UnlistenFn) => { if (disposed) unlisten(); else listeners.push(unlisten); };
-  window.addEventListener('pagehide', () => { disposed = true; listeners.forEach((unlisten) => unlisten()); }, { once: true });
+  const addListener = (unlisten: UnlistenFn) => {
+    if (disposed) unlisten();
+    else listeners.push(unlisten);
+  };
+  window.addEventListener(
+    'pagehide',
+    () => {
+      disposed = true;
+      listeners.forEach((unlisten) => unlisten());
+    },
+    { once: true },
+  );
   void Promise.all([
-    listen<PanelChanged>('panel-changed', ({ payload }) => renderPanel(payload.panel)).then(addListener),
+    listen<PanelChanged>('panel-changed', ({ payload }) => renderPanel(payload.panel)).then(
+      addListener,
+    ),
     listen<LockStatus>('app-lock-changed', ({ payload }) => renderLock(payload)).then(addListener),
-  ]).then(() => lockStatus()).then(renderLock).catch(() => {
-    const message = document.querySelector<HTMLElement>('#lock-settings-message');
-    if (message) message.textContent = 'No se pudo consultar el estado de bloqueo.';
-  });
+  ])
+    .then(() => lockStatus())
+    .then(renderLock)
+    .catch(() => {
+      const message = document.querySelector<HTMLElement>('#lock-settings-message');
+      if (message) message.textContent = 'No se pudo consultar el estado de bloqueo.';
+    });
 }
