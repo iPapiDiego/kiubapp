@@ -1,0 +1,5 @@
+---
+interface Props { label: string; section: string; icon: string; active?: boolean; }
+const { label, section, icon, active = false } = Astro.props;
+---
+<button type="button" data-section={section} aria-label={label} aria-current={active ? 'page' : undefined} title={label} class:list={['rail-item flex h-12 w-12 items-center justify-center rounded-full text-on-surface hover:bg-surface-container-high', { 'bg-primary text-on-primary': active }]}><span class="h-6 w-6" aria-hidden="true" set:html={icon} /></button>

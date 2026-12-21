@@ -169,4 +169,4 @@ Las reglas completas de desarrollo, Git, modularidad, diseño UI (`ui-ux-pro-max
   <sub>Hecho con cuidado para macOS y Linux • Rendimiento y privacidad primero</sub>
 </div>
 
-El backend incluye bloqueo opcional por PIN, desactivado por defecto. La interfaz de ajustes y desbloqueo está pendiente; no se debe activar hasta que exista una ventana local confiable que permita desbloquear.
+El shell incluye navegación lateral, ajustes locales y bloqueo opcional por PIN (desactivado por defecto). En Ajustes se puede activar o cambiar el PIN, configurar el tiempo de inactividad, limpiar la caché y cerrar sesión; la pantalla de bloqueo admite teclado físico y numérico en pantalla.

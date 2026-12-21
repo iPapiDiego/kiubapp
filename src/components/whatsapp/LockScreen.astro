@@ -1,0 +1,13 @@
+---
+import PinPad from '../ui/PinPad.astro';
+import lock from '../../assets/icons/lock.svg?raw';
+---
+<section id="lock-screen" hidden aria-labelledby="lock-title" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-surface p-page-margin text-on-surface">
+  <form id="unlock-form" class="flex w-full max-w-sm flex-col items-center gap-gutter-lg rounded-xl border border-outline-variant bg-surface-container-lowest p-section">
+    <span class="h-8 w-8 text-primary" aria-hidden="true" set:html={lock} />
+    <div class="text-center"><h1 id="lock-title" class="font-headline text-headline-lg">WhatsApp está bloqueado</h1><p class="mt-gutter-sm text-body-md text-on-surface-variant">Introduce tu PIN para continuar.</p></div>
+    <PinPad id="unlock-pin" label="PIN de desbloqueo" />
+    <p id="unlock-message" aria-live="polite" class="text-body-md text-error"></p>
+    <button id="unlock-submit" type="submit" class="w-full rounded-full bg-primary px-gutter-xl py-gutter-md text-on-primary disabled:opacity-50">Desbloquear</button>
+  </form>
+</section>

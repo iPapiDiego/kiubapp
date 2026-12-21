@@ -107,7 +107,7 @@ Implementado: esqueleto completo, Tailwind, Tauri v2, instancia única, caché e
 
 Implementado también: WebView de WhatsApp, navegación externa y bloqueo de popups, ciclo de vida con ocultación al cerrar, bandeja del sistema, menú macOS con «Edición» nativa, contador de no leídos (badge/tooltip) y avisos nativos genéricos, y reapertura desde el Dock en macOS.
 
-Pendiente para próximas iteraciones: llavero del SO (`keyring`), bloqueo local opcional, y actualizador firmado.
+Pendiente para próximas iteraciones: validación completa en Linux y actualizador firmado.
 
 La limpieza de datos usa los callbacks de WKWebsiteDataStore (macOS) y WebsiteDataManager (Linux), con `tauri-plugin-dialog` para confirmación nativa. La implementación de Linux aún no se ha compilado en Linux.
 
@@ -122,3 +122,7 @@ Los comandos asíncronos `lock_status`, `enable_pin`, `change_pin`, `disable_pin
 La ventana nativa `main` contiene el shell local `shell` a tamaño completo y la webview remota `whatsapp` a la derecha de una barra de 72 puntos lógicos. Al cambiar el tamaño se actualizan ambas geometrías. `show_panel` selecciona WhatsApp o ajustes; `whatsapp_navigate` admite únicamente secciones enumeradas y ejecuta selectores fijos sobre atributos de la página oficial. Esos selectores pueden dejar de funcionar si WhatsApp cambia su interfaz. `panel-changed` publica el panel seleccionado y `app-lock-changed` el bloqueo; al bloquear se oculta la webview remota y se conserva el panel para el desbloqueo. La limpieza de datos opera sobre la webview remota.
 
 El CSS compilado desde `resources/whatsapp-theme.css` se instala mediante un script de inicialización local en cada navegación, al estar disponible el DOM. La política CSP de WhatsApp puede impedir estilos insertados dinámicamente; debe comprobarse contra la versión real de la página. La transparencia y vibrancia de macOS quedan pendientes de autorización para el uso de API privada; Linux mantiene el fondo sólido. La API multiwebview de Tauri requiere la característica `unstable`.
+
+### Interfaz local del shell
+
+`AppShell.astro` compone la barra de 72 px, el panel de ajustes y la pantalla de bloqueo. Los scripts `shell`, `settings` y `lock-screen` conectan los controles a los wrappers IPC y escuchan los eventos de panel y bloqueo; los listeners se liberan al salir. Los atajos usan Cmd en macOS y Ctrl en Linux; el PIN admite de cuatro a ocho dígitos y la pantalla de bloqueo muestra el tiempo de espera. Fuera de Tauri los controles nativos permanecen deshabilitados.
