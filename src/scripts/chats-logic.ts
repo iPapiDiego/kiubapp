@@ -217,3 +217,11 @@ export function computeVirtualWindow(input: VirtualWindowInput): VirtualWindow {
   const end = Math.min(count, Math.max(start, visibleEnd + overscan));
   return { start, end, offsetTop: start * rowHeight, totalHeight };
 }
+
+/** Índice absoluto pintado en la ventana virtual, o null si queda fuera. */
+export function paintedIndex(
+  index: number,
+  window: Pick<VirtualWindow, 'start' | 'end'>,
+): number | null {
+  return index < 0 || index < window.start || index >= window.end ? null : index;
+}

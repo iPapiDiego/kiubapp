@@ -2,7 +2,8 @@
   import type { Chat } from '../../types/wa';
   import archiveIcon from '../../assets/icons/archive.svg?raw';
   import {
-    CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, supportsOnlinePresence,
+    CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, paintedIndex,
+    supportsOnlinePresence,
   } from '../../scripts/chats-logic';
   import ChatRow from './ChatRow.svelte';
 
@@ -44,6 +45,7 @@
     scrollTop, viewportHeight, count: chats.length, overscan: CHAT_OVERSCAN,
   }));
   const visible = $derived(chats.slice(win.start, win.end));
+  const paintedFocused = $derived(paintedIndex(focusedIndex, win));
 
   function openChat(jid: string): void {
     focusedJid = jid;
@@ -137,7 +139,7 @@
     role="listbox"
     aria-label="Chats archivados"
     tabindex="0"
-    aria-activedescendant={focusedIndex >= 0 ? `archived-option-${win.start + focusedIndex}` : undefined}
+    aria-activedescendant={paintedFocused !== null ? `archived-option-${paintedFocused}` : undefined}
     onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
     onkeydown={handleKey}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary"
