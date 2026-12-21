@@ -1,12 +1,12 @@
 ---
 import Toggle from '../../ui/Toggle.astro';
 import SettingsCard from './SettingsCard.astro';
+import { listThemes } from '../../../scripts/themes';
 
-const themes = [
-  { value: 'light', label: 'Claro', note: 'Fondo claro y nítido' },
-  { value: 'dark', label: 'Oscuro', note: 'Superficie oscura' },
-  { value: 'system', label: 'Sistema', note: 'Sigue al sistema' },
-];
+const themes = listThemes();
+const lightPreview = themes.find((theme) => theme.scheme === 'light')?.swatches[0] ?? '#f6fbf3';
+const darkPreview = themes.find((theme) => theme.scheme === 'dark')?.swatches[0] ?? '#0f1510';
+const systemSwatch = `linear-gradient(135deg, ${lightPreview} 50%, ${darkPreview} 50%)`;
 const glasses = [
   { value: 'satin', label: 'Satinado', note: 'Blur suave' },
   { value: 'translucent', label: 'Translúcido', note: 'Blur medio' },
@@ -47,22 +47,48 @@ const glasses = [
     </div>
   </SettingsCard>
   <SettingsCard title="Tema" description="Elige cómo se ve la aplicación">
-    <div class="grid grid-cols-3 gap-gutter-md" role="group" aria-label="Tema">
-      {
-        themes.map((theme) => (
-          <button
-            type="button"
-            data-theme-option={theme.value}
-            aria-pressed={theme.value === 'light' ? 'true' : 'false'}
-            class="settings-option glass-card rounded-xl p-gutter-md text-left"
-          >
-            <span class="settings-option-title block font-title text-title-md">
-              {theme.label}
-            </span>
-            <span class="settings-option-note block text-body-sm">{theme.note}</span>
-          </button>
-        ))
-      }
+    <div class="flex flex-col gap-gutter-md" data-theme-options role="group" aria-label="Tema">
+      <div class="grid grid-cols-2 gap-gutter-md">
+        {
+          themes.map((theme) => (
+            <button
+              type="button"
+              data-theme-option={theme.id}
+              aria-pressed={theme.id === 'light' ? 'true' : 'false'}
+              class="settings-option glass-card rounded-xl p-gutter-md text-left"
+            >
+              <span class="mb-gutter-sm flex gap-gutter-xs" aria-hidden="true">
+                {theme.swatches.map((color) => (
+                  <span
+                    class="h-4 flex-1 rounded-sm border border-glass-specular/60"
+                    style={`background-color: ${color}`}
+                  />
+                ))}
+              </span>
+              <span class="settings-option-title block font-title text-title-md">
+                {theme.label}
+              </span>
+              <span class="settings-option-note block text-body-sm">{theme.note}</span>
+            </button>
+          ))
+        }
+      </div>
+      <button
+        type="button"
+        data-theme-option="system"
+        aria-pressed="false"
+        class="settings-option glass-card flex items-center justify-between gap-gutter-md rounded-xl p-gutter-md text-left"
+      >
+        <span class="min-w-0">
+          <span class="settings-option-title block font-title text-title-md">Sistema</span>
+          <span class="settings-option-note block text-body-sm">Sigue al sistema</span>
+        </span>
+        <span
+          class="h-6 w-6 shrink-0 rounded-full border border-glass-specular/60"
+          style={`background: ${systemSwatch}`}
+          aria-hidden="true"
+        ></span>
+      </button>
     </div>
   </SettingsCard>
   <SettingsCard flush>

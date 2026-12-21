@@ -1,5 +1,12 @@
 (function () {
   var root = document.documentElement;
+  // Tabla id → scheme duplicada de src/scripts/themes.ts porque este script
+  // se carga antes de pintar y no puede importar módulos.
+  // tests/unit/themes.test.ts verifica que coincide con el registro.
+  var THEME_SCHEMES = { "light": "light", "dark": "dark" };
+  var SYSTEM_THEME = { "light": "light", "dark": "dark" };
+  var DEFAULT_THEME = "light";
+
   function readStored() {
     try {
       return window.localStorage.getItem('theme');
@@ -7,16 +14,29 @@
       return null;
     }
   }
+  function hasTheme(id) {
+    return typeof id === 'string' && Object.prototype.hasOwnProperty.call(THEME_SCHEMES, id);
+  }
+  function schemeOf(id) {
+    return hasTheme(id) ? THEME_SCHEMES[id] : 'light';
+  }
   function resolve(value, prefersDark) {
-    if (value === 'dark' || value === 'light') return value;
-    if (value === 'system') return prefersDark ? 'dark' : 'light';
-    return 'light';
+    if (value === 'system') return SYSTEM_THEME[prefersDark ? 'dark' : 'light'];
+    if (hasTheme(value)) return value;
+    return DEFAULT_THEME;
+  }
+  function applyAttributes(value, prefersDark) {
+    var theme = resolve(value, prefersDark);
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-scheme', schemeOf(theme));
   }
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null;
   function preference(value) {
-    return value === 'dark' || value === 'system' ? value : 'light';
+    // La ventana nativa solo entiende light, dark y system.
+    if (value === 'system') return 'system';
+    return hasTheme(value) ? THEME_SCHEMES[value] : 'light';
   }
   var nativeQueue = Promise.resolve();
   function applyNative(value) {
@@ -33,8 +53,9 @@
   if (window.__TAURI_INTERNALS__ && window.navigator && /mac/i.test(window.navigator.userAgent)) {
     root.classList.add('platform-macos');
   }
-  root.setAttribute('data-theme', resolve(readStored(), Boolean(darkQuery && darkQuery.matches)));
-  applyNative(readStored());
+  var stored = readStored();
+  applyAttributes(stored, Boolean(darkQuery && darkQuery.matches));
+  applyNative(stored);
   if (!window.__TAURI_INTERNALS__ && typeof document.addEventListener === 'function') {
     document.addEventListener('DOMContentLoaded', function () { applyNative(readStored()); }, { once: true });
   }
@@ -44,7 +65,7 @@
   if (darkQuery) {
     var onChange = function () {
       if (readStored() !== 'system') return;
-      root.setAttribute('data-theme', darkQuery.matches ? 'dark' : 'light');
+      applyAttributes('system', darkQuery.matches);
     };
     if (darkQuery.addEventListener) darkQuery.addEventListener('change', onChange);
     else if (darkQuery.addListener) darkQuery.addListener(onChange);

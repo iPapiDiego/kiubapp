@@ -11,9 +11,11 @@ import {
 } from './receipts-preference';
 import { sectionLabels } from './sections';
 import { shortcutSection } from './shortcuts';
+import { setupThemeOptions } from './theme-options';
+import { parseTheme, resolveThemeAttributes, type ThemePreference } from './themes';
 
-export type ThemePreference = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
+export { parseTheme, resolveTheme } from './themes';
+export type { ResolvedTheme, ThemePreference } from './themes';
 export type GlassStyle = 'satin' | 'translucent' | 'arctic';
 
 export const THEME_STORAGE_KEY = 'theme';
@@ -32,21 +34,11 @@ const GLASS_NOTES: Record<GlassStyle, string> = {
   arctic: 'Alta claridad',
 };
 
-/** Devuelve una preferencia de tema válida; por defecto, claro. */
-export function parseTheme(value: string | null): ThemePreference {
-  return value === 'light' || value === 'dark' || value === 'system' ? value : 'light';
-}
-
 /** Devuelve un estilo de ventana válido; por defecto, translúcido. */
 export function parseGlass(value: string | null): GlassStyle {
   return value === 'satin' || value === 'translucent' || value === 'arctic'
     ? value
     : 'translucent';
-}
-
-/** Resuelve el tema efectivo aplicando prefers-color-scheme si es «system». */
-export function resolveTheme(pref: ThemePreference, prefersDark: boolean): ResolvedTheme {
-  return pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;
 }
 
 /** Los reflejos especulares se guardan como "on"/"off" y están activos por defecto. */
@@ -191,7 +183,10 @@ function syncGlassControls(): void {
 
 function applyThemePreference(): void {
   const prefersDark = darkMedia?.matches ?? false;
-  document.documentElement.dataset.theme = resolveTheme(themePref, prefersDark);
+  const { theme, scheme } = resolveThemeAttributes(themePref, prefersDark);
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.dataset.scheme = scheme;
   window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
   syncThemeButtons();
 }
@@ -211,7 +206,11 @@ function applyReadReceiptsPreference(): void {
 }
 
 function setupPreferences(): void {
-  themePref = parseTheme(readStored(THEME_STORAGE_KEY));
+  const storedTheme = readStored(THEME_STORAGE_KEY);
+  themePref = parseTheme(storedTheme);
+  if (storedTheme !== null && storedTheme !== themePref) {
+    writeStored(THEME_STORAGE_KEY, themePref);
+  }
   glassStyle = parseGlass(readStored(GLASS_STORAGE_KEY));
   specular = parseSpecular(readStored(SPECULAR_STORAGE_KEY));
   readReceipts = parseReadReceipts(readStored(READ_RECEIPTS_STORAGE_KEY));
@@ -221,12 +220,10 @@ function setupPreferences(): void {
       if (themePref === 'system') applyThemePreference();
     });
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-theme-option]').forEach((button) => {
-    button.addEventListener('click', () => {
-      themePref = parseTheme(button.dataset.themeOption ?? null);
-      writeStored(THEME_STORAGE_KEY, themePref);
-      applyThemePreference();
-    });
+  setupThemeOptions((preference) => {
+    themePref = preference;
+    writeStored(THEME_STORAGE_KEY, themePref);
+    applyThemePreference();
   });
   document.querySelectorAll<HTMLButtonElement>('[data-glass-option]').forEach((button) => {
     button.addEventListener('click', () => {

@@ -119,7 +119,8 @@ whatsapp-app/
 │   │   ├── platform.ts         # Detección y ajustes para Linux / macOS
 │   │   └── logger.ts           # Logging ligero en frontend (sin datos sensibles)
 │   ├── styles/
-│   │   └── global.css          # Entrada de Tailwind y variables de tema
+│   │   ├── global.css          # Entrada de Tailwind, tokens y cristal
+│   │   └── themes/             # Temas por archivo (light.css, dark.css, _template.css)
 │   └── types/                  # Tipos TypeScript compartidos
 ├── tests/                      # Tests simples con `bun test`
 │   ├── unit/

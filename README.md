@@ -81,7 +81,8 @@ whatsapp-app/
 │   │   ├── platform.ts         # Detección y ajustes Linux / macOS
 │   │   └── logger.ts           # Logging ligero sin datos sensibles
 │   ├── styles/
-│   │   └── global.css          # Entrada de Tailwind y variables de tema
+│   │   ├── global.css          # Entrada de Tailwind, tokens y cristal
+│   │   └── themes/             # Temas por archivo (light.css, dark.css, _template.css)
 │   └── types/                  # Tipos TypeScript compartidos
 ├── tests/                      # Tests con `bun test`
 │   ├── unit/
@@ -107,6 +108,7 @@ whatsapp-app/
 
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — capas, módulos Rust/frontend, contratos IPC, flujo de arranque y pruebas.
 - [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md) — persistencia local, caché en memoria/disco, CSP, capabilities y navegación permitida.
+- [`docs/THEMES.md`](./docs/THEMES.md) — contrato de tokens, esquema claro/oscuro y cómo añadir un tema paso a paso.
 - [`CLAUDE.md`](./CLAUDE.md) y [`AGENTS.md`](./AGENTS.md) — reglas obligatorias de desarrollo, Git, UI (`ui-ux-pro-max`), modularidad y checklist de verificación.
 
 ## 🚀 Primeros Pasos
