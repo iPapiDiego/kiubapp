@@ -69,7 +69,7 @@ Satinado resta hasta 12 puntos y Ártico suma hasta 12 puntos a la transparencia
 
 Los menús y diálogos flotantes usan un fondo oscuro al 78 % y desenfoque de 20 px, con borde y halo; se mantienen legibles aunque el deslizador llegue al 100 %. Las burbujas conservan un relleno oscuro mínimo de 7 % y un halo de texto cuando Transparencia extrema está apagada. Con Transparencia extrema activada, bordes, reflejos y sombras se atenúan al acercarse a 100. Los botones principales de enviar y reproducir y los contadores de no leídos conservan su color sólido como acentos.
 
-**Limitación de contraste:** el modelo conservador con escritorio blanco atenuado al 60 % no garantiza AA con esta curva, tampoco en todos los valores predeterminados. La prueba de contraste conserva su umbral y actualmente detecta un incumplimiento; el halo no sustituye el contraste WCAG. El aviso de transparencia permanece visible y es necesario revisar la legibilidad sobre el escritorio real antes de dar este cambio por terminado.
+**Contraste del modelo conservador:** con escritorio blanco atenuado al 60 % el texto de los bloques cumple AA en todos los niveles y estilos exigidos por la prueba. La pareja más ajustada es `--color-on-surface-variant` sobre el bloque de velo al 10 % (`.glass-field`, `.glass-button`, `.glass-chip`) en Cristal oscuro a 60 % con Translúcido, que llega a 4,50:1 tras oscurecer un paso el color base del velo (`#171c17`). El halo no sustituye el contraste WCAG y el resultado real depende del escritorio y del material nativo; por encima del 60 % rige el aviso del deslizador.
 
 El selector `glass-material` se guarda aparte: `auto` usa el material del tema y `none` desactiva el material nativo. Cambiar transparencia no cambia el material. Linux y el navegador conservan el respaldo sólido de ventana porque no usan material nativo de macOS.
 
@@ -136,7 +136,7 @@ Radios, espaciado y transiciones tampoco forman parte del contrato. La tipograf�
 
 ## Contraste del cristal
 
-La prueba `tests/unit/window-tint.test.ts` modela escritorio blanco → material (paso supuesto 0,6) → fondo → velo → reflejo. El modelo es conservador y no mide el material nativo; la nueva curva no satisface actualmente el umbral AA en todos los escenarios exigidos. El contraste de menús sobre blanco directo alcanza al menos 8,49:1 para los colores de texto de los cinco temas. El resultado real depende del escritorio visible y del material nativo.
+La prueba `tests/unit/window-tint.test.ts` modela escritorio blanco → material (paso supuesto 0,6) → fondo → velo → reflejo. El modelo es conservador y no mide el material nativo; cumple el umbral AA en todos los escenarios exigidos (la pareja más ajustada queda en 4,50:1). El contraste de menús sobre blanco directo alcanza al menos 8,49:1 para los colores de texto de los cinco temas. El resultado real depende del escritorio visible y del material nativo.
 
 ## Añadir un tema paso a paso
 
