@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "./themes/light.css";
 @import "./themes/dark.css";
+@import "./themes/grafito-oscuro.css";
+@import "./themes/oled.css";
+@import "./themes/cristal-oscuro.css";
+@import "./themes/cristal-puro.css";
+@import "./themes/macos.css";
 
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 
@@ -142,24 +147,28 @@ html[data-scheme="dark"] {
 }
 
 :root {
-  --glass-window-o: 30%;
-  --glass-rail-o: 25%;
-  --glass-panel-o: 30%;
-  --glass-main-o: 15%;
-  --glass-float-o: 65%;
-  --glass-field-o: 55%;
-  --glass-field-focus-o: 85%;
+  /* Opacidades y desenfoques base. Un tema puede aportar valores propios
+     declarando --theme-glass-* en su CSS (ver docs/THEMES.md); si no lo hace,
+     se usan estos valores. data-glass y prefers-reduced-transparency siguen
+     mandando porque sus reglas tienen mayor especificidad o van después. */
+  --glass-window-o: var(--theme-glass-window-o, 30%);
+  --glass-rail-o: var(--theme-glass-rail-o, 25%);
+  --glass-panel-o: var(--theme-glass-panel-o, 30%);
+  --glass-main-o: var(--theme-glass-main-o, 15%);
+  --glass-float-o: var(--theme-glass-float-o, 65%);
+  --glass-field-o: var(--theme-glass-field-o, 55%);
+  --glass-field-focus-o: var(--theme-glass-field-focus-o, 85%);
   --glass-menu-o: 97%;
-  --glass-row-o: 72%;
-  --glass-card-o: 55%;
-  --glass-bubble-in-o: 68%;
-  --glass-bubble-out-o: 75%;
+  --glass-row-o: var(--theme-glass-row-o, 72%);
+  --glass-card-o: var(--theme-glass-card-o, 55%);
+  --glass-bubble-in-o: var(--theme-glass-bubble-in-o, 68%);
+  --glass-bubble-out-o: var(--theme-glass-bubble-out-o, 75%);
   --glass-border-o: 90%;
   --glass-divider-o: 60%;
   --glass-ring-o: 50%;
-  --glass-blur-window: 40px;
-  --glass-blur-float: 24px;
-  --glass-blur-menu: 32px;
+  --glass-blur-window: var(--theme-glass-blur-window, 40px);
+  --glass-blur-float: var(--theme-glass-blur-float, 24px);
+  --glass-blur-menu: var(--theme-glass-blur-menu, 32px);
   --glass-border: color-mix(in srgb, var(--color-glass-specular) var(--glass-border-o), transparent);
   --glass-divider: color-mix(in srgb, var(--color-glass-specular) var(--glass-divider-o), transparent);
   --glass-ring-color: color-mix(in srgb, var(--color-glass-specular) var(--glass-ring-o), transparent);
@@ -191,79 +200,98 @@ html.platform-macos .prism-backdrop {
   opacity: 0.85;
 }
 
+/* Temas con --window-backdrop: desktop: no pintan fondo propio; el escritorio
+   (o el material nativo de macOS) se ve a través de los paneles de cristal.
+   Sin transparencia nativa (Linux, navegador) se usa el respaldo sólido del
+   tema. En macOS el cristal oscurece el escritorio tras la ventana para
+   garantizar contraste AA tanto sobre escritorios claros como oscuros. */
+html[data-window-backdrop='desktop'] .prism-backdrop {
+  display: none;
+}
+html[data-window-backdrop='desktop'] {
+  background-color: transparent;
+}
+html[data-window-backdrop='desktop']:not(.platform-macos) {
+  background-color: var(--window-fallback, #0f1510);
+}
+html[data-window-backdrop='desktop'].platform-macos .glass-window {
+  -webkit-backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
+  backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
+}
+
 .glass-window {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-window-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-window-c, var(--glass-base)) var(--glass-window-o), transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur-window));
   backdrop-filter: blur(var(--glass-blur-window));
 }
 .glass-rail {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-rail-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-rail-c, var(--glass-base)) var(--glass-rail-o), transparent);
   border-color: var(--glass-divider);
 }
 .glass-panel {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-panel-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-panel-c, var(--glass-base)) var(--glass-panel-o), transparent);
   border-color: var(--glass-divider);
 }
 .glass-main {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-main-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-main-c, var(--glass-base)) var(--glass-main-o), transparent);
 }
 .glass-float {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-float-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-float-c, var(--glass-base)) var(--glass-float-o), transparent);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-float), var(--glass-ring), var(--glass-highlight);
   -webkit-backdrop-filter: blur(var(--glass-blur-float));
   backdrop-filter: blur(var(--glass-blur-float));
 }
 .glass-field {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-field-c, var(--glass-base)) var(--glass-field-o), transparent);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-soft);
 }
 .glass-field:focus-within {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-focus-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-field-c, var(--glass-base)) var(--glass-field-focus-o), transparent);
   border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
 }
 .glass-menu {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-menu-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-menu-c, var(--glass-base)) var(--theme-glass-menu-o, var(--glass-menu-o)), transparent);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-float);
   -webkit-backdrop-filter: blur(var(--glass-blur-menu));
   backdrop-filter: blur(var(--glass-blur-menu));
 }
 .glass-card {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-card-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-card-c, var(--glass-base)) var(--glass-card-o), transparent);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
 }
 .glass-button {
-  background-color: color-mix(in srgb, var(--glass-base) 45%, transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-button-c, var(--glass-base)) var(--theme-glass-button-o, 45%), transparent);
   border: 1px solid color-mix(in srgb, var(--color-glass-specular) 75%, transparent);
   box-shadow: var(--glass-shadow-soft);
 }
 .glass-button:hover {
-  background-color: color-mix(in srgb, var(--glass-base) 80%, transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-button-c, var(--glass-base)) var(--theme-glass-button-hover-o, 80%), transparent);
 }
 .glass-chip {
-  background-color: color-mix(in srgb, var(--glass-base) 50%, transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-chip-c, var(--glass-base)) var(--theme-glass-chip-o, 50%), transparent);
   border: 1px solid color-mix(in srgb, var(--color-glass-specular) 75%, transparent);
   box-shadow: var(--glass-shadow-soft);
 }
 .glass-chip[aria-pressed='true'] {
-  background-color: color-mix(in srgb, var(--color-secondary-container) 90%, transparent);
-  color: var(--color-on-secondary-container);
+  background-color: color-mix(in srgb, var(--theme-glass-chip-active-c, var(--color-secondary-container)) var(--theme-glass-chip-active-o, 90%), transparent);
+  color: var(--theme-glass-chip-active-text, var(--color-on-secondary-container));
 }
 .glass-row-active {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-row-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-row-c, var(--glass-base)) var(--glass-row-o), transparent);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
 }
 .glass-bubble-in {
-  background-color: color-mix(in srgb, var(--glass-base) var(--glass-bubble-in-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-bubble-in-c, var(--glass-base)) var(--glass-bubble-in-o), transparent);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
 }
 .glass-bubble-out {
-  background-color: color-mix(in srgb, var(--color-secondary-container) var(--glass-bubble-out-o), transparent);
+  background-color: color-mix(in srgb, var(--theme-glass-bubble-out-c, var(--color-secondary-container)) var(--glass-bubble-out-o), transparent);
   border: 1px solid color-mix(in srgb, var(--color-glass-specular) 85%, transparent);
   box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
 }
@@ -288,6 +316,36 @@ html.platform-macos .prism-backdrop {
   html.platform-macos .prism-backdrop {
     opacity: 1;
   }
+  html[data-window-backdrop='desktop'] {
+    background-color: var(--window-fallback, #0f1510);
+  }
+  html[data-window-backdrop='desktop'] :is(
+    .glass-window,
+    .glass-rail,
+    .glass-panel,
+    .glass-main,
+    .glass-float,
+    .glass-field,
+    .glass-menu,
+    .glass-card,
+    .glass-button,
+    .glass-chip,
+    .glass-row-active,
+    .glass-bubble-in,
+    .glass-bubble-out
+  ) {
+    background-color: color-mix(
+      in srgb,
+      var(--window-fallback, #0f1510) 94%,
+      var(--color-surface-container-high)
+    );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-window-backdrop='desktop'].platform-macos .glass-window {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 html[data-glass='satin'] {
@@ -299,6 +357,7 @@ html[data-glass='satin'] {
   --glass-field-o: 75%;
   --glass-field-focus-o: 92%;
   --glass-menu-o: 97%;
+  --theme-glass-menu-o: 97%;
   --glass-row-o: 88%;
   --glass-card-o: 75%;
   --glass-bubble-in-o: 84%;
@@ -316,6 +375,7 @@ html[data-glass='arctic'] {
   --glass-field-o: 34%;
   --glass-field-focus-o: 60%;
   --glass-menu-o: 96%;
+  --theme-glass-menu-o: 96%;
   --glass-row-o: 55%;
   --glass-card-o: 38%;
   --glass-bubble-in-o: 46%;

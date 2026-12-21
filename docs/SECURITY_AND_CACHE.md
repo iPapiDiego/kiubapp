@@ -56,7 +56,7 @@ object-src 'none'; frame-ancestors 'none'; base-uri 'self'
 - `unsafe-inline` en estilos es necesario para los estilos con scope de Astro (`<style>` incrustado).
 - Sin `eval` ni scripts remotos. `object-src`/`frame-ancestors` bloqueados.
 - `assetProtocol` está activado solo para `$APPCACHE/wa-media/**`; las rutas se validan sin componentes ascendentes ni symlinks antes de abrir, guardar o abrir documentos (solo PDF y texto plano saneados).
-- El fondo prisma (degradados radiales CSS), las utilidades de cristal y los iconos Material Symbols Outlined (SVG locales en `src/assets/icons/` con licencia Apache 2.0) forman parte del bundle local; la interfaz no carga imágenes remotas ni añade orígenes a la CSP.
+- El fondo prisma (degradados radiales CSS), las utilidades de cristal y los iconos Material Symbols Outlined (SVG locales en `src/assets/icons/` con licencia Apache 2.0) forman parte del bundle local; la interfaz no carga imágenes remotas ni añade orígenes a la CSP. Los temas de escritorio no incrustan fondos ni imágenes: su CSS solo declara transparencia, un color de respaldo sólido y glass tints; en macOS transparente el escritorio se ve a través del material nativo y en Linux/navegador se pinta el respaldo sólido.
 
 ### Capabilities (mínimo privilegio)
 
@@ -121,7 +121,7 @@ El bloqueo de la Fase 1 es fail-closed: `LockScreen` se renderiza visible por de
 
 En la Fase 1 solo existe la webview local `shell`, con capacidad mínima para escuchar/desuscribir eventos; la webview remota `whatsapp` no se crea al arrancar y su código de navegación (lista de destinos, incluidas Llamadas y Multimedia, política de enlaces externos y tema CSS sujeto a CSP) se conserva sin uso para fases siguientes. Los comandos de vinculación (`wa_*`), `whatsapp_navigate` y cierre de sesión validan la etiqueta del llamador, la URL local y el estado desbloqueado. El bloqueo cubre la interfaz local con el overlay opaco de `LockScreen` y mantiene `#app-shell` inerte; los eventos `qr` y `pair_code` no se reenvían con la app bloqueada.
 
-En macOS se habilita la API privada de Tauri para transparencia y el material nativo de la ventana; el shell usa superficies translúcidas y Linux conserva superficies sólidas. Esta configuración corresponde a distribución personal, no a Mac App Store.
+En macOS se habilita la API privada de Tauri para transparencia y el material nativo de la ventana; el shell usa superficies translúcidas (los temas con `backdrop: 'desktop'` dejan ver el escritorio/vibrancy y aplican su propio oscurecido de cristal para contraste AA) y Linux conserva superficies sólidas con el color de respaldo `--window-fallback` del tema. Esta configuración corresponde a distribución personal, no a Mac App Store.
 
 ## Sesión del sidecar
 

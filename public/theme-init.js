@@ -3,7 +3,24 @@
   // Tabla id → scheme duplicada de src/scripts/themes.ts porque este script
   // se carga antes de pintar y no puede importar módulos.
   // tests/unit/themes.test.ts verifica que coincide con el registro.
-  var THEME_SCHEMES = { "light": "light", "dark": "dark" };
+  var THEME_SCHEMES = {
+    "light": "light",
+    "dark": "dark",
+    "grafito-oscuro": "dark",
+    "oled": "dark",
+    "cristal-oscuro": "dark",
+    "cristal-puro": "dark",
+    "macos": "dark",
+  };
+  var THEME_BACKDROPS = {
+    "light": "prism",
+    "dark": "prism",
+    "grafito-oscuro": "desktop",
+    "oled": "desktop",
+    "cristal-oscuro": "desktop",
+    "cristal-puro": "desktop",
+    "macos": "desktop",
+  };
   var SYSTEM_THEME = { "light": "light", "dark": "dark" };
   var DEFAULT_THEME = "light";
 
@@ -20,6 +37,9 @@
   function schemeOf(id) {
     return hasTheme(id) ? THEME_SCHEMES[id] : 'light';
   }
+  function backdropOf(id) {
+    return hasTheme(id) ? THEME_BACKDROPS[id] : 'prism';
+  }
   function resolve(value, prefersDark) {
     if (value === 'system') return SYSTEM_THEME[prefersDark ? 'dark' : 'light'];
     if (hasTheme(value)) return value;
@@ -29,6 +49,7 @@
     var theme = resolve(value, prefersDark);
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-scheme', schemeOf(theme));
+    root.setAttribute('data-window-backdrop', backdropOf(theme));
   }
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')

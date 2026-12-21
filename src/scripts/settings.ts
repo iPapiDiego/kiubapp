@@ -12,7 +12,12 @@ import {
 import { sectionLabels } from './sections';
 import { shortcutSection } from './shortcuts';
 import { setupThemeOptions } from './theme-options';
-import { parseTheme, resolveThemeAttributes, type ThemePreference } from './themes';
+import {
+  parseTheme,
+  resolveThemeAttributes,
+  themeBackdrop,
+  type ThemePreference,
+} from './themes';
 
 export { parseTheme, resolveTheme } from './themes';
 export type { ResolvedTheme, ThemePreference } from './themes';
@@ -187,6 +192,7 @@ function applyThemePreference(): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.dataset.scheme = scheme;
+  root.dataset.windowBackdrop = themeBackdrop(theme);
   window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
   syncThemeButtons();
 }

@@ -3,8 +3,9 @@
  *
  * 1. Copia este archivo a src/styles/themes/<id>.css (id en kebab-case).
  * 2. Sustituye <id> y define los 43 tokens dentro de html[data-theme="<id>"].
- * 3. Registra el tema en src/scripts/themes.ts (id, label, note, scheme, swatches)
- *    y añade id → scheme en public/theme-init.js.
+ * 3. Registra el tema en src/scripts/themes.ts (id, label, note, scheme,
+ *    backdrop, swatches) y añade id → scheme y id → backdrop en
+ *    public/theme-init.js.
  * 4. Mide el contraste AA y verifica la vista previa (docs/THEMES.md).
  *
  * No redefinas aquí --glass-*-o, --glass-blur-*, --glass-border, --glass-divider,
@@ -12,6 +13,23 @@
  * global e independiente del tema (data-glass / data-specular en global.css).
  * color-scheme y la variante dark: dependen de html[data-scheme="light|dark"],
  * que se aplica desde el registro; no los declares por id de tema.
+ *
+ * Fondo de ventana:
+ * - Tema con prisma propio (backdrop: 'prism', por defecto): deja --prism-base
+ *   y --prism-image con su degradado; opcionalmente --window-backdrop: prism.
+ * - Tema transparente sobre el escritorio (backdrop: 'desktop'): añade estos
+ *   tokens y registra backdrop: 'desktop' (ver docs/THEMES.md):
+ *     --window-backdrop: desktop;
+ *     --window-fallback: #000000;  // color sólido si no hay transparencia nativa
+ *     --prism-base: transparent;
+ *     --prism-image: none;
+ * Cristal propio opcional (se lee en global.css si existe; el selector global
+ * data-glass y prefers-reduced-transparency siguen mandando):
+ *   --theme-glass-<surface>-c / -o para window, rail, panel, main, float,
+ *   field, field-focus, menu, row, card, bubble-in, bubble-out, chip,
+ *   chip-active, chip-active-text, button, button-hover; y
+ *   --theme-glass-blur-window, --theme-glass-blur-float, --theme-glass-blur-menu
+ *   y --theme-glass-dim (brillo del escritorio tras la ventana en macOS).
  *
  * html[data-theme="<id>"] {
  *   // Colores Material semánticos: primario
@@ -71,10 +89,16 @@
  *   --wa-accent: #25D366;
  *   --glass-base: var(--color-surface-container-lowest);
  *
- *   // Fondo prisma
+ *   // Fondo prisma (tema con backdrop: 'prism')
  *   --prism-base: #e2e7e1;
  *   --prism-image:
  *     radial-gradient(40% 40% at 10% 10%, rgb(134 188 164 / 0.5) 0%, transparent 80%),
  *     radial-gradient(40% 40% at 90% 90%, rgb(246 205 175 / 0.5) 0%, transparent 80%);
+ *
+ *   // Fondo de escritorio (tema con backdrop: 'desktop')
+ *   // --window-backdrop: desktop;
+ *   // --window-fallback: #000000;
+ *   // --prism-base: transparent;
+ *   // --prism-image: none;
  * }
  */
