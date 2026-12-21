@@ -7,10 +7,12 @@ if [ "$#" -lt 1 ]; then
 fi
 
 binary="$1"
-identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+identities="$(security find-identity -p codesigning 2>/dev/null || true)"
 
-if [[ "$identities" == *"WhatsApp Dev"* ]]; then
-  codesign --force --sign "WhatsApp Dev" --identifier com.whatsapp-app.desktop "$binary" >/dev/null
+if grep -Fq '"WhatsApp Dev"' <<< "$identities"; then
+  if ! codesign --force --sign "WhatsApp Dev" --identifier com.whatsapp-app.desktop "$binary" >/dev/null; then
+    echo "macos-dev-run: fallo al firmar con 'WhatsApp Dev'; se ejecuta sin firmar." >&2
+  fi
 else
   echo "macos-dev-run: identidad 'WhatsApp Dev' no encontrada; se ejecuta sin firmar." >&2
 fi

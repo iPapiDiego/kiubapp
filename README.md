@@ -135,7 +135,7 @@ Crear el certificado una sola vez:
 1. Abre **Acceso a Llaveros** → **Asistente para certificados** → **Crear un certificado…**.
 2. Nombre: `WhatsApp Dev`; Identidad: **Raíz autofirmada**; Tipo de certificado: **Firma de código**.
 3. Si es necesario, abre el certificado en Acceso a Llaveros y en **Confianza** marca **Firma de código** como **Confiar siempre**.
-4. Comprueba que aparece en `security find-identity -v -p codesigning`.
+4. Comprueba que aparece en `security find-identity -p codesigning` (sin `-v`: un certificado autofirmado recién creado puede no salir como identidad de confianza aunque `codesign` sí lo use).
 
 ## 🧪 Comandos Útiles
 
