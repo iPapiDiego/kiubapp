@@ -158,7 +158,9 @@ impl WaBridge {
             };
             if matches!(
                 message.event.as_deref(),
-                Some("qr" | "pair_code" | "chat_upsert" | "presence")
+                Some(
+                    "qr" | "pair_code" | "chat_upsert" | "presence" | "message_upsert" | "reaction"
+                )
             ) {
                 let lock = app.state::<crate::services::lock::LockService>();
                 let _ = lock.with_lock_state(|locked| {

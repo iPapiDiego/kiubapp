@@ -115,3 +115,15 @@ func TestChatCursorBounds(t *testing.T) {
 		t.Fatal("invalid lid accepted")
 	}
 }
+
+func TestConversationValidation(t *testing.T) {
+	good := `{"v":1,"id":"1","cmd":"send_text","args":{"chat_jid":"123@lid","text":"hola","reply_to":null,"client_id":"550e8400-e29b-41d4-a716-446655440000"}}`
+	if _, err := Parse([]byte(good)); err != nil {
+		t.Fatal("valid send rejected")
+	}
+	for _, bad := range []string{strings.Replace(good, "550e8400-e29b-41d4-a716-446655440000", "bad", 1), strings.Replace(good, "hola", "", 1), strings.Replace(good, "123@lid", "bad@lid", 1), strings.Replace(good, "hola", strings.Repeat("a", 65537), 1)} {
+		if _, err := Parse([]byte(bad)); err == nil {
+			t.Fatal("invalid send accepted")
+		}
+	}
+}

@@ -52,6 +52,15 @@ func main() {
 			} else {
 				_ = w.Success(command.ID, map[string]any{"png": avatar})
 			}
+		case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
+			c := command
+			client.BeginConversation(c.Cmd, c.Conversation, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
 		case "logout":
 			err := client.BeginLogout(func(err error) {
 				switch {

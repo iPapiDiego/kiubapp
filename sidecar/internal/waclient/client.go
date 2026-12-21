@@ -93,7 +93,18 @@ func Open(dir string, emit Emit) (*Client, error) {
 	c := &Client{state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emit: emit, ctx: ctx, cancel: cancel}
 	c.chats = chats
 	c.dataDir = dir
-	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, ResolvePN: func(jid types.JID) types.JID {
+	c.syncer = &chatsync.Engine{Store: chats, Emit: emit, OwnJID: func() types.JID {
+		if current := c.currentWA(); current != nil {
+			return current.Store.GetJID().ToNonAD()
+		}
+		return types.JID{}
+	}, ResolveLID: func(jid types.JID) types.JID {
+		lid, err := container.LIDMap.GetLIDForPN(ctx, jid)
+		if err != nil {
+			return types.JID{}
+		}
+		return lid
+	}, ResolvePN: func(jid types.JID) types.JID {
 		pn, err := container.LIDMap.GetPNForLID(ctx, jid)
 		if err != nil {
 			return types.JID{}
@@ -107,8 +118,12 @@ func Open(dir string, emit Emit) (*Client, error) {
 			}
 		}
 		var push string
+		current := c.currentWA()
+		if current == nil || current.Store.Contacts == nil {
+			return ""
+		}
 		for _, id := range ids {
-			info, err := device.Contacts.GetContact(ctx, id)
+			info, err := current.Store.Contacts.GetContact(ctx, id)
 			if err != nil {
 				continue
 			}
@@ -244,7 +259,10 @@ func (c *Client) logout(timeout time.Duration) error {
 			return ErrLocalDelete
 		}
 	}
-	c.client = newConnection(c.container, c.onEvent)
+	next := newConnection(c.container, c.onEvent)
+	c.mu.Lock()
+	c.client = next
+	c.mu.Unlock()
 	c.setState("logged_out")
 	if timedOut {
 		return ErrLogoutTimeout
@@ -271,6 +289,13 @@ func (c *Client) Close() {
 
 // Chats devuelve la página de chats almacenados localmente.
 func (c *Client) Chats(q store.Query) (store.Page, error) {
+	if ids, err := c.chats.LIDChats(); err == nil {
+		for _, id := range ids {
+			if jid, err := types.ParseJID(id); err == nil {
+				c.syncer.Canonical(jid)
+			}
+		}
+	}
 	p, err := c.chats.List(q)
 	if err != nil {
 		return p, err
@@ -284,4 +309,14 @@ func (c *Client) Chats(q store.Query) (store.Page, error) {
 		}
 	}
 	return p, nil
+}
+
+func (c *Client) currentWA() *whatsmeow.Client {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	conn, ok := c.client.(*whatsmeowConnection)
+	if !ok {
+		return nil
+	}
+	return conn.client
 }

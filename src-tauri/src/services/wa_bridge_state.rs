@@ -163,6 +163,10 @@ impl BridgeState {
             {
                 Some(("wa://presence", data))
             }
+            "message_upsert" if !locked => Some(("wa://message-upsert", data)),
+            "reaction" if !locked => Some(("wa://reaction", data)),
+            "message_status" => Some(("wa://message-status", data)),
+            "message_deleted" => Some(("wa://message-deleted", data)),
             "sync_progress" => Some(("wa://sync-progress", data)),
             "qr" if !locked => Some(("wa://qr", data)),
             "pair_code" if !locked => Some(("wa://pair-code", data)),

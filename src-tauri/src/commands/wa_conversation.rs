@@ -1,0 +1,217 @@
+//! Comandos de conversación disponibles únicamente desde el shell desbloqueado.
+use crate::{
+    commands::wa::{authorize, request},
+    services::wa_protocol::valid_chat_jid,
+    utils::error::{AppError, AppResult},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Webview};
+use tauri_plugin_opener::OpenerExt;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessagesListParams {
+    chat_jid: String,
+    limit: u16,
+    before: Option<String>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SendTextParams {
+    chat_jid: String,
+    text: String,
+    reply_to: Option<String>,
+    client_id: String,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReactionParams {
+    chat_jid: String,
+    message_id: String,
+    emoji: String,
+}
+fn invalid() -> AppError {
+    AppError::InvalidInput("Parámetros inválidos".into())
+}
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 256
+}
+impl MessagesListParams {
+    fn valid(&self) -> bool {
+        valid_chat_jid(&self.chat_jid)
+            && (1..=100).contains(&self.limit)
+            && self.before.as_ref().map_or(true, |v| v.len() <= 2048)
+    }
+}
+impl SendTextParams {
+    fn valid(&self) -> bool {
+        valid_chat_jid(&self.chat_jid)
+            && (1..=65536).contains(&self.text.chars().count())
+            && self.reply_to.as_ref().map_or(true, |v| valid_id(v))
+            && uuid::Uuid::parse_str(&self.client_id).is_ok_and(|v| v.to_string() == self.client_id)
+    }
+}
+impl ReactionParams {
+    fn valid(&self) -> bool {
+        valid_chat_jid(&self.chat_jid)
+            && valid_id(&self.message_id)
+            && self.emoji.chars().count() <= 8
+    }
+}
+async fn execute(
+    window: Webview,
+    app: AppHandle,
+    cmd: &'static str,
+    args: Value,
+) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    let out = request(app.clone(), cmd, args).await?;
+    authorize(&window, &app)?;
+    Ok(out)
+}
+#[tauri::command]
+pub async fn wa_messages_list(
+    window: Webview,
+    app: AppHandle,
+    params: MessagesListParams,
+) -> AppResult<Value> {
+    if !params.valid() {
+        return Err(invalid());
+    };
+    execute(window, app, "messages_list", json!(params)).await
+}
+#[tauri::command]
+pub async fn wa_send_text(
+    window: Webview,
+    app: AppHandle,
+    params: SendTextParams,
+) -> AppResult<Value> {
+    if !params.valid() {
+        return Err(invalid());
+    };
+    execute(window, app, "send_text", json!(params)).await
+}
+#[tauri::command]
+pub async fn wa_react(window: Webview, app: AppHandle, params: ReactionParams) -> AppResult<Value> {
+    if !params.valid() {
+        return Err(invalid());
+    };
+    execute(window, app, "react", json!(params)).await
+}
+#[tauri::command]
+pub async fn wa_mark_read(window: Webview, app: AppHandle, chat_jid: String) -> AppResult<Value> {
+    if !valid_chat_jid(&chat_jid) {
+        return Err(invalid());
+    };
+    execute(window, app, "mark_read", json!({"chat_jid":chat_jid})).await
+}
+#[tauri::command]
+pub async fn wa_subscribe_presence(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+) -> AppResult<Value> {
+    if !valid_chat_jid(&chat_jid) {
+        return Err(invalid());
+    };
+    execute(
+        window,
+        app,
+        "subscribe_presence",
+        json!({"chat_jid":chat_jid}),
+    )
+    .await
+}
+#[tauri::command]
+pub async fn wa_set_typing(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+    typing: bool,
+) -> AppResult<Value> {
+    if !valid_chat_jid(&chat_jid) {
+        return Err(invalid());
+    };
+    execute(
+        window,
+        app,
+        "set_typing",
+        json!({"chat_jid":chat_jid,"typing":typing}),
+    )
+    .await
+}
+fn valid_url(value: &str) -> bool {
+    value.len() <= 8192
+        && tauri::Url::parse(value).is_ok_and(|u| {
+            matches!(u.scheme(), "http" | "https")
+                && u.host_str().is_some()
+                && u.username().is_empty()
+                && u.password().is_none()
+        })
+}
+#[tauri::command]
+pub async fn wa_open_link(window: Webview, app: AppHandle, url: String) -> AppResult<()> {
+    authorize(&window, &app)?;
+    if !valid_url(&url) {
+        return Err(invalid());
+    };
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|_| AppError::Internal("No se pudo abrir el enlace".into()))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn validates() {
+        let p = MessagesListParams {
+            chat_jid: "123@lid".into(),
+            limit: 100,
+            before: None,
+        };
+        assert!(p.valid());
+        let p = SendTextParams {
+            chat_jid: "123@lid".into(),
+            text: "á".repeat(65536),
+            reply_to: None,
+            client_id: "550e8400-e29b-41d4-a716-446655440000".into(),
+        };
+        assert!(p.valid());
+        let p = SendTextParams {
+            text: "a".repeat(65537),
+            ..p
+        };
+        assert!(!p.valid());
+        let mut p = SendTextParams {
+            chat_jid: "123@lid".into(),
+            text: "x".into(),
+            reply_to: None,
+            client_id: "bad".into(),
+        };
+        assert!(!p.valid());
+        p.client_id = "550e8400-e29b-41d4-a716-446655440000".into();
+        p.chat_jid = "bad@lid".into();
+        assert!(!p.valid());
+        let p = ReactionParams {
+            chat_jid: "123@lid".into(),
+            message_id: "a".into(),
+            emoji: "a".repeat(9),
+        };
+        assert!(!p.valid());
+        let p = MessagesListParams {
+            chat_jid: "123@lid".into(),
+            limit: 101,
+            before: None,
+        };
+        assert!(!p.valid());
+        for url in [
+            "javascript:alert(1)",
+            "file:///tmp/a",
+            "https://user@example.com",
+        ] {
+            assert!(!valid_url(url))
+        }
+        assert!(valid_url("https://example.com/"));
+    }
+}

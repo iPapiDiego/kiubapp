@@ -11,14 +11,14 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Webview};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-fn authorize(window: &Webview, app: &AppHandle) -> AppResult<()> {
+pub(super) fn authorize(window: &Webview, app: &AppHandle) -> AppResult<()> {
     super::lock::authorize(window)?;
     if app.state::<LockService>().status()?.locked {
         return Err(AppError::LockError);
     }
     Ok(())
 }
-async fn request(app: AppHandle, cmd: &'static str, args: Value) -> AppResult<Value> {
+pub(super) async fn request(app: AppHandle, cmd: &'static str, args: Value) -> AppResult<Value> {
     let bridge = app.state::<Arc<WaBridge>>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || bridge.request(cmd, args))
         .await

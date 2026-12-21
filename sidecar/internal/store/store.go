@@ -79,7 +79,12 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
-	return &Store{db: db}, nil
+	s := &Store{db: db}
+	if e = s.migrateMessages(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	return s, nil
 }
 func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) get(jid string) (Chat, error) {
@@ -145,13 +150,22 @@ func (s *Store) Update(jid string, fn func(*Chat)) (Chat, error) {
 func (s *Store) Delete(jid string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM chats WHERE jid=?", jid)
-	return e
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{"DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
+		if _, err = tx.Exec(q, jid); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
 	return e
 }
 func folded(x string) string {

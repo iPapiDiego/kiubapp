@@ -5,3 +5,5 @@ pub mod lock;
 pub mod shell;
 pub mod wa;
 pub mod whatsapp;
+
+pub mod wa_conversation;

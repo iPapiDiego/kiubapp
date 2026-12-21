@@ -18,13 +18,14 @@ import (
 const MaxLine = 1 << 20
 
 type Command struct {
-	V     int             `json:"v"`
-	ID    string          `json:"id"`
-	Cmd   string          `json:"cmd"`
-	Args  json.RawMessage `json:"args"`
-	Phone string          `json:"-"`
-	List  store.Query     `json:"-"`
-	JID   string          `json:"-"`
+	V            int             `json:"v"`
+	ID           string          `json:"id"`
+	Cmd          string          `json:"cmd"`
+	Args         json.RawMessage `json:"args"`
+	Phone        string          `json:"-"`
+	List         store.Query     `json:"-"`
+	JID          string          `json:"-"`
+	Conversation Conversation    `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -88,6 +89,12 @@ func Parse(line []byte) (Command, *Error) {
 		}
 		jid, err := types.ParseJID(c.JID)
 		if err != nil || len(jid.User) > 128 || jid.Device != 0 || jid.String() != c.JID || ((jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer) && !directJIDUser.MatchString(jid.User)) || (jid.Server == types.GroupServer && !groupJIDUser.MatchString(jid.User)) || (jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer && jid.Server != types.GroupServer) {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
+		var ok bool
+		c.Conversation, ok = parseConversation(c.Cmd, c.Args)
+		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 	default:

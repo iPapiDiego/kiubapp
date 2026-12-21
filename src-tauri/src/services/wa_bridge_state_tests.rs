@@ -125,3 +125,17 @@ fn validates_lid_event_identifiers() {
         }
     }
 }
+
+#[test]
+fn suppresses_conversation_content_when_locked() {
+    let bridge = BridgeState::default();
+    for event in ["message_upsert", "reaction"] {
+        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
+        assert!(bridge.handle(parse(&line), true).is_none());
+        assert!(bridge.handle(parse(&line), false).is_some());
+    }
+    for event in ["message_status", "message_deleted"] {
+        let line = format!(r#"{{"v":1,"event":"{event}","data":{{}}}}"#);
+        assert!(bridge.handle(parse(&line), true).is_some());
+    }
+}

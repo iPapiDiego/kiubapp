@@ -18,6 +18,8 @@ type Engine struct {
 	Emit        func(string, any)
 	Name        func(types.JID) string
 	ResolvePN   func(types.JID) types.JID
+	ResolveLID  func(types.JID) types.JID
+	OwnJID      func() types.JID
 	presenceMu  stdsync.Mutex
 	presence    map[string]*presenceState
 	presenceTTL time.Duration
@@ -27,7 +29,7 @@ func (e *Engine) update(jid types.JID, f func(*store.Chat)) {
 	if jid.IsEmpty() {
 		return
 	}
-	jid = jid.ToNonAD()
+	jid = e.Canonical(jid)
 	fallback := e.FallbackName(jid)
 	c, err := e.Store.Update(jid.String(), func(c *store.Chat) {
 		if c.Name == c.JID || c.Name == "" || c.Name == "Contacto sin nombre" {
@@ -108,9 +110,20 @@ func (e *Engine) Handle(event any) {
 				}
 			})
 		}
+	case *events.Star:
+		if v.Action != nil {
+			jid := e.Canonical(v.ChatJID)
+			if m, err := e.Store.GetMessage(jid.String(), v.MessageID); err == nil {
+				m.Starred = v.Action.GetStarred()
+				if e.Store.PutMessage(m) == nil {
+					e.Emit("message_upsert", map[string]any{"message": m})
+				}
+			}
+		}
 	case *events.DeleteChat:
-		if e.Store.Delete(v.JID.ToNonAD().String()) == nil {
-			e.Emit("chat_remove", map[string]any{"jid": v.JID.ToNonAD().String()})
+		jid := e.Canonical(v.JID)
+		if e.Store.Delete(jid.String()) == nil {
+			e.Emit("chat_remove", map[string]any{"jid": jid.String()})
 		}
 	case *events.PushName:
 		if v.NewPushName != "" {
@@ -140,15 +153,20 @@ func (e *Engine) Handle(event any) {
 		}
 	case *events.ChatPresence:
 		typing := v.State == types.ChatPresenceComposing
-		e.setPresence(v.Chat.ToNonAD().String(), &typing, nil)
+		e.setPresence(e.Canonical(v.Chat).String(), &typing, nil)
 	case *events.Presence:
 		online := !v.Unavailable
-		e.setPresence(v.From.ToNonAD().String(), nil, &online)
+		e.setPresence(e.Canonical(v.From).String(), nil, &online)
 	}
 }
 func (e *Engine) message(v *events.Message) {
-	jid := v.Info.Chat.ToNonAD()
+	jid := e.Canonical(v.Info.Chat)
+	v.Info.Chat = jid
 	if jid.IsEmpty() {
+		return
+	}
+	e.persistMessage(v.Info, v.Message)
+	if v.Message != nil && (v.Message.GetReactionMessage() != nil || v.Message.GetProtocolMessage() != nil) {
 		return
 	}
 	e.update(jid, func(c *store.Chat) {
@@ -175,7 +193,31 @@ func (e *Engine) message(v *events.Message) {
 	})
 }
 func (e *Engine) receipt(v *events.Receipt) {
-	e.update(v.Chat, func(c *store.Chat) {
+	jid := e.Canonical(v.Chat)
+	state := ""
+	switch v.Type {
+	case types.ReceiptTypeDelivered:
+		state = "delivered"
+	case types.ReceiptTypeRead, types.ReceiptTypePlayed:
+		state = "read"
+	}
+	if state != "" {
+		ids := []string{}
+		for _, id := range v.MessageIDs {
+			if m, err := e.Store.GetMessage(jid.String(), id); err == nil && m.FromMe {
+				if m.Status == nil || *m.Status != "read" || state == "read" {
+					m.Status = &state
+					if e.Store.PutMessage(m) == nil {
+						ids = append(ids, id)
+					}
+				}
+			}
+		}
+		if len(ids) > 0 {
+			e.Emit("message_status", map[string]any{"chat_jid": jid.String(), "ids": ids, "status": state})
+		}
+	}
+	e.update(jid, func(c *store.Chat) {
 		if c.Last == nil {
 			return
 		}
@@ -206,6 +248,34 @@ func (e *Engine) history(v *events.HistorySync) {
 		jid, err := types.ParseJID(h.GetID())
 		if err != nil || jid.IsEmpty() {
 			continue
+		}
+		jid = e.Canonical(jid)
+		for _, hm := range h.GetMessages() {
+			web := hm.GetMessage()
+			if web == nil || web.GetMessage() == nil {
+				continue
+			}
+			key := web.GetKey()
+			sender := jid
+			if key.GetFromMe() && e.OwnJID != nil {
+				if own := e.OwnJID(); !own.IsEmpty() {
+					sender = own
+				}
+			}
+			if raw := web.GetParticipant(); raw != "" {
+				if parsed, err := types.ParseJID(raw); err == nil {
+					sender = parsed
+				}
+			}
+			e.persistMessage(types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: key.GetFromMe(), IsGroup: jid.Server == types.GroupServer}, ID: key.GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}, web.GetMessage())
+			if web.Starred != nil {
+				if msg, err := e.Store.GetMessage(jid.String(), key.GetID()); err == nil && msg.Starred != web.GetStarred() {
+					msg.Starred = web.GetStarred()
+					if e.Store.PutMessage(msg) == nil {
+						e.Emit("message_upsert", map[string]any{"message": msg})
+					}
+				}
+			}
 		}
 		e.update(jid, func(c *store.Chat) {
 			name := h.GetName()
@@ -263,7 +333,7 @@ func (e *Engine) favorites(v *events.AppState) {
 	for _, item := range v.GetFavoritesAction().GetFavorites() {
 		jid, err := types.ParseJID(item.GetID())
 		if err == nil && !jid.IsEmpty() {
-			jid = jid.ToNonAD()
+			jid = e.Canonical(jid)
 			wanted[jid.String()] = jid
 		}
 	}
@@ -303,4 +373,29 @@ func (e *Engine) FallbackName(jid types.JID) string {
 		}
 	}
 	return store.FallbackName(jid)
+}
+
+// Canonical traslada una conversación LID a PN cuando se conoce la relación.
+func (e *Engine) Canonical(jid types.JID) types.JID {
+	jid = jid.ToNonAD()
+	lid, pn := types.JID{}, types.JID{}
+	if jid.Server == types.HiddenUserServer && e.ResolvePN != nil {
+		lid = jid
+		pn = e.ResolvePN(jid).ToNonAD()
+	} else if jid.Server == types.DefaultUserServer && e.ResolveLID != nil {
+		pn = jid
+		lid = e.ResolveLID(jid).ToNonAD()
+	} else {
+		return jid
+	}
+	if lid.IsEmpty() || pn.IsEmpty() || pn.Server != types.DefaultUserServer || lid.Server != types.HiddenUserServer {
+		return jid
+	}
+	if moved, err := e.Store.MergeChat(lid.String(), pn.String()); err == nil && moved {
+		e.Emit("chat_remove", map[string]any{"jid": lid.String()})
+		if c, err := e.Store.Get(pn.String()); err == nil {
+			e.Emit("chat_upsert", map[string]any{"chat": c})
+		}
+	}
+	return pn
 }
