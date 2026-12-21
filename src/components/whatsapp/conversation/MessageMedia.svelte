@@ -4,6 +4,7 @@
   import AudioMedia from './AudioMedia.svelte';
   import DocumentMedia from './DocumentMedia.svelte';
   import ImageMedia from './ImageMedia.svelte';
+  import StickerMedia from './StickerMedia.svelte';
   import VideoMedia from './VideoMedia.svelte';
 
   interface Props {
@@ -68,7 +69,7 @@
 {:else if message.kind === 'document'}
   <DocumentMedia {message} />
 {:else if message.kind === 'sticker'}
-  <ImageMedia {message} variant="sticker" />
+  <StickerMedia {message} />
 {:else}
   <div
     class="flex min-w-44 items-center gap-gutter-sm rounded-lg border border-glass-specular/80

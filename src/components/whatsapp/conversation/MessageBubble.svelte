@@ -68,6 +68,7 @@
         : 'text-on-secondary-container/80',
   );
   const bubbleClass = $derived.by(() => {
+    if (message.kind === 'sticker') return 'flex min-w-0 flex-col gap-gutter-xs p-0';
     const base = 'flex min-w-0 flex-col gap-gutter-xs rounded-xl backdrop-blur-2xl '
       + 'border shadow-md ring-1 ring-glass-specular/40 ';
     return fromMe

@@ -5,6 +5,7 @@ import {
 import type { Message, MessagesListResult, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
 import { ConversationCache } from './conversation-cache';
+import { clearStickerCache } from './conversation-media';
 import {
   currentConversation, onConversationChange, selectConversation, type ChatSelection,
 } from './conversation-bus';
@@ -404,6 +405,7 @@ export function createConversationController(native: boolean) {
     const stopAccount = onAccountChange((change) => {
       if (change.type !== 'reset') return;
       cache.clear();
+      clearStickerCache();
       drafts.clearAll();
       const active = chat;
       if (native && active && !isReadOnlyKind(active.kind) && online) {

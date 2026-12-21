@@ -12,6 +12,77 @@ export const SEND_KINDS: { kind: SendKind; label: string }[] = [
 ];
 export const PLAYBACK_SPEEDS = [1, 1.5, 2] as const;
 export const PHOTO_GROUP_MAX = 4;
+export const STICKER_MAX_BYTES = 1024 * 1024;
+export const STICKER_MAX_CONCURRENT = 3;
+
+export interface TaskLimiter {
+  run<T>(task: () => Promise<T>): Promise<T>;
+}
+
+/** Cola con límite de tareas simultáneas; el resto espera sin bloquear. */
+export function createTaskLimiter(max: number): TaskLimiter {
+  const limit = Math.max(1, Math.floor(max));
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  function pump(): void {
+    while (active < limit && waiting.length > 0) {
+      const start = waiting.shift();
+      if (!start) break;
+      active += 1;
+      start();
+    }
+  }
+  return {
+    run<T>(task: () => Promise<T>): Promise<T> {
+      return new Promise<T>((resolve, reject) => {
+        waiting.push(() => {
+          Promise.resolve()
+            .then(task)
+            .then(resolve, reject)
+            .finally(() => {
+              active -= 1;
+              pump();
+            });
+        });
+        pump();
+      });
+    },
+  };
+}
+
+export const stickerLimiter = createTaskLimiter(STICKER_MAX_CONCURRENT);
+const stickerCache = new Map<string, Promise<string | null>>();
+
+/** Solo stickers de menos de 1 MB se descargan solos al entrar en pantalla. */
+export function stickerAutoDownload(message: Message): boolean {
+  if (message.kind !== 'sticker' || !message.media) return false;
+  const size = message.media.size;
+  return Number.isFinite(size) && size < STICKER_MAX_BYTES;
+}
+
+/** Descarga el sticker original (con límite global) y reutiliza la caché. */
+export function loadStickerImage(native: boolean, message: Message): Promise<string | null> {
+  const key = `${message.chat_jid}:${message.id}`;
+  const cached = stickerCache.get(key);
+  if (cached) return cached;
+  const request = (
+    native
+      ? stickerLimiter
+          .run(() => openMediaSource(true, message))
+          .then((source) => (typeof source?.url === 'string' && source.url ? source.url : null))
+          .catch(() => null)
+      : Promise.resolve(demoThumb(message))
+  ).then((value) => {
+    if (!value) stickerCache.delete(key);
+    return value;
+  });
+  stickerCache.set(key, request);
+  return request;
+}
+
+export const clearStickerCache = (): void => {
+  stickerCache.clear();
+};
 export const MEDIA_KINDS: ReadonlySet<Message['kind']> = new Set([
   'image', 'video', 'audio', 'voice', 'document', 'sticker',
 ]);
