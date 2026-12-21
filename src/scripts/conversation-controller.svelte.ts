@@ -1,6 +1,6 @@
 import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
-  waClearDropped, waMarkRead, waMessagesList, waReact, waSendText, waSetTyping, waSubscribePresence,
+  waClearDropped, waMarkRead, waMessagesList, waSendText, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
 import type { Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
@@ -16,10 +16,11 @@ import {
   sendDroppedAction, sendMediaAction, toggleStarAction, type MediaActionHost,
 } from './conversation-media-actions';
 import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
+import { createReactions } from './conversation-reactions';
 import { startPresence } from './presence';
 import {
   applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, isReadOnlyKind,
-  messageIdForClient, reconcileSent, removeMessage, sortMessages, toggleMyReaction, upsertMessage,
+  messageIdForClient, reconcileSent, removeMessage, sortMessages, upsertMessage,
 } from './conversation-logic';
 import { retryUntil } from './retry';
 
@@ -307,28 +308,20 @@ export function createConversationController(native: boolean) {
     toggleStarAction(mediaHost, message);
   }
 
+  const reactions = createReactions({
+    native,
+    isOnline: () => online,
+    isReadOnly,
+    chatJid: () => chat?.jid ?? null,
+    isCurrent: (jid) => chat?.jid === jid,
+    getMessages: () => messages,
+    setMessages: (list) => { setMessages(list); },
+    setError: (message) => { actionError = message; },
+    clearError: () => { actionError = ''; },
+  });
+
   function react(message: Message, emoji: string): void {
-    const active = chat;
-    if (!active || isReadOnlyKind(active.kind)) return;
-    if (native && !online) {
-      actionError = OFFLINE_SEND_ERROR;
-      return;
-    }
-    actionError = '';
-    const mine = message.reactions.find((reaction) => reaction.from_me);
-    const removing = emoji === '' || (mine !== undefined && mine.emoji === emoji);
-    setMessages(messages.map((item) =>
-      item.id === message.id
-        ? { ...item, reactions: toggleMyReaction(item.reactions, emoji) }
-        : item,
-    ));
-    if (native) {
-      void waReact({
-        chat_jid: active.jid,
-        message_id: message.id,
-        emoji: removing ? '' : emoji,
-      }).catch(() => {});
-    }
+    reactions.react(message, emoji);
   }
 
   function setReply(message: Message | null): void {

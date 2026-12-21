@@ -1,18 +1,114 @@
 <script lang="ts">
   import type { Reaction } from '../../../types/wa';
+  import { placeNearAnchor } from '../../../scripts/floating-placement';
+  import { nextMenuIndex } from '../../../scripts/menu-navigation';
+  import QuickReactions from './QuickReactions.svelte';
 
   interface Props {
     reactions: Reaction[];
-    fromMe: boolean;
     align?: 'left' | 'right';
     open: boolean;
+    interactive?: boolean;
+    anchor?: HTMLElement | null;
     onclose: () => void;
     onpick: (emoji: string) => void;
+    onmore: () => void;
   }
-  let { reactions, fromMe, align = 'left', open, onclose, onpick }: Props = $props();
+  let {
+    reactions,
+    align = 'left',
+    open,
+    interactive = true,
+    anchor = null,
+    onclose,
+    onpick,
+    onmore,
+  }: Props = $props();
 
-  const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
-  const hasMine = $derived(reactions.some((reaction) => reaction.from_me));
+  const PILL = 'inline-flex items-center gap-1 rounded-full border border-glass-specular '
+    + 'glass-tint [--glass-tint-o:90%] px-gutter-sm py-0.5 shadow-sm';
+  const PILL_BUTTON = `${PILL} transition-colors duration-state-change hover:bg-surface-container-high `
+    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary';
+
+  let panel = $state<HTMLElement | null>(null);
+
+  /** Saca el fondo del contenedor con `backdrop-filter` para que el panel flote de verdad. */
+  function teleport(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+
+  /** Coloca el selector junto a la burbuja con posición fija y sin salirse del viewport. */
+  function popover(node: HTMLElement, currentAnchor: HTMLElement | null) {
+    let target = currentAnchor;
+    document.body.appendChild(node);
+    function place(): void {
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const pos = placeNearAnchor(
+        rect,
+        { width: node.offsetWidth, height: node.offsetHeight },
+        bounds,
+        { align: align === 'right' ? 'end' : 'start', gap: 8 },
+      );
+      node.style.left = `${pos.left}px`;
+      node.style.top = `${pos.top}px`;
+    }
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(node);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return {
+      update(next: HTMLElement | null) {
+        target = next;
+        place();
+      },
+      destroy() {
+        observer.disconnect();
+        window.removeEventListener('resize', place);
+        window.removeEventListener('scroll', place, true);
+        node.remove();
+      },
+    };
+  }
+
+  function focusables(): HTMLButtonElement[] {
+    if (!panel) return [];
+    return Array.from(panel.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+  }
+
+  $effect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      if (!panel) return;
+      const preferred = panel.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+      (preferred ?? focusables()[0])?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  function onPanelKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      onclose();
+      if (event.key === 'Escape') event.preventDefault();
+      return;
+    }
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const items = focusables();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const key = event.key === 'ArrowRight' ? 'ArrowDown' : 'ArrowUp';
+    const next = nextMenuIndex(key, current, items.length);
+    if (next === null) return;
+    event.preventDefault();
+    items[next]?.focus({ preventScroll: true });
+  }
+
+  function pickQuick(emoji: string): void {
+    onpick(emoji);
+    onclose();
+  }
 </script>
 
 <div
@@ -20,48 +116,45 @@
     {align === 'right' ? 'justify-end' : ''}"
 >
   {#each reactions as reaction (reaction.emoji)}
-    <span
-      class="inline-flex items-center gap-1 rounded-full border border-glass-specular
-        glass-tint [--glass-tint-o:90%] px-gutter-sm py-0.5 shadow-sm
-        {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
-    >
-      <span class="font-label text-label-sm">{reaction.emoji}</span>
-      <span class="font-label text-label-sm tabular-nums text-on-surface">{reaction.count}</span>
-    </span>
+    {#if interactive}
+      <button
+        type="button"
+        aria-pressed={reaction.from_me}
+        aria-label={`${reaction.from_me ? 'Quitar mi reacción' : 'Reaccionar con'} ${reaction.emoji} (${reaction.count})`}
+        title={reaction.from_me ? 'Quitar mi reacción' : `Reaccionar con ${reaction.emoji}`}
+        onclick={() => onpick(reaction.emoji)}
+        class="{PILL_BUTTON} {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
+      >
+        <span class="font-label text-label-sm" aria-hidden="true">{reaction.emoji}</span>
+        <span class="font-label text-label-sm tabular-nums text-on-surface">{reaction.count}</span>
+      </button>
+    {:else}
+      <span
+        class="{PILL} {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
+      >
+        <span class="font-label text-label-sm">{reaction.emoji}</span>
+        <span class="font-label text-label-sm tabular-nums text-on-surface">{reaction.count}</span>
+      </span>
+    {/if}
   {/each}
-  {#if open}
+  {#if open && interactive}
     <button
       type="button"
       tabindex="-1"
-      aria-label="Cerrar reacciones"
-      class="fixed inset-0 z-20 cursor-default"
+      aria-label="Cerrar selector de reacciones"
+      use:teleport
+      class="fixed inset-0 z-30 cursor-default"
       onclick={onclose}
     ></button>
     <div
-      role="menu"
-      aria-label="Reacciones"
-      class="glass-menu absolute bottom-full z-30 mb-gutter-xs flex items-center gap-1
-        rounded-full p-gutter-xs {align === 'right' ? 'right-0' : 'left-0'}"
+      bind:this={panel}
+      use:popover={anchor}
+      role="dialog"
+      aria-label="Elegir reacción"
+      onkeydown={onPanelKey}
+      class="glass-menu fixed z-40 flex items-center gap-1 rounded-full p-gutter-xs"
     >
-      {#each EMOJIS as emoji (emoji)}
-        <button
-          type="button"
-          role="menuitem"
-          aria-label={`Reaccionar con ${emoji}`}
-          onclick={() => { onpick(emoji); onclose(); }}
-          class="inline-flex h-8 w-8 items-center justify-center rounded-full text-title-lg
-            hover:bg-surface-container-high"
-        >{emoji}</button>
-      {/each}
-      {#if hasMine}
-        <button
-          type="button"
-          role="menuitem"
-          onclick={() => { onpick(''); onclose(); }}
-          class="whitespace-nowrap rounded-full px-gutter-sm py-gutter-xs font-label
-            text-label-sm text-on-surface-variant hover:bg-surface-container-high"
-        >Quitar</button>
-      {/if}
+      <QuickReactions reactions={reactions} onpick={pickQuick} onmore={onmore} />
     </div>
   {/if}
 </div>

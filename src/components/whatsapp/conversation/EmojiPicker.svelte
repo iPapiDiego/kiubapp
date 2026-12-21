@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { placeNearAnchor } from '../../../scripts/floating-placement';
+
   interface Props {
     onpick: (emoji: string) => void;
     onclose: () => void;
@@ -38,6 +40,7 @@
 
   let active = $state<(typeof CATEGORIES)[number]['id']>('caras');
   const current = $derived(CATEGORIES.find((item) => item.id === active) ?? CATEGORIES[0]);
+  let previousFocus: HTMLElement | null = null;
 
   /** Saca el nodo del `form` con `backdrop-filter` para que el desenfoque del panel sea real. */
   function teleport(node: HTMLElement) {
@@ -45,34 +48,59 @@
     return { destroy: () => node.remove() };
   }
 
-  /** Coloca el panel por encima del ancla (el `form`), con posición fija al viewport. */
-  function portal(node: HTMLElement, gap: number) {
+  /** Coloca el panel junto al ancla: debajo si cabe, encima si no, siempre dentro del viewport. */
+  function portal(node: HTMLElement) {
     const anchor = node.parentElement;
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     function place(): void {
       const rect = anchor?.getBoundingClientRect();
-      const margin = 8;
-      const maxLeft = Math.max(margin, window.innerWidth - node.offsetWidth - margin);
-      const left = Math.min(Math.max(rect?.left ?? margin, margin), maxLeft);
-      const naturalBottom = window.innerHeight - (rect?.top ?? window.innerHeight) + gap;
-      const maxBottom = Math.max(margin, window.innerHeight - node.offsetHeight - margin);
-      node.style.left = `${left}px`;
-      node.style.bottom = `${Math.min(naturalBottom, maxBottom)}px`;
+      const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const fallback = {
+        left: bounds.right - 8,
+        top: bounds.bottom - 8,
+        right: bounds.right - 8,
+        bottom: bounds.bottom - 8,
+      };
+      const pos = placeNearAnchor(
+        rect ?? fallback,
+        { width: node.offsetWidth, height: node.offsetHeight },
+        bounds,
+        { gap: 8, align: 'start' },
+      );
+      node.style.left = `${pos.left}px`;
+      node.style.top = `${pos.top}px`;
     }
     document.body.appendChild(node);
     place();
+    const observer = new ResizeObserver(place);
+    observer.observe(node);
+    const frame = requestAnimationFrame(() => {
+      place();
+      node.querySelector<HTMLButtonElement>('button[aria-label^="Insertar"]')?.focus({
+        preventScroll: true,
+      });
+    });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return {
       destroy() {
+        cancelAnimationFrame(frame);
+        observer.disconnect();
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
         node.remove();
+        queueMicrotask(() => {
+          if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+        });
       },
     };
   }
 
   function onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') onclose();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onclose();
+    }
   }
 </script>
 
@@ -83,12 +111,12 @@
   tabindex="-1"
   aria-label="Cerrar selector de emojis"
   use:teleport
-  class="fixed inset-0 z-20 cursor-default"
+  class="fixed inset-0 z-[65] cursor-default"
   onclick={onclose}
 ></button>
 <div
-  use:portal={8}
-  class="glass-menu fixed z-30 flex w-80 flex-col
+  use:portal
+  class="glass-menu fixed z-[70] flex w-80 flex-col
     gap-gutter-sm rounded-2xl p-gutter-md"
   role="dialog"
   aria-label="Elegir emoji"

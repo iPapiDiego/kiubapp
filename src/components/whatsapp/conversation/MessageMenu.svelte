@@ -1,32 +1,53 @@
 <script lang="ts">
   import type { Message } from '../../../types/wa';
   import { copyTextFor } from '../../../scripts/conversation-media';
+  import { placeAtPoint, placeNearAnchor } from '../../../scripts/floating-placement';
+  import { nextMenuIndex } from '../../../scripts/menu-navigation';
+  import {
+    groupMessageMenuActions,
+    messageMenuActions,
+    type MenuAnchor,
+    type MessageMenuAction,
+  } from '../../../scripts/message-menu';
   import Icon from '../../ui/Icon.svelte';
+  import QuickReactions from './QuickReactions.svelte';
 
   interface Props {
     open: boolean;
-    x: number;
-    y: number;
+    anchor: MenuAnchor | null;
+    align?: 'start' | 'end';
     message: Message;
     onclose: () => void;
     onreply: (message: Message) => void;
     onreact: (emoji: string) => void;
     onstar: (message: Message) => void;
     onsave: (message: Message) => Promise<boolean> | boolean;
+    onopenpicker?: () => void;
     readOnly?: boolean;
   }
-  let { open, x, y, message, onclose, onreply, onreact, onstar, onsave, readOnly = false }: Props = $props();
+  let {
+    open,
+    anchor,
+    align = 'start',
+    message,
+    onclose,
+    onreply,
+    onreact,
+    onstar,
+    onsave,
+    onopenpicker,
+    readOnly = false,
+  }: Props = $props();
 
-  const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
-  const ITEM = 'w-full rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg '
-    + 'text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high '
-    + 'focus-visible:outline-primary disabled:cursor-default disabled:opacity-40';
+  const ITEM = 'flex w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
+    + 'text-left font-label text-label-lg text-on-surface hover:bg-surface-container-high '
+    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary';
 
   let reactOpen = $state(false);
   let copied = $state(false);
-  const hasMine = $derived(message.reactions.some((reaction) => reaction.from_me));
-  const copyable = $derived(copyTextFor(message).length > 0);
-  const hasMedia = $derived(message.media !== null);
+  let menuEl = $state<HTMLElement | null>(null);
+
+  const groups = $derived(groupMessageMenuActions(messageMenuActions(message, { readOnly })));
 
   $effect(() => {
     if (!open) {
@@ -35,11 +56,93 @@
     }
   });
 
-  function onKey(event: KeyboardEvent): void {
-    if (open && event.key === 'Escape') onclose();
+  /** Saca el nodo del contenedor con `backdrop-filter` para que el menú flote de verdad. */
+  function teleport(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
   }
 
-  async function copy(): Promise<void> {
+  interface PortalParams {
+    anchor: MenuAnchor;
+    align: 'start' | 'end';
+  }
+
+  /** Mide el menú ya montado en `body` y lo coloca con posición fija sin salirse. */
+  function portal(node: HTMLElement, initial: PortalParams) {
+    let params = initial;
+    function place(): void {
+      const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const size = { width: node.offsetWidth, height: node.offsetHeight };
+      const pos = params.anchor.kind === 'point'
+        ? placeAtPoint(params.anchor, size, bounds)
+        : placeNearAnchor(params.anchor.rect, size, bounds, { align: params.align, gap: 6 });
+      node.style.left = `${pos.left}px`;
+      node.style.top = `${pos.top}px`;
+    }
+    document.body.appendChild(node);
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(node);
+    window.addEventListener('resize', place);
+    return {
+      update(next: PortalParams) {
+        params = next;
+        place();
+      },
+      destroy() {
+        observer.disconnect();
+        window.removeEventListener('resize', place);
+        node.remove();
+      },
+    };
+  }
+
+  function focusables(): HTMLButtonElement[] {
+    if (!menuEl) return [];
+    return Array.from(menuEl.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+  }
+
+  $effect(() => {
+    if (!open || !menuEl) return;
+    const frame = requestAnimationFrame(() => {
+      if (!open || !menuEl) return;
+      focusables()[0]?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    if (!open) return;
+    const onScroll = (event: Event): void => {
+      if (menuEl && event.target instanceof Node && menuEl.contains(event.target)) return;
+      onclose();
+    };
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  });
+
+  function onMenuKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onclose();
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      onclose();
+      return;
+    }
+    const items = focusables();
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = nextMenuIndex(event.key, current, items.length);
+    if (next === null) return;
+    event.preventDefault();
+    items[next]?.focus({ preventScroll: true });
+  }
+
+  async function copyText(): Promise<void> {
     const text = copyTextFor(message);
     if (!text) return;
     try {
@@ -49,90 +152,98 @@
       copied = false;
     }
   }
+
+  function run(action: MessageMenuAction): void {
+    switch (action.id) {
+      case 'reply':
+        onreply(message);
+        onclose();
+        break;
+      case 'react':
+        reactOpen = !reactOpen;
+        break;
+      case 'star':
+        onstar(message);
+        onclose();
+        break;
+      case 'copy':
+        void copyText();
+        break;
+      case 'save':
+        onclose();
+        void onsave(message);
+        break;
+    }
+  }
+
+  function pickQuick(emoji: string): void {
+    onreact(emoji);
+    onclose();
+  }
 </script>
 
-<svelte:window onkeydown={onKey} />
-
-{#if open}
+{#if open && anchor && groups.length > 0}
   <button
     type="button"
     tabindex="-1"
     aria-label="Cerrar menú del mensaje"
-    class="fixed inset-0 z-40 cursor-default"
+    use:teleport
+    class="fixed inset-0 z-[45] cursor-default"
     onclick={onclose}
   ></button>
   <div
+    bind:this={menuEl}
+    use:portal={{ anchor, align }}
     role="menu"
     aria-label="Opciones del mensaje"
+    tabindex="-1"
+    onkeydown={onMenuKey}
     class="glass-menu fixed z-50 flex w-56 flex-col gap-0.5 rounded-xl p-gutter-xs"
-    style={`left: ${x}px; top: ${y}px`}
   >
-    {#if !readOnly}
-      <button
-        type="button"
-        role="menuitem"
-        class={ITEM}
-        onclick={() => { onreply(message); onclose(); }}
-      >
-        <span class="flex items-center gap-gutter-sm">
-          <Icon name="reply" class="h-4 w-4" />Responder</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        aria-expanded={reactOpen}
-        class={ITEM}
-        onclick={() => (reactOpen = !reactOpen)}
-      >
-        <span class="flex items-center gap-gutter-sm">
-          <Icon name="sentiment_satisfied" class="h-4 w-4" />Reaccionar</span>
-      </button>
-      {#if reactOpen}
-        <div class="grid grid-cols-6 gap-1 px-gutter-xs py-gutter-xs" role="group" aria-label="Emojis">
-          {#each EMOJIS as emoji (emoji)}
-            <button
-              type="button"
-              aria-label={`Reaccionar con ${emoji}`}
-              onclick={() => { onreact(emoji); onclose(); }}
-              class="inline-flex h-8 w-8 items-center justify-center rounded-full text-title-lg
-                hover:bg-surface-container-high focus-visible:bg-surface-container-high
-                focus-visible:outline-primary"
-            >{emoji}</button>
-          {/each}
-        </div>
-        {#if hasMine}
+    {#each groups as group, groupIndex (group.group)}
+      {#if groupIndex > 0}
+        <div role="separator" class="mx-gutter-xs my-0.5 h-px bg-outline/25"></div>
+      {/if}
+      {#each group.actions as action (action.id)}
+        {#if action.id === 'react'}
+          <button
+            type="button"
+            role="menuitem"
+            aria-expanded={reactOpen}
+            class={ITEM}
+            onclick={() => run(action)}
+          >
+            <Icon name={action.icon} class="h-[18px] w-[18px] text-primary" />
+            <span>{action.label}</span>
+          </button>
+          {#if reactOpen}
+            <div
+              role="group"
+              aria-label="Reacciones rápidas"
+              class="flex items-center px-gutter-xs pb-gutter-xs"
+            >
+              <QuickReactions
+                reactions={message.reactions}
+                onpick={pickQuick}
+                onmore={() => onopenpicker?.()}
+              />
+            </div>
+          {/if}
+        {:else}
           <button
             type="button"
             role="menuitem"
             class={ITEM}
-            onclick={() => { onreact(''); onclose(); }}
-          >Quitar reacción</button>
+            onclick={() => run(action)}
+          >
+            <Icon
+              name={action.id === 'copy' && copied ? 'check' : action.icon}
+              class="h-[18px] w-[18px] text-primary"
+            />
+            <span>{action.id === 'copy' && copied ? 'Copiado' : action.label}</span>
+          </button>
         {/if}
-      {/if}
-      <button
-        type="button"
-        role="menuitem"
-        class={ITEM}
-        onclick={() => { onstar(message); onclose(); }}
-      >
-        <span class="flex items-center gap-gutter-sm">
-          <Icon name="star" class="h-4 w-4 {message.starred ? 'text-primary' : ''}" />
-          {message.starred ? 'Quitar de destacados' : 'Destacar'}</span>
-      </button>
-    {/if}
-    <button type="button" role="menuitem" class={ITEM} disabled={!copyable} onclick={copy}>
-      <span class="flex items-center gap-gutter-sm">
-        <Icon name="content_copy" class="h-4 w-4" />{copied ? 'Copiado' : 'Copiar texto'}</span>
-    </button>
-    <button
-      type="button"
-      role="menuitem"
-      class={ITEM}
-      disabled={!hasMedia}
-      onclick={() => { onclose(); void onsave(message); }}
-    >
-      <span class="flex items-center gap-gutter-sm">
-        <Icon name="download" class="h-4 w-4" />Guardar como</span>
-    </button>
+      {/each}
+    {/each}
   </div>
 {/if}
