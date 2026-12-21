@@ -37,6 +37,36 @@ func TestContactAndGroupRecovery(t *testing.T) {
 	}
 }
 
+func TestContactRecoverySkipsContactOnlyUpsert(t *testing.T) {
+	var emitted []string
+	c, err := Open(t.TempDir(), func(name string, _ any) { emitted = append(emitted, name) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	direct := types.NewJID("51912942303", types.DefaultUserServer)
+	c.reconcile(direct, "\u200b  ", types.LocalChatSettings{})
+	if len(emitted) != 0 {
+		t.Fatal("contact-only must not emit chat_upsert")
+	}
+	chat, err := c.chats.Get(direct.String())
+	if err != nil || chat.Name != "+51 912 942 303" {
+		t.Fatal("blank contact name must fall back to number")
+	}
+	if _, err = c.chats.Update(direct.String(), func(chat *store.Chat) {
+		chat.Last = &store.Last{Timestamp: 1, ID: "m1"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	c.reconcile(direct, "", types.LocalChatSettings{})
+	if len(emitted) == 0 || emitted[len(emitted)-1] != "chat_upsert" {
+		t.Fatal("real chat must emit chat_upsert")
+	}
+	if got := preferredContactName([]types.ContactInfo{{FullName: " \u200b ", PushName: "Push"}}); got != "Push" {
+		t.Fatal("invisible full name must fall to push name")
+	}
+}
+
 func TestOnDemandHistoryUsesAnchor(t *testing.T) {
 	jid := types.NewJID("123", types.DefaultUserServer)
 	info := &types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, IsFromMe: true}, ID: "anchor", Timestamp: time.Unix(12345, 0)}

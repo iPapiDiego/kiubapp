@@ -27,15 +27,16 @@ type Last struct {
 	ID        string  `json:"-"`
 }
 type Chat struct {
-	JID      string `json:"jid"`
-	Name     string `json:"name"`
-	Kind     string `json:"kind"`
-	Last     *Last  `json:"last"`
-	Unread   int    `json:"unread"`
-	Pinned   bool   `json:"pinned"`
-	Archived bool   `json:"archived"`
-	Muted    bool   `json:"muted"`
-	Favorite bool   `json:"favorite"`
+	JID         string `json:"jid"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Last        *Last  `json:"last"`
+	Unread      int    `json:"unread"`
+	Pinned      bool   `json:"pinned"`
+	Archived    bool   `json:"archived"`
+	Muted       bool   `json:"muted"`
+	Favorite    bool   `json:"favorite"`
+	ContactOnly bool   `json:"contact_only,omitempty"`
 }
 type Query struct {
 	Filter   string  `json:"filter"`
@@ -145,9 +146,14 @@ func (s *Store) Update(jid string, fn func(*Chat)) (Chat, error) {
 		}
 	}
 	fn(&c)
+	c.Name = CleanName(c.Name)
 	if c.Name == "" || c.Name == c.JID {
-		parsed, _ := types.ParseJID(jid)
-		c.Name = FallbackName(parsed)
+		if parsed, err := types.ParseJID(jid); err == nil {
+			c.Name = FallbackName(parsed)
+		}
+	}
+	if c.Name == "" {
+		c.Name = "Contacto sin nombre"
 	}
 	return c, s.put(c)
 }
@@ -189,6 +195,13 @@ type cursor struct {
 	F string `json:"f"`
 	A bool   `json:"a"`
 	Q string `json:"q"`
+	C bool   `json:"c,omitempty"`
+}
+
+// IsRealChat indica si el chat tiene último mensaje o metadatos de chat real.
+func IsRealChat(c Chat) bool {
+	return c.Last != nil || c.Kind == "group" || c.Pinned || c.Archived || c.Muted ||
+		c.Favorite || c.Unread > 0
 }
 
 func stamp(c Chat) int64 {
@@ -198,6 +211,9 @@ func stamp(c Chat) int64 {
 	return 0
 }
 func before(a, b Chat) bool {
+	if a.ContactOnly != b.ContactOnly {
+		return !a.ContactOnly
+	}
 	if a.Pinned != b.Pinned {
 		return a.Pinned
 	}
@@ -207,7 +223,7 @@ func before(a, b Chat) bool {
 	return a.JID < b.JID
 }
 
-// List devuelve una página estable con un cursor ligado a los filtros.
+// List devuelve una página estable; los contactos sin chat real solo salen al buscar.
 func (s *Store) List(q Query) (Page, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -219,24 +235,34 @@ func (s *Store) List(q Query) (Page, error) {
 			return result, errors.New("invalid cursor")
 		}
 	}
-	rows, e := s.db.Query("SELECT data FROM chats")
+	rows, e := s.db.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid) FROM chats c`)
 	if e != nil {
 		return result, e
 	}
+	searching := strings.TrimSpace(q.Query) != ""
 	var all []Chat
 	for rows.Next() {
 		var b []byte
+		var hasMessages int
 		var c Chat
-		if e = rows.Scan(&b); e == nil {
+		if e = rows.Scan(&b, &hasMessages); e == nil {
 			e = json.Unmarshal(b, &c)
 		}
 		if e != nil {
 			rows.Close()
 			return result, e
 		}
+		c.ContactOnly = false
+		c.Name = CleanName(c.Name)
 		if c.Name == "" || c.Name == c.JID {
 			if jid, err := types.ParseJID(c.JID); err == nil {
 				c.Name = FallbackName(jid)
+			}
+		}
+		contactOnly := !IsRealChat(c) && hasMessages == 0
+		if contactOnly {
+			if !searching || q.Archived {
+				continue
 			}
 		}
 		if c.Archived != q.Archived || !strings.Contains(folded(c.Name), folded(q.Query)) {
@@ -245,6 +271,7 @@ func (s *Store) List(q Query) (Page, error) {
 		if q.Filter == "unread" && c.Unread == 0 || q.Filter == "favorites" && !c.Favorite || q.Filter == "groups" && c.Kind != "group" {
 			continue
 		}
+		c.ContactOnly = contactOnly
 		all = append(all, c)
 	}
 	e = rows.Err()
@@ -254,7 +281,9 @@ func (s *Store) List(q Query) (Page, error) {
 	}
 	sort.Slice(all, func(i, j int) bool { return before(all[i], all[j]) })
 	if q.Cursor != nil {
-		key := Chat{JID: cur.J, Pinned: cur.P, Last: &Last{Timestamp: cur.T}}
+		key := Chat{
+			JID: cur.J, Pinned: cur.P, Last: &Last{Timestamp: cur.T}, ContactOnly: cur.C,
+		}
 		i := 0
 		for i < len(all) && !before(key, all[i]) {
 			i++
@@ -264,7 +293,9 @@ func (s *Store) List(q Query) (Page, error) {
 	if len(all) > q.Limit {
 		all = all[:q.Limit]
 		last := all[len(all)-1]
-		b, _ := json.Marshal(cursor{last.Pinned, stamp(last), last.JID, q.Filter, q.Archived, q.Query})
+		b, _ := json.Marshal(cursor{
+			last.Pinned, stamp(last), last.JID, q.Filter, q.Archived, q.Query, last.ContactOnly,
+		})
 		v := base64.RawURLEncoding.EncodeToString(b)
 		result.NextCursor = &v
 	}

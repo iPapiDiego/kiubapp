@@ -19,6 +19,9 @@ func preview(m *waE2E.Message) string {
 		case m.GetDocumentWithCaptionMessage() != nil:
 			m = m.GetDocumentWithCaptionMessage().GetMessage()
 			continue
+		case m.GetDeviceSentMessage() != nil && m.GetDeviceSentMessage().GetMessage() != nil:
+			m = m.GetDeviceSentMessage().GetMessage()
+			continue
 		}
 		break
 	}
@@ -68,6 +71,35 @@ func preview(m *waE2E.Message) string {
 	return string(r)
 }
 
+// isControlMessage detecta reacciones, protocolos y ediciones aunque vengan envueltos.
+func isControlMessage(m *waE2E.Message) bool {
+	for depth := 0; depth < 8 && m != nil; depth++ {
+		if m.GetEditedMessage() != nil {
+			return true
+		}
+		if m.GetReactionMessage() != nil || m.GetProtocolMessage() != nil {
+			return true
+		}
+		switch {
+		case m.GetEphemeralMessage() != nil:
+			m = m.GetEphemeralMessage().GetMessage()
+		case m.GetDocumentWithCaptionMessage() != nil:
+			m = m.GetDocumentWithCaptionMessage().GetMessage()
+		case m.GetDeviceSentMessage() != nil && m.GetDeviceSentMessage().GetMessage() != nil:
+			m = m.GetDeviceSentMessage().GetMessage()
+		case m.GetViewOnceMessage() != nil:
+			m = m.GetViewOnceMessage().GetMessage()
+		case m.GetViewOnceMessageV2() != nil:
+			m = m.GetViewOnceMessageV2().GetMessage()
+		case m.GetViewOnceMessageV2Extension() != nil:
+			m = m.GetViewOnceMessageV2Extension().GetMessage()
+		default:
+			return false
+		}
+	}
+	return false
+}
+
 // unwrapHistory mantiene el indicador de vista única al abrir envoltorios.
 func unwrapHistory(m *waE2E.Message) (*waE2E.Message, bool) {
 	once := false
@@ -87,6 +119,9 @@ func unwrapHistory(m *waE2E.Message) (*waE2E.Message, bool) {
 		case m.GetViewOnceMessageV2Extension() != nil:
 			next = m.GetViewOnceMessageV2Extension()
 			once = true
+		case m.GetDeviceSentMessage() != nil && m.GetDeviceSentMessage().GetMessage() != nil:
+			m = m.GetDeviceSentMessage().GetMessage()
+			continue
 		default:
 			return m, once
 		}

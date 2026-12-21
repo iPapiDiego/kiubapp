@@ -26,8 +26,10 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		target = source
 		target.JID = pn
 	} else {
-		if target.Name == "Contacto sin nombre" || target.Name == target.JID {
-			target.Name = source.Name
+		sourceName := CleanName(source.Name)
+		target.Name = CleanName(target.Name)
+		if target.Name == "" || target.Name == target.JID || target.Name == "Contacto sin nombre" || target.Name == "Grupo sin nombre" {
+			target.Name = sourceName
 		}
 		if stamp(source) > stamp(target) {
 			target.Last = source.Last
@@ -40,10 +42,14 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		target.Muted = target.Muted || source.Muted
 		target.Favorite = target.Favorite || source.Favorite
 	}
-	if target.Name == lid || target.Name == pn || target.Name == "" || target.Name == "Contacto sin nombre" {
+	target.Name = CleanName(target.Name)
+	if target.Name == "" || target.Name == lid || target.Name == pn || target.Name == "Contacto sin nombre" {
 		if parsed, e := types.ParseJID(pn); e == nil {
 			target.Name = FallbackName(parsed)
 		}
+	}
+	if target.Name == "" {
+		target.Name = "Contacto sin nombre"
 	}
 	b, err := json.Marshal(target)
 	if err != nil {

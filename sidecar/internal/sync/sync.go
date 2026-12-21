@@ -35,8 +35,11 @@ func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
 	jid = e.Canonical(jid)
 	fallback := e.FallbackName(jid)
 	c, err := e.Store.Update(jid.String(), func(c *store.Chat) {
-		if c.Name == c.JID || c.Name == "" || c.Name == "Contacto sin nombre" {
+		current := store.CleanName(c.Name)
+		if current == "" || c.Name == c.JID || current == "Contacto sin nombre" || current == "Grupo sin nombre" {
 			c.Name = fallback
+		} else {
+			c.Name = current
 		}
 		f(c)
 	})
@@ -108,30 +111,26 @@ func (e *Engine) Handle(event any) {
 			e.Emit("chat_remove", map[string]any{"jid": jid.String()})
 		}
 	case *events.PushName:
-		if v.NewPushName != "" {
+		if name := store.CleanName(v.NewPushName); name != "" {
 			e.update(v.JID, func(c *store.Chat) {
+				var resolved string
 				if e.Name != nil {
-					if n := e.Name(v.JID); n != "" {
-						c.Name = n
-						return
-					}
+					resolved = e.Name(v.JID)
 				}
-				c.Name = v.NewPushName
+				c.Name = store.FirstValidName(resolved, name)
 			})
 		}
 	case *events.Contact:
 		if v.Action != nil {
-			n := v.Action.GetFullName()
-			if n == "" {
-				n = v.Action.GetFirstName()
-			}
-			if n != "" {
+			if n := store.FirstValidName(v.Action.GetFullName(), v.Action.GetFirstName()); n != "" {
 				e.update(v.JID, func(c *store.Chat) { c.Name = n })
 			}
 		}
 	case *events.GroupInfo:
 		if v.Name != nil {
-			e.update(v.JID, func(c *store.Chat) { c.Name = v.Name.Name })
+			if name := store.CleanName(v.Name.Name); name != "" {
+				e.update(v.JID, func(c *store.Chat) { c.Name = name })
+			}
 		}
 	case *events.ChatPresence:
 		typing := v.State == types.ChatPresenceComposing
@@ -152,17 +151,23 @@ func (e *Engine) message(v *events.Message) {
 		return
 	}
 	e.persistMessage(v.Info, v.Message, v.IsViewOnce)
-	if v.Message != nil && (v.Message.GetReactionMessage() != nil || v.Message.GetProtocolMessage() != nil) {
+	if isControlMessage(v.Message) {
 		return
 	}
 	e.update(jid, func(c *store.Chat) {
-		if (c.Name == e.FallbackName(jid) || c.Name == c.JID) && e.Name != nil {
-			if n := e.Name(jid); n != "" {
-				c.Name = n
-			}
+		fallback := e.FallbackName(jid)
+		var resolved string
+		if e.Name != nil {
+			resolved = e.Name(jid)
 		}
-		if c.Name == e.FallbackName(jid) && !v.Info.IsGroup && v.Info.PushName != "" {
-			c.Name = v.Info.PushName
+		if !v.Info.IsGroup {
+			resolved = store.FirstValidName(resolved, v.Info.PushName)
+		}
+		current := store.FirstValidName(c.Name)
+		if resolved != "" && store.CleanName(resolved) != "" &&
+			(current == "" || current == fallback || current == "Contacto sin nombre" ||
+				current == "Grupo sin nombre" || c.Name == c.JID) {
+			c.Name = store.CleanName(resolved)
 		}
 		if c.Last == nil || v.Info.Timestamp.Unix() >= c.Last.Timestamp {
 			if c.Last != nil && c.Last.ID == v.Info.ID {
@@ -309,15 +314,11 @@ func (e *Engine) history(v *events.HistorySync) {
 			}
 		}
 		if !e.update(jid, func(c *store.Chat) {
-			name := h.GetName()
-			if name == "" {
-				name = h.GetDisplayName()
-			}
+			var resolved string
 			if e.Name != nil {
-				if n := e.Name(jid); n != "" {
-					name = n
-				}
+				resolved = e.Name(jid)
 			}
+			name := store.FirstValidName(resolved, h.GetName(), h.GetDisplayName())
 			if name != "" {
 				c.Name = name
 			}
@@ -335,14 +336,17 @@ func (e *Engine) history(v *events.HistorySync) {
 			}
 			for _, hm := range h.GetMessages() {
 				m := hm.GetMessage()
-				if m == nil || m.GetMessage() == nil {
+				if m == nil || m.GetMessage() == nil || isControlMessage(m.GetMessage()) {
+					continue
+				}
+				key := m.GetKey()
+				if key.GetID() == "" {
 					continue
 				}
 				t := int64(m.GetMessageTimestamp())
 				if c.Last != nil && c.Last.Timestamp >= t {
 					continue
 				}
-				key := m.GetKey()
 				last := &store.Last{Preview: preview(m.GetMessage()), Timestamp: t, FromMe: key.GetFromMe(), ID: key.GetID()}
 				if last.FromMe {
 					last.Status = status("sent")

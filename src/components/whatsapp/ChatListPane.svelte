@@ -3,9 +3,10 @@
   import { isTauriRuntime } from '../../lib/platform';
   import searchIcon from '../../assets/icons/search.svg?raw';
   import archiveIcon from '../../assets/icons/archive.svg?raw';
+  import type { Chat } from '../../types/wa';
   import {
-    applyChatsView, CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow,
-    formatUnread, SEARCH_DEBOUNCE_MS, type ChatFilter, type ChatsViewParams,
+    applyChatsView, CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, formatUnread,
+    initialsFor, normalizeSearch, SEARCH_DEBOUNCE_MS, type ChatFilter, type ChatsViewParams,
   } from '../../scripts/chats-logic';
   import { createChatsStore } from '../../scripts/chats-store.svelte';
   import { selectConversation } from '../../scripts/conversation-bus';
@@ -43,6 +44,7 @@
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
   let selectedJid = $state<string | null>(null);
+  let selectedContactJid = $state<string | null>(null);
   let scroller = $state<HTMLDivElement | null>(null);
 
   const viewParams = $derived<ChatsViewParams>({ filter, query, archived: false });
@@ -56,6 +58,25 @@
   );
   const selectedChat = $derived(
     selectedJid ? store.activeChats.find((chat) => chat.jid === selectedJid) ?? null : null,
+  );
+  const contactMatches = $derived.by((): Chat[] => {
+    if (panelView !== 'list' || filter !== 'all' || !query.trim()) return [];
+    const needle = normalizeSearch(query);
+    const seen = new Set<string>();
+    const out: Chat[] = [];
+    for (const chat of store.contactResults) {
+      if (!chat.contact_only || seen.has(chat.jid)) continue;
+      if (!normalizeSearch(chat.name).includes(needle)) continue;
+      seen.add(chat.jid);
+      out.push(chat);
+      if (out.length >= 50) break;
+    }
+    return out;
+  });
+  const selectedContact = $derived(
+    selectedContactJid
+      ? contactMatches.find((chat) => chat.jid === selectedContactJid) ?? null
+      : null,
   );
 
   function resetScroll(): void {
@@ -125,7 +146,19 @@
   });
 
   $effect(() => {
-    if (panelView !== 'list' || !selectedChat) {
+    if (panelView !== 'list') {
+      selectConversation(null);
+      return;
+    }
+    if (selectedContact) {
+      selectConversation({
+        jid: selectedContact.jid,
+        name: selectedContact.name,
+        kind: 'direct',
+      });
+      return;
+    }
+    if (!selectedChat) {
       selectConversation(null);
       return;
     }
@@ -134,6 +167,12 @@
       name: selectedChat.name,
       kind: selectedChat.kind,
     });
+  });
+
+  $effect(() => {
+    const value = query;
+    void store.searchContacts(value);
+    if (!value.trim()) selectedContactJid = null;
   });
 
   $effect(() => {
@@ -294,5 +333,37 @@
         </div>
       {/if}
     </div>
+
+    {#if contactMatches.length > 0}
+      <section
+        aria-label="Contactos"
+        class="flex max-h-56 shrink-0 flex-col gap-gutter-xs overflow-hidden border-t
+          border-glass-specular/60 pt-gutter-sm"
+      >
+        <h2 class="px-gutter-xs font-label text-label-sm text-on-surface-variant">Contactos</h2>
+        <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col overflow-y-auto pr-0.5">
+          {#each contactMatches as contact (contact.jid)}
+            <button
+              type="button"
+              onclick={() => (selectedContactJid = contact.jid)}
+              class="flex w-full items-center gap-gutter-md rounded-lg border p-gutter-sm text-left
+                transition-colors duration-state-change
+                {selectedContactJid === contact.jid
+                  ? 'border-glass-specular bg-surface-container-lowest/70 shadow-md'
+                  : 'border-transparent hover:border-glass-specular/70 hover:bg-surface-container-lowest/50'}"
+            >
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2
+                  border-glass-specular/90 bg-secondary-container font-title text-title-md
+                  text-on-secondary-container shadow-sm"
+              >{initialsFor(contact.name)}</span>
+              <span class="min-w-0 flex-1 truncate font-title text-title-md text-on-surface">
+                {contact.name}
+              </span>
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/if}
   {/if}
 </aside>

@@ -2,7 +2,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, PresenceEvent, SyncProgressEvent } from '../types/wa';
 import { removeChat, upsertChat } from './chats-logic';
 import { fetchAllChats } from './chats-data';
-import { waLogout, waStatus } from '../lib/tauri/wa';
+import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
 import {
   normalizeHistoryStatus, readHistoryDismissed, shouldResetDismissalOnState,
   shouldShowHistoryNotice, writeHistoryDismissed, type HistoryStatus,
@@ -14,6 +14,7 @@ type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
 export function createChatsStore(native: boolean) {
   let activeChats = $state<Chat[]>([]);
   let archivedChats = $state<Chat[]>([]);
+  let contactResults = $state<Chat[]>([]);
   let presence = $state<PresenceMap>({});
   let syncPercent = $state<number | null>(null);
   let connected = $state(!native);
@@ -22,6 +23,7 @@ export function createChatsStore(native: boolean) {
   let history = $state<HistoryStatus | null>(null);
   let historyDismissed = $state(readHistoryDismissed());
   let revision = 0;
+  let contactRevision = 0;
 
   const unreadTotal = $derived(
     activeChats.reduce((sum, chat) => sum + (chat.unread || 0), 0),
@@ -71,10 +73,45 @@ export function createChatsStore(native: boolean) {
     }
   });
 
+  async function searchContacts(text: string): Promise<void> {
+    const needle = text.trim();
+    const current = ++contactRevision;
+    if (!native || !needle) {
+      contactResults = [];
+      return;
+    }
+    try {
+      const found: Chat[] = [];
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+      for (let page = 0; page < 4; page += 1) {
+        const result = await waChatsList({
+          filter: 'all',
+          archived: false,
+          query: needle.slice(0, 100),
+          limit: 200,
+          cursor,
+        });
+        for (const chat of result.chats) {
+          if (!chat.contact_only || seen.has(chat.jid)) continue;
+          seen.add(chat.jid);
+          found.push(chat);
+        }
+        if (!result.next_cursor || result.next_cursor === cursor) break;
+        cursor = result.next_cursor;
+      }
+      if (current === contactRevision) contactResults = found;
+    } catch {
+      if (current === contactRevision) contactResults = [];
+    }
+  }
+
   function clearData(): void {
     revision += 1;
+    contactRevision += 1;
     activeChats = [];
     archivedChats = [];
+    contactResults = [];
     presence = {};
     loaded = false;
   }
@@ -213,6 +250,9 @@ export function createChatsStore(native: boolean) {
     get archivedChats() {
       return archivedChats;
     },
+    get contactResults() {
+      return contactResults;
+    },
     get presence() {
       return presence;
     },
@@ -230,6 +270,7 @@ export function createChatsStore(native: boolean) {
     },
     dismissHistory,
     relink,
+    searchContacts,
     refresh,
     start,
   };

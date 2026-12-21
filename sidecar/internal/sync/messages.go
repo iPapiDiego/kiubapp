@@ -11,14 +11,11 @@ import (
 func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Message {
 	out := store.Message{ID: info.ID, ChatJID: info.Chat.ToNonAD().String(), SenderJID: info.Sender.ToNonAD().String(), FromMe: info.IsFromMe, Timestamp: info.Timestamp.Unix(), Kind: "unsupported", Reactions: []store.Reaction{}}
 	if e.Name != nil {
-		out.SenderName = e.Name(info.Sender.ToNonAD())
+		out.SenderName = store.CleanName(e.Name(info.Sender.ToNonAD()))
 	}
-	if out.SenderName == "" {
-		out.SenderName = info.PushName
-	}
-	if out.SenderName == "" {
-		out.SenderName = e.FallbackName(info.Sender.ToNonAD())
-	}
+	out.SenderName = store.FirstValidName(
+		out.SenderName, info.PushName, e.FallbackName(info.Sender.ToNonAD()),
+	)
 	if m == nil {
 		return out
 	}
@@ -75,12 +72,11 @@ func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Mess
 	if ctx != nil && ctx.GetStanzaID() != "" {
 		name := "Contacto sin nombre"
 		if jid, err := types.ParseJID(ctx.GetParticipant()); err == nil {
+			var resolved string
 			if e.Name != nil {
-				name = e.Name(jid)
+				resolved = e.Name(jid)
 			}
-			if name == "" {
-				name = e.FallbackName(jid)
-			}
+			name = store.FirstValidName(resolved, e.FallbackName(jid))
 		}
 		out.Quoted = &store.Quoted{ID: ctx.GetStanzaID(), SenderName: name, Preview: preview(ctx.GetQuotedMessage())}
 	}
@@ -107,46 +103,45 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 	if m == nil {
 		return true
 	}
+	core, once := unwrapHistory(m)
+	if core == nil {
+		return true
+	}
+	skip := once || (len(skipMedia) > 0 && skipMedia[0])
 	chat := info.Chat.ToNonAD().String()
-	if protocol := m.GetProtocolMessage(); protocol != nil && protocol.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT {
-		id := protocol.GetKey().GetID()
-		if old, err := e.Store.GetMessage(chat, id); err == nil {
-			updated := e.mapMessage(info, protocol.GetEditedMessage())
-			old.Text = updated.Text
-			old.Caption = updated.Caption
-			old.Kind = updated.Kind
-			old.Edited = true
-			if e.Store.PutMessage(old) == nil {
-				e.update(info.Chat, func(c *store.Chat) {
-					if c.Last != nil && c.Last.ID == id {
-						c.Last.Preview = "✏️ Mensaje editado"
-					}
-				})
-				e.Emit("message_upsert", map[string]any{"message": old})
+	if protocol := core.GetProtocolMessage(); protocol != nil {
+		switch protocol.GetType() {
+		case waE2E.ProtocolMessage_MESSAGE_EDIT:
+			id := protocol.GetKey().GetID()
+			if old, err := e.Store.GetMessage(chat, id); err == nil {
+				updated := e.mapMessage(info, protocol.GetEditedMessage())
+				old.Text = updated.Text
+				old.Caption = updated.Caption
+				old.Kind = updated.Kind
+				old.Edited = true
+				if e.Store.PutMessage(old) == nil {
+					e.Emit("message_upsert", map[string]any{"message": old})
+				}
+			}
+		case waE2E.ProtocolMessage_REVOKE:
+			id := protocol.GetKey().GetID()
+			if old, err := e.Store.GetMessage(chat, id); err == nil {
+				old.Kind = "deleted"
+				old.Text = nil
+				old.Caption = nil
+				old.Media = nil
+				old.Quoted = nil
+				_ = e.Store.DeleteMedia(chat, id)
+				_ = e.Store.PutMessage(old)
+				e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
 			}
 		}
 		return true
 	}
-	if protocol := m.GetProtocolMessage(); protocol != nil && protocol.GetType() == waE2E.ProtocolMessage_REVOKE {
-		id := protocol.GetKey().GetID()
-		if old, err := e.Store.GetMessage(chat, id); err == nil {
-			old.Kind = "deleted"
-			old.Text = nil
-			old.Caption = nil
-			old.Media = nil
-			old.Quoted = nil
-			_ = e.Store.DeleteMedia(chat, id)
-			_ = e.Store.PutMessage(old)
-			e.update(info.Chat, func(c *store.Chat) {
-				if c.Last != nil && c.Last.ID == id {
-					c.Last.Preview = "Mensaje eliminado"
-				}
-			})
-			e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
-		}
+	if core.GetEditedMessage() != nil {
 		return true
 	}
-	if reaction := m.GetReactionMessage(); reaction != nil {
+	if reaction := core.GetReactionMessage(); reaction != nil {
 		id := reaction.GetKey().GetID()
 		actor := info.Sender.ToNonAD().String()
 		if result, err := e.Store.React(chat, id, actor, reaction.GetText(), info.IsFromMe); err == nil {
@@ -154,7 +149,7 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 		}
 		return true
 	}
-	out := e.mapMessage(info, m)
+	out := e.mapMessage(info, core)
 	if out.ID == "" {
 		return false
 	}
@@ -168,8 +163,8 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 	if e.Store.PutMessage(out) != nil {
 		return false
 	}
-	if out.Media != nil && (len(skipMedia) == 0 || !skipMedia[0]) {
-		if e.Store.SaveMedia(chat, out.ID, m) != nil {
+	if out.Media != nil && !skip {
+		if e.Store.SaveMedia(chat, out.ID, core) != nil {
 			return false
 		}
 	}

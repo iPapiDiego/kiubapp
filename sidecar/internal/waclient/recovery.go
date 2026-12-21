@@ -59,13 +59,7 @@ func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
 		jid = c.syncer.Canonical(jid)
 		name := c.contactName(ctx, cli, jid)
 		if name == "" {
-			name = info.FullName
-			if name == "" {
-				name = info.FirstName
-			}
-			if name == "" {
-				name = info.PushName
-			}
+			name = store.FirstValidName(info.FullName, info.FirstName, info.PushName)
 		}
 		settings, _ := cli.Store.ChatSettings.GetChatSettings(ctx, jid)
 		c.reconcile(jid, name, settings)
@@ -112,11 +106,16 @@ func (c *Client) reconcileGroups(ctx context.Context, cli *whatsmeow.Client) {
 	}
 }
 func (c *Client) reconcile(jid types.JID, name string, settings types.LocalChatSettings) {
+	name = store.CleanName(name)
 	chat, err := c.chats.Update(jid.String(), func(chat *store.Chat) {
+		current := store.CleanName(chat.Name)
 		if name != "" {
 			chat.Name = name
-		} else if chat.Name == chat.JID || chat.Name == "Contacto sin nombre" || chat.Name == "" {
+		} else if current == "" || chat.Name == chat.JID ||
+			current == "Contacto sin nombre" || current == "Grupo sin nombre" {
 			chat.Name = c.syncer.FallbackName(jid)
+		} else {
+			chat.Name = current
 		}
 		if settings.Found {
 			chat.Pinned = settings.Pinned
@@ -124,7 +123,7 @@ func (c *Client) reconcile(jid types.JID, name string, settings types.LocalChatS
 			chat.Muted = settings.MutedUntil.After(time.Now())
 		}
 	})
-	if err == nil {
+	if err == nil && store.IsRealChat(chat) {
 		c.emit("chat_upsert", map[string]any{"chat": chat})
 	}
 }
@@ -179,16 +178,18 @@ func (c *Client) contactName(ctx context.Context, cli *whatsmeow.Client, jid typ
 // La agenda prevalece sobre el nombre público, incluso entre LID y PN.
 func preferredContactName(infos []types.ContactInfo) string {
 	for _, info := range infos {
-		if info.FullName != "" {
-			return info.FullName
-		}
-		if info.FirstName != "" {
-			return info.FirstName
+		if name := store.CleanName(info.FullName); name != "" {
+			return name
 		}
 	}
 	for _, info := range infos {
-		if info.PushName != "" {
-			return info.PushName
+		if name := store.CleanName(info.FirstName); name != "" {
+			return name
+		}
+	}
+	for _, info := range infos {
+		if name := store.CleanName(info.PushName); name != "" {
+			return name
 		}
 	}
 	return ""

@@ -15,6 +15,7 @@ export interface Chat {
   archived: boolean;
   muted: boolean;
   favorite: boolean;
+  contact_only?: boolean;
 }
 
 /** Filters and opaque pagination cursor for the chat list. */

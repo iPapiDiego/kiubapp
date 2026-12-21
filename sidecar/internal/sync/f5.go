@@ -13,7 +13,7 @@ import (
 
 func (e *Engine) display(jid types.JID) string {
 	if e.Name != nil {
-		if n := e.Name(jid); n != "" {
+		if n := store.CleanName(e.Name(jid)); n != "" {
 			return n
 		}
 	}
