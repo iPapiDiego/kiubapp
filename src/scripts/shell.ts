@@ -42,12 +42,20 @@ function renderPanel(value: string): void {
     const active = showSettings
       ? button.dataset.section === 'settings'
       : button.dataset.section === currentSection;
-    button.classList.toggle('bg-primary', active);
-    button.classList.toggle('text-on-primary', active);
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
 }
+
+function updateRailUnread(event: Event): void {
+  const badge = document.querySelector<HTMLElement>('#rail-unread');
+  if (!badge) return;
+  const raw = Number((event as CustomEvent<number>).detail);
+  const count = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  badge.hidden = count === 0;
+  badge.textContent = count > 99 ? '99+' : String(count);
+}
+
 
 function applyLockStatus(status: LockStatus): void {
   lockRevision += 1;
@@ -119,10 +127,15 @@ async function navigate(section: string): Promise<void> {
 setupPinPads();
 setupSettings(native, applyLockStatus);
 setupLockScreen(native, applyLockStatus);
-if (detectPlatform() === 'macos') {
+if (native && detectPlatform() === 'macos') {
   document.documentElement.classList.add('platform-macos');
   document.querySelector('.mac-title-space')?.classList.remove('hidden');
 }
+window.addEventListener('chats-unread-total', updateRailUnread);
+window.addEventListener('shell-navigate', (event) => {
+  const section = (event as CustomEvent<{ section?: string }>).detail?.section;
+  if (typeof section === 'string') void navigate(section);
+});
 rail.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-section]');
   if (button?.dataset.section) void navigate(button.dataset.section);

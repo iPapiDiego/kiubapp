@@ -1,35 +1,39 @@
 ---
 import NavRailItem from './NavRailItem.astro';
-import chat from '../../assets/icons/chat.svg?raw';
 import calls from '../../assets/icons/call.svg?raw';
 import media from '../../assets/icons/perm_media.svg?raw';
 import status from '../../assets/icons/donut_large.svg?raw';
-import channels from '../../assets/icons/campaign.svg?raw';
-import communities from '../../assets/icons/groups.svg?raw';
-import archived from '../../assets/icons/archive.svg?raw';
 import starred from '../../assets/icons/star.svg?raw';
-import profile from '../../assets/icons/person.svg?raw';
 import settings from '../../assets/icons/settings.svg?raw';
+
+const chatFilled =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">' +
+  '<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
 const top = [
-  { label: 'Chats', section: 'chats', icon: chat },
+  { label: 'Chats', section: 'chats', icon: chatFilled, badgeId: 'rail-unread' },
   { label: 'Llamadas', section: 'calls', icon: calls },
   { label: 'Estados', section: 'status', icon: status },
-  { label: 'Canales', section: 'channels', icon: channels },
-  { label: 'Comunidades', section: 'communities', icon: communities },
-  { label: 'Multimedia', section: 'media', icon: media },
-  { label: 'Archivados', section: 'archived', icon: archived },
-  { label: 'Destacados', section: 'starred', icon: starred },
+  { label: 'Galería', section: 'media', icon: media },
+];
+const bottom = [
+  { label: 'Destacados', section: 'starred', icon: starred, variant: 'bottom' as const },
+  { label: 'Ajustes', section: 'settings', icon: settings, variant: 'bottom' as const },
 ];
 ---
 
 <nav
   aria-label="Navegación principal"
   id="nav-rail"
-  class="flex min-h-0 flex-col items-center gap-gutter-xs overflow-y-auto border-r
-    border-outline-variant bg-surface-container-low macos-glass py-gutter-sm"
+  class="scrollbar-overlay flex min-h-0 flex-col items-center justify-between gap-gutter-md
+    overflow-y-auto border-r border-glass-specular/60 bg-surface-container-lowest/25
+    px-gutter-sm py-gutter-xl backdrop-blur-xl"
 >
-  <div aria-hidden="true" class="mac-title-space hidden h-7 shrink-0"></div>
-  {top.map((item, i) => <NavRailItem {...item} active={i === 0} />)}
+  <div class="flex w-full flex-col items-center gap-gutter-xl">
+    <div aria-hidden="true" class="mac-title-space hidden h-7 shrink-0"></div>
+    <div class="flex w-full flex-col items-center gap-gutter-md">
+      {top.map((item, i) => <NavRailItem {...item} active={i === 0} />)}
+    </div>
+  </div>
   <p
     id="navigation-message"
     role="status"
@@ -37,7 +41,19 @@ const top = [
     class="break-words px-gutter-xs text-center text-label-sm text-error"
   >
   </p>
-  <div class="min-h-4 flex-1"></div>
-  <NavRailItem label="Perfil" section="profile" icon={profile} />
-  <NavRailItem label="Ajustes" section="settings" icon={settings} />
+  <div class="flex flex-col items-center gap-gutter-md">
+    {bottom.map((item) => <NavRailItem {...item} />)}
+    <button
+      type="button"
+      data-section="profile"
+      aria-label="Tu perfil"
+      title="Tu perfil"
+      class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full
+        border-2 border-glass-specular bg-secondary-container/90 font-label text-label-md
+        text-on-secondary-container shadow-sm transition-opacity duration-state-change
+        hover:opacity-90"
+    >
+      <span aria-hidden="true">YO</span>
+    </button>
+  </div>
 </nav>

@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, PresenceEvent, SyncProgressEvent } from '../types/wa';
-import { chatFilterCounts, removeChat, upsertChat } from './chats-logic';
+import { removeChat, upsertChat } from './chats-logic';
 import { fetchAllChats } from './chats-data';
 
 type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
@@ -16,10 +16,19 @@ export function createChatsStore(native: boolean) {
   let loaded = $state(false);
   let revision = 0;
 
-  const counts = $derived(chatFilterCounts(activeChats));
   const unreadTotal = $derived(
     activeChats.reduce((sum, chat) => sum + (chat.unread || 0), 0),
   );
+
+  $effect(() => {
+    window.dispatchEvent(new CustomEvent('chats-unread-total', { detail: unreadTotal }));
+    const badge = document.querySelector<HTMLElement>('#rail-unread');
+    if (badge) {
+      const count = unreadTotal > 0 ? Math.floor(unreadTotal) : 0;
+      badge.hidden = count === 0;
+      badge.textContent = count > 99 ? '99+' : String(count);
+    }
+  });
 
   function clearData(): void {
     revision += 1;
@@ -152,9 +161,6 @@ export function createChatsStore(native: boolean) {
     },
     get syncPercent() {
       return syncPercent;
-    },
-    get counts() {
-      return counts;
     },
     get unreadTotal() {
       return unreadTotal;

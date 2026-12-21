@@ -9,6 +9,7 @@ export type ShellSection =
   | 'archived'
   | 'starred'
   | 'profile'
+  | 'whatsapp-settings'
   | 'settings';
 
 export const sectionLabels: Record<ShellSection, string> = {
@@ -17,10 +18,11 @@ export const sectionLabels: Record<ShellSection, string> = {
   status: 'Estados',
   channels: 'Canales',
   communities: 'Comunidades',
-  media: 'Multimedia',
+  media: 'Galería',
   archived: 'Archivados',
   starred: 'Destacados',
   profile: 'Perfil',
+  'whatsapp-settings': 'Ajustes de WhatsApp',
   settings: 'Ajustes',
 };
 

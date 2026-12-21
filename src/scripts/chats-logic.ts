@@ -31,7 +31,7 @@ export interface VirtualWindowInput {
   overscan?: number;
 }
 
-export const CHAT_ROW_HEIGHT = 76;
+export const CHAT_ROW_HEIGHT = 78;
 export const CHAT_OVERSCAN = 5;
 export const SEARCH_DEBOUNCE_MS = 150;
 export const CHATS_PAGE_LIMIT = 200;

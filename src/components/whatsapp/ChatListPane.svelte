@@ -36,6 +36,7 @@
   let inputQuery = $state('');
   let query = $state('');
   let panelView = $state<'list' | 'archived'>('list');
+  let menuOpen = $state(false);
   let now = $state(Math.floor(Date.now() / 1000));
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
@@ -68,6 +69,12 @@
     scroller?.focus({ preventScroll: true });
   }
 
+  function openSection(section: string): void {
+    menuOpen = false;
+    panelView = 'list';
+    window.dispatchEvent(new CustomEvent('shell-navigate', { detail: { section } }));
+  }
+
   function focusRow(index: number): void {
     if (visible.length === 0) return;
     const next = Math.min(visible.length - 1, Math.max(0, index));
@@ -96,7 +103,7 @@
   }
 
   function chipClass(active: boolean): string {
-    const base = 'inline-flex shrink-0 items-center gap-gutter-xs rounded-full border '
+    const base = 'inline-flex shrink-0 items-center justify-center rounded-full border '
       + 'px-gutter-md py-gutter-xs font-label text-label-md backdrop-blur-md '
       + 'transition-colors duration-state-change';
     return active
@@ -107,12 +114,15 @@
   }
 
   $effect(() => {
+    if (visible.length === 0) return;
+    if (selectedJid && visible.some((chat) => chat.jid === selectedJid)) return;
+    selectedJid = visible[0]?.jid ?? null;
+  });
+
+  $effect(() => {
     const next = inputQuery.trim();
     if (next === query) return;
-    const timer = setTimeout(() => {
-      query = next;
-      resetScroll();
-    }, SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => { query = next; resetScroll(); }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   });
 
@@ -145,7 +155,8 @@
   {#if panelView === 'archived'}
     <ArchivedPane chats={store.archivedChats} {now} onback={() => (panelView = 'list')} />
   {:else}
-    <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+    <header class="relative flex items-center justify-between gap-gutter-sm px-gutter-xs"
+      onkeydown={(event) => { if (event.key === 'Escape') menuOpen = false; }}>
       <div class="flex min-w-0 items-center gap-gutter-sm">
         <h1 class="font-headline text-headline-lg text-on-surface">Chats</h1>
         {#if store.unreadTotal > 0}
@@ -163,11 +174,27 @@
             <path d={ICON.edit} /></svg>
         </button>
         <button type="button" aria-label="Opciones de lista" title="Opciones de lista"
+          aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}
           class={ICON_BUTTON}>
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d={ICON.more} /></svg>
         </button>
       </div>
+      {#if menuOpen}
+        <button type="button" tabindex="-1" aria-label="Cerrar menú"
+          class="fixed inset-0 z-20 cursor-default" onclick={() => (menuOpen = false)}></button>
+        <div role="menu" aria-label="Más opciones"
+          class="absolute right-0 top-full z-30 mt-gutter-xs flex w-44 flex-col gap-1
+            rounded-xl border border-glass-specular/85 bg-surface-container-lowest/85
+            p-gutter-xs shadow-lg backdrop-blur-xl">
+          <button type="button" role="menuitem" onclick={() => openSection('channels')}
+            class="rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg
+              text-on-surface hover:bg-surface-container-high">Canales</button>
+          <button type="button" role="menuitem" onclick={() => openSection('communities')}
+            class="rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg
+              text-on-surface hover:bg-surface-container-high">Comunidades</button>
+        </div>
+      {/if}
     </header>
 
     <form role="search" onsubmit={(event) => event.preventDefault()}
@@ -185,16 +212,11 @@
           placeholder:text-on-surface-variant" />
     </form>
 
-    <div class="flex items-center gap-gutter-xs overflow-x-auto pb-0.5" role="group"
+    <div class="flex flex-nowrap items-center gap-gutter-xs overflow-hidden" role="group"
       aria-label="Filtrar conversaciones">
       {#each FILTERS as item (item.id)}
         <button type="button" aria-pressed={filter === item.id} onclick={() => setFilter(item.id)}
-          class={chipClass(filter === item.id)}>
-          <span>{item.label}</span>
-          <span class="font-label text-label-sm tabular-nums opacity-70">
-            {store.counts[item.id]}
-          </span>
-        </button>
+          class={chipClass(filter === item.id)}>{item.label}</button>
       {/each}
     </div>
 
@@ -224,7 +246,7 @@
       aria-activedescendant={selectedIndex >= 0 ? `chat-option-${selectedIndex}` : undefined}
       onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
       onkeydown={handleListKey}
-      class="min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary">
+      class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary">
       {#if !store.loaded && visible.length === 0}
         <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
           Cargando chats…
@@ -238,7 +260,7 @@
           <div class="absolute inset-x-0 flex flex-col"
             style={`transform: translateY(${win.offsetTop}px)`}>
             {#each visibleSlice as chat, index (chat.jid)}
-              <div class="shrink-0" style={`height: ${CHAT_ROW_HEIGHT}px`}>
+              <div class="shrink-0 pb-gutter-xs" style={`height: ${CHAT_ROW_HEIGHT}px`}>
                 <ChatRow {chat} active={selectedJid === chat.jid}
                   typing={store.presence[chat.jid]?.typing ?? false}
                   online={store.presence[chat.jid]?.online ?? null} {now}

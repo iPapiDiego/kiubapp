@@ -25,6 +25,7 @@ describe('secciones locales del shell', () => {
       });
     }
     expect(sectionLabels.calls).toBe('Llamadas');
+    expect(sectionLabels.media).toBe('Galería');
     expect(sectionLabels.profile).toBe('Perfil');
   });
 
