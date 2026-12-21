@@ -143,22 +143,10 @@ impl WaBridge {
     fn read_output(&self, app: &AppHandle, stdout: impl Read) {
         let mut reader = BufReader::new(stdout);
         loop {
-            let mut line = Vec::new();
-            match reader
-                .by_ref()
-                .take((wa_protocol::MAX_LINE + 2) as u64)
-                .read_until(b'\n', &mut line)
-            {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {}
-            }
-            if line.last() != Some(&b'\n') {
-                break;
-            }
-            line.pop();
-            if line.last() == Some(&b'\r') {
-                line.pop();
-            }
+            let line = match read_protocol_line(&mut reader) {
+                Ok(Some(line)) => line,
+                Ok(None) | Err(_) => break,
+            };
             let Some(message) = wa_protocol::parse(&line) else {
                 continue;
             };
@@ -239,3 +227,43 @@ impl WaBridge {
         }
     }
 }
+
+// Discard an oversized frame in bounded chunks and resume at the next newline.
+fn read_protocol_line(reader: &mut impl BufRead) -> std::io::Result<Option<Vec<u8>>> {
+    loop {
+        let mut line = Vec::new();
+        let read = reader
+            .by_ref()
+            .take((wa_protocol::MAX_LINE + 2) as u64)
+            .read_until(b'\n', &mut line)?;
+        if read == 0 {
+            return Ok(None);
+        }
+        if line.last() == Some(&b'\n') {
+            line.pop();
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+            if line.len() <= wa_protocol::MAX_LINE {
+                return Ok(Some(line));
+            }
+            continue;
+        }
+        loop {
+            let buffer = reader.fill_buf()?;
+            if buffer.is_empty() {
+                return Ok(None);
+            }
+            let newline = buffer.iter().position(|&byte| byte == b'\n');
+            let consumed = newline.map_or(buffer.len(), |i| i + 1);
+            reader.consume(consumed);
+            if newline.is_some() {
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "wa_bridge_lines_tests.rs"]
+mod wa_bridge_lines_tests;

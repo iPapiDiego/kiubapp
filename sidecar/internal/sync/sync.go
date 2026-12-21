@@ -232,13 +232,8 @@ func (e *Engine) receipt(v *events.Receipt) {
 	if state != "" {
 		ids := []string{}
 		for _, id := range v.MessageIDs {
-			if m, err := e.Store.GetMessage(jid.String(), id); err == nil && m.FromMe {
-				if m.Status == nil || *m.Status != "read" || state == "read" {
-					m.Status = &state
-					if e.Store.PutMessage(m) == nil {
-						ids = append(ids, id)
-					}
-				}
+			if m, err := e.Store.UpdateMessageStatus(jid.String(), id, state); err == nil && m.FromMe && m.Status != nil && *m.Status == state {
+				ids = append(ids, id)
 			}
 		}
 		if len(ids) > 0 {

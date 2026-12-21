@@ -112,13 +112,9 @@ func (c *Client) sendText(ctx context.Context, cli *whatsmeow.Client, jid types.
 	} else if !resp.Timestamp.IsZero() {
 		m.Timestamp = resp.Timestamp.Unix()
 	}
-	if current, e := c.chats.GetMessage(jid.String(), id); e == nil && current.Status != nil && (*current.Status == "delivered" || *current.Status == "read") {
-		result = *current.Status
-		m = current
-	}
-	m.Status = &result
-	if e := c.chats.PutMessage(m); e != nil {
-		return nil, e
+	m, updateErr := c.chats.UpdateMessageStatus(jid.String(), id, result)
+	if updateErr != nil {
+		return nil, updateErr
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
 	if err != nil {
@@ -172,16 +168,7 @@ func (c *Client) markReadChat(jid types.JID) (any, error) {
 		}
 	}
 	updated, err := c.chats.Update(jid.String(), func(c *store.Chat) {
-		if marked > 0 {
-			if exhausted && c.Unread <= chat.Unread {
-				c.Unread = 0
-			} else {
-				c.Unread -= marked
-				if c.Unread < 0 {
-					c.Unread = 0
-				}
-			}
-		}
+		c.Unread = remainingUnread(c.Unread, chat.Unread, marked, exhausted)
 		c.LocalActivity = started
 	})
 	if err != nil {
@@ -192,6 +179,18 @@ func (c *Client) markReadChat(jid types.JID) (any, error) {
 }
 
 // unreadBatches selecciona como máximo `limit` mensajes entrantes, del más nuevo al más viejo.
+// remainingUnread conserves unread messages that arrived after the snapshot.
+func remainingUnread(current, snapshot, marked int, exhausted bool) int {
+	if exhausted && current <= snapshot {
+		return 0
+	}
+	current -= marked
+	if current < 0 {
+		return 0
+	}
+	return current
+}
+
 func (c *Client) unreadBatches(jid types.JID, limit int) ([]*readBatch, int, bool, error) {
 	if limit <= 0 {
 		return nil, 0, true, nil

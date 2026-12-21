@@ -100,13 +100,9 @@ func (c *Client) sendMedia(jid types.JID, a protocol.MediaArgs) (any, error) {
 	} else if !resp.Timestamp.IsZero() {
 		m.Timestamp = resp.Timestamp.Unix()
 	}
-	if current, e := c.chats.GetMessage(jid.String(), id); e == nil && current.Status != nil && (*current.Status == "delivered" || *current.Status == "read") {
-		state = *current.Status
-		m = current
-	}
-	m.Status = &state
-	if e := c.chats.PutMessage(m); e != nil {
-		return nil, e
+	m, updateErr := c.chats.UpdateMessageStatus(jid.String(), id, state)
+	if updateErr != nil {
+		return nil, updateErr
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
 	if err != nil {

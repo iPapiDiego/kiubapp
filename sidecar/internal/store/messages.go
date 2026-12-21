@@ -79,7 +79,14 @@ func (s *Store) PutMessage(m Message) error {
 			return err
 		}
 	}
-	_, err = tx.Exec(`INSERT INTO messages(chat_jid,id,timestamp,client_id,data) VALUES(?,?,?,?,?) ON CONFLICT(chat_jid,id) DO UPDATE SET timestamp=excluded.timestamp,client_id=COALESCE(NULLIF(excluded.client_id,''),messages.client_id),data=excluded.data`, m.ChatJID, m.ID, m.Timestamp, m.ClientID, b)
+	_, err = tx.Exec(`INSERT INTO messages(chat_jid,id,timestamp,client_id,data) VALUES(?,?,?,?,?) ON CONFLICT(chat_jid,id) DO UPDATE SET timestamp=excluded.timestamp,client_id=COALESCE(NULLIF(excluded.client_id,''),messages.client_id),data=CASE
+ WHEN json_extract(messages.data,'$.from_me') = 1 AND (
+   (json_extract(messages.data,'$.status') = 'read' AND COALESCE(json_extract(excluded.data,'$.status'),'') != 'read') OR
+   (json_extract(messages.data,'$.status') = 'delivered' AND COALESCE(json_extract(excluded.data,'$.status'),'') NOT IN ('delivered','read')) OR
+   (json_extract(messages.data,'$.status') = 'sent' AND COALESCE(json_extract(excluded.data,'$.status'),'') NOT IN ('sent','delivered','read')) OR
+   (json_extract(messages.data,'$.status') = 'failed' AND COALESCE(json_extract(excluded.data,'$.status'),'') NOT IN ('failed','delivered','read'))
+ ) THEN json_set(excluded.data,'$.status',json_extract(messages.data,'$.status'))
+ ELSE excluded.data END`, m.ChatJID, m.ID, m.Timestamp, m.ClientID, b)
 	if err != nil {
 		return err
 	}
@@ -110,6 +117,22 @@ func (s *Store) getMessage(chat, id string) (Message, error) {
 		m.ClientID = client.String
 	}
 	return m, err
+}
+
+// UpdateMessageStatus atomically advances an outgoing message; late receipts can resolve failures.
+func (s *Store) UpdateMessageStatus(chat, id, next string) (Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`UPDATE messages SET data=json_set(data,'$.status',?) WHERE chat_jid=? AND id=? AND json_extract(data,'$.from_me')=1 AND (
+  (? = 'sent' AND COALESCE(json_extract(data,'$.status'),'pending') = 'pending') OR
+  (? = 'failed' AND COALESCE(json_extract(data,'$.status'),'pending') = 'pending') OR
+  (? = 'delivered' AND COALESCE(json_extract(data,'$.status'),'pending') IN ('pending','sent','failed')) OR
+  (? = 'read' AND COALESCE(json_extract(data,'$.status'),'pending') IN ('pending','sent','failed','delivered'))
+ )`, next, chat, id, next, next, next, next)
+	if err != nil {
+		return Message{}, err
+	}
+	return s.getMessage(chat, id)
 }
 func (s *Store) FindClient(id string) (Message, error) {
 	s.mu.Lock()

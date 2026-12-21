@@ -163,3 +163,5 @@ Para desarrollo, ejecutar `scripts/build-sidecar.sh` antes de arrancar: genera `
 La caché multimedia coordina las descargas simultáneas de un mismo archivo sin mantener su mutex durante la red. La limpieza cambia la generación de caché e impide publicar resultados de descargas anteriores.
 
 Los comandos de información y limpieza exigen la webview local autorizada; la limpieza también exige desbloqueo, incluido el acceso desde el menú nativo. El puente filtra los eventos bajo el mismo bloqueo del estado de privacidad y, mientras la app está bloqueada, solo comunica el estado de conexión sin identificadores.
+
+El lector de protocolo descarta tramas sobredimensionadas por bloques y continúa con la siguiente línea. Los estados de salida se actualizan condicionalmente en SQLite para conservar los recibos más avanzados, incluidos los recibos tardíos tras un fallo de envío. Si no quedan mensajes entrantes guardados, marcar el chat como leído limpia el contador de la instantánea sin enviar recibos.
