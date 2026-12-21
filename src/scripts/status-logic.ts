@@ -158,6 +158,23 @@ export function resolveStatusSelection(
   return null;
 }
 
+export interface StatusViewerGate {
+  sectionVisible: boolean;
+  windowVisible: boolean;
+  windowFocused: boolean;
+  appLocked: boolean;
+}
+
+/** El visor solo avanza, marca vistos y descarga medios cuando está a la vista. */
+export function statusViewerCanRun(gate: StatusViewerGate): boolean {
+  return gate.sectionVisible && gate.windowVisible && gate.windowFocused && !gate.appLocked;
+}
+
+/** Perder la visibilidad deja el visor en pausa; recuperarla no lo reanuda solo. */
+export function statusViewerPaused(paused: boolean, gate: StatusViewerGate): boolean {
+  return paused || !statusViewerCanRun(gate);
+}
+
 export interface StatusPosition {
   jid: string;
   index: number;

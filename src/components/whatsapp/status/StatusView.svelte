@@ -5,12 +5,17 @@
   import {
     STATUS_ITEM_MS, advanceStatusPosition, clampStatusIndex, countNewStatuses,
     resolveStatusSelection, splitStatusGroups, statusPostError, statusProgress,
-    statusReplyError,
+    statusReplyError, statusViewerCanRun, statusViewerPaused, type StatusViewerGate,
   } from '../../../scripts/status-logic';
   import {
     loadStatusMedia, loadStatuses, markStatusSeen, onStatusUpdate, postTextStatus,
-    replyStatus as sendStatusReply, whenShellReady,
+    replyStatus as sendStatusReply,
   } from '../../../scripts/f5-data';
+  import {
+    accountGeneration, onAccountChange, revokeObjectUrl,
+  } from '../../../scripts/account-reset';
+  import { observeStatusViewerGate } from '../../../scripts/status-viewer-gate';
+  import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
   import StatusListPane from './StatusListPane.svelte';
   import StatusViewer from './StatusViewer.svelte';
   import StatusComposer from './StatusComposer.svelte';
@@ -24,6 +29,16 @@
   let media = $state<{ url: string | null; thumb: string | null }>({ url: null, thumb: null });
   let composerOpen = $state(false), composerBusy = $state(false);
   let composerError = $state(''), composerFeedback = $state(''), notice = $state('');
+  let gate = $state<StatusViewerGate>({
+    sectionVisible: false,
+    windowVisible: false,
+    windowFocused: false,
+    appLocked: true,
+  });
+  const viewerActive = $derived(statusViewerCanRun(gate));
+  let alive = false;
+  let loadSeq = 0;
+  let mediaRequestKey = '';
   const split = $derived(splitStatusGroups(groups));
   const recent = $derived(split.recent);
   const viewed = $derived(split.viewed);
@@ -47,7 +62,10 @@
     if (next === selectedJid) return;
     selectedJid = next;
     activeIndex = 0;
-    paused = false;
+    paused = true;
+  });
+  $effect(() => {
+    if (statusViewerPaused(paused, gate) && !paused) paused = true;
   });
   $effect(() => {
     const key = `${selectedJid}:${activeIndexSafe}`;
@@ -58,6 +76,7 @@
     replyStatus = '';
   });
   $effect(() => {
+    if (!viewerActive || paused) return;
     const group = selectedGroup;
     const item = currentItem;
     if (!group || !item || item.viewed) return;
@@ -75,7 +94,7 @@
     void markStatusSeen(group.jid, item.id).catch(() => {});
   });
   $effect(() => {
-    if (!currentItem || paused || composerOpen || loading) return;
+    if (!viewerActive || !currentItem || paused || composerOpen || loading) return;
     const timer = setInterval(() => {
       elapsed += 100;
       if (elapsed >= STATUS_ITEM_MS) {
@@ -88,53 +107,122 @@
   $effect(() => {
     const group = selectedGroup;
     const item = currentItem;
-    media = { url: null, thumb: null };
-    if (!group || !item || (item.kind !== 'image' && item.kind !== 'video')) return;
+    const allowed = viewerActive;
+    const isPaused = paused;
+    const hasMedia = Boolean(
+      group && item && (item.kind === 'image' || item.kind === 'video'),
+    );
+    if (!allowed || !hasMedia || !group || !item) {
+      mediaRequestKey = '';
+      clearStatusMedia();
+      return;
+    }
+    const key = `${group.jid}:${item.id}`;
+    if (key === mediaRequestKey) return;
+    mediaRequestKey = '';
+    clearStatusMedia();
+    if (isPaused) return;
+    mediaRequestKey = key;
     let active = true;
+    const generation = accountGeneration();
     void loadStatusMedia(group.jid, item.id)
       .then((next) => {
-        if (active) media = next;
+        if (!active || generation !== accountGeneration()) {
+          revokeObjectUrl(next.url);
+          return;
+        }
+        media = next;
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   });
+  function clearStatusMedia(): void {
+    if (!media.url && !media.thumb) return;
+    revokeObjectUrl(media.url);
+    media = { url: null, thumb: null };
+  }
+  function resetStatusView(): void {
+    loadSeq += 1;
+    groups = [];
+    loading = true;
+    error = '';
+    selectedJid = null;
+    activeIndex = 0;
+    paused = true;
+    elapsed = 0;
+    replyText = '';
+    replyStatus = '';
+    sending = false;
+    composerOpen = false;
+    composerBusy = false;
+    composerError = '';
+    composerFeedback = '';
+    notice = '';
+    seen.clear();
+    lastKey = '';
+    mediaRequestKey = '';
+    clearStatusMedia();
+  }
+  function loadStatusList(force: boolean): void {
+    if (!alive) return;
+    const generation = accountGeneration();
+    const seq = ++loadSeq;
+    const hadData = groups.length > 0;
+    if (!hadData) loading = true;
+    void loadStatuses(force)
+      .then((list) => {
+        if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
+        groups = list;
+        error = '';
+      })
+      .catch(() => {
+        if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
+        if (!hadData) error = 'No se pudieron cargar los estados.';
+      })
+      .finally(() => {
+        if (alive && seq === loadSeq && generation === accountGeneration()) loading = false;
+      });
+  }
   onMount(() => {
-    let active = true;
-    const stopReady = whenShellReady(() => {
-      void loadStatuses(true)
-        .then((list) => {
-          if (active) groups = list;
-        })
-        .catch(() => {
-          if (active) error = 'No se pudieron cargar los estados.';
-        })
-        .finally(() => {
-          if (active) loading = false;
-        });
+    alive = true;
+    const stopGate = observeStatusViewerGate((next) => {
+      gate = next;
     });
+    const stopAccount = onAccountChange((change) => {
+      if (!alive) return;
+      if (change.type === 'reset') {
+        clearMediaCaches();
+        resetStatusView();
+        return;
+      }
+      if (isShellReady()) loadStatusList(true);
+    });
+    if (isShellReady()) loadStatusList(false);
     const stopUpdates = onStatusUpdate(() => {
-      void loadStatuses(true)
-        .then((list) => {
-          if (active) groups = list;
-        })
-        .catch(() => {});
+      if (!alive) return;
+      const state = document.documentElement.dataset.waState;
+      if (state && state !== 'connected') return;
+      loadStatusList(true);
     });
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
-      active = false;
-      stopReady();
+      alive = false;
+      stopGate();
+      stopAccount();
       stopUpdates();
       clearInterval(clock);
+      mediaRequestKey = '';
+      clearStatusMedia();
     };
   });
   function selectGroup(jid: string): void {
     selectedJid = jid;
     activeIndex = 0;
-    paused = false;
+    paused = !viewerActive;
     elapsed = 0;
   }
   function advance(delta: number): void {
@@ -152,7 +240,7 @@
     elapsed = 0;
   }
   function handleKey(event: KeyboardEvent): void {
-    if (composerOpen) return;
+    if (composerOpen || !viewerActive) return;
     const view = document.getElementById('status-view');
     if (!view || view.hidden) return;
     const target = event.target as HTMLElement | null;
@@ -182,6 +270,7 @@
       replyStatus = validation;
       return;
     }
+    const generation = accountGeneration();
     sending = true;
     replyStatus = '';
     try {
@@ -191,12 +280,14 @@
         text: text.trim(),
         client_id: crypto.randomUUID(),
       });
+      if (generation !== accountGeneration()) return;
       replyStatus = 'Respuesta enviada.';
       replyText = '';
     } catch {
+      if (generation !== accountGeneration()) return;
       replyStatus = 'No se pudo enviar la respuesta.';
     } finally {
-      sending = false;
+      if (generation === accountGeneration()) sending = false;
     }
   }
   async function publish(text: string, background: string): Promise<void> {
@@ -209,12 +300,14 @@
       composerBusy = false;
       return;
     }
+    const generation = accountGeneration();
     try {
       const ok = await postTextStatus({
         text: text.trim(),
         background,
         client_id: crypto.randomUUID(),
       });
+      if (generation !== accountGeneration()) return;
       if (!ok) {
         composerFeedback = 'Publicación cancelada.';
         return;
@@ -222,9 +315,10 @@
       composerOpen = false;
       notice = 'Estado publicado.';
     } catch {
+      if (generation !== accountGeneration()) return;
       composerError = 'No se pudo publicar el estado.';
     } finally {
-      composerBusy = false;
+      if (generation === accountGeneration()) composerBusy = false;
     }
   }
 </script>
@@ -268,7 +362,7 @@
       sending={sending}
       {now}
       onpause={() => {
-        paused = !paused;
+        if (viewerActive) paused = !paused;
       }}
       onreact={() => sendReply('❤️')}
       onreply={() => sendReply(replyText)}
