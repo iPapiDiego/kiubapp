@@ -154,11 +154,49 @@ export function createPendingMessage(input: PendingInput): Message {
   };
 }
 
+type MessageStatus = Message['status'];
+type RankedStatus = Exclude<MessageStatus, null | 'failed'>;
+
+const STATUS_RANK: Record<RankedStatus, number> = {
+  pending: 0,
+  sent: 1,
+  delivered: 2,
+  read: 3,
+};
+
+/**
+ * Estado que conserva un mensaje tras un recibo o upsert.
+ * Los propios nunca retroceden; `failed` solo sustituye a `pending` y cede
+ * ante `delivered` o `read`.
+ */
+export function resolveMessageStatus(
+  current: MessageStatus,
+  incoming: MessageStatus,
+  fromMe: boolean,
+): MessageStatus {
+  if (!fromMe) return incoming;
+  if (incoming === null || incoming === current) return current;
+  if (current === null) return incoming;
+  if (incoming === 'failed') return current === 'pending' ? 'failed' : current;
+  if (current === 'failed') {
+    return incoming === 'delivered' || incoming === 'read' ? incoming : current;
+  }
+  return STATUS_RANK[incoming] > STATUS_RANK[current] ? incoming : current;
+}
+
 export function upsertMessage(messages: readonly Message[], incoming: Message): Message[] {
   const index = messages.findIndex((item) => item.id === incoming.id);
   if (index < 0) return sortMessages([...messages, incoming]);
+  const existing = messages[index]!;
   const next = messages.slice();
-  next[index] = incoming;
+  next[index] = {
+    ...incoming,
+    status: resolveMessageStatus(
+      existing.status,
+      incoming.status,
+      existing.from_me || incoming.from_me,
+    ),
+  };
   return sortMessages(next);
 }
 
@@ -169,8 +207,8 @@ export function applyStatusEvent(
   const ids = new Set(event.ids);
   return messages.map((message) => {
     if (!ids.has(message.id)) return message;
-    if (message.status === 'read' && event.status !== 'read') return message;
-    return { ...message, status: event.status };
+    const status = resolveMessageStatus(message.status, event.status, message.from_me);
+    return status === message.status ? message : { ...message, status };
   });
 }
 
@@ -181,8 +219,15 @@ export function reconcileSent(
   confirmed: Message,
 ): Message[] {
   const localId = messageIdForClient(clientId);
+  const status = messages
+    .filter((item) => item.id === localId || item.id === confirmed.id)
+    .reduce(
+      (next, item) =>
+        resolveMessageStatus(item.status, next, item.from_me || confirmed.from_me),
+      confirmed.status,
+    );
   const rest = messages.filter((item) => item.id !== localId && item.id !== confirmed.id);
-  return sortMessages([...rest, confirmed]);
+  return sortMessages([...rest, { ...confirmed, status }]);
 }
 
 export function removeMessage(messages: readonly Message[], id: string): Message[] {
