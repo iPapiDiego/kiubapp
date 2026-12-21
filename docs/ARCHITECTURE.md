@@ -126,3 +126,7 @@ El CSS compilado desde `resources/whatsapp-theme.css` se instala mediante un scr
 ### Interfaz local del shell
 
 `AppShell.astro` compone la barra de 72 px, el panel de ajustes y la pantalla de bloqueo. Los scripts `shell`, `settings` y `lock-screen` conectan los controles a los wrappers IPC y escuchan los eventos de panel y bloqueo; los listeners se liberan al salir. Los atajos usan Cmd en macOS y Ctrl en Linux; el PIN admite de cuatro a ocho dígitos y la pantalla de bloqueo muestra el tiempo de espera. Fuera de Tauri los controles nativos permanecen deshabilitados.
+
+## Sidecar de WhatsApp (fase 1)
+
+El proceso Go `wa-sidecar` gestiona la sesión de whatsmeow de forma aislada. El puente lo inicia con `--data-dir` y se comunica mediante NDJSON UTF-8 por stdin/stdout, con líneas de hasta 1 MiB y protocolo versionado `v:1`. Las órdenes `status`, `pair_qr`, `pair_phone`, `logout` y `shutdown` reciben respuestas identificadas por `id`; los eventos independientes notifican estado, QR, código de vinculación, vinculación y errores. Un único escritor serializa respuestas y eventos concurrentes. La sesión se reanuda al arrancar y whatsmeow gestiona la reconexión automática; QR y códigos se generan bajo demanda. `scripts/build-sidecar.sh` genera el ejecutable para el triple anfitrión de Rust antes de compilar Tauri.

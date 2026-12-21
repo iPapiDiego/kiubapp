@@ -1,0 +1,80 @@
+package protocol
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+)
+
+func TestParse(t *testing.T) {
+	tests := []struct{ input, code string }{
+		{`{"v":1,"id":"1","cmd":"status","args":{}}`, ""},
+		{`{"v":1,"id":"1","cmd":"pair_phone","args":{"phone":"12345678"}}`, ""},
+		{`{"v":1,"id":"1","cmd":"pair_phone","args":{"phone":"+12345678"}}`, "invalid_args"},
+		{`{"v":1,"id":"1","cmd":"pair_phone","args":{"phone":"1234567"}}`, "invalid_args"},
+		{`{"v":1,"id":"1","cmd":"pair_phone","args":{"phone":"1234567890123456"}}`, "invalid_args"},
+		{`{"v":1,"id":"1","cmd":"status","args":{"extra":true}}`, "invalid_args"},
+		{`{"v":1,"id":"1","cmd":"status","args":null}`, "invalid_request"},
+		{`{"v":1,"id":"1","cmd":"hello","args":{}}`, "unknown_command"},
+		{`{"v":2,"id":"1","cmd":"status","args":{}}`, "invalid_request"},
+		{`{"v":1,"id":"1","cmd":"status","args":{}} {}`, "invalid_request"},
+		{`{"v":1,"id":"1","cmd":"status","args":{},"extra":0}`, "invalid_request"},
+	}
+	for _, tt := range tests {
+		_, err := Parse([]byte(tt.input))
+		if tt.code == "" && err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if tt.code != "" && (err == nil || err.Code != tt.code) {
+			t.Fatalf("wanted %s, got %v", tt.code, err)
+		}
+	}
+}
+func TestLineLimits(t *testing.T) {
+	for _, size := range []int{MaxLine - 1, MaxLine, MaxLine + 1} {
+		count := 0
+		err := ReadLines(strings.NewReader(strings.Repeat("a", size)+"\n"), func([]byte) bool { count++; return true })
+		if size <= MaxLine && (err != nil || count != 1) {
+			t.Fatalf("size %d: %v, %d", size, err, count)
+		}
+		if size > MaxLine && (err == nil || count != 0) {
+			t.Fatalf("accepted oversized line")
+		}
+	}
+}
+func TestConcurrentWriter(t *testing.T) {
+	var b bytes.Buffer
+	w := NewWriter(&b)
+	var wg sync.WaitGroup
+	for i := 0; i < 100; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			if i%2 == 0 {
+				_ = w.Success(fmt.Sprint(i), map[string]any{})
+			} else {
+				_ = w.Event("state", map[string]any{"state": "starting"})
+			}
+		}(i)
+	}
+	wg.Wait()
+	lines := bytes.Split(bytes.TrimSpace(b.Bytes()), []byte("\n"))
+	if len(lines) != 100 {
+		t.Fatalf("got %d lines", len(lines))
+	}
+	for _, line := range lines {
+		var v map[string]any
+		if json.Unmarshal(line, &v) != nil || v["v"] != float64(1) {
+			t.Fatal("invalid output")
+		}
+	}
+	var failure bytes.Buffer
+	_ = NewWriter(&failure).Failure("1", &Error{Code: "invalid_args", Message: "Invalid command arguments"})
+	var value map[string]any
+	if json.Unmarshal(failure.Bytes(), &value) != nil || value["ok"] != false || value["error"] == nil {
+		t.Fatal("invalid error response")
+	}
+}

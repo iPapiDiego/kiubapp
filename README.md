@@ -183,3 +183,7 @@ Las reglas completas de desarrollo, Git, modularidad, diseño UI (`ui-ux-pro-max
 El shell incluye navegación lateral (Chats, Llamadas, Estados, Canales, Comunidades, Multimedia, Archivados y Destacados con Cmd/Ctrl+1–8), ajustes locales y bloqueo opcional por PIN (desactivado por defecto). En Ajustes se puede activar o cambiar el PIN, configurar el tiempo de inactividad, limpiar la caché y cerrar sesión; la pantalla de bloqueo admite teclado físico y numérico en pantalla.
 
 En macOS el shell utiliza transparencia y material nativo mediante la API privada de Tauri, autorizada para uso personal; en Linux emplea superficies sólidas.
+
+### Sidecar de vinculación
+
+El sidecar de WhatsApp requiere la versión de Go indicada en `sidecar/go.mod`. Ejecuta `scripts/build-sidecar.sh` para generar el binario local que necesita Tauri; su protocolo y la protección de la sesión se describen en `docs/ARCHITECTURE.md` y `docs/SECURITY_AND_CACHE.md`. Las comprobaciones independientes se ejecutan en `sidecar/` con `go vet ./...` y `go test ./...`.
