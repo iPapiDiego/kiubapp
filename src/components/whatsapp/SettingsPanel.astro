@@ -71,7 +71,15 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     color: var(--color-primary);
   }
   #settings-panel .settings-option {
-    border-width: 2px;
+    border: 2px solid transparent;
+    transition:
+      background-color var(--transition-duration-state-change) var(--ease-state-change),
+      border-color var(--transition-duration-state-change) var(--ease-state-change),
+      box-shadow var(--transition-duration-state-change) var(--ease-state-change);
+  }
+  #settings-panel .settings-option:not([aria-pressed='true']):hover {
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-card-o), transparent);
+    border-color: color-mix(in srgb, var(--color-glass-specular) 55%, transparent);
   }
   #settings-panel .settings-option-title {
     color: var(--color-on-surface);

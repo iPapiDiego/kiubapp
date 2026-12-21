@@ -56,7 +56,7 @@ html[data-theme="dark"] {
   --color-scrim: #000000;
   --color-tick: #a8b3ad;
   --color-read: #6cc7ff;
-  --color-glass-specular: rgb(255 255 255 / 0.14);
+  --color-glass-specular: rgb(255 255 255 / 0.10);
   --wa-accent: #25D366;
   --glass-base: var(--color-surface-container-lowest);
 }

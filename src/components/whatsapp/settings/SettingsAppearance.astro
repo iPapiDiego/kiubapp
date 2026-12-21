@@ -33,7 +33,7 @@ const glasses = [
             type="button"
             data-glass-option={glass.value}
             aria-pressed={glass.value === 'translucent' ? 'true' : 'false'}
-            class="settings-option glass-card rounded-xl p-gutter-md text-left"
+            class="settings-option rounded-xl p-gutter-md text-left"
           >
             <span class="settings-option-title block font-title text-title-md">
               {glass.label}
@@ -55,7 +55,7 @@ const glasses = [
               type="button"
               data-theme-option={theme.id}
               aria-pressed={theme.id === 'light' ? 'true' : 'false'}
-              class="settings-option glass-card rounded-xl p-gutter-md text-left"
+              class="settings-option rounded-xl p-gutter-md text-left"
             >
               <span class="mb-gutter-sm flex gap-gutter-xs" aria-hidden="true">
                 {theme.swatches.map((color) => (
@@ -77,7 +77,7 @@ const glasses = [
         type="button"
         data-theme-option="system"
         aria-pressed="false"
-        class="settings-option glass-card flex items-center justify-between gap-gutter-md rounded-xl p-gutter-md text-left"
+        class="settings-option flex items-center justify-between gap-gutter-md rounded-xl p-gutter-md text-left"
       >
         <span class="min-w-0">
           <span class="settings-option-title block font-title text-title-md">Sistema</span>
