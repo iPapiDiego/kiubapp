@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
-  import { formatMediaTime } from '../../../scripts/media-format';
+  import { formatMediaTime, isLinkMessage } from '../../../scripts/media-format';
   import { loadMessageThumb } from '../../../scripts/media-data';
   import { previewFor } from '../../../scripts/media-preview';
   import { isTauriRuntime } from '../../../lib/platform';
+  import type { IconName } from '../../../lib/icons';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -41,12 +42,24 @@
   const preview = $derived(previewFor(message, thumb, !isTauriRuntime()));
   const isVideo = $derived(message.kind === 'video');
   const isAudio = $derived(message.kind === 'audio' || message.kind === 'voice');
+  const isLink = $derived(isLinkMessage(message));
   const time = $derived(formatMediaTime(message.timestamp, now));
   const duration = $derived.by(() => {
     const seconds = Math.round(message.media?.duration_s ?? 0);
     if (seconds <= 0) return '';
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   });
+  const fallback = $derived.by((): { icon: IconName; label: string } => {
+    if (isLink) return { icon: 'link', label: 'Enlace' };
+    if (message.kind === 'document') return { icon: 'description', label: 'Documento' };
+    if (isVideo) return { icon: 'movie', label: 'Vídeo' };
+    if (message.kind === 'sticker') return { icon: 'image', label: 'Sticker' };
+    if (message.kind === 'image') return { icon: 'image', label: 'Foto' };
+    return { icon: 'description', label: 'Archivo' };
+  });
+  const audioLabel = $derived(
+    duration || (message.kind === 'voice' ? 'Nota de voz' : 'Audio'),
+  );
   const label = $derived(
     selectionMode
       ? `${selected ? 'Quitar de la selección' : 'Seleccionar'} ${chatName}, ${time}`
@@ -80,12 +93,16 @@
     {:else if isAudio}
       <span class="flex flex-col items-center gap-gutter-xs text-primary" aria-hidden="true">
         <Icon name="mic" class="h-9 w-9" />
-        {#if duration}
-          <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{duration}</span>
-        {/if}
+        <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{audioLabel}</span>
       </span>
     {:else}
-      <span class="h-full w-full bg-secondary-container/60" aria-hidden="true"></span>
+      <span
+        class="flex flex-col items-center gap-gutter-xs px-gutter-md text-center text-primary"
+        aria-hidden="true"
+      >
+        <Icon name={fallback.icon} class="h-9 w-9" />
+        <span class="font-body text-body-sm text-on-surface-variant">{fallback.label}</span>
+      </span>
     {/if}
 
     {#if isVideo}

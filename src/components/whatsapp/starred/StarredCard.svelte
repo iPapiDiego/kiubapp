@@ -88,7 +88,7 @@
           transition-colors duration-state-change hover:bg-surface-container-high
           focus-visible:outline-primary disabled:opacity-50"
       >
-        <Icon name="star" class="h-4 w-4" />
+        <Icon name="star_fill" class="h-4 w-4" />
       </button>
       <time
         class="font-body text-body-sm tabular-nums text-on-surface-variant"
@@ -106,6 +106,7 @@
         decoding="async"
         class="h-16 w-20 shrink-0 rounded-xl border border-glass-specular object-cover"
       />
+      <p class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
     {:else if isDocument}
       <span
         class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border
@@ -114,18 +115,21 @@
       >
         <Icon name="description" class="h-5 w-5" />
       </span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="break-words font-title text-title-md text-on-surface">{text}</span>
+        {#if docMeta}
+          <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{docMeta}</span>
+        {/if}
+      </span>
+    {:else}
+      <p class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
     {/if}
-    <p class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
-  </div>
-
-  <div class="flex items-center justify-between gap-gutter-md">
-    <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{docMeta}</span>
     <button
       type="button"
       onclick={onopenchat}
-      class="glass-button inline-flex min-h-8 items-center gap-gutter-xs rounded-full
-        px-gutter-md py-gutter-xs font-label text-label-md text-on-surface transition-colors
-        duration-state-change focus-visible:outline-primary"
+      class="inline-flex shrink-0 items-center gap-gutter-xs rounded-full px-gutter-sm
+        py-gutter-xs font-label text-label-md text-primary transition-colors
+        duration-state-change hover:bg-surface-container-high focus-visible:outline-primary"
     >
       <Icon name="chevron_right" class="h-4 w-4" />
       Ir al chat

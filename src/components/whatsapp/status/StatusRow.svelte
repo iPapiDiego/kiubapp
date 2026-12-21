@@ -48,7 +48,7 @@
   <span
     class="shrink-0 rounded-full p-0.5 shadow-sm {unviewed
       ? 'bg-whatsapp-accent'
-      : 'bg-outline-variant'}"
+      : 'bg-neutral-500'}"
     aria-hidden="true"
   >
     <span

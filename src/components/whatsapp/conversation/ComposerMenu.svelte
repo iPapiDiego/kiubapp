@@ -1,5 +1,7 @@
 <script lang="ts">
   import { SEND_KINDS, type SendKind } from '../../../scripts/conversation-media';
+  import type { IconName } from '../../../lib/icons';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     busy: boolean;
@@ -8,9 +10,17 @@
   }
   let { busy, onpick, onclose }: Props = $props();
 
-  const ITEM = 'rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg '
-    + 'text-on-surface hover:bg-surface-container-high focus-visible:bg-surface-container-high '
-    + 'focus-visible:outline-primary disabled:cursor-default disabled:opacity-40';
+  const KIND_ICON: Record<SendKind, IconName> = {
+    image: 'image',
+    video: 'movie',
+    document: 'description',
+    audio: 'music_note',
+  };
+
+  const ITEM = 'flex items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left '
+    + 'font-label text-label-lg text-on-surface hover:bg-surface-container-high '
+    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary '
+    + 'disabled:cursor-default disabled:opacity-40';
 
   /** Saca el nodo del `form` con `backdrop-filter` para que el desenfoque del menú sea real. */
   function teleport(node: HTMLElement) {
@@ -72,6 +82,9 @@
       disabled={busy}
       onclick={() => onpick(item.kind)}
       class={ITEM}
-    >{item.label}</button>
+    >
+      <Icon name={KIND_ICON[item.kind]} class="h-[18px] w-[18px] text-primary" />
+      <span>{item.label}</span>
+    </button>
   {/each}
 </div>

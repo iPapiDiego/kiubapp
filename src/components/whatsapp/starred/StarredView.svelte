@@ -191,7 +191,7 @@
                 border-glass-specular bg-primary text-on-primary shadow-sm"
               aria-hidden="true"
             >
-              <Icon name="star" class="h-[22px] w-[22px]" />
+              <Icon name="star_fill" class="h-[22px] w-[22px]" />
             </span>
           {:else}
             <span

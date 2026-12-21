@@ -187,8 +187,8 @@
     <div class="flex items-center gap-gutter-sm" aria-hidden="true">
       {#each Array(total) as _, i (i)}
         <span
-          class="h-1.5 flex-1 overflow-hidden rounded-full border border-glass-specular/60
-            bg-surface-container-lowest/70"
+          class="h-1.5 flex-1 overflow-hidden rounded-full border border-outline/70
+            bg-on-surface/40"
         >
           <span
             class="block h-full rounded-full bg-primary transition-[width] duration-100 ease-linear"

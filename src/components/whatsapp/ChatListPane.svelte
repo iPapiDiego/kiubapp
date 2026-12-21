@@ -384,29 +384,22 @@
         </button>
       </div>
       {#if menuOpen}
-        <button type="button" tabindex="-1" aria-label="Cerrar menú"
-          class="fixed inset-0 z-20 cursor-default" onclick={() => closeMenu(false)}></button>
-        <div bind:this={menuEl} role="menu" aria-label="Más opciones"
-          class="glass-menu absolute right-0 top-full z-30 mt-gutter-xs flex w-52 flex-col gap-1
-            rounded-xl p-gutter-xs">
+        <button type="button" tabindex="-1" aria-label="Cerrar menú" class="fixed inset-0 z-20 cursor-default" onclick={() => closeMenu(false)}></button>
+        <div bind:this={menuEl} role="menu" aria-label="Más opciones" class="glass-menu absolute right-0 top-full z-30 mt-gutter-xs flex w-52 flex-col gap-1 rounded-xl p-gutter-xs">
           <button type="button" role="menuitem" onclick={() => openSection('channels')}
-            class="rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg
-              text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
-            Canales</button>
+            class="flex items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
+            <Icon name="campaign" class="h-[18px] w-[18px] text-primary" /><span>Canales</span>
+          </button>
           <button type="button" role="menuitem" onclick={() => openSection('communities')}
-            class="rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg
-              text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
-            Comunidades</button>
+            class="flex items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
+            <Icon name="groups" class="h-[18px] w-[18px] text-primary" /><span>Comunidades</span>
+          </button>
           <button type="button" role="menuitem" onclick={openArchived}
-            class="flex items-center justify-between gap-gutter-sm rounded-lg px-gutter-md
-              py-gutter-sm text-left font-label text-label-lg text-on-surface
-              hover:bg-surface-container-high focus:bg-surface-container-high">
+            class="flex items-center justify-between gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
             <span class="flex items-center gap-gutter-sm">
-              <Icon name="archive" class="h-[18px] w-[18px] text-primary" />
-              <span>Archivados</span>
+              <Icon name="archive" class="h-[18px] w-[18px] text-primary" /><span>Archivados</span>
             </span>
-            <span class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums
-              text-on-surface-variant">{store.archivedChats.length}</span>
+            <span class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums text-on-surface-variant">{store.archivedChats.length}</span>
           </button>
         </div>
       {/if}
