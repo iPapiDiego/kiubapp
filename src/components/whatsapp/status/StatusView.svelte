@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { WaStatusGroup } from '../../../types/wa';
+  import { isTauriRuntime } from '../../../lib/platform';
   import {
     STATUS_ITEM_MS, advanceStatusPosition, clampStatusIndex, countNewStatuses,
-    splitStatusGroups, statusPostError, statusProgress, statusReplyError,
+    resolveStatusSelection, splitStatusGroups, statusPostError, statusProgress,
+    statusReplyError,
   } from '../../../scripts/status-logic';
   import {
     loadStatusMedia, loadStatuses, markStatusSeen, onStatusUpdate, postTextStatus,
@@ -12,6 +14,7 @@
   import StatusListPane from './StatusListPane.svelte';
   import StatusViewer from './StatusViewer.svelte';
   import StatusComposer from './StatusComposer.svelte';
+  const native = isTauriRuntime();
   let groups = $state<WaStatusGroup[]>([]);
   let loading = $state(true), error = $state('');
   let selectedJid = $state<string | null>(null), activeIndex = $state(0);
@@ -26,7 +29,9 @@
   const viewed = $derived(split.viewed);
   const order = $derived([...recent, ...viewed]);
   const newCount = $derived(countNewStatuses(groups));
-  const selectedGroup = $derived(order.find((group) => group.jid === selectedJid) ?? order[0] ?? null);
+  const selectedGroup = $derived(
+    selectedJid ? order.find((group) => group.jid === selectedJid) ?? null : null,
+  );
   const items = $derived(selectedGroup?.items ?? []);
   const activeIndexSafe = $derived(clampStatusIndex(activeIndex, items.length));
   const currentItem = $derived(items[activeIndexSafe] ?? null);
@@ -34,16 +39,15 @@
   let lastKey = '';
   const seen = new Set<string>();
   $effect(() => {
-    const list = order;
-    if (list.length === 0) {
-      if (selectedJid !== null) selectedJid = null;
-      return;
-    }
-    if (!list.some((group) => group.jid === selectedJid)) {
-      selectedJid = list[0]!.jid;
-      activeIndex = 0;
-      paused = false;
-    }
+    const next = resolveStatusSelection(
+      selectedJid,
+      order.map((group) => group.jid),
+      !native,
+    );
+    if (next === selectedJid) return;
+    selectedJid = next;
+    activeIndex = 0;
+    paused = false;
   });
   $effect(() => {
     const key = `${selectedJid}:${activeIndexSafe}`;
@@ -232,7 +236,7 @@
     {recent}
     {viewed}
     {newCount}
-    selectedJid={selectedJid ?? selectedGroup?.jid ?? null}
+    selectedJid={selectedJid}
     {now}
     onselect={selectGroup}
     oncompose={() => {
@@ -269,6 +273,10 @@
       onreact={() => sendReply('❤️')}
       onreply={() => sendReply(replyText)}
     />
+  {:else if order.length > 0}
+    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+      <p class="text-body-sm text-on-surface-variant">Elige un estado para ver</p>
+    </main>
   {:else}
     <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
       <p class="text-body-sm text-on-surface-variant">No hay estados para mostrar</p>

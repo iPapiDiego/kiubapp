@@ -3,7 +3,7 @@ import {
 } from '../lib/tauri/wa';
 import type { Message, PresenceEvent } from '../types/wa';
 import {
-  currentConversation, onConversationChange, type ChatSelection,
+  currentConversation, onConversationChange, selectConversation, type ChatSelection,
 } from './conversation-bus';
 import { demoConversation } from './conversation-demo';
 import { startConversationEvents } from './conversation-events';
@@ -249,9 +249,7 @@ export function createConversationController(native: boolean) {
         chat = null;
         clearConversation();
         drafts.clearAll();
-      } else {
-        const selection = currentConversation();
-        if (selection) openSelection(selection);
+        selectConversation(null);
       }
     };
     const onFocus = (): void => markReadIfVisible();

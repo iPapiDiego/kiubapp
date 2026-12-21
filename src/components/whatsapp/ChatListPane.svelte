@@ -10,6 +10,7 @@
     type ChatsViewParams,
   } from '../../scripts/chats-logic';
   import { createChatsStore } from '../../scripts/chats-store.svelte';
+  import { reconcileChatSelection } from '../../scripts/chats-selection';
   import { selectConversation } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
@@ -35,7 +36,8 @@
     + 'border border-glass-specular/90 bg-surface-container-lowest/60 text-on-surface '
     + 'shadow-sm backdrop-blur-xl hover:bg-surface-container-lowest/90';
 
-  const store = createChatsStore(isTauriRuntime());
+  const native = isTauriRuntime();
+  const store = createChatsStore(native);
   let filter = $state<ChatFilter>('all');
   let inputQuery = $state('');
   let query = $state('');
@@ -44,7 +46,8 @@
   let now = $state(Math.floor(Date.now() / 1000));
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
-  let selectedJid = $state<string | null>(null);
+  let activeJid = $state<string | null>(null);
+  let focusedJid = $state<string | null>(null);
   let selectedContactJid = $state<string | null>(null);
   let scroller = $state<HTMLDivElement | null>(null);
 
@@ -54,11 +57,11 @@
     scrollTop, viewportHeight, count: visible.length, overscan: CHAT_OVERSCAN,
   }));
   const visibleSlice = $derived(visible.slice(win.start, win.end));
-  const selectedIndex = $derived(
-    selectedJid ? visible.findIndex((chat) => chat.jid === selectedJid) : -1,
+  const focusedIndex = $derived(
+    focusedJid ? visible.findIndex((chat) => chat.jid === focusedJid) : -1,
   );
-  const selectedChat = $derived(
-    selectedJid ? store.activeChats.find((chat) => chat.jid === selectedJid) ?? null : null,
+  const activeChat = $derived(
+    activeJid ? store.activeChats.find((chat) => chat.jid === activeJid) ?? null : null,
   );
   const contactMatches = $derived.by((): Chat[] => {
     if (panelView !== 'list' || filter !== 'all' || !query.trim()) return [];
@@ -92,8 +95,15 @@
   }
 
   function selectChat(jid: string): void {
-    selectedJid = jid;
+    activeJid = jid;
+    focusedJid = jid;
+    selectedContactJid = null;
     scroller?.focus({ preventScroll: true });
+  }
+
+  function selectContact(jid: string): void {
+    selectedContactJid = jid;
+    activeJid = null;
   }
 
   function openSection(section: string): void {
@@ -105,7 +115,7 @@
   function focusRow(index: number): void {
     if (visible.length === 0) return;
     const next = Math.min(visible.length - 1, Math.max(0, index));
-    selectedJid = visible[next]?.jid ?? null;
+    focusedJid = visible[next]?.jid ?? null;
     const el = scroller;
     if (!el) return;
     const top = next * CHAT_ROW_HEIGHT;
@@ -121,11 +131,12 @@
       event.preventDefault();
       if (event.key === 'Home') focusRow(0);
       else if (event.key === 'End') focusRow(visible.length - 1);
-      else if (selectedIndex < 0) focusRow(event.key === 'ArrowDown' ? 0 : visible.length - 1);
-      else focusRow(selectedIndex + (event.key === 'ArrowDown' ? 1 : -1));
-    } else if (event.key === 'Enter' && selectedIndex >= 0) {
+      else if (focusedIndex < 0) focusRow(event.key === 'ArrowDown' ? 0 : visible.length - 1);
+      else focusRow(focusedIndex + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter' && focusedIndex >= 0) {
       event.preventDefault();
-      selectedJid = visible[selectedIndex]?.jid ?? selectedJid;
+      const target = visible[focusedIndex];
+      if (target) selectChat(target.jid);
     }
   }
 
@@ -141,9 +152,14 @@
   }
 
   $effect(() => {
-    if (visible.length === 0) return;
-    if (selectedJid && visible.some((chat) => chat.jid === selectedJid)) return;
-    selectedJid = visible[0]?.jid ?? null;
+    const next = reconcileChatSelection({
+      activeJid,
+      focusedJid,
+      visibleJids: visible.map((chat) => chat.jid),
+      allowAutoSelect: !native,
+    });
+    if (next.activeJid !== activeJid) activeJid = next.activeJid;
+    if (next.focusedJid !== focusedJid) focusedJid = next.focusedJid;
   });
 
   $effect(() => {
@@ -159,14 +175,14 @@
       });
       return;
     }
-    if (!selectedChat) {
+    if (!activeChat) {
       selectConversation(null);
       return;
     }
     selectConversation({
-      jid: selectedChat.jid,
-      name: selectedChat.name,
-      kind: selectedChat.kind,
+      jid: activeChat.jid,
+      name: activeChat.name,
+      kind: activeChat.kind,
     });
   });
 
@@ -195,9 +211,18 @@
   onMount(() => {
     const stop = store.start();
     const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const onLock = (event: Event): void => {
+      const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
+      if (!nextLocked) return;
+      activeJid = null;
+      focusedJid = null;
+      selectedContactJid = null;
+    };
+    window.addEventListener('shell-lock-changed', onLock);
     return () => {
       stop();
       clearInterval(clock);
+      window.removeEventListener('shell-lock-changed', onLock);
     };
   });
 </script>
@@ -306,7 +331,7 @@
     {/if}
 
     <div bind:this={scroller} role="listbox" aria-label="Conversaciones" tabindex="0"
-      aria-activedescendant={selectedIndex >= 0 ? `chat-option-${selectedIndex}` : undefined}
+      aria-activedescendant={focusedIndex >= 0 ? `chat-option-${focusedIndex}` : undefined}
       onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
       onkeydown={handleListKey}
       class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary">
@@ -324,7 +349,8 @@
             style={`transform: translateY(${win.offsetTop}px)`}>
             {#each visibleSlice as chat, index (chat.jid)}
               <div class="shrink-0 pb-gutter-xs" style={`height: ${CHAT_ROW_HEIGHT}px`}>
-                <ChatRow {chat} active={selectedJid === chat.jid}
+                <ChatRow {chat} active={activeJid === chat.jid}
+                  focused={focusedJid === chat.jid}
                   typing={store.presence[chat.jid]?.typing ?? false}
                   online={supportsOnlinePresence(chat.kind)
                     ? (store.presence[chat.jid]?.online ?? null)
@@ -348,7 +374,7 @@
           {#each contactMatches as contact (contact.jid)}
             <button
               type="button"
-              onclick={() => (selectedContactJid = contact.jid)}
+              onclick={() => selectContact(contact.jid)}
               class="flex w-full items-center gap-gutter-md rounded-lg border p-gutter-sm text-left
                 transition-colors duration-state-change
                 {selectedContactJid === contact.jid

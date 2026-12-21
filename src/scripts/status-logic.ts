@@ -144,6 +144,20 @@ export function statusPreviewDataUrl(item: WaStatusItem): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+/**
+ * Conserva el estado elegido mientras siga disponible. En modo real nunca
+ * elige otro estado sin acción del usuario; en demo mantiene el primero.
+ */
+export function resolveStatusSelection(
+  currentJid: string | null,
+  availableJids: readonly string[],
+  allowAutoSelect: boolean,
+): string | null {
+  if (currentJid !== null && availableJids.includes(currentJid)) return currentJid;
+  if (allowAutoSelect) return availableJids[0] ?? null;
+  return null;
+}
+
 export interface StatusPosition {
   jid: string;
   index: number;
