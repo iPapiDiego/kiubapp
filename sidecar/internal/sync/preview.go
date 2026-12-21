@@ -3,6 +3,7 @@ package sync
 import (
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"strings"
+	"whatsapp-app/sidecar/internal/store"
 )
 
 // preview desempaqueta contenedores conocidos sin revelar contenido de vista única.
@@ -26,7 +27,7 @@ func preview(m *waE2E.Message) string {
 		break
 	}
 	if m == nil {
-		return "Mensaje"
+		return store.UnsupportedPreview
 	}
 	s := m.GetConversation()
 	if s == "" && m.GetExtendedTextMessage() != nil {
@@ -61,7 +62,7 @@ func preview(m *waE2E.Message) string {
 		case m.GetReactionMessage() != nil:
 			s = "Reacción"
 		default:
-			s = "Mensaje"
+			s = store.UnsupportedPreview
 		}
 	}
 	r := []rune(strings.TrimSpace(s))

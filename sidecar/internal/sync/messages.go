@@ -13,9 +13,20 @@ func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Mess
 	if e.Name != nil {
 		out.SenderName = store.CleanName(e.Name(info.Sender.ToNonAD()))
 	}
-	out.SenderName = store.FirstValidName(
-		out.SenderName, info.PushName, e.FallbackName(info.Sender.ToNonAD()),
-	)
+	if info.Sender.Server == types.NewsletterServer {
+		if out.SenderName == "" && e.Store != nil {
+			if chat, err := e.Store.Get(info.Sender.ToNonAD().String()); err == nil {
+				if name := store.CleanName(chat.Name); name != "" && !store.IsFallbackName(name) {
+					out.SenderName = name
+				}
+			}
+		}
+		out.SenderName = store.FirstValidName(out.SenderName, e.FallbackName(info.Sender.ToNonAD()))
+	} else {
+		out.SenderName = store.FirstValidName(
+			out.SenderName, info.PushName, e.FallbackName(info.Sender.ToNonAD()),
+		)
+	}
 	if m == nil {
 		return out
 	}
@@ -123,6 +134,9 @@ func previewStored(m store.Message, fallback string) string {
 		}
 		return string(r)
 	}
+	if fallback == "" || fallback == store.StalePreview || fallback == store.UnsupportedPreview {
+		return store.PreviewMessage(m)
+	}
 	return fallback
 }
 
@@ -140,35 +154,37 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 		switch protocol.GetType() {
 		case waE2E.ProtocolMessage_MESSAGE_EDIT:
 			id := protocol.GetKey().GetID()
+			old, err := e.Store.GetMessage(chat, id)
+			if err != nil || !e.senderMatchesAuthor(info, old) {
+				return true
+			}
 			editedPreview := preview(protocol.GetEditedMessage())
-			if old, err := e.Store.GetMessage(chat, id); err == nil {
-				updated := e.mapMessage(info, protocol.GetEditedMessage())
-				old.Text = updated.Text
-				old.Caption = updated.Caption
-				old.Kind = updated.Kind
-				old.Edited = true
-				if e.Store.PutMessage(old) == nil {
-					e.updateLastPreview(info.Chat, id, editedPreview)
-					e.Emit("message_upsert", map[string]any{"message": old})
-				}
-			} else {
+			updated := e.mapMessage(info, protocol.GetEditedMessage())
+			old.Text = updated.Text
+			old.Caption = updated.Caption
+			old.Kind = updated.Kind
+			old.Edited = true
+			if e.Store.PutMessage(old) == nil {
 				e.updateLastPreview(info.Chat, id, editedPreview)
+				e.Emit("message_upsert", map[string]any{"message": old})
 			}
 		case waE2E.ProtocolMessage_REVOKE:
 			id := protocol.GetKey().GetID()
-			if old, err := e.Store.GetMessage(chat, id); err == nil {
-				old.Kind = "deleted"
-				old.Text = nil
-				old.Caption = nil
-				old.Media = nil
-				old.Quoted = nil
-				_ = e.Store.DeleteMedia(chat, id)
-				_ = e.Store.PutMessage(old)
-				e.updateLastPreview(info.Chat, id, "Mensaje eliminado")
-				e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
-			} else {
-				e.updateLastPreview(info.Chat, id, "Mensaje eliminado")
+			old, err := e.Store.GetMessage(chat, id)
+			// En grupos también podría borrar un administrador, pero el sidecar no mantiene
+			// la lista de administradores (solo nombres) y no bloquea el evento en red: se exige autoría.
+			if err != nil || !e.senderMatchesAuthor(info, old) {
+				return true
 			}
+			old.Kind = "deleted"
+			old.Text = nil
+			old.Caption = nil
+			old.Media = nil
+			old.Quoted = nil
+			_ = e.Store.DeleteMedia(chat, id)
+			_ = e.Store.PutMessage(old)
+			e.updateLastPreview(info.Chat, id, "Mensaje eliminado")
+			e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
 		}
 		return true
 	}

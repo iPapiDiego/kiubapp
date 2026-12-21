@@ -34,11 +34,52 @@ func FirstValidName(candidates ...string) string {
 	return ""
 }
 
+const (
+	fallbackContact   = "Contacto sin nombre"
+	fallbackGroup     = "Grupo sin nombre"
+	fallbackChannel   = "Canal sin nombre"
+	fallbackBroadcast = "Difusión sin nombre"
+	fallbackStatus    = "Estado sin nombre"
+)
+
+// IsFallbackName indica si el texto es una etiqueta genérica generada por la app.
+func IsFallbackName(name string) bool {
+	switch name {
+	case fallbackContact, fallbackGroup, fallbackChannel, fallbackBroadcast, fallbackStatus:
+		return true
+	}
+	return false
+}
+
+// KindForJID clasifica los chats por servidor para no confundir canales ni difusiones con contactos directos.
+func KindForJID(jid types.JID) string {
+	switch jid.Server {
+	case types.GroupServer:
+		return "group"
+	case types.NewsletterServer:
+		return "channel"
+	case types.BroadcastServer:
+		if jid.User == types.StatusBroadcastJID.User {
+			return "status"
+		}
+		return "broadcast"
+	default:
+		return "direct"
+	}
+}
+
 // FallbackName nunca presenta identificadores técnicos como nombres.
 func FallbackName(jid types.JID) string {
 	switch jid.Server {
 	case types.GroupServer:
-		return "Grupo sin nombre"
+		return fallbackGroup
+	case types.NewsletterServer:
+		return fallbackChannel
+	case types.BroadcastServer:
+		if jid.User == types.StatusBroadcastJID.User {
+			return fallbackStatus
+		}
+		return fallbackBroadcast
 	case types.DefaultUserServer:
 		if jid.User != "" && strings.Trim(jid.User, "0123456789") == "" {
 			raw := "+" + jid.User
@@ -48,5 +89,5 @@ func FallbackName(jid types.JID) string {
 			return raw
 		}
 	}
-	return "Contacto sin nombre"
+	return fallbackContact
 }

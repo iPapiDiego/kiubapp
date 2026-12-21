@@ -29,14 +29,14 @@ type Engine struct {
 }
 
 func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
-	if jid.IsEmpty() {
+	if jid.IsEmpty() || jid == types.StatusBroadcastJID {
 		return false
 	}
 	jid = e.Canonical(jid)
 	fallback := e.FallbackName(jid)
 	c, err := e.Store.Update(jid.String(), func(c *store.Chat) {
 		current := store.CleanName(c.Name)
-		if current == "" || c.Name == c.JID || current == "Contacto sin nombre" || current == "Grupo sin nombre" {
+		if current == "" || c.Name == c.JID || store.IsFallbackName(current) {
 			c.Name = fallback
 		} else {
 			c.Name = current
@@ -67,6 +67,14 @@ func (e *Engine) Handle(event any) {
 		e.callOffer(v.BasicCallMeta, v.Media == "video")
 	case *events.PushNameSetting, *events.Picture:
 		e.Emit("profile_update", map[string]any{})
+	case *events.NewsletterJoin:
+		if !v.ID.IsEmpty() && v.ID.Server == types.NewsletterServer {
+			e.update(v.ID, func(c *store.Chat) {
+				if name := store.CleanName(v.ThreadMeta.Name.Text); name != "" {
+					c.Name = name
+				}
+			})
+		}
 	case *events.HistorySync:
 		e.history(v)
 	case *events.Message:
@@ -145,6 +153,11 @@ func (e *Engine) message(v *events.Message) {
 		e.statusMessage(v.Info, v.Message, false, v.IsViewOnce)
 		return
 	}
+	if v.Info.Chat.IsBroadcastList() && v.Info.IsIncomingBroadcast() && !v.Info.Sender.IsEmpty() {
+		v.Info.Chat = e.Canonical(v.Info.Sender)
+		v.Info.Sender = v.Info.Chat
+		v.Info.IsGroup = false
+	}
 	jid := e.Canonical(v.Info.Chat)
 	v.Info.Chat = jid
 	if jid.IsEmpty() {
@@ -160,13 +173,12 @@ func (e *Engine) message(v *events.Message) {
 		if e.Name != nil {
 			resolved = e.Name(jid)
 		}
-		if !v.Info.IsGroup {
+		if !v.Info.IsGroup && jid.Server != types.NewsletterServer {
 			resolved = store.FirstValidName(resolved, v.Info.PushName)
 		}
 		current := store.FirstValidName(c.Name)
 		if resolved != "" && store.CleanName(resolved) != "" &&
-			(current == "" || current == fallback || current == "Contacto sin nombre" ||
-				current == "Grupo sin nombre" || c.Name == c.JID) {
+			(current == "" || current == fallback || store.IsFallbackName(current) || c.Name == c.JID) {
 			c.Name = store.CleanName(resolved)
 		}
 		if c.Last == nil || v.Info.Timestamp.Unix() >= c.Last.Timestamp {
@@ -189,6 +201,7 @@ func (e *Engine) message(v *events.Message) {
 }
 func (e *Engine) receipt(v *events.Receipt) {
 	if v.Chat == types.StatusBroadcastJID {
+		// Los estados no se guardan como chats.
 		if v.Type == types.ReceiptTypeReadSelf {
 			for _, id := range v.MessageIDs {
 				_ = e.Store.MarkStatusSeen(e.Canonical(v.Sender).String(), id)
@@ -279,7 +292,7 @@ func (e *Engine) history(v *events.HistorySync) {
 	}
 	for _, h := range v.Data.GetConversations() {
 		jid, err := types.ParseJID(h.GetID())
-		if err != nil || jid.IsEmpty() {
+		if err != nil || jid.IsEmpty() || jid == types.StatusBroadcastJID {
 			continue
 		}
 		jid = e.Canonical(jid)

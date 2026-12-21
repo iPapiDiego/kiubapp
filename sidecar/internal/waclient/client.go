@@ -23,28 +23,29 @@ import (
 
 type Emit func(string, any)
 type Client struct {
-	mu               sync.Mutex
-	chats            *store.Store
-	syncer           *chatsync.Engine
-	dataDir          string
-	media            *media.Cache
-	state            string
-	profileName      string
-	recoveryRunning  bool
-	historyRequested bool
-	closing          bool
-	pairing          bool
-	pairPhone        string
-	pairCancel       context.CancelFunc
-	pairDone         chan struct{}
-	container        *sqlstore.Container
-	client           connection
-	loggingOut       bool
-	db               *sql.DB
-	emit             Emit
-	ctx              context.Context
-	cancel           context.CancelFunc
-	wg               sync.WaitGroup
+	mu                   sync.Mutex
+	chats                *store.Store
+	syncer               *chatsync.Engine
+	dataDir              string
+	media                *media.Cache
+	state                string
+	profileName          string
+	recoveryRunning      bool
+	historyRequested     bool
+	newslettersRequested bool
+	closing              bool
+	pairing              bool
+	pairPhone            string
+	pairCancel           context.CancelFunc
+	pairDone             chan struct{}
+	container            *sqlstore.Container
+	client               connection
+	loggingOut           bool
+	db                   *sql.DB
+	emit                 Emit
+	ctx                  context.Context
+	cancel               context.CancelFunc
+	wg                   sync.WaitGroup
 }
 
 // Open abre el almacén privado SQLite e inicializa el cliente.
@@ -131,6 +132,9 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		}
 		return pn
 	}, Name: func(jid types.JID) string {
+		if jid.Server == types.NewsletterServer || jid.Server == types.BroadcastServer {
+			return ""
+		}
 		current := c.currentWA()
 		if current == nil {
 			return ""
@@ -150,6 +154,7 @@ func (c *Client) setState(state string) {
 		c.profileName = ""
 		c.recoveryRunning = false
 		c.historyRequested = false
+		c.newslettersRequested = false
 	}
 	c.mu.Unlock()
 	c.emit("state", map[string]any{"state": state, "history": c.HistoryState()})
@@ -329,10 +334,17 @@ func (c *Client) Chats(q store.Query) (store.Page, error) {
 	}
 	for i := range p.Chats {
 		chat := &p.Chats[i]
-		if chat.Name == "" || chat.Name == chat.JID || chat.Name == "Contacto sin nombre" {
-			if jid, err := types.ParseJID(chat.JID); err == nil {
-				chat.Name = c.syncer.FallbackName(jid)
-			}
+		jid, err := types.ParseJID(chat.JID)
+		if err != nil {
+			continue
+		}
+		kind := store.KindForJID(jid)
+		if kind != "direct" || chat.Kind == "" {
+			chat.Kind = kind
+		}
+		fallback := c.syncer.FallbackName(jid)
+		if chat.Name == "" || chat.Name == chat.JID || (store.IsFallbackName(chat.Name) && chat.Name != fallback) {
+			chat.Name = fallback
 		}
 	}
 	return p, nil

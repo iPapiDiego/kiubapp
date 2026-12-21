@@ -140,7 +140,7 @@ async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
   );
   for (const result of await Promise.all(requests)) {
     for (const chat of result?.chats ?? []) {
-      map[chat.jid] = { name: chat.name, kind: chat.kind };
+      map[chat.jid] = { name: chat.name, kind: chat.kind === 'group' ? 'group' : 'direct' };
     }
   }
   return map;

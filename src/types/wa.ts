@@ -4,11 +4,13 @@ export interface WaStateEvent { state: WaState; reconnecting?: boolean; history?
 export interface WaQrEvent { png: string; expires_in: number }
 export interface WaPairCodeEvent { code: string }
 
+export type ChatKind = 'direct' | 'group' | 'channel' | 'broadcast';
+
 /** Chat data received from the sidecar; timestamps are Unix seconds. */
 export interface Chat {
   jid: string;
   name: string;
-  kind: 'direct' | 'group';
+  kind: ChatKind;
   last: { preview: string; from_me: boolean; timestamp: number; status: 'pending' | 'sent' | 'delivered' | 'read' | null } | null;
   unread: number;
   pinned: boolean;

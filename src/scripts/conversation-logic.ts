@@ -93,7 +93,7 @@ export function messagePreview(message: Message): string {
   if (message.kind === 'deleted') return 'Mensaje eliminado';
   const body = (message.text ?? message.caption ?? '').trim();
   if (body) return Array.from(body).slice(0, 120).join('');
-  return KIND_LABEL[message.kind] ?? 'Mensaje';
+  return KIND_LABEL[message.kind] ?? 'Mensaje no compatible';
 }
 
 export interface PendingInput {

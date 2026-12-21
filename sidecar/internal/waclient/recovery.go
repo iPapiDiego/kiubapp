@@ -40,7 +40,40 @@ func (c *Client) startRecovery() {
 				c.requestHistory(ctx, cli)
 			}
 		}
+		c.mu.Lock()
+		newsletters := !c.newslettersRequested
+		if newsletters {
+			c.newslettersRequested = true
+		}
+		c.mu.Unlock()
+		if newsletters {
+			newsCtx, stopNews := context.WithTimeout(ctx, 10*time.Second)
+			c.reconcileNewsletters(newsCtx, cli)
+			stopNews()
+		}
 	}()
+}
+
+// reconcileNewsletters consulta una sola vez los nombres reales de los canales suscritos.
+func (c *Client) reconcileNewsletters(ctx context.Context, cli *whatsmeow.Client) {
+	newsletters, err := cli.GetSubscribedNewsletters(ctx)
+	if err != nil {
+		return
+	}
+	for _, meta := range newsletters {
+		if ctx.Err() != nil {
+			return
+		}
+		if meta == nil {
+			continue
+		}
+		jid := meta.ID.ToNonAD()
+		if jid.IsEmpty() || jid.Server != types.NewsletterServer {
+			continue
+		}
+		name := store.CleanName(meta.ThreadMeta.Name.Text)
+		c.reconcile(jid, name, types.LocalChatSettings{})
+	}
 }
 func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
 	contacts, err := cli.Store.Contacts.GetAllContacts(ctx)
@@ -73,7 +106,7 @@ func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
 			}
 			for _, chat := range page.Chats {
 				jid, err := types.ParseJID(chat.JID)
-				if err != nil || jid.Server == types.GroupServer {
+				if err != nil || jid.User == "" || (jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer) {
 					continue
 				}
 				jid = c.syncer.Canonical(jid)
@@ -111,8 +144,7 @@ func (c *Client) reconcile(jid types.JID, name string, settings types.LocalChatS
 		current := store.CleanName(chat.Name)
 		if name != "" {
 			chat.Name = name
-		} else if current == "" || chat.Name == chat.JID ||
-			current == "Contacto sin nombre" || current == "Grupo sin nombre" {
+		} else if current == "" || chat.Name == chat.JID || store.IsFallbackName(current) {
 			chat.Name = c.syncer.FallbackName(jid)
 		} else {
 			chat.Name = current

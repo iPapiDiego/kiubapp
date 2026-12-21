@@ -1,4 +1,4 @@
-import type { Message } from '../types/wa';
+import type { Chat, Message } from '../types/wa';
 
 export interface DemoConversation {
   messages: Message[];
@@ -40,8 +40,8 @@ function baseMessage(overrides: Partial<Message> & { id: string; timestamp: numb
 }
 
 /** Conversación inventada como la del mockup para el modo demo fuera de Tauri. */
-export function demoConversation(chat: { jid: string; name: string; kind: 'direct' | 'group' }): DemoConversation {
-  const peer = chat.kind === 'direct' ? chat.name : 'Sofía';
+export function demoConversation(chat: { jid: string; name: string; kind: Chat['kind'] }): DemoConversation {
+  const peer = chat.kind === 'group' ? 'Sofía' : chat.name;
   const mine = 'Tú';
   const messages: Message[] = [
     baseMessage({
@@ -143,7 +143,7 @@ export function demoConversation(chat: { jid: string; name: string; kind: 'direc
   return {
     messages,
     pinned: PINNED,
-    presence: { typing: chat.kind === 'direct', online: true },
+    presence: { typing: chat.kind !== 'group', online: true },
     nextBefore: null,
   };
 }

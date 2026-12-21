@@ -89,6 +89,10 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = s.repairAllPreviews(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	return s, nil
 }
 func (s *Store) Close() error { return s.db.Close() }
@@ -102,6 +106,9 @@ func (s *Store) get(jid string) (Chat, error) {
 	e = json.Unmarshal(b, &c)
 	if e == nil && c.Last != nil {
 		e = s.db.QueryRow("SELECT id FROM last_message WHERE jid=?", jid).Scan(&c.Last.ID)
+		if e == nil && s.repairPreview(&c) {
+			_ = s.put(c)
+		}
 	}
 	return c, e
 }
@@ -140,16 +147,18 @@ func (s *Store) Update(jid string, fn func(*Chat)) (Chat, error) {
 	}
 	if errors.Is(e, sql.ErrNoRows) {
 		parsed, _ := types.ParseJID(jid)
-		c = Chat{JID: jid, Name: FallbackName(parsed), Kind: "direct"}
-		if strings.HasSuffix(jid, "@g.us") {
-			c.Kind = "group"
-		}
+		c = Chat{JID: jid, Name: FallbackName(parsed), Kind: KindForJID(parsed)}
 	}
 	fn(&c)
 	c.Name = CleanName(c.Name)
-	if c.Name == "" || c.Name == c.JID {
-		if parsed, err := types.ParseJID(jid); err == nil {
-			c.Name = FallbackName(parsed)
+	if parsed, err := types.ParseJID(jid); err == nil {
+		kind := KindForJID(parsed)
+		if kind != "direct" || c.Kind == "" {
+			c.Kind = kind
+		}
+		fallback := FallbackName(parsed)
+		if c.Name == "" || c.Name == c.JID || (IsFallbackName(c.Name) && c.Name != fallback) {
+			c.Name = fallback
 		}
 	}
 	if c.Name == "" {
@@ -200,7 +209,10 @@ type cursor struct {
 
 // IsRealChat indica si el chat tiene último mensaje o metadatos de chat real.
 func IsRealChat(c Chat) bool {
-	return c.Last != nil || c.Kind == "group" || c.Pinned || c.Archived || c.Muted ||
+	if c.Kind == "status" {
+		return false
+	}
+	return c.Last != nil || c.Kind == "group" || c.Kind == "channel" || c.Kind == "broadcast" || c.Pinned || c.Archived || c.Muted ||
 		c.Favorite || c.Unread > 0
 }
 
@@ -235,7 +247,7 @@ func (s *Store) List(q Query) (Page, error) {
 			return result, errors.New("invalid cursor")
 		}
 	}
-	rows, e := s.db.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid) FROM chats c`)
+	rows, e := s.db.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),'') FROM chats c`)
 	if e != nil {
 		return result, e
 	}
@@ -244,19 +256,31 @@ func (s *Store) List(q Query) (Page, error) {
 	for rows.Next() {
 		var b []byte
 		var hasMessages int
+		var lastID string
 		var c Chat
-		if e = rows.Scan(&b, &hasMessages); e == nil {
+		if e = rows.Scan(&b, &hasMessages, &lastID); e == nil {
 			e = json.Unmarshal(b, &c)
 		}
 		if e != nil {
 			rows.Close()
 			return result, e
 		}
+		if c.Last != nil {
+			c.Last.ID = lastID
+		}
 		c.ContactOnly = false
 		c.Name = CleanName(c.Name)
-		if c.Name == "" || c.Name == c.JID {
-			if jid, err := types.ParseJID(c.JID); err == nil {
-				c.Name = FallbackName(jid)
+		if jid, err := types.ParseJID(c.JID); err == nil {
+			if jid == types.StatusBroadcastJID {
+				continue
+			}
+			kind := KindForJID(jid)
+			if kind != "direct" || c.Kind == "" {
+				c.Kind = kind
+			}
+			fallback := FallbackName(jid)
+			if c.Name == "" || c.Name == c.JID || (IsFallbackName(c.Name) && c.Name != fallback) {
+				c.Name = fallback
 			}
 		}
 		contactOnly := !IsRealChat(c) && hasMessages == 0
@@ -278,6 +302,11 @@ func (s *Store) List(q Query) (Page, error) {
 	rows.Close()
 	if e != nil {
 		return result, e
+	}
+	for i := range all {
+		if s.repairPreview(&all[i]) {
+			_ = s.put(all[i])
+		}
 	}
 	sort.Slice(all, func(i, j int) bool { return before(all[i], all[j]) })
 	if q.Cursor != nil {
