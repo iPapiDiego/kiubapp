@@ -1,14 +1,17 @@
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import {
   waMarkRead, waMessagesList, waReact, waSendText, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
-import type {
-  Message, MessageDeletedEvent, MessageStatusEvent, PresenceEvent, ReactionEvent,
-} from '../types/wa';
+import type { Message, PresenceEvent } from '../types/wa';
 import {
   currentConversation, onConversationChange, type ChatSelection,
 } from './conversation-bus';
 import { demoConversation } from './conversation-demo';
+import { startConversationEvents } from './conversation-events';
+import type { SendKind } from './conversation-media';
+import {
+  sendDroppedAction, sendMediaAction, toggleStarAction, type MediaActionHost,
+} from './conversation-media-actions';
+import { clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import {
   applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, messageIdForClient,
   reconcileSent, removeMessage, sortMessages, toggleMyReaction, upsertMessage,
@@ -41,12 +44,9 @@ export function createConversationController(native: boolean) {
     revision += 1;
     demoTimers.forEach((timer) => clearTimeout(timer));
     demoTimers = [];
-    messages = [];
-    nextBefore = null;
-    replyTo = null;
-    pinned = null;
+    messages = []; nextBefore = null; replyTo = null;
+    pinned = null; loadingOlder = false; clearMediaUi();
     presence = { typing: false, online: null };
-    loadingOlder = false;
   }
 
   function canMarkRead(): boolean {
@@ -54,8 +54,7 @@ export function createConversationController(native: boolean) {
     const area = document.querySelector<HTMLElement>('#shell-content-area');
     const view = document.querySelector<HTMLElement>('#chats-view');
     if (area?.hidden || view?.hidden) return false;
-    if (document.visibilityState !== 'visible' || !document.hasFocus()) return false;
-    return true;
+    return document.visibilityState === 'visible' && document.hasFocus();
   }
 
   function markReadIfVisible(): void {
@@ -76,11 +75,7 @@ export function createConversationController(native: boolean) {
   }
 
   function openSelection(selection: ChatSelection | null): void {
-    if (!selection) {
-      chat = null;
-      clearConversation();
-      return;
-    }
+    if (!selection) { chat = null; clearConversation(); return; }
     if (locked) return;
     if (chat && chat.jid === selection.jid) {
       if (chat.name !== selection.name || chat.kind !== selection.kind) chat = { ...selection };
@@ -120,6 +115,16 @@ export function createConversationController(native: boolean) {
     }
   }
 
+  function finishDemo(id: string, chatJid: string): void {
+    const schedule = (delay: number, status: 'sent' | 'delivered' | 'read') => {
+      demoTimers.push(setTimeout(() => {
+        if (chat?.jid !== chatJid) return;
+        messages = applyStatusEvent(messages, { ids: [id], status });
+      }, delay));
+    };
+    schedule(450, 'sent'); schedule(1000, 'delivered'); schedule(1600, 'read');
+  }
+
   async function send(rawText: string): Promise<void> {
     const active = chat;
     if (!active || !rawText.trim()) return;
@@ -137,16 +142,7 @@ export function createConversationController(native: boolean) {
     replyTo = null;
     if (native) void waSetTyping(active.jid, false).catch(() => {});
     if (!native) {
-      const id = pending.id;
-      const schedule = (delay: number, status: 'sent' | 'delivered' | 'read') => {
-        demoTimers.push(setTimeout(() => {
-          if (chat?.jid !== active.jid) return;
-          messages = applyStatusEvent(messages, { ids: [id], status });
-        }, delay));
-      };
-      schedule(450, 'sent');
-      schedule(1000, 'delivered');
-      schedule(1600, 'read');
+      finishDemo(pending.id, active.jid);
       return;
     }
     try {
@@ -168,6 +164,33 @@ export function createConversationController(native: boolean) {
     }
   }
 
+  const mediaHost: MediaActionHost = {
+    native,
+    get chatJid() { return chat?.jid ?? ''; },
+    isCurrent: (jid) => chat?.jid === jid,
+    getMessages: () => messages,
+    setMessages: (list) => { messages = list; },
+    getReply: () => replyTo,
+    clearReply: () => { replyTo = null; },
+    getCaption: (jid) => drafts.get(jid),
+    clearDraft: (jid) => drafts.clear(jid),
+    dropped: () => mediaUi.dropped,
+    setDropped: (count) => { mediaUi.dropped = count; },
+    scheduleDemo: (id, jid) => finishDemo(id, jid),
+  };
+
+  function sendMedia(kind: SendKind): Promise<boolean> {
+    if (chat) void waSetTyping(chat.jid, false).catch(() => {});
+    return sendMediaAction(mediaHost, kind);
+  }
+
+  function sendDropped(kind: SendKind): Promise<boolean> {
+    return sendDroppedAction(mediaHost, kind);
+  }
+
+  function toggleStar(message: Message): void {
+    if (chat) toggleStarAction(mediaHost, message);
+  }
   function react(message: Message, emoji: string): void {
     const active = chat;
     if (!active) return;
@@ -187,26 +210,20 @@ export function createConversationController(native: boolean) {
     }
   }
 
-  function setReply(message: Message | null): void {
-    replyTo = message;
-  }
+  function setReply(message: Message | null): void { replyTo = message; }
 
   function setTyping(typing: boolean): void {
-    if (!native || !chat) return;
-    void waSetTyping(chat.jid, typing).catch(() => {});
+    if (native && chat) void waSetTyping(chat.jid, typing).catch(() => {});
   }
 
-  function getDraft(jid: string): string {
-    return drafts.get(jid);
-  }
+  function getDraft(jid: string): string { return drafts.get(jid); }
 
-  function setDraft(jid: string, value: string): void {
-    drafts.set(jid, value);
-  }
+  function setDraft(jid: string, value: string): void { drafts.set(jid, value); }
 
   function start(): () => void {
     locked = native ? document.documentElement.dataset.locked !== 'false' : false;
     const off = onConversationChange((selection) => openSelection(selection));
+    const stopMedia = startMediaEvents(native);
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
       if (nextLocked === locked) return;
@@ -226,94 +243,52 @@ export function createConversationController(native: boolean) {
     window.addEventListener('shell-lock-changed', onLock);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
-    let disposed = false;
-    const listeners: UnlistenFn[] = [];
-    const addListener = (fn: UnlistenFn): void => {
-      if (disposed) fn();
-      else listeners.push(fn);
-    };
-    if (native) {
-      const activeChat = (): ChatSelection | null => (locked ? null : chat);
-      void Promise.all([
-        listen<{ message?: Message }>('wa://message-upsert', ({ payload }) => {
-          const active = activeChat();
-          const message = payload?.message;
-          if (!active || !message || message.chat_jid !== active.jid) return;
-          messages = upsertMessage(messages, message);
-          if (!message.from_me) {
-            presence = { ...presence, typing: false };
-            markReadIfVisible();
-          }
-        }),
-        listen<MessageStatusEvent>('wa://message-status', ({ payload }) => {
-          const active = activeChat();
-          if (!active || !payload || payload.chat_jid !== active.jid) return;
-          if (!Array.isArray(payload.ids)) return;
-          messages = applyStatusEvent(messages, payload);
-        }),
-        listen<MessageDeletedEvent>('wa://message-deleted', ({ payload }) => {
-          const active = activeChat();
-          if (!active || !payload || payload.chat_jid !== active.jid) return;
-          if (typeof payload.id !== 'string') return;
-          messages = removeMessage(messages, payload.id);
-        }),
-        listen<ReactionEvent>('wa://reaction', ({ payload }) => {
-          const active = activeChat();
-          if (!active || !payload || payload.chat_jid !== active.jid) return;
-          if (typeof payload.message_id !== 'string' || !Array.isArray(payload.reactions)) return;
-          messages = applyReactionEvent(messages, payload.message_id, payload.reactions);
-        }),
-        listen<PresenceEvent>('wa://presence', ({ payload }) => {
-          const active = activeChat();
-          if (!active || !payload || payload.jid !== active.jid) return;
-          presence = {
-            typing: payload.typing === true,
-            online: payload.online ?? presence.online,
-          };
-        }),
-      ])
-        .then((fns) => fns.forEach(addListener))
-        .catch(() => {});
-    }
+    const stopEvents = startConversationEvents(native, {
+      activeChat: () => (locked ? null : chat),
+      upsertIncoming: (message) => {
+        messages = upsertMessage(messages, message);
+        if (!message.from_me) {
+          presence = { ...presence, typing: false };
+          markReadIfVisible();
+        }
+      },
+      applyStatus: (event) => { messages = applyStatusEvent(messages, event); },
+      removeMessage: (id) => { messages = removeMessage(messages, id); },
+      applyReaction: (id, reactions) => {
+        messages = applyReactionEvent(messages, id, reactions);
+      },
+      applyPresence: (event: PresenceEvent) => {
+        presence = { typing: event.typing === true, online: event.online ?? presence.online };
+      },
+    });
     const initial = currentConversation();
     if (initial) openSelection(initial);
     return () => {
-      disposed = true;
       off();
       window.removeEventListener('shell-lock-changed', onLock);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
-      listeners.forEach((unlisten) => unlisten());
+      stopEvents();
+      stopMedia();
       demoTimers.forEach((timer) => clearTimeout(timer));
       if (native && chat) void waSetTyping(chat.jid, false).catch(() => {});
     };
   }
 
   return {
-    get chat() {
-      return chat;
-    },
-    get messages() {
-      return messages;
-    },
-    get nextBefore() {
-      return nextBefore;
-    },
-    get loadingOlder() {
-      return loadingOlder;
-    },
-    get replyTo() {
-      return replyTo;
-    },
-    get pinned() {
-      return pinned;
-    },
-    get presence() {
-      return presence;
-    },
+    get chat() { return chat; },
+    get messages() { return messages; },
+    get nextBefore() { return nextBefore; },
+    get loadingOlder() { return loadingOlder; },
+    get replyTo() { return replyTo; },
+    get pinned() { return pinned; },
+    get presence() { return presence; },
     openSelection,
     loadOlder,
     send,
+    sendMedia,
+    sendDropped,
+    toggleStar,
     react,
     setReply,
     setTyping,

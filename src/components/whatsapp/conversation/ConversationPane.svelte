@@ -6,8 +6,10 @@
   import galleryIcon from '../../../assets/icons/perm_media.svg?raw';
   import { loadChatAvatar } from '../../../scripts/chat-avatar';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
+  import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { initialsFor } from '../../../scripts/chats-logic';
   import Composer from './Composer.svelte';
+  import MediaViewer from './MediaViewer.svelte';
   import MessageList from './MessageList.svelte';
 
   const ICON = {
@@ -165,15 +167,21 @@
         onloadolder={() => void store.loadOlder()}
         onreact={(message, emoji) => store.react(message, emoji)}
         onreply={(message) => store.setReply(message)}
+        onstar={(message) => store.toggleStar(message)}
       />
       <Composer
         initialDraft={store.getDraft(chat.jid)}
         reply={store.replyTo}
+        droppedCount={mediaUi.dropped}
         onchange={(value) => store.setDraft(chat.jid, value)}
         onsend={(text) => void store.send(text)}
+        onsendmedia={(kind) => store.sendMedia(kind)}
+        onsenddropped={(kind) => store.sendDropped(kind)}
+        ondismissdropped={() => { mediaUi.dropped = 0; }}
         ontyping={(typing) => store.setTyping(typing)}
         oncancelreply={() => store.setReply(null)}
       />
     {/key}
+    <MediaViewer />
   {/if}
 </main>

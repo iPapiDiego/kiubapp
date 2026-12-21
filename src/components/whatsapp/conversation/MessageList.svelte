@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { estimateMessageHeight, groupMessagesByDay } from '../../../scripts/conversation-logic';
+  import { groupPhotoRuns } from '../../../scripts/conversation-media';
   import MessageBubble from './MessageBubble.svelte';
 
   interface Props {
@@ -13,6 +14,7 @@
     onloadolder?: () => void;
     onreact: (message: Message, emoji: string) => void;
     onreply: (message: Message) => void;
+    onstar: (message: Message) => void;
   }
   let {
     messages,
@@ -23,11 +25,12 @@
     onloadolder,
     onreact,
     onreply,
+    onstar,
   }: Props = $props();
 
   type Row =
     | { key: string; kind: 'day'; label: string }
-    | { key: string; kind: 'message'; message: Message }
+    | { key: string; kind: 'message'; message: Message; group?: Message[] }
     | { key: string; kind: 'typing' };
 
   const OVERSCAN = 3;
@@ -45,8 +48,15 @@
     const out: Row[] = [];
     for (const group of groupMessagesByDay(messages, now)) {
       out.push({ key: `day:${group.key}`, kind: 'day', label: group.label });
-      for (const message of group.messages) {
-        out.push({ key: message.id, kind: 'message', message });
+      for (const run of groupPhotoRuns(group.messages)) {
+        const primary = run[run.length - 1];
+        if (!primary) continue;
+        out.push({
+          key: run.length > 1 ? `photos:${run[0]?.id}:${primary.id}` : primary.id,
+          kind: 'message',
+          message: primary,
+          group: run.length > 1 ? run : undefined,
+        });
       }
     }
     if (typing) out.push({ key: 'typing', kind: 'typing' });
@@ -57,6 +67,7 @@
     rows.map((row) => {
       if (row.kind === 'day') return measured[row.key] ?? 48;
       if (row.kind === 'typing') return measured[row.key] ?? 44;
+      if (row.group) return measured[row.key] ?? 250;
       return measured[row.key] ?? estimateMessageHeight(row.message);
     }),
   );
@@ -241,8 +252,10 @@
               {:else}
                 <MessageBubble
                   message={row.message}
+                  group={row.group}
                   onreact={(emoji) => onreact(row.message, emoji)}
                   onreply={onreply}
+                  {onstar}
                 />
               {/if}
             </div>

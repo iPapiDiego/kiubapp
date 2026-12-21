@@ -1,0 +1,65 @@
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type {
+  Message, MessageDeletedEvent, MessageStatusEvent, PresenceEvent, ReactionEvent,
+} from '../types/wa';
+import type { ChatSelection } from './conversation-bus';
+
+export interface ConversationEventHandlers {
+  activeChat: () => ChatSelection | null;
+  upsertIncoming: (message: Message) => void;
+  applyStatus: (event: MessageStatusEvent) => void;
+  removeMessage: (id: string) => void;
+  applyReaction: (messageId: string, reactions: ReactionEvent['reactions']) => void;
+  applyPresence: (event: PresenceEvent) => void;
+}
+
+/** Registra los eventos wa:// de la conversación activa (solo Tauri). */
+export function startConversationEvents(
+  native: boolean,
+  handlers: ConversationEventHandlers,
+): () => void {
+  if (!native) return () => {};
+  let disposed = false;
+  const listeners: UnlistenFn[] = [];
+  const addListener = (fn: UnlistenFn): void => {
+    if (disposed) fn();
+    else listeners.push(fn);
+  };
+  void Promise.all([
+    listen<{ message?: Message }>('wa://message-upsert', ({ payload }) => {
+      const active = handlers.activeChat();
+      const message = payload?.message;
+      if (!active || !message || message.chat_jid !== active.jid) return;
+      handlers.upsertIncoming(message);
+    }),
+    listen<MessageStatusEvent>('wa://message-status', ({ payload }) => {
+      const active = handlers.activeChat();
+      if (!active || !payload || payload.chat_jid !== active.jid) return;
+      if (!Array.isArray(payload.ids)) return;
+      handlers.applyStatus(payload);
+    }),
+    listen<MessageDeletedEvent>('wa://message-deleted', ({ payload }) => {
+      const active = handlers.activeChat();
+      if (!active || !payload || payload.chat_jid !== active.jid) return;
+      if (typeof payload.id !== 'string') return;
+      handlers.removeMessage(payload.id);
+    }),
+    listen<ReactionEvent>('wa://reaction', ({ payload }) => {
+      const active = handlers.activeChat();
+      if (!active || !payload || payload.chat_jid !== active.jid) return;
+      if (typeof payload.message_id !== 'string' || !Array.isArray(payload.reactions)) return;
+      handlers.applyReaction(payload.message_id, payload.reactions);
+    }),
+    listen<PresenceEvent>('wa://presence', ({ payload }) => {
+      const active = handlers.activeChat();
+      if (!active || !payload || payload.jid !== active.jid) return;
+      handlers.applyPresence(payload);
+    }),
+  ])
+    .then((fns) => fns.forEach(addListener))
+    .catch(() => {});
+  return () => {
+    disposed = true;
+    listeners.forEach((unlisten) => unlisten());
+  };
+}

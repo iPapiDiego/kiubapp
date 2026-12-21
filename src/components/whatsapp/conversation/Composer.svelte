@@ -2,22 +2,33 @@
   import { onDestroy } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { messagePreview } from '../../../scripts/conversation-logic';
+  import { type SendKind } from '../../../scripts/conversation-media';
+  import ComposerMenu from './ComposerMenu.svelte';
+  import DroppedBar from './DroppedBar.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import QuotedPreview from './QuotedPreview.svelte';
 
   interface Props {
     initialDraft?: string;
     reply?: Message | null;
+    droppedCount?: number;
     onchange: (value: string) => void;
     onsend: (text: string) => void;
+    onsendmedia: (kind: SendKind) => Promise<boolean>;
+    onsenddropped?: (kind: SendKind) => Promise<boolean>;
+    ondismissdropped?: () => void;
     ontyping: (typing: boolean) => void;
     oncancelreply: () => void;
   }
   let {
     initialDraft = '',
     reply = null,
+    droppedCount = 0,
     onchange,
     onsend,
+    onsendmedia,
+    onsenddropped,
+    ondismissdropped,
     ontyping,
     oncancelreply,
   }: Props = $props();
@@ -50,9 +61,14 @@
   const EMOJI_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
     + 'text-on-surface-variant transition-colors duration-state-change '
     + 'hover:bg-surface-container-lowest/70 hover:text-on-surface';
+  const ATTACH_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
+    + 'border border-glass-specular/80 bg-surface-container-lowest/75 text-on-surface shadow-sm '
+    + 'hover:bg-surface-container-lowest';
 
   let text = $state(initialDraft);
   let emojiOpen = $state(false);
+  let mediaOpen = $state(false);
+  let mediaBusy = $state(false);
   let textarea = $state<HTMLTextAreaElement | null>(null);
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
@@ -105,6 +121,15 @@
     }, 2000);
   }
 
+  function clearAfterSend(): void {
+    endTyping();
+    text = '';
+    onchange('');
+    emojiOpen = false;
+    mediaOpen = false;
+    if (textarea) textarea.style.height = 'auto';
+  }
+
   function submit(): void {
     const value = text;
     if (!value.trim()) return;
@@ -119,6 +144,7 @@
   function handleKey(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       emojiOpen = false;
+      mediaOpen = false;
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -143,6 +169,20 @@
     });
   }
 
+  async function pickKind(kind: SendKind, dropped = false): Promise<void> {
+    mediaOpen = false;
+    if (mediaBusy) return;
+    mediaBusy = true;
+    try {
+      const sent = dropped
+        ? await (onsenddropped?.(kind) ?? Promise.resolve(false))
+        : await onsendmedia(kind);
+      if (sent) clearAfterSend();
+    } finally {
+      mediaBusy = false;
+    }
+  }
+
   onDestroy(() => {
     resetTimers();
     if (typingSent) ontyping(false);
@@ -150,6 +190,14 @@
 </script>
 
 <footer class="z-20 mx-gutter-lg mb-gutter-lg">
+  {#if droppedCount > 0}
+    <DroppedBar
+      count={droppedCount}
+      busy={mediaBusy}
+      onpick={(kind) => void pickKind(kind, true)}
+      ondismiss={() => ondismissdropped?.()}
+    />
+  {/if}
   {#if reply}
     <div
       class="mb-gutter-xs flex items-center justify-between gap-gutter-sm rounded-2xl border
@@ -166,7 +214,7 @@
         type="button"
         aria-label="Cancelar respuesta"
         title="Cancelar respuesta"
-        onclick={() => { oncancelreply(); emojiOpen = false; }}
+        onclick={() => { oncancelreply(); emojiOpen = false; mediaOpen = false; }}
         class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full
           text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
       >
@@ -185,13 +233,28 @@
     {#if emojiOpen}
       <EmojiPicker onpick={insertEmoji} onclose={() => (emojiOpen = false)} />
     {/if}
-    <button type="button" disabled title="Próximamente" aria-label="Adjuntar archivo"
-      class="{DISABLED} border border-glass-specular/80 bg-surface-container-lowest/75 shadow-sm">
+    {#if mediaOpen}
+      <ComposerMenu
+        busy={mediaBusy}
+        onpick={(kind) => void pickKind(kind)}
+        onclose={() => (mediaOpen = false)}
+      />
+    {/if}
+    <button
+      type="button"
+      aria-label="Adjuntar archivo"
+      title="Adjuntar archivo"
+      aria-haspopup="menu"
+      aria-expanded={mediaOpen}
+      onclick={() => { mediaOpen = !mediaOpen; emojiOpen = false; }}
+      class={ATTACH_BUTTON}
+    >
       <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d={ICON.add} /></svg>
     </button>
     <button type="button" aria-label="Elegir emoji" title="Elegir emoji"
-      aria-expanded={emojiOpen} onclick={() => (emojiOpen = !emojiOpen)} class={EMOJI_BUTTON}>
+      aria-expanded={emojiOpen} onclick={() => { emojiOpen = !emojiOpen; mediaOpen = false; }}
+      class={EMOJI_BUTTON}>
       <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d={ICON.smile} /></svg>
     </button>

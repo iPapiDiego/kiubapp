@@ -45,6 +45,32 @@ export function demoConversation(chat: { jid: string; name: string; kind: 'direc
   const mine = 'Tú';
   const messages: Message[] = [
     baseMessage({
+      id: 'demo-old-0a',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: yesterdayAt(21, 10),
+      kind: 'video',
+      media: { mime: 'video/mp4', size: 2_400_000, duration_s: 18, file_name: 'cala.mp4', has_thumb: true },
+    }),
+    baseMessage({
+      id: 'demo-old-0b',
+      chat_jid: chat.jid,
+      sender_name: mine,
+      from_me: true,
+      timestamp: yesterdayAt(21, 11),
+      kind: 'document',
+      media: { mime: 'application/pdf', size: 248_000, duration_s: 0, file_name: 'itinerario.pdf', has_thumb: false },
+      status: 'delivered',
+    }),
+    baseMessage({
+      id: 'demo-old-0c',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: yesterdayAt(21, 12),
+      kind: 'sticker',
+      media: { mime: 'image/svg+xml', size: 18_000, duration_s: 0, file_name: 'sticker.svg', has_thumb: true },
+    }),
+    baseMessage({
       id: 'demo-old-1',
       chat_jid: chat.jid,
       sender_name: mine,
@@ -84,8 +110,16 @@ export function demoConversation(chat: { jid: string; name: string; kind: 'direc
       sender_name: peer,
       timestamp: todayAt(14, 30),
       kind: 'image',
+      media: { mime: 'image/svg+xml', size: 148_000, duration_s: 0, file_name: 'cala.svg', has_thumb: true },
+    }),
+    baseMessage({
+      id: 'demo-3b',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 30),
+      kind: 'image',
       caption: 'Mira estas fotos de la cala y del desayuno de esta mañana.',
-      media: { mime: 'image/jpeg', size: 148_000, duration_s: 0, file_name: 'cala.jpg', has_thumb: true },
+      media: { mime: 'image/svg+xml', size: 132_000, duration_s: 0, file_name: 'desayuno.svg', has_thumb: true },
       reactions: [{ emoji: '❤️', count: 2, from_me: false }],
     }),
     baseMessage({

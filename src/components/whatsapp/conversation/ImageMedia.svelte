@@ -1,0 +1,115 @@
+<script lang="ts">
+  import type { Message } from '../../../types/wa';
+  import { isTauriRuntime } from '../../../lib/platform';
+  import { loadThumbnail, openMediaSource } from '../../../scripts/conversation-media';
+  import { mediaUi, openViewer } from '../../../scripts/conversation-media-state.svelte';
+
+  interface Props {
+    message: Message;
+    variant?: 'single' | 'tile' | 'sticker';
+  }
+  let { message, variant = 'single' }: Props = $props();
+
+  const native = isTauriRuntime();
+  let thumb = $state<string | null>(null);
+  let opening = $state(false);
+  let error = $state(false);
+
+  const progress = $derived(mediaUi.progress[message.id] ?? null);
+  const percent = $derived(progress?.percent ?? 0);
+  const alt = $derived(
+    message.caption?.trim() || message.media?.file_name || (message.kind === 'sticker' ? 'Sticker' : 'Foto'),
+  );
+  const frameClass = $derived(
+    variant === 'tile'
+      ? 'relative aspect-square w-full overflow-hidden rounded-lg border border-glass-specular/80 '
+        + 'bg-surface-container-lowest/55'
+      : variant === 'sticker'
+        ? 'relative h-28 w-28 max-w-full overflow-hidden rounded-xl bg-transparent'
+        : 'relative aspect-[4/3] w-72 max-w-full overflow-hidden rounded-lg '
+          + 'border border-glass-specular/80 bg-surface-container-lowest/55',
+  );
+
+  $effect(() => {
+    const id = message.id;
+    void id;
+    let alive = true;
+    void loadThumbnail(native, message).then((value) => {
+      if (alive && value) thumb = value;
+    });
+    return () => { alive = false; };
+  });
+
+  async function open(): Promise<void> {
+    if (opening) return;
+    error = false;
+    opening = true;
+    try {
+      const source = await openMediaSource(native, message);
+      openViewer(source, alt);
+    } catch {
+      error = true;
+    } finally {
+      opening = false;
+    }
+  }
+</script>
+
+<div class={frameClass}>
+  <button
+    type="button"
+    aria-label={variant === 'sticker' ? 'Abrir sticker' : 'Abrir foto'}
+    title={variant === 'sticker' ? 'Abrir sticker' : 'Abrir foto'}
+    onclick={open}
+    class="block h-full w-full"
+  >
+    {#if thumb}
+      <img
+        src={thumb}
+        alt={alt}
+        draggable="false"
+        class="h-full w-full {variant === 'sticker' ? 'object-contain' : 'object-cover'}"
+      />
+    {:else}
+      <span
+        class="flex h-full w-full items-center justify-center bg-surface-container-low
+          text-on-surface-variant"
+        aria-hidden="true"
+      >
+        <svg class="h-8 w-8" viewBox="0 0 24 24" fill="currentColor">
+          <path
+            d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5
+              13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
+          />
+        </svg>
+      </span>
+    {/if}
+  </button>
+  {#if error}
+    <div
+      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-gutter-xs
+        rounded-lg bg-surface-container-lowest/90 p-gutter-xs text-center backdrop-blur-sm"
+    >
+      <span class="font-body text-body-sm text-error">No se pudo descargar</span>
+      <button
+        type="button"
+        onclick={open}
+        class="rounded-full border border-glass-specular/80 bg-surface-container-lowest
+          px-gutter-sm py-0.5 font-label text-label-sm text-primary hover:bg-surface-container-high"
+      >Reintentar</button>
+    </div>
+  {:else if opening}
+    <div
+      class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center
+        gap-gutter-xs bg-surface-container-lowest/70 backdrop-blur-sm"
+      role="status"
+    >
+      <span class="font-body text-body-sm text-on-surface tabular-nums">
+        Descargando… {percent}%
+      </span>
+      <span class="block h-1 w-24 overflow-hidden rounded-full bg-surface-container-high">
+        <span class="block h-full bg-primary" style={`width: ${percent}%`}></span>
+      </span>
+    </div>
+  {/if}
+</div>
