@@ -279,26 +279,38 @@ impl VoiceService {
     /// Complete an upload and return the matching session to idle.
     pub fn sent(&self, id: u64) {
         if let Ok(mut inner) = self.inner.lock() {
-            if inner.session.as_ref().is_some_and(|s| s.id == id) {
-                inner.session = None;
+            let matches = inner.session.as_ref().is_some_and(|s| s.id == id);
+            if matches {
+                if let Some(session) = inner.session.take() {
+                    if let Some(path) = session.temporary {
+                        let _ = std::fs::remove_file(path);
+                    }
+                }
                 inner.status = VoiceStatus::default();
                 (self.emit)(inner.status.clone());
             }
         }
     }
-    /// Cancel on lock, hide, logout, exit or explicit request.
+    /// Cancel on logout, exit or explicit request, including an in-flight send.
     pub fn cancel(&self) {
         if let Ok(mut inner) = self.inner.lock() {
             Self::cancel_locked(&mut inner);
             (self.emit)(inner.status.clone());
         }
     }
+    /// Cancel only an active capture (recording/paused); a send in flight keeps running.
+    pub fn cancel_capture(&self) {
+        if let Ok(mut inner) = self.inner.lock() {
+            if Self::cancel_capture_locked(&mut inner) {
+                (self.emit)(inner.status.clone());
+            }
+        }
+    }
     /// Track window visibility atomically with starting and stopping capture.
     pub fn set_visible(&self, visible: bool) {
         if let Ok(mut inner) = self.inner.lock() {
             inner.visible = visible;
-            if !visible {
-                Self::cancel_locked(&mut inner);
+            if !visible && Self::cancel_capture_locked(&mut inner) {
                 (self.emit)(inner.status.clone());
             }
         }
@@ -315,18 +327,24 @@ impl VoiceService {
             }
         }
     }
-    /// Cancel the active session if the shell changes its selected chat.
+    /// Cancel the active capture if the shell changes its selected chat.
     pub fn cancel_if_chat_changed(&self, chat: Option<&str>) {
         if let Ok(mut inner) = self.inner.lock() {
-            if inner
+            let changed = inner
                 .session
                 .as_ref()
-                .is_some_and(|s| Some(s.chat.as_str()) != chat)
-            {
-                Self::cancel_locked(&mut inner);
+                .is_some_and(|s| Some(s.chat.as_str()) != chat);
+            if changed && Self::cancel_capture_locked(&mut inner) {
                 (self.emit)(inner.status.clone());
             }
         }
+    }
+    fn cancel_capture_locked(inner: &mut Inner) -> bool {
+        if inner.status.state == "sending" {
+            return false;
+        }
+        Self::cancel_locked(inner);
+        true
     }
     fn cancel_locked(inner: &mut Inner) {
         if let Some(session) = inner.session.take() {

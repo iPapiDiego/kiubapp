@@ -6,13 +6,12 @@ import {
 import type { AppPlatform } from '../types';
 import type { Message } from '../types/wa';
 import type { VoiceStatus } from '../types/voice';
+import { reconcileSent, upsertMessage } from './conversation-logic';
 import {
-  applyStatusEvent, messageIdForClient, reconcileSent, upsertMessage,
-} from './conversation-logic';
-import {
-  beginVoiceStart, canPauseVoice, canResumeVoice, canSendVoice, canStartVoice,
-  createPendingVoiceMessage, demoVoiceLevel, initialVoiceView, isVoiceError, reduceVoiceStatus,
-  VOICE_MAX_MS, voiceErrorText, voiceStatusAnnouncement, type VoiceView,
+  applyVoiceStatus, beginVoiceStart, canPauseVoice, canResumeVoice, canSendVoice,
+  createPendingVoiceMessage, demoVoiceLevel, detachVoiceToBackground, initialVoiceView,
+  isVoiceError, markVoiceFailed, reduceVoiceStatus, VOICE_MAX_MS, VOICE_SENDING_BUSY_TEXT,
+  voiceErrorText, voiceStartDecision, voiceStatusAnnouncement, type VoiceView,
 } from './voice-logic';
 
 export interface VoiceRecorderHost {
@@ -31,6 +30,8 @@ const DEMO_SEND_DELAY_MS = 450;
 /** Único grabador de notas de voz: estado, teclado, envío optimista y ciclo de vida. */
 export function createVoiceRecorder(host: VoiceRecorderHost) {
   let view = $state<VoiceView>(initialVoiceView());
+  let backgroundSending = $state(false);
+  let busyNotice = $state(false);
   let chatJid: string | null = null;
   let starting = false;
   let controlBusy = false;
@@ -61,7 +62,10 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
 
   function applyStatus(status: VoiceStatus): void {
     if (disposed) return;
-    view = reduceVoiceStatus(view, status);
+    const next = applyVoiceStatus(view, backgroundSending, busyNotice, status);
+    view = next.view;
+    backgroundSending = next.background;
+    busyNotice = next.busyNotice;
     if (view.phase === 'idle') {
       sessionJid = null;
       recovered = false;
@@ -73,11 +77,23 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     if (disposed) return;
     if (
       status.state === 'idle' && !isVoiceError(status.error)
-      && view.phase === 'idle' && view.error === 'failed'
+      && view.phase === 'idle' && view.error === 'failed' && !backgroundSending
     ) {
       return;
     }
     applyStatus(status);
+  }
+
+  function detachForBackground(): boolean {
+    const detached = detachVoiceToBackground(view, backgroundSending);
+    if (!detached) return false;
+    view = detached.view;
+    backgroundSending = detached.background;
+    busyNotice = detached.busyNotice;
+    sessionJid = null;
+    recovered = false;
+    stopDemoTimer();
+    return true;
   }
 
   async function openVoiceListener(): Promise<void> {
@@ -113,7 +129,7 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
       const status = await waVoiceStatus();
       if (disposed || rev !== revision) return;
       applyStatus(status);
-      recovered = view.phase !== 'idle' && sessionJid === null;
+      recovered = view.phase !== 'idle' && sessionJid === null && !backgroundSending;
     } catch {
       // Sin respuesta del grabador se conserva el estado actual.
     }
@@ -142,13 +158,21 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
   }
 
   async function start(): Promise<void> {
-    if (disposed || starting || !canStartVoice(view) || isLocked()) return;
+    if (disposed || isLocked()) return;
+    const decision = voiceStartDecision(view, backgroundSending, starting);
+    if (decision === 'busy') {
+      view = initialVoiceView();
+      busyNotice = true;
+      return;
+    }
+    if (decision !== 'start') return;
     const jid = chatJid;
     if (!jid) return;
     starting = true;
     const rev = ++revision;
     sessionJid = jid;
     recovered = false;
+    busyNotice = false;
     if (!host.native) {
       starting = false;
       startDemo();
@@ -161,6 +185,22 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
       if (view.phase === 'starting') applyStatus(status);
     } catch {
       if (disposed || rev !== revision) return;
+      if (host.native) {
+        try {
+          const status = await waVoiceStatus();
+          if (disposed || rev !== revision) return;
+          if (status.state === 'sending') {
+            sessionJid = null;
+            recovered = false;
+            view = initialVoiceView();
+            backgroundSending = true;
+            busyNotice = true;
+            return;
+          }
+        } catch {
+          // Sin estado disponible se muestra el error genérico.
+        }
+      }
       sessionJid = null;
       view = { ...initialVoiceView(), error: 'failed' };
     } finally {
@@ -222,12 +262,16 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     stopDemoSendTimer();
     sessionJid = null;
     recovered = false;
+    backgroundSending = false;
+    busyNotice = false;
     view = initialVoiceView();
     if (host.native) void waVoiceCancel().catch(() => {});
   }
 
   async function send(): Promise<void> {
-    if (disposed || view.phase === 'sending' || !canSendVoice(view)) return;
+    if (disposed || backgroundSending || view.phase === 'sending' || !canSendVoice(view)) {
+      return;
+    }
     const jid = chatJid;
     if (!jid) return;
     const reply = host.getReply();
@@ -246,12 +290,13 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     const rev = ++revision;
     sessionJid = null;
     recovered = false;
+    busyNotice = false;
     view = reduceVoiceStatus(view, { state: 'sending', elapsed_ms: elapsedMs, level: 0 });
     if (!host.native) {
       stopDemoTimer();
       demoSendTimer = setTimeout(() => {
         demoSendTimer = undefined;
-        if (disposed || rev !== revision || chatJid !== jid) return;
+        if (disposed || rev !== revision) return;
         host.scheduleDemo(pending.id, jid);
         applyStatus({ state: 'idle', elapsed_ms: 0, level: 0 });
       }, DEMO_SEND_DELAY_MS);
@@ -259,28 +304,43 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     }
     try {
       const result = await waVoiceSend(clientId, replyId);
-      if (disposed || rev !== revision || chatJid !== jid) return;
-      host.setMessages(reconcileSent(host.getMessages(), clientId, result.message));
-      if (view.phase === 'sending') applyStatus({ state: 'idle', elapsed_ms: 0, level: 0 });
+      if (disposed) return;
+      if (chatJid === jid) {
+        host.setMessages(reconcileSent(host.getMessages(), clientId, result.message));
+      }
+      if (view.phase === 'sending' || backgroundSending) {
+        applyStatus({ state: 'idle', elapsed_ms: 0, level: 0 });
+      } else {
+        backgroundSending = false;
+        busyNotice = false;
+      }
     } catch {
-      if (disposed || rev !== revision || chatJid !== jid) return;
-      host.setMessages(applyStatusEvent(host.getMessages(), {
-        ids: [messageIdForClient(clientId)],
-        status: 'failed',
-      }));
-      view = { ...initialVoiceView(), error: 'failed' };
+      if (disposed) return;
+      const sameChat = chatJid === jid;
+      backgroundSending = false;
+      busyNotice = false;
+      if (sameChat) {
+        host.setMessages(markVoiceFailed(host.getMessages(), clientId, chatJid, jid));
+        if (view.phase === 'sending' || view.phase === 'idle') {
+          view = { ...initialVoiceView(), error: 'failed' };
+        }
+      } else if (view.phase === 'sending') {
+        view = initialVoiceView();
+      }
     }
   }
 
   function dismissError(): void {
-    if (disposed || view.phase !== 'idle' || !view.error) return;
-    view = { ...view, error: null };
+    if (disposed) return;
+    if (!busyNotice && !(view.phase === 'idle' && view.error)) return;
+    busyNotice = false;
+    if (view.phase === 'idle' && view.error) view = { ...view, error: null };
   }
 
   function handleLock(event: Event): void {
     const locked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
     if (locked) {
-      cancel();
+      if (!detachForBackground()) cancel();
       closeVoiceListener();
       return;
     }
@@ -298,7 +358,7 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     }
     return () => {
       if (disposed) return;
-      cancel();
+      if (!detachForBackground()) cancel();
       closeVoiceListener();
       window.removeEventListener('shell-lock-changed', handleLock);
       stopDemoTimer();
@@ -318,6 +378,7 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
       if (host.native && !isLocked()) void openVoiceListener();
       return;
     }
+    if (detachForBackground()) return;
     cancel();
     closeVoiceListener();
     if (host.native && !isLocked()) void openVoiceListener();
@@ -329,9 +390,13 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     get busy() { return view.phase === 'sending' || view.phase === 'starting'; },
     get canSend() { return canSendVoice(view); },
     get canResume() { return canResumeVoice(view); },
-    get canDismissError() { return view.phase === 'idle' && view.error !== null; },
+    get canDismissError() {
+      return busyNotice || (view.phase === 'idle' && view.error !== null);
+    },
     get announcement() { return voiceStatusAnnouncement(view); },
-    get errorMessage() { return voiceErrorText(view.error, host.platform); },
+    get errorMessage() {
+      return busyNotice ? VOICE_SENDING_BUSY_TEXT : voiceErrorText(view.error, host.platform);
+    },
     attach,
     start,
     pause,

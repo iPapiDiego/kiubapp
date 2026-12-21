@@ -399,3 +399,99 @@ fn send_during_source_start_cannot_start_the_microphone() {
     wait_for(|| dropped.load(Ordering::SeqCst));
     assert!(!active.load(Ordering::SeqCst));
 }
+
+fn sending_fixture_with_temp() -> (
+    VoiceService,
+    u64,
+    super::temporary::TemporaryVoice,
+    std::path::PathBuf,
+) {
+    use super::temporary::TemporaryVoice;
+    let base = std::env::temp_dir().join(format!("voice-test-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&base).unwrap();
+    let (service, tx, _active, _dropped, _failed) = fixture();
+    tx.send(vec![0.3; 4_800]).unwrap();
+    wait_for(|| service.status().unwrap().elapsed_ms >= 100);
+    let pending = service.begin_finish().unwrap();
+    let id = pending.id;
+    let (_, chat, voice) = service.finish_pending(pending).unwrap();
+    assert_eq!(chat, "123@s.whatsapp.net");
+    assert!(!voice.bytes.is_empty());
+    assert_eq!(service.status().unwrap().state, "sending");
+    let temp = TemporaryVoice::create(&base, b"synthetic").unwrap();
+    service
+        .register_temporary(id, temp.path().to_path_buf())
+        .unwrap();
+    (service, id, temp, base)
+}
+
+#[test]
+fn sending_survives_chat_change_hide_and_lock_and_cleans_temp_when_done() {
+    for reason in 0..3 {
+        let (service, id, temp, base) = sending_fixture_with_temp();
+        let path = temp.path().to_path_buf();
+        match reason {
+            0 => service.cancel_if_chat_changed(Some("456@s.whatsapp.net")),
+            1 => service.set_visible(false),
+            _ => service.cancel_capture(),
+        }
+        assert_eq!(service.status().unwrap().state, "sending");
+        assert!(path.exists());
+        assert!(service
+            .inner
+            .lock()
+            .unwrap()
+            .session
+            .as_ref()
+            .is_some_and(|s| s.id == id));
+        assert!(service
+            .start_with(
+                "789@s.whatsapp.net".into(),
+                Box::new(|_, _| Err("failed")),
+                false
+            )
+            .is_err());
+        service.sent(id);
+        assert_eq!(service.status().unwrap().state, "idle");
+        assert!(!path.exists());
+        drop(temp);
+        std::fs::remove_dir_all(base).unwrap();
+    }
+}
+
+#[test]
+fn explicit_cancel_stops_sending_and_deletes_temp() {
+    let (service, _id, temp, base) = sending_fixture_with_temp();
+    let path = temp.path().to_path_buf();
+    service.cancel();
+    assert_eq!(service.status().unwrap().state, "idle");
+    assert!(service.inner.lock().unwrap().session.is_none());
+    assert!(!path.exists());
+    drop(temp);
+    std::fs::remove_dir_all(base).unwrap();
+}
+
+#[test]
+fn recording_cancels_on_chat_change_hide_and_lock_and_deletes_temp() {
+    use super::temporary::TemporaryVoice;
+    for reason in 0..3 {
+        let base = std::env::temp_dir().join(format!("voice-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&base).unwrap();
+        let (service, _tx, active, dropped, _) = fixture();
+        let id = service.inner.lock().unwrap().session.as_ref().unwrap().id;
+        let temp = TemporaryVoice::create(&base, b"synthetic").unwrap();
+        let path = temp.path().to_path_buf();
+        service.register_temporary(id, path.clone()).unwrap();
+        match reason {
+            0 => service.cancel_if_chat_changed(Some("456@s.whatsapp.net")),
+            1 => service.set_visible(false),
+            _ => service.cancel_capture(),
+        }
+        wait_for(|| dropped.load(Ordering::SeqCst));
+        assert!(!active.load(Ordering::SeqCst));
+        wait_for(|| service.status().unwrap().state == "idle");
+        assert!(!path.exists());
+        drop(temp);
+        std::fs::remove_dir_all(base).unwrap();
+    }
+}

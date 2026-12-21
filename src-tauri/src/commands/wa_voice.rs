@@ -103,18 +103,26 @@ pub async fn wa_voice_send(
     .await
     .map_err(|_| error())?
     .map_err(|_| error())?;
+    // From here the send runs in the background to its fixed chat: locking,
+    // hiding or changing chat must not interrupt it; only explicit cancel,
+    // logout or exiting the app does.
     let result = async {
-        authorize(&window, &app)?;
         let base = app.path().app_data_dir().map_err(|_| error())?;
         let temporary = TemporaryVoice::create(&base, &voice.bytes)?;
-        app.state::<VoiceService>().register_temporary(id, temporary.path().to_path_buf()).map_err(|_| error())?;
-        authorize(&window, &app)?;
+        app.state::<VoiceService>()
+            .register_temporary(id, temporary.path().to_path_buf())
+            .map_err(|_| error())?;
         let path = temporary.path().to_str().ok_or_else(error)?;
         let seconds = voice.samples.div_ceil(48_000);
-        super::wa::request(app.clone(), "send_voice", json!({"chat_jid":chat,"path":path,"client_id":client_id,"reply_to":reply_to,"seconds":seconds,"waveform":voice.waveform})).await
-    }.await;
+        super::wa::request(
+            app.clone(),
+            "send_voice",
+            json!({"chat_jid":chat,"path":path,"client_id":client_id,"reply_to":reply_to,"seconds":seconds,"waveform":voice.waveform}),
+        )
+        .await
+    }
+    .await;
     app.state::<VoiceService>().sent(id);
-    authorize(&window, &app)?;
     result
 }
 

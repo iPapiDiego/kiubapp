@@ -1,12 +1,16 @@
 import type { AppPlatform } from '../types';
 import type { Message } from '../types/wa';
 import type { VoiceError, VoiceState, VoiceStatus } from '../types/voice';
-import { messageIdForClient, messagePreview } from './conversation-logic';
+import {
+  applyStatusEvent, messageIdForClient, messagePreview,
+} from './conversation-logic';
 
 export const VOICE_MAX_MS = 15 * 60 * 1000;
 export const VOICE_WAVE_BARS = 24;
 export const VOICE_MAX_HEIGHT = 22;
 export const VOICE_MIN_HEIGHT = 2;
+export const VOICE_SENDING_BUSY_TEXT =
+  'Se está enviando otra nota de voz. Espera un momento.';
 
 export type VoicePhase = 'idle' | 'starting' | 'recording' | 'paused' | 'sending';
 
@@ -186,6 +190,81 @@ export function voiceStatusAnnouncement(view: VoiceView): string {
   }
   if (view.phase === 'sending') return 'Enviando nota de voz';
   return '';
+}
+
+export interface VoiceBackgroundState {
+  view: VoiceView;
+  background: boolean;
+  busyNotice: boolean;
+}
+
+/** Indica si hay un envío en curso, visible en la barra o en segundo plano. */
+export function isVoiceSending(view: VoiceView, background: boolean): boolean {
+  return view.phase === 'sending' || background;
+}
+
+/** Limpia la vista local de un envío sin tocar el envío nativo en curso. */
+export function detachVoiceToBackground(
+  view: VoiceView,
+  background: boolean,
+): VoiceBackgroundState | null {
+  if (!isVoiceSending(view, background)) return null;
+  return {
+    view: initialVoiceView(),
+    background: true,
+    busyNotice: false,
+  };
+}
+
+/** Decide si se puede iniciar otra grabación o si hay un envío en segundo plano. */
+export function voiceStartDecision(
+  view: VoiceView,
+  background: boolean,
+  starting: boolean,
+): 'start' | 'busy' | 'ignore' {
+  if (starting) return 'ignore';
+  if (background && view.phase === 'idle') return 'busy';
+  return canStartVoice(view) && !background ? 'start' : 'ignore';
+}
+
+/** Aplica un estado del grabador manteniendo oculto un envío en segundo plano. */
+export function applyVoiceStatus(
+  view: VoiceView,
+  background: boolean,
+  busyNotice: boolean,
+  status: VoiceStatus,
+): VoiceBackgroundState {
+  if (!status || typeof status !== 'object' || !isVoiceState(status.state)) {
+    return { view, background, busyNotice };
+  }
+  if (status.state === 'sending') {
+    if (view.phase === 'sending') {
+      return { view: reduceVoiceStatus(view, status), background: false, busyNotice: false };
+    }
+    if (view.phase === 'idle') {
+      return { view, background: true, busyNotice };
+    }
+    return { view, background, busyNotice };
+  }
+  return {
+    view: reduceVoiceStatus(view, status),
+    background: false,
+    busyNotice: false,
+  };
+}
+
+/** Marca como fallida la nota optimista solo si el chat activo es su destino. */
+export function markVoiceFailed(
+  messages: readonly Message[],
+  clientId: string,
+  chatJid: string | null,
+  targetJid: string,
+): Message[] {
+  if (chatJid !== targetJid) return [...messages];
+  return applyStatusEvent(messages, {
+    ids: [messageIdForClient(clientId)],
+    status: 'failed',
+  });
 }
 
 export interface PendingVoiceInput {

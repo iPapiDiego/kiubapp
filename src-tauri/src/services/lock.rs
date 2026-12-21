@@ -171,7 +171,7 @@ impl LockService {
     pub(crate) fn retry_with_app(&self, app: &AppHandle) -> AppResult<LockStatus> {
         self.retry_with(|| {
             if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
-                voice.cancel();
+                voice.cancel_capture();
             }
         })
     }
@@ -268,7 +268,7 @@ impl LockService {
             Operation::Lock => {
                 if inner.prefs.enabled {
                     if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
-                        voice.cancel();
+                        voice.cancel_capture();
                     }
                     inner.locked = true;
                 }
@@ -288,7 +288,7 @@ impl LockService {
         }
         if inner.locked {
             if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
-                voice.cancel();
+                voice.cancel_capture();
             }
         }
         crate::services::shell::sync_visibility(app, inner.locked)?;
@@ -335,7 +335,7 @@ impl LockService {
                     >= Duration::from_secs(u64::from(inner.prefs.timeout_minutes) * 60)
             {
                 if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
-                    voice.cancel();
+                    voice.cancel_capture();
                 }
                 inner.locked = true;
                 let _ = crate::services::shell::sync_visibility(&app, true);
