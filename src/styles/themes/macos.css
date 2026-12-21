@@ -1,6 +1,6 @@
 /*
  * Tema Liquid Glass macOS. Mockup: chats_principales_liquid_glass_macos.
- * Fondo Tahoe con ventana de vidrio blanco, laterales y burbujas oscuros.
+ * Tinte azul violeta tenue con laterales y burbujas oscuras translúcidas.
  * Incluye valores de cristal propios (opcionales) descritos en docs/THEMES.md.
  */
 html[data-theme="macos"] {
@@ -33,7 +33,7 @@ html[data-theme="macos"] {
   --color-on-surface: #dfe4dc;
   --color-surface-variant: #3f4940;
   --color-on-surface-variant: #becabd;
-  --color-outline: #889489;
+  --color-outline: #becabd;
   --color-outline-variant: #3f4940;
   --color-inverse-surface: #dfe4dc;
   --color-inverse-on-surface: #2c322d;
@@ -46,36 +46,38 @@ html[data-theme="macos"] {
   --wa-accent: #25d366;
   --glass-base: #000000;
   --window-backdrop: desktop;
-  --window-tint: rgb(24 25 49 / 84%);
-  --window-material: sidebar;
+  --window-tint: rgb(24 25 49 / 25%);
+  --window-tint-rgb: 24 25 49;
+  --window-tint-o: 25%;
+  --window-material: popover;
   --window-fallback: #0c1626;
   --prism-base: transparent;
   --prism-image: none;
 
-  /* Cristal propio del tema (ventana clara, laterales y burbujas oscuros) */
-  --theme-glass-window-c: #ffffff;
-  --theme-glass-window-o: 10%;
-  --theme-glass-rail-c: #000000;
-  --theme-glass-rail-o: 20%;
-  --theme-glass-panel-c: #000000;
-  --theme-glass-panel-o: 20%;
-  --theme-glass-main-c: #000000;
-  --theme-glass-main-o: 0%;
-  --theme-glass-float-c: #000000;
-  --theme-glass-float-o: 25%;
-  --theme-glass-field-c: #ffffff;
-  --theme-glass-field-o: 10%;
-  --theme-glass-field-focus-o: 15%;
+  /* Cristal propio del tema con superficies oscuras locales. */
+  --theme-glass-window-c: #151729;
+  --theme-glass-window-o: 0%;
+  --theme-glass-rail-c: #151729;
+  --theme-glass-rail-o: 72%;
+  --theme-glass-panel-c: #151729;
+  --theme-glass-panel-o: 72%;
+  --theme-glass-main-c: #151729;
+  --theme-glass-main-o: 72%;
+  --theme-glass-float-c: #151729;
+  --theme-glass-float-o: 75%;
+  --theme-glass-field-c: #151729;
+  --theme-glass-field-o: 72%;
+  --theme-glass-field-focus-o: 85%;
   --theme-glass-menu-c: #000000;
   --theme-glass-menu-o: 88%;
-  --theme-glass-row-c: #000000;
-  --theme-glass-row-o: 30%;
-  --theme-glass-card-c: #000000;
-  --theme-glass-card-o: 30%;
-  --theme-glass-bubble-in-c: #000000;
-  --theme-glass-bubble-in-o: 30%;
-  --theme-glass-bubble-out-c: #000000;
-  --theme-glass-bubble-out-o: 45%;
+  --theme-glass-row-c: #151729;
+  --theme-glass-row-o: 75%;
+  --theme-glass-card-c: #151729;
+  --theme-glass-card-o: 75%;
+  --theme-glass-bubble-in-c: #151729;
+  --theme-glass-bubble-in-o: 78%;
+  --theme-glass-bubble-out-c: #102019;
+  --theme-glass-bubble-out-o: 85%;
   --theme-glass-chip-c: #ffffff;
   --theme-glass-chip-o: 10%;
   --theme-glass-chip-active-c: #ffffff;
@@ -84,7 +86,7 @@ html[data-theme="macos"] {
   --theme-glass-button-c: #ffffff;
   --theme-glass-button-o: 10%;
   --theme-glass-button-hover-o: 15%;
-  --theme-glass-dim: 0.16;
+  --theme-glass-dim: 1;
   --theme-glass-blur-window: 40px;
   --theme-glass-blur-float: 40px;
   --theme-glass-blur-menu: 32px;

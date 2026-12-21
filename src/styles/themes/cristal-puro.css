@@ -1,7 +1,7 @@
 /*
  * Tema Cristal puro. Mockup: chats_principales_cristal_puro_ultra_transparente.
- * Cristal casi invisible (vidrio blanco al 5-15 %) sobre un fondo Tahoe
- * oscurecido. Incluye valores de cristal propios (opcionales) descritos en
+ * Tinte azul tenue y paneles oscuros translúcidos para preservar contraste.
+ * Incluye valores de cristal propios (opcionales) descritos en
  * docs/THEMES.md.
  */
 html[data-theme="cristal-puro"] {
@@ -34,7 +34,7 @@ html[data-theme="cristal-puro"] {
   --color-on-surface: #dfe4dc;
   --color-surface-variant: #3f4940;
   --color-on-surface-variant: #becabd;
-  --color-outline: #889489;
+  --color-outline: #becabd;
   --color-outline-variant: #3f4940;
   --color-inverse-surface: #dfe4dc;
   --color-inverse-on-surface: #2c322d;
@@ -47,36 +47,38 @@ html[data-theme="cristal-puro"] {
   --wa-accent: #25d366;
   --glass-base: #0a1018;
   --window-backdrop: desktop;
-  --window-tint: rgb(10 20 34 / 78%);
-  --window-material: under-page;
+  --window-tint: rgb(10 20 34 / 20%);
+  --window-tint-rgb: 10 20 34;
+  --window-tint-o: 20%;
+  --window-material: popover;
   --window-fallback: #0a1018;
   --prism-base: transparent;
   --prism-image: none;
 
-  /* Cristal propio del tema (ultra transparente, vidrio blanco tenue) */
-  --theme-glass-window-c: #ffffff;
+  /* Paneles oscuros locales y tinte tenue para dejar visible el escritorio. */
+  --theme-glass-window-c: #101824;
   --theme-glass-window-o: 0%;
-  --theme-glass-rail-c: #ffffff;
-  --theme-glass-rail-o: 5%;
-  --theme-glass-panel-c: #ffffff;
-  --theme-glass-panel-o: 5%;
-  --theme-glass-main-c: #ffffff;
-  --theme-glass-main-o: 0%;
-  --theme-glass-float-c: #ffffff;
-  --theme-glass-float-o: 10%;
-  --theme-glass-field-c: #ffffff;
-  --theme-glass-field-o: 10%;
-  --theme-glass-field-focus-o: 15%;
+  --theme-glass-rail-c: #101824;
+  --theme-glass-rail-o: 72%;
+  --theme-glass-panel-c: #101824;
+  --theme-glass-panel-o: 72%;
+  --theme-glass-main-c: #101824;
+  --theme-glass-main-o: 72%;
+  --theme-glass-float-c: #101824;
+  --theme-glass-float-o: 75%;
+  --theme-glass-field-c: #101824;
+  --theme-glass-field-o: 72%;
+  --theme-glass-field-focus-o: 85%;
   --theme-glass-menu-c: #0b141c;
   --theme-glass-menu-o: 92%;
-  --theme-glass-row-c: #ffffff;
-  --theme-glass-row-o: 15%;
-  --theme-glass-card-c: #ffffff;
-  --theme-glass-card-o: 10%;
-  --theme-glass-bubble-in-c: #ffffff;
-  --theme-glass-bubble-in-o: 10%;
-  --theme-glass-bubble-out-c: #ffffff;
-  --theme-glass-bubble-out-o: 15%;
+  --theme-glass-row-c: #101824;
+  --theme-glass-row-o: 75%;
+  --theme-glass-card-c: #101824;
+  --theme-glass-card-o: 75%;
+  --theme-glass-bubble-in-c: #101824;
+  --theme-glass-bubble-in-o: 78%;
+  --theme-glass-bubble-out-c: #102019;
+  --theme-glass-bubble-out-o: 85%;
   --theme-glass-chip-c: #ffffff;
   --theme-glass-chip-o: 10%;
   --theme-glass-chip-active-c: #ffffff;
@@ -85,7 +87,7 @@ html[data-theme="cristal-puro"] {
   --theme-glass-button-c: #ffffff;
   --theme-glass-button-o: 10%;
   --theme-glass-button-hover-o: 20%;
-  --theme-glass-dim: 0.15;
+  --theme-glass-dim: 1;
   --theme-glass-blur-window: 16px;
   --theme-glass-blur-float: 24px;
   --theme-glass-blur-menu: 32px;

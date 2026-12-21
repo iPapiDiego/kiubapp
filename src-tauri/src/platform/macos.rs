@@ -113,6 +113,10 @@ fn native_material(
         WindowMaterial::UnderPage => M::UnderPageBackground,
         WindowMaterial::Sheet => M::Sheet,
         WindowMaterial::Titlebar => M::Titlebar,
+        WindowMaterial::WindowBackground => M::WindowBackground,
+        WindowMaterial::ContentBackground => M::ContentBackground,
+        WindowMaterial::Tooltip => M::ToolTip,
+        WindowMaterial::FullScreenUi => M::FullScreenUI,
     }
 }
 

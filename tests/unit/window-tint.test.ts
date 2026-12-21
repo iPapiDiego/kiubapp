@@ -20,12 +20,29 @@ test('cada tema de escritorio conserva desenfoque y contraste base sobre fondos 
     const tint = css.match(/--window-tint: rgb\((\d+) (\d+) (\d+) \/ (\d+)%\);/);
     expect(tint).not.toBeNull();
     if (!tint) throw new Error(`Missing tint in ${theme}`);
-    const alpha = Number(tint[4]) / 100;
-    for (const desktop of [[255, 255, 255], [0, 0, 0], [255, 0, 0], [0, 0, 255], [0, 255, 0]]) {
-      const background = tint.slice(1, 4).map((value, index) => Number(value) * alpha + desktop[index] * (1 - alpha));
-      for (const token of ['color-on-surface', 'color-on-surface-variant']) {
-        const contrast = (luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05);
-        expect(contrast).toBeGreaterThanOrEqual(4.5);
+    // Por orden de Diego, el material se modela con paso 1 (el peor caso),
+    // seguido del tinte y el panel local, en lugar del tinte aislado.
+    for (const [factor, minimum] of [[1, 4.5], [0.85, 3]] as const) {
+      const alpha = Number(tint[4]) / 100 * factor;
+      for (const desktop of [[255, 255, 255], [0, 0, 0], [255, 0, 0], [0, 0, 255], [0, 255, 0]]) {
+        const window = tint.slice(1, 4).map((value, index) => Number(value) * alpha + desktop[index] * (1 - alpha));
+        for (const panel of ['rail', 'panel', 'main', 'bubble-in', 'bubble-out']) {
+          const color = hexColor(css, `theme-glass-${panel}-c`);
+          const opacity = Number(css.match(new RegExp(`--theme-glass-${panel}-o: (\\d+)%`))?.[1]) / 100 * factor;
+          expect(Number.isFinite(opacity)).toBe(true);
+          const background = color.map((value, index) => value * opacity + window[index] * (1 - opacity));
+          const tokens = panel === 'bubble-out'
+            ? ['color-on-surface', 'color-on-surface-variant', 'color-on-secondary-container']
+            : ['color-on-surface', 'color-on-surface-variant'];
+          for (const token of tokens) {
+            const contrast = (luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05);
+            expect(contrast).toBeGreaterThanOrEqual(minimum);
+          }
+          for (const token of ['color-outline', 'color-tick', 'color-read']) {
+            const contrast = (luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05);
+            expect(contrast).toBeGreaterThanOrEqual(3);
+          }
+        }
       }
     }
   }

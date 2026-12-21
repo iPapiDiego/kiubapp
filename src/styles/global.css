@@ -214,8 +214,24 @@ html[data-window-backdrop='desktop'] {
 html[data-window-backdrop='desktop']:not(.platform-macos) {
   background-color: var(--window-fallback, #0f1510);
 }
+/* Solo el cristal nativo usa esta intensidad; el respaldo sólido no cambia. */
+html[data-window-backdrop='desktop'].platform-macos {
+  --glass-intensity-factor: calc(0.85 + 0.3 * var(--glass-intensity, 0.5));
+  --glass-window-o: var(--theme-glass-window-o, 30%);
+  --glass-rail-o: clamp(0%, calc(var(--theme-glass-rail-o, 25%) * var(--glass-intensity-factor)), 100%);
+  --glass-panel-o: clamp(0%, calc(var(--theme-glass-panel-o, 30%) * var(--glass-intensity-factor)), 100%);
+  --glass-main-o: clamp(0%, calc(var(--theme-glass-main-o, 15%) * var(--glass-intensity-factor)), 100%);
+  --glass-float-o: clamp(0%, calc(var(--theme-glass-float-o, 65%) * var(--glass-intensity-factor)), 100%);
+  --glass-field-o: clamp(0%, calc(var(--theme-glass-field-o, 55%) * var(--glass-intensity-factor)), 100%);
+  --glass-field-focus-o: clamp(0%, calc(var(--theme-glass-field-focus-o, 85%) * var(--glass-intensity-factor)), 100%);
+  --glass-row-o: clamp(0%, calc(var(--theme-glass-row-o, 72%) * var(--glass-intensity-factor)), 100%);
+  --glass-card-o: clamp(0%, calc(var(--theme-glass-card-o, 55%) * var(--glass-intensity-factor)), 100%);
+  --glass-bubble-in-o: clamp(0%, calc(var(--theme-glass-bubble-in-o, 68%) * var(--glass-intensity-factor)), 100%);
+  --glass-bubble-out-o: clamp(0%, calc(var(--theme-glass-bubble-out-o, 75%) * var(--glass-intensity-factor)), 100%);
+}
 html[data-window-backdrop='desktop'].platform-macos .glass-window {
-  background-image: linear-gradient(var(--window-tint), var(--window-tint));
+  --adjusted-window-tint: rgb(var(--window-tint-rgb) / calc(var(--window-tint-o) * var(--glass-intensity-factor)));
+  background-image: linear-gradient(var(--adjusted-window-tint), var(--adjusted-window-tint));
   -webkit-backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
   backdrop-filter: blur(var(--glass-blur-window)) brightness(var(--theme-glass-dim, 1));
 }

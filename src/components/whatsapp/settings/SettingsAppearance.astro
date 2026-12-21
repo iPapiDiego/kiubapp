@@ -2,6 +2,7 @@
 import Toggle from '../../ui/Toggle.astro';
 import SettingsCard from './SettingsCard.astro';
 import { listThemes } from '../../../scripts/themes';
+import { GLASS_MATERIALS } from '../../../scripts/glass-preferences';
 
 const themes = listThemes();
 const lightPreview = themes.find((theme) => theme.scheme === 'light')?.swatches[0] ?? '#f6fbf3';
@@ -46,6 +47,23 @@ const glasses = [
       }
     </div>
   </SettingsCard>
+  <div id="desktop-glass-controls" hidden>
+    <SettingsCard title="Intensidad del cristal" description="Ajusta la transparencia y la solidez del cristal">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <label for="glass-intensity" class="text-body-md text-on-surface">Intensidad del cristal</label>
+          <output id="glass-intensity-value" for="glass-intensity" class="text-body-sm text-on-surface-variant">50 %</output>
+        </div>
+        <input id="glass-intensity" type="range" min="0" max="100" step="1" value="50" aria-valuetext="50 %" class="w-full accent-primary" />
+        <div aria-hidden="true" class="flex justify-between text-body-sm text-on-surface-variant"><span>Más transparente</span><span>Más sólido</span></div>
+        <label for="glass-material" class="text-body-md text-on-surface">Material del cristal</label>
+        <select id="glass-material" class="glass-field rounded-md p-gutter-sm text-on-surface">
+          <option value="auto">Predeterminado del tema</option>
+          {GLASS_MATERIALS.map(([value, label]) => <option value={value}>{label}</option>)}
+        </select>
+      </div>
+    </SettingsCard>
+  </div>
   <SettingsCard title="Tema" description="Elige cómo se ve la aplicación">
     <div class="flex flex-col gap-gutter-md" data-theme-options role="group" aria-label="Tema">
       <div class="grid grid-cols-2 gap-gutter-md">

@@ -4,6 +4,7 @@ import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
 import { setupNotificationSettings } from './notification-settings';
+import { setupGlassPreferences } from './glass-preferences';
 import {
   READ_RECEIPTS_STORAGE_KEY,
   parseReadReceipts,
@@ -371,6 +372,7 @@ function renderShortcuts(): void {
 export function setupSettings(native: boolean, onStatus: (status: LockStatus) => void): void {
   applyStatus = onStatus;
   updateSettings(status);
+  setupGlassPreferences();
   setupPreferences();
   setupNotificationSettings(native);
   setupCategories();

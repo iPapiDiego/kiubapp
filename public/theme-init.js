@@ -24,9 +24,9 @@
   var SYSTEM_THEME = { "light": "light", "dark": "dark" };
   var DEFAULT_THEME = "light";
 
-  function readStored() {
+  function readStored(key) {
     try {
-      return window.localStorage.getItem('theme');
+      return window.localStorage.getItem(key || 'theme');
     } catch (error) {
       return null;
     }
@@ -50,6 +50,19 @@
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-scheme', schemeOf(theme));
     root.setAttribute('data-window-backdrop', backdropOf(theme));
+    currentBackdrop = backdropOf(theme);
+  }
+  var currentBackdrop = 'prism';
+  var MATERIALS = ['under-window', 'under-page', 'sheet', 'titlebar', 'window-background', 'content-background', 'tooltip', 'full-screen-ui', 'menu', 'popover', 'sidebar', 'hud'];
+  function validMaterial(value) { return MATERIALS.indexOf(value) >= 0 ? value : 'auto'; }
+  var materialPreference = validMaterial(readStored('glass-material'));
+  var rawIntensity = readStored('glass-intensity');
+  var numberIntensity = rawIntensity !== null && /^-?\d+(?:\.\d+)?$/.test(rawIntensity)
+    ? Number(rawIntensity) : NaN;
+  var intensity = Number.isFinite(numberIntensity)
+    ? Math.max(0, Math.min(100, Math.round(numberIntensity))) : 50;
+  if (root.style && typeof root.style.setProperty === 'function') {
+    root.style.setProperty('--glass-intensity', String(intensity / 100));
   }
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')
@@ -74,7 +87,9 @@
   function applyMaterial() {
     var bridge = window.__TAURI_INTERNALS__;
     if (!bridge || typeof bridge.invoke !== 'function' || !root.classList.contains('platform-macos') || typeof window.getComputedStyle !== 'function') return;
-    var material = window.getComputedStyle(root).getPropertyValue('--window-material').trim() || 'under-window';
+    var material = currentBackdrop === 'desktop' && materialPreference !== 'auto'
+      ? materialPreference
+      : window.getComputedStyle(root).getPropertyValue('--window-material').trim() || 'under-window';
     nativeQueue = nativeQueue.catch(function () {}).then(function () {
       return bridge.invoke('set_window_material', { material: material });
     }).catch(function () {});
@@ -92,7 +107,14 @@
     document.addEventListener('DOMContentLoaded', function () { applyNative(readStored()); }, { once: true });
   }
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('wa-theme-preference', function (event) { applyNative(event.detail); applyMaterial(); });
+    window.addEventListener('wa-theme-preference', function (event) {
+      currentBackdrop = backdropOf(resolve(event.detail, Boolean(darkQuery && darkQuery.matches)));
+      applyNative(event.detail); applyMaterial();
+    });
+    window.addEventListener('wa-window-material', function (event) {
+      materialPreference = validMaterial(event.detail);
+      applyMaterial();
+    });
   }
   if (darkQuery) {
     var onChange = function () {

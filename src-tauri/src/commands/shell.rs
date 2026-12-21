@@ -98,6 +98,10 @@ pub enum WindowMaterial {
     UnderPage,
     Sheet,
     Titlebar,
+    WindowBackground,
+    ContentBackground,
+    Tooltip,
+    FullScreenUi,
 }
 
 /// Cambia el material del shell local; Linux conserva su fondo sólido.
@@ -110,6 +114,24 @@ pub fn set_window_material(webview: Webview, material: WindowMaterial) -> AppRes
     #[cfg(not(target_os = "macos"))]
     let _ = material;
     Ok(())
+}
+
+#[cfg(test)]
+mod additional_material_tests {
+    use super::WindowMaterial;
+
+    #[test]
+    fn accepts_additional_materials_and_rejects_unknown_values() {
+        for name in [
+            "window-background",
+            "content-background",
+            "tooltip",
+            "full-screen-ui",
+        ] {
+            assert!(serde_json::from_value::<WindowMaterial>(name.into()).is_ok());
+        }
+        assert!(serde_json::from_value::<WindowMaterial>("invalid".into()).is_err());
+    }
 }
 #[cfg(test)]
 mod theme_tests {

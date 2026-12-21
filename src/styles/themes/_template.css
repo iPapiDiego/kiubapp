@@ -19,8 +19,10 @@
  *   y --prism-image con su degradado; opcionalmente --window-backdrop: prism.
  * - Tema transparente sobre el escritorio (backdrop: 'desktop'): añade estos
  *   tokens y registra backdrop: 'desktop' (ver docs/THEMES.md):
- *     --window-material: sidebar;  // under-window, sidebar, hud, popover, menu, under-page, sheet o titlebar
- *     --window-tint: rgb(10 20 34 / 78%);  // capa estable sobre el material macOS
+ *     --window-material: sidebar;  // lista cerrada documentada en docs/THEMES.md
+ *     --window-tint: rgb(10 20 34 / 20%); // color y alfa base
+ *     --window-tint-rgb: 10 20 34;          // mismos canales, para el deslizador
+ *     --window-tint-o: 20%;                // misma alfa, para el deslizador
  *     --window-backdrop: desktop;
  *     --window-fallback: #000000;  // color sólido si no hay transparencia nativa
  *     --prism-base: transparent;
