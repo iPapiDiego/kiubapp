@@ -53,7 +53,7 @@ function renderPanel(value: string): void {
   const unlocked = data.locked === 'false';
   const view = sectionView(currentSection);
   const dataVisible = unlocked && canShowData(data.waState);
-  const showSettings = unlocked && value === 'settings' && dataVisible;
+  const showSettings = unlocked && value === 'settings';
   const showComingSoon = !showSettings && view.kind === 'coming-soon' && dataVisible;
   const showContent = unlocked && !showSettings && (view.kind === 'content' || !dataVisible);
   panel.hidden = !showSettings;

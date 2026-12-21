@@ -23,6 +23,8 @@ let qrAwaiting = false;
 let qrRequested = false;
 let statusBusy = false;
 let statusToken = 0;
+let engineTimer: ReturnType<typeof setTimeout> | undefined;
+const ENGINE_ERROR_DELAY_MS = 10_000;
 let pairCode = '';
 let disposed = false;
 const listeners: UnlistenFn[] = [];
@@ -196,8 +198,14 @@ function handlePairCode(payload: WaPairCodeEvent): void {
   setMessage('wa-status', 'Código listo. Escríbelo en tu teléfono para vincular.');
 }
 
+function clearEngineTimer(): void {
+  if (engineTimer !== undefined) clearTimeout(engineTimer);
+  engineTimer = undefined;
+}
+
 function handleState(next: WaState, reconnecting = false, history?: WaStateEvent['history']): void {
   if (!isWaState(next)) return;
+  clearEngineTimer();
   hideEngineError();
   const changed = next !== state;
   state = next;
@@ -288,16 +296,24 @@ async function copyCode(): Promise<void> {
 
 async function checkStatus(): Promise<void> {
   const token = ++statusToken;
+  clearEngineTimer();
+  engineTimer = setTimeout(() => {
+    engineTimer = undefined;
+    if (token !== statusToken || disposed || appLocked()) return;
+    showEngineError();
+  }, ENGINE_ERROR_DELAY_MS);
   try {
     const event = await retryUntil(() => waStatus(), {
       isCancelled: () => disposed || appLocked() || token !== statusToken,
       shouldRetry: (error) => isSidecarUnavailable(error),
     });
+    clearEngineTimer();
     if (token !== statusToken || appLocked()) return;
     if (event && isWaState(event.state)) {
       handleState(event.state, event.reconnecting === true, event.history);
     }
   } catch (error) {
+    clearEngineTimer();
     if (token !== statusToken || disposed || appLocked()) return;
     if (isSidecarUnavailable(error) || state !== null) return;
     showEngineError();
@@ -368,6 +384,8 @@ if (!native) {
     disposed = true;
     stopCountdown();
     stopQrFallback();
+    clearEngineTimer();
+    statusToken += 1;
     window.removeEventListener('shell-lock-changed', onLockChanged);
     listeners.splice(0).forEach((unlisten) => unlisten());
   };
