@@ -4,7 +4,12 @@ import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
 import { setupNotificationSettings } from './notification-settings';
-import { setupGlassPreferences } from './glass-preferences';
+import {
+  parseGlassStyle,
+  setupGlassPreferences,
+  type GlassPreferencesController,
+  type GlassStyle,
+} from './glass-preferences';
 import {
   READ_RECEIPTS_STORAGE_KEY,
   parseReadReceipts,
@@ -15,6 +20,7 @@ import { shortcutSection } from './shortcuts';
 import { setupThemeOptions } from './theme-options';
 import {
   parseTheme,
+  resolveTheme,
   resolveThemeAttributes,
   themeBackdrop,
   type ThemePreference,
@@ -22,29 +28,16 @@ import {
 
 export { parseTheme, resolveTheme } from './themes';
 export type { ResolvedTheme, ThemePreference } from './themes';
-export type GlassStyle = 'satin' | 'translucent' | 'arctic';
+export { GLASS_STORAGE_KEY } from './glass-preferences';
+export type { GlassStyle } from './glass-preferences';
 
 export const THEME_STORAGE_KEY = 'theme';
-export const GLASS_STORAGE_KEY = 'glass';
 export const SPECULAR_STORAGE_KEY = 'specular';
 export { READ_RECEIPTS_STORAGE_KEY, parseReadReceipts } from './receipts-preference';
 
-const GLASS_BADGES: Record<GlassStyle, string> = {
-  satin: 'Cristal Satinado',
-  translucent: 'Cristal Translúcido',
-  arctic: 'Cristal Ártico',
-};
-const GLASS_NOTES: Record<GlassStyle, string> = {
-  satin: 'Blur suave',
-  translucent: 'Blur medio',
-  arctic: 'Alta claridad',
-};
-
 /** Devuelve un estilo de ventana válido; por defecto, translúcido. */
 export function parseGlass(value: string | null): GlassStyle {
-  return value === 'satin' || value === 'translucent' || value === 'arctic'
-    ? value
-    : 'translucent';
+  return parseGlassStyle(value);
 }
 
 /** Los reflejos especulares se guardan como "on"/"off" y están activos por defecto. */
@@ -124,10 +117,15 @@ let first = '';
 let old = '';
 let applyStatus: (status: LockStatus) => void = () => {};
 let themePref: ThemePreference = 'light';
-let glassStyle: GlassStyle = 'translucent';
 let specular = true;
 let readReceipts = true;
 let darkMedia: MediaQueryList | null = null;
+let glassController: GlassPreferencesController | null = null;
+
+/** Tema efectivo activo (resuelve «Sistema» con prefers-color-scheme). */
+function activeTheme(): string {
+  return resolveTheme(themePref, darkMedia?.matches ?? false);
+}
 
 /** Refleja el estado actual del bloqueo en los controles. */
 export function updateSettings(next: LockStatus): void {
@@ -175,36 +173,26 @@ function syncThemeButtons(): void {
   });
 }
 
-function syncGlassControls(): void {
-  document.querySelectorAll<HTMLButtonElement>('[data-glass-option]').forEach((button) => {
-    const option = parseGlass(button.dataset.glassOption ?? null);
-    const active = option === glassStyle;
-    button.setAttribute('aria-pressed', String(active));
-    const caption = button.querySelector<HTMLElement>('[data-glass-caption]');
-    if (caption) caption.textContent = active ? 'Activo' : GLASS_NOTES[option];
-  });
-  const badge = document.getElementById('glass-badge');
-  if (badge) badge.textContent = GLASS_BADGES[glassStyle];
-}
-
-function applyThemePreference(): void {
+function applyThemeAttributes(): void {
   const prefersDark = darkMedia?.matches ?? false;
   const { theme, scheme } = resolveThemeAttributes(themePref, prefersDark);
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.dataset.scheme = scheme;
   root.dataset.windowBackdrop = themeBackdrop(theme);
-  window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
   syncThemeButtons();
 }
 
-function applyGlassPreference(): void {
-  document.documentElement.dataset.glass = glassStyle;
+function applyThemePreference(): void {
+  applyThemeAttributes();
+  glassController?.applyActiveTheme();
+  window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
+}
+
+function applySpecularPreference(): void {
   document.documentElement.dataset.specular = specular ? 'on' : 'off';
   const toggle = document.getElementById('specular-toggle');
   if (toggle) toggle.setAttribute('aria-checked', String(specular));
-  syncGlassControls();
-  window.dispatchEvent(new Event('wa-glass-change'));
 }
 
 function applyReadReceiptsPreference(): void {
@@ -219,7 +207,6 @@ function setupPreferences(): void {
   if (storedTheme !== null && storedTheme !== themePref) {
     writeStored(THEME_STORAGE_KEY, themePref);
   }
-  glassStyle = parseGlass(readStored(GLASS_STORAGE_KEY));
   specular = parseSpecular(readStored(SPECULAR_STORAGE_KEY));
   readReceipts = parseReadReceipts(readStored(READ_RECEIPTS_STORAGE_KEY));
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -228,22 +215,18 @@ function setupPreferences(): void {
       if (themePref === 'system') applyThemePreference();
     });
   }
+  applyThemeAttributes();
+  glassController = setupGlassPreferences({ getTheme: activeTheme });
+  window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
   setupThemeOptions((preference) => {
     themePref = preference;
     writeStored(THEME_STORAGE_KEY, themePref);
     applyThemePreference();
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-glass-option]').forEach((button) => {
-    button.addEventListener('click', () => {
-      glassStyle = parseGlass(button.dataset.glassOption ?? null);
-      writeStored(GLASS_STORAGE_KEY, glassStyle);
-      applyGlassPreference();
-    });
-  });
   get('specular-toggle').addEventListener('click', () => {
     specular = !specular;
     writeStored(SPECULAR_STORAGE_KEY, specular ? 'on' : 'off');
-    applyGlassPreference();
+    applySpecularPreference();
   });
   const receiptsToggle = document.getElementById('receipts-toggle');
   if (receiptsToggle) {
@@ -253,8 +236,7 @@ function setupPreferences(): void {
       applyReadReceiptsPreference();
     });
   }
-  applyThemePreference();
-  applyGlassPreference();
+  applySpecularPreference();
   applyReadReceiptsPreference();
 }
 
@@ -373,7 +355,6 @@ function renderShortcuts(): void {
 export function setupSettings(native: boolean, onStatus: (status: LockStatus) => void): void {
   applyStatus = onStatus;
   updateSettings(status);
-  setupGlassPreferences();
   setupPreferences();
   setupNotificationSettings(native);
   setupCategories();

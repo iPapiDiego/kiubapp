@@ -22,7 +22,7 @@ Capas previstas y su estado actual:
 3. **Caché multimedia (`wa-media`)**: el sidecar descifra los archivos en `app_cache_dir/wa-media` (directorio privado `0700`, archivos `0600`) con límite LRU de 500 MiB. `clear_app_cache` envía `clear_media_cache` al sidecar y `clear_disk_cache` borra el directorio; cerrar sesión también la elimina. `assetProtocol` solo permite leer `$APPCACHE/wa-media/**` y la CSP incluye `asset: http://asset.localhost`.
 4. **Arranque rápido**: la ventana principal se crea oculta (`visible: false`) y se muestra al finalizar la carga de la página, evitando parpadeos. La precarga de configuración crítica se ampliará antes del trabajo pesado de la WebView.
 
-Las preferencias visuales `glass-intensity` y `glass-material` se guardan como valores no sensibles en el `localStorage` del shell local; se validan antes de aplicarse y el material cruza IPC mediante una lista cerrada. No contienen datos de sesión ni mensajes.
+Las preferencias visuales de cristal (estilo de ventana, transparencia 0–100, transparencia extrema y material) se guardan **por tema** como valores no sensibles en `localStorage` bajo `glass-themes` (migrando solo al tema efectivo activo las antiguas claves `glass`, `glass-transparency`, `glass-intensity`, `glass-material` y `glass-extreme`, que se eliminan después); se validan antes de aplicarse y el material cruza IPC mediante una lista cerrada. No contienen datos de sesión ni mensajes.
 
 ### Control de datos: dos acciones separadas
 

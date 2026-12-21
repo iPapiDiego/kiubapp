@@ -31,6 +31,16 @@
       return null;
     }
   }
+  function writeStored(key, value) {
+    try {
+      if (typeof window.localStorage.setItem === 'function') window.localStorage.setItem(key, value);
+    } catch (error) { /* El ajuste sigue activo en memoria. */ }
+  }
+  function removeStored(key) {
+    try {
+      if (typeof window.localStorage.removeItem === 'function') window.localStorage.removeItem(key);
+    } catch (error) { /* Almacenamiento no disponible. */ }
+  }
   function hasTheme(id) {
     return typeof id === 'string' && Object.prototype.hasOwnProperty.call(THEME_SCHEMES, id);
   }
@@ -45,39 +55,129 @@
     if (hasTheme(value)) return value;
     return DEFAULT_THEME;
   }
+
+  // Preferencias de cristal por tema (duplicado de glass-preferences.ts para
+  // aplicarlas antes del primer pintado sin importar módulos).
+  var GLASS_THEMES_KEY = 'glass-themes';
+  var LEGACY_KEYS = ['glass', 'glass-transparency', 'glass-intensity', 'glass-material', 'glass-extreme'];
+  var MATERIALS = ['under-window', 'under-page', 'sheet', 'titlebar', 'window-background', 'content-background', 'tooltip', 'full-screen-ui', 'menu', 'popover', 'sidebar', 'hud', 'none'];
+  function validMaterial(value) { return value === 'auto' || MATERIALS.indexOf(value) >= 0 ? value : 'auto'; }
+  function storedMaterial(value) { return value === 'auto' || MATERIALS.indexOf(value) >= 0 ? value : null; }
+  function validStyle(value) { return value === 'satin' || value === 'translucent' || value === 'arctic' ? value : null; }
+  function validTransparency(value) {
+    if (typeof value === 'number') {
+      return Number.isSafeInteger(value) && value >= 0 && value <= 100 ? value : null;
+    }
+    if (typeof value === 'string' && /^\d+$/.test(value)) {
+      var parsed = Number(value);
+      return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 100 ? parsed : null;
+    }
+    return null;
+  }
+  function convertIntensity(raw) {
+    if (raw === null || !/^-?\d+(?:\.\d+)?$/.test(raw)) return null;
+    var number = Number(raw);
+    if (!Number.isFinite(number)) return null;
+    var intensity = Math.max(0, Math.min(100, Math.round(number)));
+    return Math.max(0, Math.min(100, Math.round(60 - (intensity - 50) * 0.3)));
+  }
+  function cleanEntry(entry) {
+    var clean = {};
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return clean;
+    var style = validStyle(entry.style);
+    if (style) clean.style = style;
+    var transparency = validTransparency(entry.transparency);
+    if (transparency !== null) clean.transparency = transparency;
+    if (typeof entry.extreme === 'boolean') clean.extreme = entry.extreme;
+    var material = storedMaterial(entry.material);
+    if (material) clean.material = material;
+    return clean;
+  }
+  function readMap() {
+    var raw = readStored(GLASS_THEMES_KEY);
+    if (raw === null) return {};
+    try {
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      return parsed;
+    } catch (error) {
+      return {};
+    }
+  }
+  function hasLegacyKeys() {
+    for (var i = 0; i < LEGACY_KEYS.length; i++) {
+      if (readStored(LEGACY_KEYS[i]) !== null) return true;
+    }
+    return false;
+  }
+  function migrateLegacy(activeTheme) {
+    var legacyStyle = readStored('glass');
+    var legacyTransparency = readStored('glass-transparency');
+    var legacyIntensity = readStored('glass-intensity');
+    var legacyMaterial = readStored('glass-material');
+    var legacyExtreme = readStored('glass-extreme');
+    if (legacyStyle === null && legacyTransparency === null && legacyIntensity === null &&
+        legacyMaterial === null && legacyExtreme === null) return null;
+    var map = readMap();
+    var entry = cleanEntry(map[activeTheme]);
+    if (entry.style === undefined) {
+      var style = validStyle(legacyStyle);
+      if (style) entry.style = style;
+    }
+    if (entry.transparency === undefined) {
+      var transparency = null;
+      if (legacyTransparency !== null) transparency = validTransparency(legacyTransparency);
+      else if (legacyIntensity !== null) transparency = convertIntensity(legacyIntensity);
+      if (transparency !== null) entry.transparency = transparency;
+    }
+    if (entry.material === undefined && legacyMaterial !== null) {
+      var material = storedMaterial(legacyMaterial);
+      if (material) entry.material = material;
+    }
+    if (entry.extreme === undefined) {
+      if (legacyExtreme === 'on') entry.extreme = true;
+      else if (legacyExtreme === 'off') entry.extreme = false;
+    }
+    if (Object.keys(entry).length > 0) map[activeTheme] = entry;
+    writeStored(GLASS_THEMES_KEY, JSON.stringify(map));
+    for (var i = 0; i < LEGACY_KEYS.length; i++) removeStored(LEGACY_KEYS[i]);
+    return entry;
+  }
+  function glassFor(theme) {
+    var map = readMap();
+    if (Object.prototype.hasOwnProperty.call(map, theme)) return cleanEntry(map[theme]);
+    if (hasLegacyKeys()) {
+      var migrated = migrateLegacy(theme);
+      if (migrated) return migrated;
+    }
+    return {};
+  }
+
+  var currentTheme = DEFAULT_THEME;
+  var currentBackdrop = 'prism';
   function applyAttributes(value, prefersDark) {
     var theme = resolve(value, prefersDark);
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-scheme', schemeOf(theme));
     root.setAttribute('data-window-backdrop', backdropOf(theme));
+    currentTheme = theme;
     currentBackdrop = backdropOf(theme);
   }
-  var currentBackdrop = 'prism';
-  var MATERIALS = ['under-window', 'under-page', 'sheet', 'titlebar', 'window-background', 'content-background', 'tooltip', 'full-screen-ui', 'menu', 'popover', 'sidebar', 'hud', 'none'];
-  function validMaterial(value) { return MATERIALS.indexOf(value) >= 0 ? value : 'auto'; }
-  var materialPreference = validMaterial(readStored('glass-material'));
-  var rawIntensity = readStored('glass-intensity');
-  var numberIntensity = rawIntensity !== null && /^-?\d+(?:\.\d+)?$/.test(rawIntensity)
-    ? Number(rawIntensity) : NaN;
-  var intensity = Number.isFinite(numberIntensity)
-    ? Math.max(0, Math.min(100, Math.round(numberIntensity))) : 50;
-  if (root.style && typeof root.style.setProperty === 'function') {
-    root.style.setProperty('--glass-intensity', String(intensity / 100));
+  function applyGlassState(theme) {
+    var entry = glassFor(theme);
+    root.setAttribute('data-glass', entry.style || 'translucent');
+    root.setAttribute('data-glass-extreme', entry.extreme === true ? 'on' : 'off');
+    if (root.style && typeof root.style.setProperty === 'function') {
+      if (typeof entry.transparency === 'number') {
+        root.style.setProperty('--glass-transparency', String(entry.transparency / 100));
+      } else if (typeof root.style.removeProperty === 'function') {
+        root.style.removeProperty('--glass-transparency');
+      }
+    }
+    return entry;
   }
-  // Duplicado del validador de preferencias para aplicarlo antes del primer dibujo.
-  var rawTransparency = readStored('glass-transparency');
-  var transparency = 60;
-  if (rawTransparency !== null) {
-    if (/^\d+$/.test(rawTransparency) && Number(rawTransparency) <= 100) transparency = Number(rawTransparency);
-  } else if (Number.isFinite(numberIntensity)) {
-    transparency = Math.max(0, Math.min(100, Math.round(60 - (intensity - 50) * 0.3)));
-  }
-  if ((rawTransparency !== null || Number.isFinite(numberIntensity)) && root.style && typeof root.style.setProperty === 'function') {
-    root.style.setProperty('--glass-transparency', String(transparency / 100));
-  }
-  var glassStyle = readStored('glass');
-  root.setAttribute('data-glass', glassStyle === 'satin' || glassStyle === 'arctic' ? glassStyle : 'translucent');
-  root.setAttribute('data-glass-extreme', readStored('glass-extreme') === 'on' ? 'on' : 'off');
+
+  var materialPreference = 'auto';
   var darkQuery = window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null;
@@ -106,14 +206,17 @@
   }
   function applyMaterial() {
     var bridge = window.__TAURI_INTERNALS__;
-    if (!bridge || typeof bridge.invoke !== 'function' || !root.classList.contains('platform-macos') || typeof window.getComputedStyle !== 'function') return;
+    if (!bridge || typeof bridge.invoke !== 'function' || !root.classList || !root.classList.contains('platform-macos') || typeof window.getComputedStyle !== 'function') return;
+    var entry = glassFor(currentTheme);
     var material = currentBackdrop === 'desktop' && materialPreference !== 'auto'
       ? materialPreference
       : window.getComputedStyle(root).getPropertyValue('--window-material').trim() || 'under-window';
     var args = { material: material };
     if (currentBackdrop === 'desktop') {
       var value = Number.parseFloat(window.getComputedStyle(root).getPropertyValue('--glass-transparency'));
-      args.transparency = effectiveTransparency(Number.isFinite(value) ? value * 100 : transparency, readStored('glass'));
+      var fallback = typeof entry.transparency === 'number' ? entry.transparency : 60;
+      var style = entry.style || 'translucent';
+      args.transparency = effectiveTransparency(Number.isFinite(value) ? value * 100 : fallback, style);
     }
     nativeQueue = nativeQueue.catch(function () {}).then(function () {
       return bridge.invoke('set_window_material', args);
@@ -138,7 +241,12 @@
     root.classList.add('platform-macos');
   }
   var stored = readStored();
-  applyAttributes(stored, Boolean(darkQuery && darkQuery.matches));
+  var initialPrefersDark = Boolean(darkQuery && darkQuery.matches);
+  currentTheme = resolve(stored, initialPrefersDark);
+  migrateLegacy(currentTheme);
+  applyAttributes(stored, initialPrefersDark);
+  var initialGlass = applyGlassState(currentTheme);
+  materialPreference = initialGlass.material || 'auto';
   applyNative(stored);
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('DOMContentLoaded', applyMaterial, { once: true });
@@ -148,8 +256,11 @@
   }
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('wa-theme-preference', function (event) {
-      currentBackdrop = backdropOf(resolve(event.detail, Boolean(darkQuery && darkQuery.matches)));
-      applyNative(event.detail); applyMaterial();
+      applyAttributes(event.detail, Boolean(darkQuery && darkQuery.matches));
+      var entry = applyGlassState(currentTheme);
+      materialPreference = entry.material || 'auto';
+      applyNative(event.detail);
+      applyMaterial();
     });
     window.addEventListener('wa-glass-change', scheduleMaterial);
     window.addEventListener('wa-window-material', function (event) {
@@ -161,6 +272,10 @@
     var onChange = function () {
       if (readStored() !== 'system') return;
       applyAttributes('system', darkQuery.matches);
+      var entry = applyGlassState(currentTheme);
+      materialPreference = entry.material || 'auto';
+      applyNative('system');
+      applyMaterial();
     };
     if (darkQuery.addEventListener) darkQuery.addEventListener('change', onChange);
     else if (darkQuery.addListener) darkQuery.addListener(onChange);

@@ -586,6 +586,30 @@ html[data-window-backdrop='desktop'][data-theme='macos']:root:root main[aria-lab
   box-shadow: var(--cp-shadow-md);
 }
 
+/* Ajustes: los controles activos recuperan los acentos del tema (el velo
+   genérico de desktop-glass.css queda sustituido solo en #settings-panel). */
+html[data-window-backdrop='desktop'][data-theme='macos']:root #settings-panel .settings-category-icon {
+  background-color: var(--color-secondary-container);
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root #settings-panel .settings-category[aria-current] {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
+  border-color: rgb(255 255 255 / 0.2);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root #settings-panel .settings-option[aria-pressed='true'] {
+  background-color: var(--color-primary);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+}
+html[data-window-backdrop='desktop'][data-theme='macos']:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) {
+  color: var(--color-on-primary);
+}
+
 /* prefers-reduced-transparency: superficies opacas derivadas del respaldo,
    sin filtros (el mockup se reproduce solo en el valor por defecto normal). */
 @media (prefers-reduced-transparency: reduce) {

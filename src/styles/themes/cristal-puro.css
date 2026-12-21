@@ -502,3 +502,27 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[a
   --tw-ring-color: rgb(255 255 255 / 0.15);
   box-shadow: var(--cp-shadow-md);
 }
+
+/* Ajustes: los controles activos recuperan los acentos del tema (el velo
+   genérico de desktop-glass.css queda sustituido solo en #settings-panel). */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-category-icon {
+  background-color: var(--color-secondary-container);
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-category[aria-current] {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
+  border-color: rgb(255 255 255 / 0.2);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-option[aria-pressed='true'] {
+  background-color: var(--color-primary);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) {
+  color: var(--color-on-primary);
+}

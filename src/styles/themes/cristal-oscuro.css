@@ -542,6 +542,35 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main
   box-shadow: var(--co-shadow-md);
 }
 
+/* Ajustes: misma receta que Chats en el tema. La columna de categorías usa el
+   relleno de lista del mockup y los controles activos recuperan los acentos del
+   tema (el velo genérico de desktop-glass.css queda sustituido solo aquí). */
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #settings-panel aside.glass-panel {
+  background-color: color-mix(in srgb, #181d18 calc(50% * var(--desktop-fade) + 40% * var(--desktop-dense)), transparent);
+  border-color: rgb(255 255 255 / 0.1);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-category-icon {
+  background-color: var(--color-secondary-container);
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-category[aria-current] {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
+  border-color: rgb(255 255 255 / 0.2);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-option[aria-pressed='true'] {
+  background-color: var(--color-primary);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) {
+  color: var(--color-on-primary);
+}
+
 /* Sin transparencia: superficies opacas del respaldo y sin filtros, como
    pide prefers-reduced-transparency (misma regla que desktop-glass.css). */
 @media (prefers-reduced-transparency: reduce) {
@@ -550,6 +579,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #nav-rail,
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #app-shell aside[aria-label="Lista de conversaciones"],
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root main[aria-label="Conversación activa"]:not(#empty-conversation),
+  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #settings-panel aside.glass-panel,
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar),
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #nav-rail .rail-item.glass-button[aria-current='page'],
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #nav-rail [data-section='profile'],

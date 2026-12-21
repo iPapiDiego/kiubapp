@@ -9,8 +9,9 @@
  * 4. Mide el contraste AA y verifica la vista previa (docs/THEMES.md).
  *
  * No redefinas aquí --glass-*-o, --glass-blur-*, --glass-border, --glass-divider,
- * --glass-ring*, --glass-highlight ni --glass-shadow-*: el estilo de cristal es
- * global e independiente del tema (data-glass / data-specular en global.css).
+ * --glass-ring*, --glass-highlight ni --glass-shadow-*: el mecanismo CSS del
+ * cristal es global (data-glass / data-specular en global.css), aunque la
+ * preferencia de estilo, transparencia, extrema y material se guarda por tema.
  * color-scheme y la variante dark: dependen de html[data-scheme="light|dark"],
  * que se aplica desde el registro; no los declares por id de tema.
  *

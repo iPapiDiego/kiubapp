@@ -454,6 +454,38 @@ html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell mai
   color: #00391c; box-shadow: var(--oled-shadow-md);
 }
 
+/* Ajustes: misma receta que Chats en el tema. La columna de categorías usa el
+   relleno de lista del mockup y los controles activos recuperan los acentos del
+   tema (el velo genérico de desktop-glass.css queda sustituido solo aquí). */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #settings-panel aside.glass-panel {
+  background-color: color-mix(in srgb, #000000 var(--oled-pane-o), transparent);
+  border-color: rgb(255 255 255 / 0.1);
+  text-shadow: none;
+  font-weight: 400;
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-category-icon {
+  background-color: var(--color-secondary-container);
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-category[aria-current] {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
+  border-color: rgb(255 255 255 / 0.2);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-option[aria-pressed='true'] {
+  background-color: var(--color-primary);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) {
+  color: var(--color-on-primary);
+}
+
 /* Sin transparencia: superficies opacas del respaldo del tema y sin filtros. */
 @media (prefers-reduced-transparency: reduce) {
   html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-window {
@@ -462,7 +494,8 @@ html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell mai
   }
   html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell > #nav-rail,
   html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'],
-  html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] {
+  html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'],
+  html[data-window-backdrop='desktop'][data-theme='oled']:root:root:root #settings-panel aside.glass-panel {
     background-color: var(--window-fallback); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {
