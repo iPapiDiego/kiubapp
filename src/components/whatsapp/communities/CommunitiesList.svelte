@@ -105,7 +105,7 @@
               <span class="flex items-baseline justify-between gap-gutter-sm">
                 <span class="truncate font-title text-title-md text-on-surface">{entry.name}</span>
                 <span
-                  class="shrink-0 font-mono text-mono-sm tabular-nums
+                  class="shrink-0 font-body text-body-sm tabular-nums
                     {active ? 'text-primary' : 'text-on-surface-variant'}"
                   >{communityActivityTime(entry, now)}</span
                 >

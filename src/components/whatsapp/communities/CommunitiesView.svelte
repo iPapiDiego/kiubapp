@@ -205,7 +205,7 @@
               </span>
             </span>
           </span>
-          <span class="shrink-0 font-mono text-mono-sm tabular-nums text-primary">
+          <span class="shrink-0 font-body text-body-sm tabular-nums text-primary">
             {announcementTime(selected, now)}
           </span>
         </button>
@@ -243,7 +243,7 @@
                       </span>
                     </span>
                   </span>
-                  <span class="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                  <span class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
                     {groupTime(group, now)}
                   </span>
                 </button>

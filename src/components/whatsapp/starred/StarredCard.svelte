@@ -91,7 +91,7 @@
         <Icon name="star" class="h-4 w-4" />
       </button>
       <time
-        class="font-mono text-mono-sm tabular-nums text-on-surface-variant"
+        class="font-body text-body-sm tabular-nums text-on-surface-variant"
         datetime={iso}>{time}</time
       >
     </div>
@@ -119,7 +119,7 @@
   </div>
 
   <div class="flex items-center justify-between gap-gutter-md">
-    <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">{docMeta}</span>
+    <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{docMeta}</span>
     <button
       type="button"
       onclick={onopenchat}

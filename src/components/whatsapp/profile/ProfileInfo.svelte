@@ -192,7 +192,7 @@
     <section class={CARD}>
       <div class="min-w-0">
         <p class="font-label text-label-md text-primary">Teléfono</p>
-        <p class="font-mono text-title-lg tabular-nums text-on-surface">{profile.phone_formatted}</p>
+        <p class="font-body text-title-lg tabular-nums text-on-surface">{profile.phone_formatted}</p>
       </div>
       {#if demo}
         <span

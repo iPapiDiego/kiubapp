@@ -17,7 +17,7 @@
   >
     <div class="flex items-center justify-between gap-gutter-sm">
       <span class="font-label text-label-sm text-on-surface">Sincronizando chats…</span>
-      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">{percent}%</span>
+      <span class="font-body text-body-sm text-on-surface-variant tabular-nums">{percent}%</span>
     </div>
     <div class="h-1 w-full overflow-hidden rounded-full bg-surface-container-highest">
       <div
