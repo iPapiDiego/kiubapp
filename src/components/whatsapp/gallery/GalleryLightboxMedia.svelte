@@ -130,7 +130,7 @@
         <Icon name="description" class="h-8 w-8" />
       </span>
       <p class="break-all font-title text-title-md text-on-surface">{fileName}</p>
-      <p class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+      <p class="font-body text-body-sm text-on-surface-variant tabular-nums">
         {fileExtension(message)} · {size}
       </p>
     </div>

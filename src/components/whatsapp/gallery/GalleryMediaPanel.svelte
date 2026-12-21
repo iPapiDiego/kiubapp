@@ -133,7 +133,7 @@
               {#if row.kind === 'month'}
                 <div class="flex items-center justify-between pb-gutter-sm">
                   <h3 class="font-title text-title-lg text-on-surface">{row.label}</h3>
-                  <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                  <span class="font-body text-body-sm tabular-nums text-on-surface-variant">
                     {row.meta}
                   </span>
                 </div>

@@ -214,7 +214,7 @@
               >
                 <Icon name="chevron_right" class="h-5 w-5 rotate-180" />
               </button>
-              <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">
+              <span class="font-body text-body-sm tabular-nums text-on-surface-variant">
                 {(index ?? 0) + 1} / {total}
               </span>
               <button

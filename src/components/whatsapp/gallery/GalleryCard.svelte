@@ -39,9 +39,6 @@
   });
 
   const preview = $derived(previewFor(message, thumb, !isTauriRuntime()));
-  const isHD = $derived(
-    isTauriRuntime() && message.kind === 'image' && (message.media?.size ?? 0) >= 1_000_000,
-  );
   const isVideo = $derived(message.kind === 'video');
   const isAudio = $derived(message.kind === 'audio' || message.kind === 'voice');
   const time = $derived(formatMediaTime(message.timestamp, now));
@@ -84,27 +81,18 @@
       <span class="flex flex-col items-center gap-gutter-xs text-primary" aria-hidden="true">
         <Icon name="mic" class="h-9 w-9" />
         {#if duration}
-          <span class="font-mono text-mono-sm text-on-surface-variant">{duration}</span>
+          <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{duration}</span>
         {/if}
       </span>
     {:else}
       <span class="h-full w-full bg-secondary-container/60" aria-hidden="true"></span>
     {/if}
 
-    {#if isHD}
-      <span
-        class="absolute left-2 top-2 rounded-full border border-glass-specular
-          bg-surface-container-lowest/90 px-2 py-0.5 font-label text-label-sm
-          text-on-surface shadow-sm"
-        >HD</span
-      >
-    {/if}
-
     {#if isVideo}
       <span
         class="absolute bottom-2 right-2 inline-flex items-center gap-gutter-xs rounded-full
-          bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-mono text-mono-sm
-          text-on-surface shadow-sm"
+          bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-body text-body-sm
+          text-on-surface tabular-nums shadow-sm"
         aria-hidden="true"
       >
         <Icon name="play_arrow_fill" class="h-4 w-4 text-primary" />
@@ -129,6 +117,6 @@
     class="flex shrink-0 flex-col gap-0.5 bg-surface-container-lowest/40 px-gutter-md py-gutter-sm"
   >
     <span class="truncate font-title text-title-md text-on-surface">{chatName}</span>
-    <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">{time}</span>
+    <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{time}</span>
   </span>
 </button>

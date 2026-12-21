@@ -116,7 +116,7 @@
       </span>
       <span
         class="absolute bottom-gutter-xs right-gutter-xs rounded-full border border-glass-specular
-          bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface
+          bg-surface-container-lowest/85 px-gutter-sm py-0.5 font-body text-body-sm text-on-surface
           tabular-nums"
       >{formatDuration(duration)}</span>
       {#if demoPlaying}

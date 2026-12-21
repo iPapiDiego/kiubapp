@@ -371,7 +371,7 @@
             pb-gutter-xs pt-gutter-md"
         >
           <p class="min-w-0 break-words font-body text-body-lg text-on-surface">{caption}</p>
-          <span class="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface-variant">
+          <span class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
             {statusTime(item.timestamp)}
           </span>
         </div>
