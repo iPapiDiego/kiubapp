@@ -129,3 +129,5 @@ Limpiar la caché multimedia no espera a las descargas en curso: invalida su gen
 El filtro de eventos durante el bloqueo deja pasar únicamente el estado de conexión sin identificadores; al desbloquear, las vistas actualizan sus listas. La limpieza de caché requiere una ventana autorizada y la aplicación desbloqueada.
 
 El puente limita la memoria dedicada a cada línea y descarta líneas excesivas sin dejar de procesar las siguientes.
+
+El borrado de sesión vacía todas las tablas de datos de whatsmeow, incluidas las tablas sin clave foránea de LID y tokens de privacidad, y conserva solamente la versión del esquema.

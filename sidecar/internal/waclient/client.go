@@ -244,6 +244,9 @@ func (c *Client) logout(timeout time.Duration) error {
 	}
 	if !c.client.hasDevice() {
 		c.client.disconnect()
+		if err := c.clearSessionData(); err != nil {
+			return ErrLocalDelete
+		}
 		if c.chats != nil {
 			if err := c.chats.Clear(); err != nil {
 				return ErrLocalDelete
@@ -275,6 +278,10 @@ func (c *Client) logout(timeout time.Duration) error {
 		}
 	} else if err != nil {
 		return errors.New("logout failed")
+	}
+	c.client.disconnect()
+	if err := c.clearSessionData(); err != nil {
+		return ErrLocalDelete
 	}
 	if c.chats != nil {
 		if err := c.chats.Clear(); err != nil {
