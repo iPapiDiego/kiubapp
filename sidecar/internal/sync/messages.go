@@ -103,9 +103,9 @@ func optional(s string) *string {
 	v := limitText(s)
 	return &v
 }
-func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMedia ...bool) {
+func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMedia ...bool) bool {
 	if m == nil {
-		return
+		return true
 	}
 	chat := info.Chat.ToNonAD().String()
 	if protocol := m.GetProtocolMessage(); protocol != nil && protocol.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT {
@@ -117,10 +117,15 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 			old.Kind = updated.Kind
 			old.Edited = true
 			if e.Store.PutMessage(old) == nil {
+				e.update(info.Chat, func(c *store.Chat) {
+					if c.Last != nil && c.Last.ID == id {
+						c.Last.Preview = "✏️ Mensaje editado"
+					}
+				})
 				e.Emit("message_upsert", map[string]any{"message": old})
 			}
 		}
-		return
+		return true
 	}
 	if protocol := m.GetProtocolMessage(); protocol != nil && protocol.GetType() == waE2E.ProtocolMessage_REVOKE {
 		id := protocol.GetKey().GetID()
@@ -139,7 +144,7 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 			})
 			e.Emit("message_deleted", map[string]any{"chat_jid": chat, "id": id})
 		}
-		return
+		return true
 	}
 	if reaction := m.GetReactionMessage(); reaction != nil {
 		id := reaction.GetKey().GetID()
@@ -147,11 +152,11 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 		if result, err := e.Store.React(chat, id, actor, reaction.GetText(), info.IsFromMe); err == nil {
 			e.Emit("reaction", map[string]any{"chat_jid": chat, "message_id": id, "reactions": result})
 		}
-		return
+		return true
 	}
 	out := e.mapMessage(info, m)
 	if out.ID == "" {
-		return
+		return false
 	}
 	if old, err := e.Store.GetMessage(chat, out.ID); err == nil {
 		out.ClientID = old.ClientID
@@ -160,10 +165,14 @@ func (e *Engine) persistMessage(info types.MessageInfo, m *waE2E.Message, skipMe
 			out.Status = old.Status
 		}
 	}
-	if e.Store.PutMessage(out) == nil {
-		if out.Media != nil && (len(skipMedia) == 0 || !skipMedia[0]) {
-			_ = e.Store.SaveMedia(chat, out.ID, m)
-		}
-		e.Emit("message_upsert", map[string]any{"message": out})
+	if e.Store.PutMessage(out) != nil {
+		return false
 	}
+	if out.Media != nil && (len(skipMedia) == 0 || !skipMedia[0]) {
+		if e.Store.SaveMedia(chat, out.ID, m) != nil {
+			return false
+		}
+	}
+	e.Emit("message_upsert", map[string]any{"message": out})
+	return true
 }

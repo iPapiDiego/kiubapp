@@ -32,7 +32,7 @@ func main() {
 		empty := map[string]any{}
 		switch command.Cmd {
 		case "status":
-			_ = w.Success(command.ID, map[string]any{"state": client.State()})
+			_ = w.Success(command.ID, map[string]any{"state": client.State(), "history": client.HistoryState()})
 		case "pair_qr", "pair_phone":
 			if client.Pair(command.Phone) != nil {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "pair_unavailable", Message: "Pairing unavailable"})

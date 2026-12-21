@@ -2,32 +2,35 @@
 package sync
 
 import (
-	"strings"
 	stdsync "sync"
 	"time"
 
 	"go.mau.fi/whatsmeow/appstate"
-	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waHistorySync"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"whatsapp-app/sidecar/internal/store"
 )
 
 type Engine struct {
-	Store       *store.Store
-	Emit        func(string, any)
-	Name        func(types.JID) string
-	ResolvePN   func(types.JID) types.JID
-	ResolveLID  func(types.JID) types.JID
-	OwnJID      func() types.JID
-	presenceMu  stdsync.Mutex
-	presence    map[string]*presenceState
-	presenceTTL time.Duration
+	Store                   *store.Store
+	Emit                    func(string, any)
+	Name                    func(types.JID) string
+	ResolvePN               func(types.JID) types.JID
+	ResolveLID              func(types.JID) types.JID
+	OwnJID                  func() types.JID
+	presenceMu              stdsync.Mutex
+	presence                map[string]*presenceState
+	presenceTTL             time.Duration
+	historyMu               stdsync.Mutex
+	historyFailed           bool
+	historyStarted          bool
+	historySawConversations bool
 }
 
-func (e *Engine) update(jid types.JID, f func(*store.Chat)) {
+func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
 	if jid.IsEmpty() {
-		return
+		return false
 	}
 	jid = e.Canonical(jid)
 	fallback := e.FallbackName(jid)
@@ -39,41 +42,9 @@ func (e *Engine) update(jid types.JID, f func(*store.Chat)) {
 	})
 	if err == nil {
 		e.Emit("chat_upsert", map[string]any{"chat": c})
+		return true
 	}
-}
-func preview(m *waE2E.Message) string {
-	if m == nil {
-		return "Mensaje"
-	}
-	s := m.GetConversation()
-	if s == "" && m.GetExtendedTextMessage() != nil {
-		s = m.GetExtendedTextMessage().GetText()
-	}
-	if s == "" {
-		switch {
-		case m.GetImageMessage() != nil:
-			s = "📷 Foto"
-		case m.GetVideoMessage() != nil:
-			s = "📹 Video"
-		case m.GetAudioMessage() != nil:
-			s = "🎤 Audio"
-		case m.GetDocumentMessage() != nil:
-			s = "📄 Documento"
-		case m.GetStickerMessage() != nil:
-			s = "Sticker"
-		case m.GetContactMessage() != nil:
-			s = "Contacto"
-		case m.GetLocationMessage() != nil:
-			s = "Ubicación"
-		default:
-			s = "Mensaje"
-		}
-	}
-	r := []rune(strings.TrimSpace(s))
-	if len(r) > 120 {
-		r = r[:120]
-	}
-	return string(r)
+	return false
 }
 func status(s string) *string { return &s }
 func (e *Engine) Handle(event any) {
@@ -197,7 +168,11 @@ func (e *Engine) message(v *events.Message) {
 			if c.Last != nil && c.Last.ID == v.Info.ID {
 				return
 			}
-			last := &store.Last{Preview: preview(v.Message), FromMe: v.Info.IsFromMe, Timestamp: v.Info.Timestamp.Unix(), ID: v.Info.ID}
+			previewText := preview(v.Message)
+			if v.IsViewOnce {
+				previewText = "Visualización única"
+			}
+			last := &store.Last{Preview: previewText, FromMe: v.Info.IsFromMe, Timestamp: v.Info.Timestamp.Unix(), ID: v.Info.ID}
 			if last.FromMe {
 				last.Status = status("sent")
 			} else {
@@ -268,6 +243,23 @@ func (e *Engine) history(v *events.HistorySync) {
 	if v.Data == nil {
 		return
 	}
+	e.historyMu.Lock()
+	defer e.historyMu.Unlock()
+	typ := v.Data.GetSyncType()
+	if typ == waHistorySync.HistorySync_FULL && !e.historyStarted {
+		e.historyStarted = true
+		e.historyFailed = false
+		e.historySawConversations = false
+	}
+	successful := true
+	conversations := v.Data.GetConversations()
+	if typ == waHistorySync.HistorySync_FULL && len(conversations) > 0 {
+		e.historySawConversations = true
+	}
+	initial := typ == waHistorySync.HistorySync_FULL || typ == waHistorySync.HistorySync_RECENT || typ == waHistorySync.HistorySync_INITIAL_BOOTSTRAP
+	if initial && len(conversations) > 0 {
+		_ = e.Store.SetHistoryState("partial")
+	}
 	for _, web := range v.Data.GetStatusV3Messages() {
 		sender, err := types.ParseJID(web.GetParticipant())
 		if (err != nil || sender.IsEmpty()) && web.GetKey().GetFromMe() && e.OwnJID != nil {
@@ -303,7 +295,10 @@ func (e *Engine) history(v *events.HistorySync) {
 					sender = parsed
 				}
 			}
-			e.persistMessage(types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: key.GetFromMe(), IsGroup: jid.Server == types.GroupServer}, ID: key.GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}, web.GetMessage())
+			payload, once := unwrapHistory(web.GetMessage())
+			if !e.persistMessage(types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: key.GetFromMe(), IsGroup: jid.Server == types.GroupServer}, ID: key.GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}, payload, once) {
+				successful = false
+			}
 			if web.Starred != nil {
 				if msg, err := e.Store.GetMessage(jid.String(), key.GetID()); err == nil && msg.Starred != web.GetStarred() {
 					msg.Starred = web.GetStarred()
@@ -313,7 +308,7 @@ func (e *Engine) history(v *events.HistorySync) {
 				}
 			}
 		}
-		e.update(jid, func(c *store.Chat) {
+		if !e.update(jid, func(c *store.Chat) {
 			name := h.GetName()
 			if name == "" {
 				name = h.GetDisplayName()
@@ -354,7 +349,18 @@ func (e *Engine) history(v *events.HistorySync) {
 				}
 				c.Last = last
 			}
-		})
+		}) {
+			successful = false
+		}
+	}
+	if typ == waHistorySync.HistorySync_FULL && !successful {
+		e.historyFailed = true
+	}
+	if typ == waHistorySync.HistorySync_FULL && v.Data.GetProgress() == 100 && e.historySawConversations && !e.historyFailed {
+		_ = e.Store.SetHistoryState("complete")
+	}
+	if typ == waHistorySync.HistorySync_FULL && v.Data.GetProgress() == 100 {
+		e.historyStarted = false
 	}
 	p := v.Data.GetProgress()
 	if p > 100 {

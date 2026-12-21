@@ -74,7 +74,7 @@ func Open(dir string) (*Store, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL); PRAGMA user_version=1;`)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL); PRAGMA user_version=1;`)
 	if e != nil {
 		db.Close()
 		return nil, e
@@ -169,7 +169,7 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM statuses; DELETE FROM calls; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chats")
 	return e
 }
 func folded(x string) string {

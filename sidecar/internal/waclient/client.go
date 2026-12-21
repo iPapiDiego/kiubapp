@@ -23,25 +23,28 @@ import (
 
 type Emit func(string, any)
 type Client struct {
-	mu          sync.Mutex
-	chats       *store.Store
-	syncer      *chatsync.Engine
-	dataDir     string
-	media       *media.Cache
-	state       string
-	profileName string
-	pairing     bool
-	pairPhone   string
-	pairCancel  context.CancelFunc
-	pairDone    chan struct{}
-	container   *sqlstore.Container
-	client      connection
-	loggingOut  bool
-	db          *sql.DB
-	emit        Emit
-	ctx         context.Context
-	cancel      context.CancelFunc
-	wg          sync.WaitGroup
+	mu               sync.Mutex
+	chats            *store.Store
+	syncer           *chatsync.Engine
+	dataDir          string
+	media            *media.Cache
+	state            string
+	profileName      string
+	recoveryRunning  bool
+	historyRequested bool
+	closing          bool
+	pairing          bool
+	pairPhone        string
+	pairCancel       context.CancelFunc
+	pairDone         chan struct{}
+	container        *sqlstore.Container
+	client           connection
+	loggingOut       bool
+	db               *sql.DB
+	emit             Emit
+	ctx              context.Context
+	cancel           context.CancelFunc
+	wg               sync.WaitGroup
 }
 
 // Open abre el almacén privado SQLite e inicializa el cliente.
@@ -128,30 +131,11 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		}
 		return pn
 	}, Name: func(jid types.JID) string {
-		ids := []types.JID{jid}
-		if jid.Server == types.HiddenUserServer {
-			if pn, err := container.LIDMap.GetPNForLID(ctx, jid); err == nil && !pn.IsEmpty() {
-				ids = append(ids, pn)
-			}
-		}
-		var push string
 		current := c.currentWA()
-		if current == nil || current.Store.Contacts == nil {
+		if current == nil {
 			return ""
 		}
-		for _, id := range ids {
-			info, err := current.Store.Contacts.GetContact(ctx, id)
-			if err != nil {
-				continue
-			}
-			if info.FullName != "" {
-				return info.FullName
-			}
-			if push == "" {
-				push = info.PushName
-			}
-		}
-		return push
+		return c.contactName(ctx, current, jid)
 	}}
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
@@ -164,9 +148,11 @@ func (c *Client) setState(state string) {
 	c.state = state
 	if state == "logged_out" {
 		c.profileName = ""
+		c.recoveryRunning = false
+		c.historyRequested = false
 	}
 	c.mu.Unlock()
-	c.emit("state", map[string]any{"state": state})
+	c.emit("state", map[string]any{"state": state, "history": c.HistoryState()})
 }
 func (c *Client) State() string { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
 
@@ -200,6 +186,9 @@ func (c *Client) onEvent(event any) {
 	switch event.(type) {
 	case *events.Connected:
 		c.setState("connected")
+		c.startRecovery()
+	case *events.HistorySync:
+		c.setState(c.State())
 	case *events.Disconnected:
 		c.setState("disconnected")
 	case *events.LoggedOut:
@@ -307,6 +296,9 @@ func (c *Client) logout(timeout time.Duration) error {
 
 // Close cancela las operaciones y espera antes de cerrar SQLite.
 func (c *Client) Close() {
+	c.mu.Lock()
+	c.closing = true
+	c.mu.Unlock()
 	c.cancel()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()
@@ -354,4 +346,12 @@ func (c *Client) currentWA() *whatsmeow.Client {
 		return nil
 	}
 	return conn.client
+}
+
+// HistoryState indica el nivel de sincronización inicial observado.
+func (c *Client) HistoryState() string {
+	if c.chats == nil {
+		return "missing"
+	}
+	return c.chats.HistoryState()
 }
