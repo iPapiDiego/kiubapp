@@ -41,7 +41,7 @@ import '../styles/global.css';
   .platform-macos .mac-window-drag {
     display: block; position: fixed; z-index: 100; top: 0; left: 88px; right: 0; height: 20px;
   }
-  .platform-macos .macos-glass {
+  .platform-macos:not([data-window-backdrop='desktop']) .macos-glass {
     background-color: color-mix(in srgb, var(--glass-base) var(--glass-panel-o), transparent);
   }
   .rail-item[aria-current='page'],

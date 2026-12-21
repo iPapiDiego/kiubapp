@@ -6,7 +6,7 @@ html[data-window-backdrop='desktop']:root {
   --desktop-blur: 17px;
   --desktop-saturation: var(--theme-glass-saturation);
   --desktop-tint-color: rgb(var(--window-tint-rgb));
-  --desktop-effective-transparency: clamp(0, calc(var(--glass-transparency) + var(--desktop-style-offset)), 1);
+  --desktop-effective-transparency: clamp(0, calc(var(--glass-transparency) + var(--desktop-style-offset) * clamp(0, calc((1 - var(--glass-transparency)) / 0.4), 1)), 1);
   --desktop-dense: clamp(0, calc((0.6 - var(--desktop-effective-transparency)) / 0.6), 1);
   --desktop-fade: clamp(0, calc((1 - var(--desktop-effective-transparency)) / 0.4), 1);
   --desktop-panel-o: clamp(0%, calc(50% * var(--desktop-dense) + var(--theme-desktop-panel-max, 35%) * var(--desktop-fade)), 85%);
@@ -28,11 +28,19 @@ html[data-window-backdrop='desktop']:root .glass-window {
 }
 html[data-window-backdrop='desktop'].platform-macos:root .glass-window {
   background-image: linear-gradient(color-mix(in srgb, var(--desktop-tint-color) var(--desktop-tint-o), transparent), color-mix(in srgb, var(--desktop-tint-color) var(--desktop-tint-o), transparent));
-  -webkit-backdrop-filter: blur(var(--desktop-blur)) saturate(var(--desktop-saturation)) brightness(var(--theme-glass-dim, 1));
-  backdrop-filter: blur(var(--desktop-blur)) saturate(var(--desktop-saturation)) brightness(var(--theme-glass-dim, 1));
+  -webkit-backdrop-filter: blur(calc(var(--desktop-blur) * var(--desktop-fade))) saturate(calc(100% + (var(--desktop-saturation) - 100%) * var(--desktop-fade))) brightness(calc(1 + (var(--theme-glass-dim, 1) - 1) * var(--desktop-fade)));
+  backdrop-filter: blur(calc(var(--desktop-blur) * var(--desktop-fade))) saturate(calc(100% + (var(--desktop-saturation) - 100%) * var(--desktop-fade))) brightness(calc(1 + (var(--theme-glass-dim, 1) - 1) * var(--desktop-fade)));
 }
-html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main) {
-  background-color: transparent;
+/* Las vistas no acumulan capas: todo el tinte pertenece a glass-window. */
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .macos-glass, #shell-content, #shell-content-area, #chats-view, #conversation-slot) {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .macos-glass, #shell-content, #shell-content-area, #chats-view, #conversation-slot)::before,
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .macos-glass, #shell-content, #shell-content-area, #chats-view, #conversation-slot)::after {
+  content: none;
 }
 html[data-window-backdrop='desktop']:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu) {
   --desktop-veil-color: color-mix(in srgb, var(--glass-base) clamp(0%, calc(500% * var(--desktop-dense)), 100%), var(--desktop-veil, var(--theme-desktop-veil, #edf3ff)));
@@ -105,7 +113,7 @@ html[data-window-backdrop='desktop'][data-specular='off']:root:root :is(.glass-f
   box-shadow: none;
 }
 @media (prefers-reduced-transparency: reduce) {
-  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, .glass-bar, .glass-tint),
+  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, .glass-bar, .glass-tint),
   html[data-window-backdrop='desktop']:root #settings-panel :is(.settings-option[aria-pressed='true'], .settings-category[aria-current], .settings-category-icon),
   html[data-window-backdrop='desktop']:root :is(button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']), button.bg-secondary-container, button.bg-surface-container-lowest, .glass-menu [role='menuitem']:focus) {
     background-color: var(--window-fallback, #0f1510);

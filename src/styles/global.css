@@ -484,9 +484,6 @@ html[data-window-backdrop='desktop'][data-glass-extreme='on'] :is(
   }
   html[data-window-backdrop='desktop'] :is(
     .glass-window,
-    .glass-rail,
-    .glass-panel,
-    .glass-main,
     .glass-float,
     .glass-field,
     .glass-menu,

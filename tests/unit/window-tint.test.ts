@@ -149,3 +149,34 @@ test('Transparencia extrema: apagada por defecto, solo escritorio y atenúa bord
   expect(0.22 - 0.19 * extreme(1)).toBeCloseTo(0.03, 5);
   expect(0.22 - 0.19 * extreme(0)).toBeCloseTo(0.22, 5);
 });
+
+test('los contenedores de escritorio no añaden fondos ni efectos sobre la ventana', () => {
+  const target = /(?:\.glass-(?:rail|panel|main)|\.macos-glass|#shell-content(?:-area)?|#chats-view|#conversation-slot)(?![\w-])/;
+  for (const path of ['src/styles/desktop-glass.css', 'src/styles/global.css', ...themes.map((theme) => `src/styles/themes/${theme}.css`)]) {
+    const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!selector.includes('data-window-backdrop') || !selector.includes('desktop') || !target.test(selector) || /::(?:before|after)/.test(selector)) continue;
+      for (const [, property, value] of declarations.matchAll(/(?:^|;)\s*(background(?:-color|-image)?|box-shadow|(?:-webkit-)?backdrop-filter)\s*:\s*([^;]+)/g)) {
+        expect(['transparent', 'none']).toContain(value.trim());
+      }
+    }
+  }
+  const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  const surfaces = desktop.slice(desktop.indexOf('Las vistas no acumulan capas'), desktop.indexOf("html[data-window-backdrop='desktop']:root :is(.glass-float"));
+  for (const name of ['.glass-rail', '.glass-panel', '.glass-main', '.macos-glass', '#shell-content', '#shell-content-area', '#chats-view', '#conversation-slot']) expect(surfaces).toContain(name);
+  expect(surfaces).toContain('background: transparent;');
+  expect(surfaces).toContain('content: none;');
+  expect(readFileSync('src/layouts/AppShell.astro', 'utf8')).toContain(":not([data-window-backdrop='desktop']) .macos-glass");
+});
+
+test('todos los estilos alcanzan transparencia total de fondo al 100 %', () => {
+  const effective = (value: number, offset: number) => clamp(value + offset * clamp((1 - value) / 0.4));
+  for (const offset of [-0.12, 0, 0.12]) {
+    expect(effective(1, offset)).toBe(1);
+    expect(layers(effective(1, offset), 0.12).panel).toBe(0);
+    expect(layers(effective(1, offset), 0.12).tint).toBe(0);
+  }
+  const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  expect(desktop).toContain('var(--desktop-style-offset) * clamp(0, calc((1 - var(--glass-transparency)) / 0.4), 1)');
+  expect(desktop).toContain('blur(calc(var(--desktop-blur) * var(--desktop-fade)))');
+});
