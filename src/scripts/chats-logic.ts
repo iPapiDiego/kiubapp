@@ -146,12 +146,42 @@ export function formatChatTime(timestamp: number, nowSeconds: number): string {
   return `${day} ${month}`;
 }
 
-/** Iniciales del avatar: dos palabras, o las dos primeras letras si es una. */
+type GraphemeSegmenter = new (
+  locale?: string,
+  options?: { granularity: 'grapheme' },
+) => { segment(input: string): Iterable<{ segment: string }> };
+
+const segmenterCtor = (Intl as unknown as { Segmenter?: GraphemeSegmenter }).Segmenter;
+const graphemeSegmenter = segmenterCtor
+  ? new segmenterCtor(undefined, { granularity: 'grapheme' })
+  : null;
+const INITIAL_CHAR = /[\p{L}\p{N}]/u;
+const EMOJI_CHAR = /\p{Extended_Pictographic}|\uFE0F|\u20E3/u;
+
+function graphemes(value: string): string[] {
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(value), (part) => part.segment);
+  }
+  return Array.from(value);
+}
+
+function isInitialGrapheme(grapheme: string): boolean {
+  return !EMOJI_CHAR.test(grapheme) && INITIAL_CHAR.test(grapheme);
+}
+
+/** Iniciales del avatar: letras o números por grafema, ignorando emojis y símbolos. */
 export function initialsFor(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .map((word) => graphemes(word).filter(isInitialGrapheme))
+    .filter((letters) => letters.length > 0);
   if (words.length === 0) return '?';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
+  const picked =
+    words.length === 1
+      ? words[0]!.slice(0, 2)
+      : [words[0]![0]!, words[1]![0]!];
+  return picked.join('').toUpperCase();
 }
 
 export function formatUnread(count: number): string {
