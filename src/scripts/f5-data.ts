@@ -1,13 +1,16 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../lib/platform';
 import {
+  waCallReject,
+  waCallsList,
+  waOpenOfficialCall,
   waProfileGet,
   waProfileQr,
   waProfileQrRevoke,
   waProfileSetAbout,
   waProfileSetName,
 } from '../lib/tauri/wa';
-import type { WaProfile } from '../types/wa';
+import type { WaCall, WaIncomingCall, WaProfile } from '../types/wa';
 import { demoQrDataUrl, type ProfileField } from './profile-logic';
 
 const EMPTY_PROFILE: WaProfile = { name: '', about: '', phone_formatted: '', avatar: null };
@@ -105,5 +108,61 @@ export function whenShellReady(load: () => void): () => void {
   return () => {
     window.removeEventListener('shell-lock-changed', onReady);
     window.removeEventListener('wa-state-change', onReady);
+  };
+}
+
+let demoCalls: WaCall[] | null = null;
+
+async function demoCallsFixture(): Promise<WaCall[]> {
+  if (demoCalls) return [...demoCalls];
+  const mod = await import('../../tests/fixtures/f5-calls.json?raw');
+  const raw = (mod as { default?: unknown }).default ?? mod;
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    demoCalls = Array.isArray(parsed) ? (parsed as WaCall[]) : [];
+  } catch {
+    demoCalls = [];
+  }
+  return [...demoCalls];
+}
+
+/** Historial de llamadas; una página del sidecar o fixture local en demo. */
+export async function loadCalls(force = false): Promise<WaCall[]> {
+  if (!isTauriRuntime()) {
+    if (force) demoCalls = null;
+    return demoCallsFixture();
+  }
+  return waCallsList({ before: null, limit: 100 });
+}
+
+/** Abre WhatsApp oficial para llamar; false si se cancela la confirmación. */
+export async function openOfficialCall(): Promise<boolean> {
+  if (!isTauriRuntime()) return true;
+  return waOpenOfficialCall();
+}
+
+export async function rejectCall(callId: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await waCallReject(callId);
+}
+
+/** Avisos de llamada entrante; el contrato no incluye call_id en el evento. */
+export function onIncomingCall(callback: (call: WaIncomingCall) => void): () => void {
+  if (!isTauriRuntime()) return () => {};
+  let active = true;
+  let unlisten: UnlistenFn | undefined;
+  void listen<WaIncomingCall>('wa://call-incoming', ({ payload }) => {
+    if (payload && typeof payload.chat_jid === 'string' && typeof payload.name === 'string') {
+      callback(payload);
+    }
+  })
+    .then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    })
+    .catch(() => {});
+  return () => {
+    active = false;
+    unlisten?.();
   };
 }

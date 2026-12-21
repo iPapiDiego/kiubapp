@@ -36,7 +36,12 @@ export interface SectionView {
 /** Resuelve qué vista local mostrar para cada sección de la barra lateral. */
 export function sectionView(section: string): SectionView {
   if (section === 'chats') return { kind: 'content', label: sectionLabels.chats };
-  if (section === 'media' || section === 'starred' || section === 'profile') {
+  if (
+    section === 'media' ||
+    section === 'starred' ||
+    section === 'profile' ||
+    section === 'calls'
+  ) {
     return { kind: 'content', label: sectionLabels[section] };
   }
   if (section === 'settings') return { kind: 'settings', label: sectionLabels.settings };
