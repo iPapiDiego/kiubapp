@@ -44,14 +44,14 @@ impl MessagesListParams {
     fn valid(&self) -> bool {
         valid_chat_jid(&self.chat_jid)
             && (1..=100).contains(&self.limit)
-            && self.before.as_ref().map_or(true, |v| v.len() <= 2048)
+            && self.before.as_ref().is_none_or(|v| v.len() <= 2048)
     }
 }
 impl SendTextParams {
     fn valid(&self) -> bool {
         valid_writable_chat_jid(&self.chat_jid)
             && (1..=65536).contains(&self.text.chars().count())
-            && self.reply_to.as_ref().map_or(true, |v| valid_id(v))
+            && self.reply_to.as_ref().is_none_or(|v| valid_id(v))
             && uuid::Uuid::parse_str(&self.client_id).is_ok_and(|v| v.to_string() == self.client_id)
     }
 }

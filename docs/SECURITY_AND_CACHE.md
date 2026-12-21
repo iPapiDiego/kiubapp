@@ -139,3 +139,9 @@ El puente limita la memoria dedicada a cada línea y descarta líneas excesivas 
 El borrado de sesión vacía todas las tablas de datos de whatsmeow, incluidas las tablas sin clave foránea de LID y tokens de privacidad, y conserva solamente la versión del esquema.
 
 Los envíos, descargas, eventos y recuperación de cuenta admitidos se cancelan y agotan antes de eliminar datos. La desvinculación remota confirmada borra chats, historial, avatares, medios, identidad y datos de sesión; los fallos de conexión sin una razón de desvinculación no activan ese borrado. Si no es posible agotar el trabajo dentro del plazo, se mantiene bloqueada la admisión y no se declara completada la limpieza.
+
+## Notas de voz: captura y temporales
+
+La captura nativa empieza únicamente a petición del shell local autorizado y desbloqueado. El permiso de macOS se pide explícitamente después de esa petición; si se deniega o no hay dispositivo se comunica un código sin detalles ni rutas privadas. El acceso al micrófono se invalida al bloquear, ocultar, cambiar de chat, cerrar sesión o salir, y también ante errores o al llegar a 15 minutos. Solo se permite un grabador y el destino queda fijado al comienzo; canales y difusiones no son destinos válidos.
+
+El PCM se procesa incrementalmente y el Ogg/Opus se conserva en memoria hasta el envío. El archivo temporal de carga se crea con `0600` en el directorio privado `voice-tmp` (`0700`), no se expone por IPC y se elimina al finalizar o cancelar; al arrancar se eliminan únicamente restos con nombres UUID creados por el grabador. La cola de captura es acotada y un desbordamiento cancela la grabación. Ni las muestras, las rutas temporales ni los contenidos de notas se registran en logs.

@@ -43,7 +43,7 @@ impl ChatsListParams {
             && self
                 .cursor
                 .as_ref()
-                .map_or(true, |cursor| cursor.len() <= 2048)
+                .is_none_or(|cursor| cursor.len() <= 2048)
     }
 }
 

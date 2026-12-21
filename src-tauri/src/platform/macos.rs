@@ -3,12 +3,13 @@
 use tauri::{App, AppHandle, RunEvent};
 
 /// Configuración inicial específica para macOS.
-pub fn setup(_app: &App) -> Result<(), Box<dyn std::error::Error>> {
+pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     use objc2_foundation::{ns_string, NSUserDefaults};
 
     let defaults = NSUserDefaults::standardUserDefaults();
     defaults.setBool_forKey(true, ns_string!("ApplePersistenceIgnoreState"));
     defaults.setBool_forKey(false, ns_string!("NSQuitAlwaysKeepsWindows"));
+    observe_app_hide(app.handle().clone());
     Ok(())
 }
 
@@ -41,6 +42,49 @@ pub fn handle_run_event(app: &AppHandle, event: &RunEvent) {
     if let RunEvent::Reopen { .. } = event {
         crate::services::window::show_main_window(app);
     }
+    if matches!(event, RunEvent::Exit) {
+        remove_hide_observer();
+    }
+}
+
+thread_local! {
+    static HIDE_OBSERVER: std::cell::RefCell<Option<objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_foundation::NSObjectProtocol>>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn observe_app_hide(app: AppHandle) {
+    use block2::RcBlock;
+    use objc2_app_kit::NSApplicationWillHideNotification;
+    use objc2_foundation::{NSNotification, NSNotificationCenter};
+    use std::ptr::NonNull;
+    use tauri::Manager;
+
+    let callback = RcBlock::new(move |_: NonNull<NSNotification>| {
+        if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+            voice.set_visible(false);
+        }
+    });
+    // SAFETY: the notification name is provided by AppKit and the block owns its AppHandle.
+    let observer = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(NSApplicationWillHideNotification),
+            None,
+            None,
+            &callback,
+        )
+    };
+    HIDE_OBSERVER.with(|slot| *slot.borrow_mut() = Some(observer));
+}
+
+fn remove_hide_observer() {
+    HIDE_OBSERVER.with(|slot| {
+        if let Some(observer) = slot.borrow_mut().take() {
+            // SAFETY: this is the exact observer returned by NSNotificationCenter.
+            unsafe {
+                objc2_foundation::NSNotificationCenter::defaultCenter()
+                    .removeObserver((*observer).as_ref());
+            }
+        }
+    });
 }
 
 /// Limpia los tipos solicitados en el almacén de WKWebView y avisa al terminar.

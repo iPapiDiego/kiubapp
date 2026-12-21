@@ -72,7 +72,7 @@ func main() {
 					_ = w.Success(c.ID, data)
 				}
 			})
-		case "message_thumb", "media_download", "send_media", "gallery_list", "star", "starred_list":
+		case "message_thumb", "media_download", "send_media", "send_voice", "gallery_list", "star", "starred_list":
 			c := command
 			client.BeginMedia(c.Cmd, c.Media, func(data any, err error) {
 				if err != nil {

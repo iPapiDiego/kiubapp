@@ -85,10 +85,11 @@ pub async fn set_lock_timeout(
 pub async fn retry_lock(window: Webview, app: AppHandle) -> AppResult<LockStatus> {
     authorize(&window)?;
     let worker = app.clone();
-    let status =
-        tauri::async_runtime::spawn_blocking(move || worker.state::<LockService>().retry())
-            .await
-            .map_err(|_| AppError::LockError)??;
+    let status = tauri::async_runtime::spawn_blocking(move || {
+        worker.state::<LockService>().retry_with_app(&worker)
+    })
+    .await
+    .map_err(|_| AppError::LockError)??;
     crate::services::shell::sync_visibility(&app, status.locked)?;
     if !status.keyring_unavailable {
         let data_dir = app

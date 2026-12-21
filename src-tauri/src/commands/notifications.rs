@@ -55,6 +55,9 @@ pub fn wa_set_active_chat(
         }
         None => None,
     };
+    if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+        voice.cancel_if_chat_changed(jid.as_deref());
+    }
     app.state::<NotificationService>().set_active_chat(jid);
     Ok(())
 }

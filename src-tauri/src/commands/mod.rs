@@ -10,6 +10,7 @@ pub mod whatsapp;
 pub mod wa_conversation;
 
 pub mod wa_media;
+pub mod wa_voice;
 
 mod wa_save;
 

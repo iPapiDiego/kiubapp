@@ -163,6 +163,17 @@ impl WaBridge {
             let lock = app.state::<crate::services::lock::LockService>();
             let _ = lock.with_lock_state(|locked| {
                 if let Some(event) = message.event.as_deref() {
+                    if event == "state"
+                        && matches!(
+                            message.data.get("state").and_then(Value::as_str),
+                            Some("unpaired" | "logged_out")
+                        )
+                    {
+                        if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>()
+                        {
+                            voice.cancel();
+                        }
+                    }
                     if let Some(notifications) =
                         app.try_state::<crate::services::notifications::NotificationService>()
                     {
@@ -198,7 +209,7 @@ impl WaBridge {
             self.state.wait(
                 &id,
                 recv,
-                if matches!(cmd, "media_download" | "send_media") {
+                if matches!(cmd, "media_download" | "send_media" | "send_voice") {
                     Duration::from_secs(180)
                 } else {
                     TIMEOUT

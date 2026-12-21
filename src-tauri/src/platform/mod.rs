@@ -1,6 +1,7 @@
 //! Código específico por sistema operativo (macOS y Linux).
 
 use tauri::App;
+pub(crate) mod voice_permission;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -9,7 +10,7 @@ mod macos;
 mod linux;
 
 #[cfg(target_os = "linux")]
-pub(crate) use linux::clear_legacy_store;
+pub(crate) use linux::{clear_legacy_store, observe_main_window};
 #[cfg(target_os = "macos")]
 pub(crate) use macos::{clear_legacy_store, macos_shell_builder, macos_window_builder};
 

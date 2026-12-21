@@ -17,8 +17,10 @@ import (
 )
 
 func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.MediaArgs) (any, error) {
-	if old, err := c.chats.FindClient(*a.ClientID); err == nil {
-		return map[string]any{"message": old}, nil
+	if a.Seconds == nil {
+		if old, err := c.chats.FindClient(*a.ClientID); err == nil {
+			return map[string]any{"message": old}, nil
+		}
 	}
 	cli := c.currentWA()
 	if cli == nil || !cli.IsConnected() {
@@ -27,6 +29,12 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	data, mime, err := media.ReadUpload(*a.Path, *a.Kind)
 	if err != nil {
 		return nil, err
+	}
+	if a.Seconds != nil {
+		if len(data) < 47 || string(data[:4]) != "OggS" || string(data[28:36]) != "OpusHead" {
+			return nil, errors.New("invalid voice")
+		}
+		mime = "audio/ogg; codecs=opus"
 	}
 	ctx, cancel := context.WithTimeout(parent, 3*time.Minute)
 	defer cancel()
@@ -39,6 +47,9 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	if body == nil {
 		return nil, errors.New("invalid media")
 	}
+	if a.Seconds != nil {
+		applyVoiceMetadata(body, *a.Seconds, a.Waveform)
+	}
 	if body.ImageMessage != nil {
 		if preview := media.Thumbnail(data); preview != nil {
 			if raw, e := base64.StdEncoding.DecodeString(strings.TrimPrefix(*preview, "data:image/jpeg;base64,")); e == nil {
@@ -49,6 +60,11 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	id := strings.ToUpper(strings.ReplaceAll(*a.ClientID, "-", ""))
 	own := cli.Store.GetJID().ToNonAD()
 	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: *a.Kind, Caption: a.Caption, Media: &store.Media{MIME: mime, Size: upload.FileLength, FileName: filepath.Base(*a.Path)}, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
+	if a.Seconds != nil {
+		m.Kind = "voice"
+		m.Media.FileName = "Nota de voz.ogg"
+		m.Media.Duration = *a.Seconds
+	}
 	pending := "pending"
 	m.Status = &pending
 	if body.ImageMessage != nil && len(body.ImageMessage.JPEGThumbnail) > 0 {

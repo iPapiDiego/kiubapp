@@ -28,6 +28,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 - **Desktop**: Tauri v2 (backend en **Rust**).
 - **Frontend**: **Astro** + **Tailwind CSS** + **TypeScript**.
 - **Integración**: **WhatsApp Web** (gestionado/integrado mediante Tauri v2 y Rust).
+- **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
 - **Package Manager / Runtime / Tests**: **Bun** (ya instalado en el entorno).
   - Usar `bun` en lugar de `npm`, `yarn` o `pnpm` (`bun install`, `bun run`, `bunx`).
   - Tests simples de frontend/TS: `bun test`.
@@ -134,13 +135,16 @@ whatsapp-app/
         ├── commands/           # Comandos expuestos con #[tauri::command]
         │   ├── mod.rs
         │   ├── app.rs          # Info de app, ventana, preferencias, caché
-        │   └── whatsapp.rs     # Acciones y puente con WhatsApp Web
+        │   ├── whatsapp.rs     # Acciones y puente con WhatsApp Web
+        │   └── wa_voice.rs     # IPC autorizado para notas de voz
         ├── services/           # Lógica de negocio / estado / notificaciones / caché
         │   ├── mod.rs
         │   ├── cache.rs        # Caché en memoria y limpieza de caché en disco
-        │   └── notifications.rs
+        │   ├── notifications.rs
+        │   └── voice/          # Captura, estados, codificación y temporales privados
         ├── platform/           # Código específico por SO
         │   ├── mod.rs
+        │   ├── voice_permission.rs # Permiso nativo de micrófono
         │   ├── macos.rs        # Ajustes WKWebView, menús, dock, keychain
         │   └── linux.rs        # Ajustes WebKitGTK, env vars, tray, secret service
         └── utils/              # Utilidades y manejo de errores

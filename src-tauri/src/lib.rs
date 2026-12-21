@@ -45,6 +45,8 @@ pub fn run() {
                 }
             }
             let data_dir = app.path().app_data_dir()?;
+            services::voice::temporary::cleanup(&data_dir)?;
+            app.manage(services::voice::VoiceService::new(app.handle().clone()));
             let lock = services::lock::LockService::new(data_dir.join("lock-preferences.json"));
             let lock_status = lock.status()?;
             app.manage(lock);
@@ -108,6 +110,12 @@ pub fn run() {
             commands::wa_media::wa_media_open,
             commands::wa_media::wa_media_save_as,
             commands::wa_media::wa_open_document,
+            commands::wa_voice::wa_voice_start,
+            commands::wa_voice::wa_voice_pause,
+            commands::wa_voice::wa_voice_resume,
+            commands::wa_voice::wa_voice_cancel,
+            commands::wa_voice::wa_voice_send,
+            commands::wa_voice::wa_voice_status,
             commands::wa_conversation::wa_messages_list,
             commands::wa_conversation::wa_send_text,
             commands::wa_conversation::wa_react,
@@ -140,6 +148,7 @@ pub fn run() {
     match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                app_handle.state::<services::voice::VoiceService>().cancel();
                 app_handle
                     .state::<std::sync::Arc<services::wa_bridge::WaBridge>>()
                     .shutdown();

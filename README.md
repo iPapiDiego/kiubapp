@@ -31,6 +31,7 @@ Construido con **Tauri v2**, **Rust**, **Astro**, **Tailwind CSS**, **TypeScript
 - ✅ **Shell local y bloqueo**: navegación local entre secciones, bloqueo opcional por PIN fail-closed y reconexión con «Reconectando…».
 - ✅ **Ciclo de vida y bandeja**: cerrar la ventana la oculta sin perder la sesión, bandeja con Mostrar/Recargar/Limpiar caché/Cerrar sesión/Salir, atajos Cmd/Ctrl+R/W/Q y reapertura desde el Dock en macOS.
 - ✅ **Fase 6 (primer bloque)**: notificaciones nativas generadas en Rust (también con la ventana oculta o bloqueada; con bloqueo siempre genéricas), ajustes reales de notificaciones con preferencias privadas, agrupación por chat cada 3 s y resumen al conectar o reconectar, contador de no leídos del sidecar en Dock/lanzador/bandeja sin silenciados ni archivados, y pantalla de aviso con Reintentar si el llavero del sistema no está disponible (fail-closed, sin arrancar el sidecar).
+- ✅ **Notas de voz (backend)**: captura nativa bajo demanda y envío Ogg/Opus PTT con pausa, cancelación y límite de 15 minutos; la integración del botón y los controles del compositor se realiza por separado.
 - 🚧 **Próximos pasos**: cifrado local de las bases (resto de Fase 6), validación en Linux real y actualizador firmado.
 
 ## ✨ Objetivos y Características
@@ -113,8 +114,9 @@ whatsapp-app/
 ### Prerrequisitos
 
 - [Bun](https://bun.sh/) (`>= 1.5`)
-- [Rust & Cargo](https://www.rust-lang.org/) *(para `src-tauri/`)*; la CLI de Tauri v2 (`@tauri-apps/cli`) se instala con `bun install`
+- [Rust & Cargo](https://www.rust-lang.org/) estables y CMake *(para `src-tauri/`)*; el lockfile actual incluye dependencias que requieren Rust 1.94. La CLI de Tauri v2 (`@tauri-apps/cli`) se instala con `bun install`
 - Dependencias del sistema para **Tauri v2** según tu SO ([guía oficial](https://v2.tauri.app/start/prerequisites/)).
+- Para captura de audio en Linux instala `libasound2-dev` y `pkg-config` al compilar; el paquete Debian requiere `libasound2` en ejecución y un dispositivo ALSA disponible (o la capa ALSA de PipeWire/PulseAudio). CMake compila libopus estáticamente; el sidecar Go sigue sin CGO.
 
 ### Instalación y desarrollo
 

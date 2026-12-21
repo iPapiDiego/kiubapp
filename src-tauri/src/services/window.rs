@@ -60,6 +60,8 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let window_builder = crate::platform::macos_window_builder(window_builder);
     let window = window_builder.build()?;
+    #[cfg(target_os = "linux")]
+    crate::platform::observe_main_window(&window)?;
     let shown = Arc::new(AtomicBool::new(false));
     let page_shown = Arc::clone(&shown);
     let shell_builder =
@@ -245,6 +247,14 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if window.label() != MAIN_WINDOW_LABEL {
         return;
     }
+    if matches!(event, WindowEvent::Destroyed) {
+        if let Some(voice) = window
+            .app_handle()
+            .try_state::<crate::services::voice::VoiceService>()
+        {
+            voice.set_visible(false);
+        }
+    }
     if let WindowEvent::Resized(size) = event {
         let scale = window.scale_factor().unwrap_or(1.0);
         let size = size.to_logical::<f64>(scale);
@@ -265,9 +275,38 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
             .state::<crate::services::lock::LockService>()
             .focus_changed(window.app_handle().clone(), *focused);
         set_window_focused(window.app_handle(), *focused);
+        if *focused {
+            if let Some(voice) = window
+                .app_handle()
+                .try_state::<crate::services::voice::VoiceService>()
+            {
+                voice.set_visible(true);
+            }
+        }
+        if !focused {
+            // AppKit hide and window minimization may arrive after focus changes.
+            let window = window.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                if window.is_minimized().unwrap_or(true) || !window.is_visible().unwrap_or(false) {
+                    if let Some(voice) = window
+                        .app_handle()
+                        .try_state::<crate::services::voice::VoiceService>()
+                    {
+                        voice.set_visible(false);
+                    }
+                }
+            });
+        }
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
+        if let Some(voice) = window
+            .app_handle()
+            .try_state::<crate::services::voice::VoiceService>()
+        {
+            voice.set_visible(false);
+        }
         window
             .app_handle()
             .state::<crate::services::lock::LockService>()
@@ -294,6 +333,9 @@ fn set_window_focused(app: &AppHandle, focused: bool) {
 }
 
 fn hide_main_window(app: &AppHandle) {
+    if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+        voice.set_visible(false);
+    }
     app.state::<crate::services::lock::LockService>()
         .focus_changed(app.clone(), false);
     set_window_focused(app, false);

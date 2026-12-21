@@ -50,12 +50,12 @@ pub struct StarredParams {
     limit: u16,
 }
 fn valid_page(before: &Option<String>, limit: u16) -> bool {
-    (1..=100).contains(&limit) && before.as_ref().map_or(true, |v| v.len() <= 2048)
+    (1..=100).contains(&limit) && before.as_ref().is_none_or(|v| v.len() <= 2048)
 }
 impl GalleryParams {
     fn valid(&self) -> bool {
         valid_page(&self.before, self.limit)
-            && self.chat_jid.as_ref().map_or(true, |v| valid_chat_jid(v))
+            && self.chat_jid.as_ref().is_none_or(|v| valid_chat_jid(v))
             && !self.kinds.is_empty()
             && self.kinds.len() <= 6
             && self.kinds.iter().all(|v| {
@@ -218,10 +218,8 @@ fn valid_send(
 ) -> bool {
     valid_writable_chat_jid(jid)
         && matches!(kind, "image" | "video" | "audio" | "document")
-        && caption
-            .as_ref()
-            .map_or(true, |v| v.chars().count() <= 65536)
-        && reply.as_ref().map_or(true, |v| valid_id(v))
+        && caption.as_ref().is_none_or(|v| v.chars().count() <= 65536)
+        && reply.as_ref().is_none_or(|v| valid_id(v))
         && uuid::Uuid::parse_str(client_id).is_ok_and(|u| u.to_string() == client_id)
 }
 #[tauri::command]
@@ -459,7 +457,7 @@ pub async fn wa_send_dropped(
         let mut dropped = state.0.lock().map_err(|_| invalid())?;
         if dropped
             .expires
-            .map_or(true, |expires| std::time::Instant::now() > expires)
+            .is_none_or(|expires| std::time::Instant::now() > expires)
         {
             dropped.files.clear();
             return Err(invalid());

@@ -130,6 +130,9 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
     if app.state::<LockService>().status()?.locked {
         return Err(AppError::LockError);
     }
+    if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+        voice.cancel();
+    }
     request(app.clone(), "logout", json!({})).await?;
     crate::services::session::clear_legacy_session(&app).await?;
     Ok(true)

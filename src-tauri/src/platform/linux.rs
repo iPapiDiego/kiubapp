@@ -7,6 +7,39 @@ pub fn setup(_app: &App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Cancel recording when the native GTK window is hidden or iconified.
+pub(crate) fn observe_main_window(window: &tauri::Window) -> tauri::Result<()> {
+    use gtk::prelude::*;
+    use tauri::Manager;
+
+    let native = window.gtk_window()?;
+    let app = window.app_handle().clone();
+    native.connect_hide(move |_| {
+        if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+            voice.set_visible(false);
+        }
+    });
+    let app = window.app_handle().clone();
+    native.connect_show(move |_| {
+        if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+            voice.set_visible(true);
+        }
+    });
+    let app = window.app_handle().clone();
+    native.connect_window_state_event(move |_, event| {
+        if event
+            .new_window_state()
+            .contains(gtk::gdk::WindowState::ICONIFIED)
+        {
+            if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+                voice.set_visible(false);
+            }
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    Ok(())
+}
+
 /// Limpia datos del almacén WebKitGTK y avisa al completar la operación.
 pub fn clear_webview_data(
     webview: tauri::webview::PlatformWebview,

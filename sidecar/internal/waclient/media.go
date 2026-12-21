@@ -40,6 +40,9 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 	}
 	jid = c.syncer.Canonical(jid)
 	chat := jid.String()
+	if cmd == "send_voice" {
+		return c.sendVoice(parent, jid, a)
+	}
 	if cmd == "send_media" {
 		return c.sendMedia(parent, jid, a)
 	}

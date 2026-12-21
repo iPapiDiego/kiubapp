@@ -94,7 +94,7 @@ func Parse(line []byte) (Command, *Error) {
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "message_thumb", "media_download", "send_media", "gallery_list", "star", "starred_list":
+	case "message_thumb", "media_download", "send_media", "send_voice", "gallery_list", "star", "starred_list":
 		var ok bool
 		c.Media, ok = parseMedia(c.Cmd, c.Args)
 		if !ok {

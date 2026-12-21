@@ -164,7 +164,21 @@ impl LockService {
     }
     /// Reintenta acceder al llavero sin bucles automáticos; si no está disponible sigue bloqueado.
     pub fn retry(&self) -> AppResult<LockStatus> {
+        self.retry_with(|| {})
+    }
+
+    /// Recheck the keyring after stopping any capture before the lock state changes.
+    pub(crate) fn retry_with_app(&self, app: &AppHandle) -> AppResult<LockStatus> {
+        self.retry_with(|| {
+            if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+                voice.cancel();
+            }
+        })
+    }
+
+    fn retry_with(&self, before_change: impl FnOnce()) -> AppResult<LockStatus> {
         let mut inner = self.inner.lock().map_err(|_| AppError::LockError)?;
+        before_change();
         let stored = read_state(&self.path);
         let now = unix_seconds()?;
         let (_, retry_at) = retry_deadline(stored.retry_until, now)?;
@@ -253,6 +267,9 @@ impl LockService {
             }
             Operation::Lock => {
                 if inner.prefs.enabled {
+                    if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+                        voice.cancel();
+                    }
                     inner.locked = true;
                 }
             }
@@ -267,6 +284,11 @@ impl LockService {
                     return Err(AppError::LockError);
                 }
                 reschedule = inner.unfocused_at.is_some();
+            }
+        }
+        if inner.locked {
+            if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+                voice.cancel();
             }
         }
         crate::services::shell::sync_visibility(app, inner.locked)?;
@@ -312,6 +334,9 @@ impl LockService {
                 && start.elapsed()
                     >= Duration::from_secs(u64::from(inner.prefs.timeout_minutes) * 60)
             {
+                if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
+                    voice.cancel();
+                }
                 inner.locked = true;
                 let _ = crate::services::shell::sync_visibility(&app, true);
                 let status = state.current_status(&inner);

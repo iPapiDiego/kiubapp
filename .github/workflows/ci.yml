@@ -30,6 +30,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential \
+            cmake \
             curl \
             wget \
             file \
@@ -40,7 +41,8 @@ jobs:
             librsvg2-dev \
             libayatana-appindicator3-dev \
             libwebkit2gtk-4.1-dev \
-            libdbus-1-dev
+            libdbus-1-dev \
+            libasound2-dev
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -78,7 +80,7 @@ jobs:
         working-directory: sidecar
         run: |
           go vet ./...
-          go test ./...
+          go test -race ./...
 
       - name: Build sidecar
         run: scripts/build-sidecar.sh
@@ -107,6 +109,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential \
+            cmake \
             curl \
             wget \
             file \
@@ -117,7 +120,8 @@ jobs:
             librsvg2-dev \
             libayatana-appindicator3-dev \
             libwebkit2gtk-4.1-dev \
-            libdbus-1-dev
+            libdbus-1-dev \
+            libasound2-dev
 
       - uses: oven-sh/setup-bun@v2
         with:

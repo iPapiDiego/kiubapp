@@ -29,7 +29,13 @@
       "binaries/wa-sidecar"
     ],
     "macOS": {
-      "signingIdentity": "WhatsApp Dev"
+      "signingIdentity": "WhatsApp Dev",
+      "entitlements": "./Entitlements.plist"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libasound2"]
+      }
     },
     "icon": [
       "icons/32x32.png",
