@@ -14,6 +14,9 @@ const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
 const panel = document.querySelector<HTMLElement>('#settings-panel')!;
 const content = document.querySelector<HTMLElement>('#shell-content-area');
+const chatsView = document.querySelector<HTMLElement>('#chats-view');
+const galleryView = document.querySelector<HTMLElement>('#gallery-view');
+const starredView = document.querySelector<HTMLElement>('#starred-view');
 const comingSoon = document.querySelector<HTMLElement>('#coming-soon');
 const comingSoonTitle = document.querySelector<HTMLElement>('#coming-soon-title');
 const appShell = document.querySelector<HTMLElement>('#app-shell');
@@ -26,6 +29,14 @@ let statusTimer: ReturnType<typeof setTimeout> | undefined;
 
 if (appShell) appShell.inert = true;
 
+/** Muestra solo la vista de la sección activa dentro del área de contenido. */
+function syncSectionViews(): void {
+  const connected = document.documentElement.dataset.waState === 'connected';
+  if (chatsView) chatsView.hidden = !connected || currentSection !== 'chats';
+  if (galleryView) galleryView.hidden = !connected || currentSection !== 'media';
+  if (starredView) starredView.hidden = !connected || currentSection !== 'starred';
+}
+
 function renderPanel(value: string): void {
   visiblePanel = value;
   const view = sectionView(currentSection);
@@ -34,6 +45,7 @@ function renderPanel(value: string): void {
   const showContent = !showSettings && view.kind === 'content';
   panel.hidden = !showSettings;
   if (content) content.hidden = !showContent;
+  syncSectionViews();
   if (showComingSoon && comingSoonTitle && view.label) {
     comingSoonTitle.textContent = view.label;
   }
@@ -132,6 +144,7 @@ if (native && detectPlatform() === 'macos') {
   document.querySelector('.mac-title-space')?.classList.remove('hidden');
 }
 window.addEventListener('chats-unread-total', updateRailUnread);
+window.addEventListener('wa-state-change', () => renderPanel(visiblePanel));
 window.addEventListener('shell-navigate', (event) => {
   const section = (event as CustomEvent<{ section?: string }>).detail?.section;
   if (typeof section === 'string') void navigate(section);

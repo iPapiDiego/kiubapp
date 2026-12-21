@@ -5,6 +5,8 @@ describe('secciones locales del shell', () => {
   test('Chats muestra el contenido y Ajustes el panel de ajustes', () => {
     expect(sectionView('chats')).toEqual({ kind: 'content', label: 'Chats' });
     expect(sectionView('settings')).toEqual({ kind: 'settings', label: 'Ajustes' });
+    expect(sectionView('media')).toEqual({ kind: 'content', label: 'Galería' });
+    expect(sectionView('starred')).toEqual({ kind: 'content', label: 'Destacados' });
   });
 
   test('las demás secciones muestran Próximamente con su nombre', () => {
@@ -13,9 +15,7 @@ describe('secciones locales del shell', () => {
       'status',
       'channels',
       'communities',
-      'media',
       'archived',
-      'starred',
       'profile',
     ] as const;
     for (const section of comingSoon) {
