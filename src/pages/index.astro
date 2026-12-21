@@ -11,6 +11,7 @@ import EmptyConversation from '../components/whatsapp/EmptyConversation.astro';
 import ConversationPane from '../components/whatsapp/conversation/ConversationPane.svelte';
 import GalleryView from '../components/whatsapp/gallery/GalleryView.svelte';
 import StarredView from '../components/whatsapp/starred/StarredView.svelte';
+import ProfileView from '../components/whatsapp/profile/ProfileView.svelte';
 ---
 
 <AppShell>
@@ -32,6 +33,9 @@ import StarredView from '../components/whatsapp/starred/StarredView.svelte';
     </section>
     <section id="starred-view" hidden class="h-full min-h-0">
       <StarredView client:only="svelte" />
+    </section>
+    <section id="profile-view" hidden class="h-full min-h-0">
+      <ProfileView client:only="svelte" />
     </section>
   </div>
   <ComingSoon />

@@ -17,6 +17,7 @@ const content = document.querySelector<HTMLElement>('#shell-content-area');
 const chatsView = document.querySelector<HTMLElement>('#chats-view');
 const galleryView = document.querySelector<HTMLElement>('#gallery-view');
 const starredView = document.querySelector<HTMLElement>('#starred-view');
+const profileView = document.querySelector<HTMLElement>('#profile-view');
 const comingSoon = document.querySelector<HTMLElement>('#coming-soon');
 const comingSoonTitle = document.querySelector<HTMLElement>('#coming-soon-title');
 const appShell = document.querySelector<HTMLElement>('#app-shell');
@@ -35,6 +36,7 @@ function syncSectionViews(): void {
   if (chatsView) chatsView.hidden = !connected || currentSection !== 'chats';
   if (galleryView) galleryView.hidden = !connected || currentSection !== 'media';
   if (starredView) starredView.hidden = !connected || currentSection !== 'starred';
+  if (profileView) profileView.hidden = !connected || currentSection !== 'profile';
 }
 
 function renderPanel(value: string): void {

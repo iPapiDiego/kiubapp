@@ -7,6 +7,7 @@ describe('secciones locales del shell', () => {
     expect(sectionView('settings')).toEqual({ kind: 'settings', label: 'Ajustes' });
     expect(sectionView('media')).toEqual({ kind: 'content', label: 'Galería' });
     expect(sectionView('starred')).toEqual({ kind: 'content', label: 'Destacados' });
+    expect(sectionView('profile')).toEqual({ kind: 'content', label: 'Perfil' });
   });
 
   test('las demás secciones muestran Próximamente con su nombre', () => {
@@ -16,7 +17,6 @@ describe('secciones locales del shell', () => {
       'channels',
       'communities',
       'archived',
-      'profile',
     ] as const;
     for (const section of comingSoon) {
       expect(sectionView(section)).toEqual({
