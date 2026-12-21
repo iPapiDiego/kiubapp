@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { WaStatusGroup } from '../../../types/wa';
-  import { initialsFor } from '../../../scripts/chats-logic';
   import StatusRow from './StatusRow.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     recent: WaStatusGroup[];
@@ -15,23 +15,13 @@
 
   let { recent, viewed, newCount, selectedJid, now, onselect, oncompose }: Props = $props();
 
-  const ICON = {
-    addPhoto: 'M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 '
-      + '0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z',
-    more: 'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 '
-      + '2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
-    plus: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
-  };
-  const ICON_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
-    + 'border border-glass-specular/90 bg-surface-container-lowest/60 text-on-surface shadow-sm '
-    + 'backdrop-blur-xl transition-colors duration-state-change '
-    + 'hover:bg-surface-container-lowest/90 disabled:opacity-50';
+  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-colors duration-state-change disabled:opacity-50';
 </script>
 
 <aside
   aria-label="Lista de estados"
-  class="flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r border-glass-specular/60
-    bg-surface-container-lowest/30 p-gutter-lg backdrop-blur-xl"
+  class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
   <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
@@ -48,15 +38,11 @@
     <div class="flex shrink-0 items-center gap-gutter-xs">
       <button type="button" aria-label="Nuevo estado" title="Nuevo estado" onclick={oncompose}
         class={ICON_BUTTON}>
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.addPhoto} />
-        </svg>
+        <Icon name="add_a_photo" class="h-[18px] w-[18px]" />
       </button>
       <button type="button" aria-label="Privacidad de estados (próximamente)"
         title="Próximamente" disabled class={ICON_BUTTON}>
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.more} />
-        </svg>
+        <Icon name="more_horiz" class="h-[18px] w-[18px]" />
       </button>
     </div>
   </header>
@@ -64,10 +50,8 @@
   <button
     type="button"
     onclick={oncompose}
-    class="flex w-full shrink-0 items-center gap-gutter-md rounded-xl border
-      border-glass-specular/85 bg-surface-container-lowest/55 p-gutter-md text-left shadow-sm
-      backdrop-blur-xl transition-colors duration-state-change
-      hover:bg-surface-container-lowest/75"
+    class="glass-card flex w-full shrink-0 items-center gap-gutter-md rounded-xl p-gutter-md
+      text-left transition-colors duration-state-change"
   >
     <span class="relative shrink-0" aria-hidden="true">
       <span
@@ -79,14 +63,12 @@
         class="absolute -bottom-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center
           rounded-full border-2 border-surface-container-lowest bg-primary text-on-primary shadow-sm"
       >
-        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.plus} />
-        </svg>
+        <Icon name="add" class="h-3 w-3" />
       </span>
     </span>
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="truncate font-title text-title-md text-on-surface">Mi estado</span>
-      <span class="truncate text-body-sm text-on-surface-variant">Añadir un texto</span>
+      <span class="truncate text-body-sm text-on-surface-variant">Añadir una foto o texto</span>
     </span>
   </button>
 

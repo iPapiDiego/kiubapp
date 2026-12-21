@@ -10,6 +10,7 @@
   import { loadMessageThumb } from '../../../scripts/media-data';
   import { previewFor } from '../../../scripts/media-preview';
   import { isTauriRuntime } from '../../../lib/platform';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     message: Message;
@@ -32,14 +33,6 @@
     onremove,
     onopenchat,
   }: Props = $props();
-
-  const ICON = {
-    star: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73'
-      + 'L5.82 21z',
-    arrow: 'M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z',
-    doc: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 '
-      + '16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
-  };
 
   let thumb = $state<string | null>(null);
 
@@ -72,10 +65,8 @@
   );
   const cardClass = $derived(
     featured
-      ? 'flex flex-col gap-gutter-sm rounded-2xl border border-glass-specular '
-        + 'bg-surface-container-lowest/70 p-gutter-lg shadow-md backdrop-blur-xl'
-      : 'flex flex-col gap-gutter-sm rounded-2xl border border-glass-specular/90 '
-        + 'bg-surface-container-lowest/65 p-gutter-lg shadow-sm backdrop-blur-xl',
+      ? 'glass-row-active flex flex-col gap-gutter-sm rounded-2xl p-gutter-lg'
+      : 'glass-card flex flex-col gap-gutter-sm rounded-2xl p-gutter-lg',
   );
   const label = $derived(`${chatName}: ${text}`);
 </script>
@@ -97,9 +88,7 @@
           transition-colors duration-state-change hover:bg-surface-container-high
           focus-visible:outline-primary disabled:opacity-50"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.star} />
-        </svg>
+        <Icon name="star" class="h-4 w-4" />
       </button>
       <time
         class="font-mono text-mono-sm tabular-nums text-on-surface-variant"
@@ -123,9 +112,7 @@
           border-glass-specular bg-secondary-container text-primary"
         aria-hidden="true"
       >
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.doc} />
-        </svg>
+        <Icon name="description" class="h-5 w-5" />
       </span>
     {/if}
     <p class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
@@ -136,14 +123,11 @@
     <button
       type="button"
       onclick={onopenchat}
-      class="inline-flex min-h-8 items-center gap-gutter-xs rounded-full border border-outline
-        px-gutter-md py-gutter-xs font-label text-label-md text-on-surface
-        transition-colors duration-state-change hover:bg-surface-container-high
-        focus-visible:outline-primary"
+      class="glass-button inline-flex min-h-8 items-center gap-gutter-xs rounded-full
+        px-gutter-md py-gutter-xs font-label text-label-md text-on-surface transition-colors
+        duration-state-change focus-visible:outline-primary"
     >
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d={ICON.arrow} />
-      </svg>
+      <Icon name="chevron_right" class="h-4 w-4" />
       Ir al chat
     </button>
   </div>

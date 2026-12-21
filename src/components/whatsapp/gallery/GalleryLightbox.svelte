@@ -11,6 +11,7 @@
     saveMediaAs,
   } from '../../../scripts/media-data';
   import { accountGeneration, revokeObjectUrl } from '../../../scripts/account-reset';
+  import Icon from '../../ui/Icon.svelte';
 
   import GalleryLightboxMedia from './GalleryLightboxMedia.svelte';
 
@@ -25,16 +26,9 @@
 
   let { messages, index, chats, now, onclose, onindex }: Props = $props();
 
-  const ICON = {
-    close:
-      'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 '
-      + '17.59 19 19 17.59 13.41 12z',
-    prev: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
-    next: 'M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z',
-  };
-  const FOCUS_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
-    + 'border border-outline-variant bg-surface-container-lowest/70 text-on-surface '
-    + 'hover:bg-surface-container-high disabled:opacity-50';
+  const FOCUS_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-all duration-state-change active:scale-95 '
+    + 'disabled:opacity-50';
   const ACTION = 'inline-flex min-h-9 items-center justify-center rounded-full px-gutter-lg '
     + 'py-gutter-xs font-label text-label-lg transition-colors duration-state-change '
     + 'disabled:opacity-50';
@@ -177,14 +171,13 @@
   }}
   onclick={backdropClick}
   onkeydown={handleKey}
-  class="m-auto max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border
-    border-glass-specular/90 bg-surface-container-lowest p-0 text-on-surface shadow-2xl
-    backdrop:bg-scrim/60"
+  class="glass-menu m-auto max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl p-0
+    text-on-surface shadow-2xl backdrop:bg-scrim/60"
 >
   {#if message}
     <div class="flex flex-col">
       <header
-        class="flex items-start justify-between gap-gutter-md border-b border-glass-specular/70
+        class="flex items-start justify-between gap-gutter-md border-b border-glass-specular/60
           px-gutter-lg py-gutter-md"
       >
         <div class="min-w-0">
@@ -197,16 +190,14 @@
           <p class="truncate text-body-sm text-on-surface-variant">{chatName} · {time}</p>
         </div>
         <button type="button" aria-label="Cerrar visor" onclick={onclose} class={FOCUS_BUTTON}>
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.close} />
-          </svg>
+          <Icon name="close" class="h-5 w-5" />
         </button>
       </header>
 
       <GalleryLightboxMedia {message} {thumb} {source} {caption} loading={mediaLoading} />
 
       <footer
-        class="flex flex-col gap-gutter-sm border-t border-glass-specular/70 px-gutter-lg
+        class="flex flex-col gap-gutter-sm border-t border-glass-specular/60 px-gutter-lg
           py-gutter-md"
       >
         {#if caption && !isLink}
@@ -221,9 +212,7 @@
                 onclick={() => step(-1)}
                 class={FOCUS_BUTTON}
               >
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d={ICON.prev} />
-                </svg>
+                <Icon name="chevron_right" class="h-5 w-5 rotate-180" />
               </button>
               <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">
                 {(index ?? 0) + 1} / {total}
@@ -234,9 +223,7 @@
                 onclick={() => step(1)}
                 class={FOCUS_BUTTON}
               >
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d={ICON.next} />
-                </svg>
+                <Icon name="chevron_right" class="h-5 w-5" />
               </button>
             {/if}
           </div>
@@ -246,8 +233,7 @@
                 type="button"
                 onclick={save}
                 disabled={busy}
-                class="{ACTION} border border-outline text-on-surface
-                  hover:bg-surface-container-high"
+                class="{ACTION} glass-button text-on-surface"
               >
                 {busy ? 'Guardando…' : 'Guardar'}
               </button>
@@ -255,7 +241,8 @@
             <button
               type="button"
               onclick={openChat}
-              class="{ACTION} bg-primary text-on-primary hover:opacity-95"
+              class="{ACTION} border border-glass-specular/70 bg-primary text-on-primary
+                shadow-sm hover:opacity-95"
             >
               Abrir en chat
             </button>

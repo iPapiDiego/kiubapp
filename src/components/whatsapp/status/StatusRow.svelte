@@ -30,12 +30,11 @@
 
   function rowClass(isActive: boolean): string {
     const base = 'flex w-full shrink-0 items-center gap-gutter-md rounded-lg p-gutter-md '
-      + 'text-left transition-all duration-state-change';
+      + 'text-left transition-all duration-state-change border ';
     if (isActive) {
-      return `${base} border border-glass-specular bg-surface-container-lowest/70 shadow-md `
-        + 'ring-1 ring-inset ring-glass-specular/50 backdrop-blur-xl';
+      return `${base} glass-row-active ring-1 ring-inset ring-glass-specular/50`;
     }
-    return `${base} border border-transparent `
+    return `${base} border-transparent `
       + 'hover:border-glass-specular/70 hover:bg-surface-container-lowest/50';
   }
 </script>

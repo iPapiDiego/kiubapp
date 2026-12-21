@@ -13,6 +13,7 @@ import campaign from '../assets/icons/campaign.svg?raw';
 import chat from '../assets/icons/chat.svg?raw';
 import chat_bubble_fill from '../assets/icons/chat_bubble_fill.svg?raw';
 import check from '../assets/icons/check.svg?raw';
+import check_box from '../assets/icons/check_box.svg?raw';
 import check_circle from '../assets/icons/check_circle.svg?raw';
 import chevron_right from '../assets/icons/chevron_right.svg?raw';
 import close from '../assets/icons/close.svg?raw';
@@ -31,6 +32,7 @@ import edit from '../assets/icons/edit.svg?raw';
 import edit_square from '../assets/icons/edit_square.svg?raw';
 import error from '../assets/icons/error.svg?raw';
 import event from '../assets/icons/event.svg?raw';
+import favorite from '../assets/icons/favorite.svg?raw';
 import folder from '../assets/icons/folder.svg?raw';
 import grid_view from '../assets/icons/grid_view.svg?raw';
 import group_add from '../assets/icons/group_add.svg?raw';
@@ -93,6 +95,7 @@ export const ICONS = {
   chat,
   chat_bubble_fill,
   check,
+  check_box,
   check_circle,
   chevron_right,
   close,
@@ -111,6 +114,7 @@ export const ICONS = {
   edit_square,
   error,
   event,
+  favorite,
   folder,
   grid_view,
   group_add,

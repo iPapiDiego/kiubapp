@@ -5,13 +5,9 @@ import Chip from '../ui/Chip.astro';
 <section
   id="link-device"
   aria-labelledby="link-title"
-  class="flex h-full items-center justify-center overflow-y-auto bg-surface-container-low
-    macos-glass p-page-margin text-on-surface"
+  class="flex h-full justify-center overflow-y-auto p-page-margin text-on-surface"
 >
-  <div
-    class="w-full max-w-md rounded-2xl border border-glass-specular/90 ring-1 ring-glass-specular/50
-      bg-surface-container-lowest/70 p-section shadow-md backdrop-blur-xl"
-  >
+  <div class="glass-float my-auto w-full max-w-md rounded-2xl p-section">
     <header class="flex flex-col items-center gap-gutter-xs text-center">
       <Chip label="Conexión segura" />
       <h1 id="link-title" class="mt-gutter-xs font-headline text-headline-lg">Vincular WhatsApp</h1>
@@ -37,15 +33,15 @@ import Chip from '../ui/Chip.astro';
       <button
         id="engine-retry"
         type="button"
-        class="min-h-11 rounded-full bg-primary px-gutter-xl py-gutter-sm text-label-lg
-          text-on-primary shadow-sm hover:opacity-95 disabled:opacity-50">Reintentar</button
+        class="min-h-11 rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
+          py-gutter-sm font-label text-label-lg text-on-primary shadow-sm hover:opacity-95
+          disabled:opacity-50">Reintentar</button
       >
     </div>
     <div id="link-methods">
       <ol
-        class="mt-gutter-lg list-inside list-decimal space-y-gutter-xs rounded-xl
-          border border-glass-specular/80 bg-surface-container-low/60 p-gutter-md
-          text-body-sm text-on-surface-variant backdrop-blur-md"
+        class="glass-field mt-gutter-lg list-inside list-decimal space-y-gutter-xs rounded-xl
+          p-gutter-md text-body-sm text-on-surface-variant"
       >
         <li>Abre WhatsApp en tu teléfono</li>
         <li>Dispositivos vinculados</li>
@@ -54,8 +50,7 @@ import Chip from '../ui/Chip.astro';
       <div
         role="tablist"
         aria-label="Método para vincular WhatsApp"
-        class="mt-gutter-lg flex gap-gutter-xs rounded-full border border-glass-specular/80
-          bg-surface-container-low/60 p-1 backdrop-blur-md"
+        class="glass-field mt-gutter-lg flex gap-gutter-xs rounded-full p-1"
       >
         <button
           id="tab-qr"
@@ -64,8 +59,9 @@ import Chip from '../ui/Chip.astro';
           aria-selected="true"
           aria-controls="panel-qr"
           tabindex="0"
-          class="min-h-11 flex-1 rounded-full px-gutter-md py-gutter-xs text-label-lg
-            text-on-surface-variant hover:text-on-surface aria-selected:bg-primary
+          class="min-h-11 flex-1 rounded-full px-gutter-sm py-gutter-xs font-label text-label-md
+            text-on-surface-variant transition-colors duration-state-change
+            hover:text-on-surface aria-selected:bg-primary
             aria-selected:text-on-primary aria-selected:shadow-sm">Código QR</button
         >
         <button
@@ -75,22 +71,23 @@ import Chip from '../ui/Chip.astro';
           aria-selected="false"
           aria-controls="panel-phone"
           tabindex="-1"
-          class="min-h-11 flex-1 rounded-full px-gutter-md py-gutter-xs text-label-lg
-            text-on-surface-variant hover:text-on-surface aria-selected:bg-primary
+          class="min-h-11 flex-1 rounded-full px-gutter-sm py-gutter-xs font-label text-label-md
+            text-on-surface-variant transition-colors duration-state-change
+            hover:text-on-surface aria-selected:bg-primary
             aria-selected:text-on-primary aria-selected:shadow-sm"
-          >Vincular con número de teléfono</button
+          >Vincular con teléfono</button
         >
       </div>
       <section
         id="panel-qr"
         role="tabpanel"
         aria-labelledby="tab-qr"
-        class="mt-gutter-lg flex flex-col items-center gap-gutter-sm rounded-xl
-          border border-glass-specular/80 bg-surface-container-low/50 p-gutter-lg"
+        class="glass-card mt-gutter-lg flex flex-col items-center gap-gutter-sm rounded-xl
+          p-gutter-lg"
       >
         <div
           class="flex aspect-square w-full max-w-60 items-center justify-center rounded-xl
-            border border-glass-specular/90 bg-surface-container-lowest/85 p-gutter-md shadow-sm"
+            border border-glass-specular bg-surface-container-lowest/90 p-gutter-md shadow-sm"
         >
           <p
             id="qr-placeholder"
@@ -115,8 +112,9 @@ import Chip from '../ui/Chip.astro';
           id="qr-retry"
           type="button"
           hidden
-          class="min-h-11 rounded-full border border-outline px-gutter-lg py-gutter-xs text-label-lg
-            hover:bg-surface-container-high">Reintentar</button
+          class="glass-button min-h-11 rounded-full px-gutter-lg py-gutter-xs font-label
+            text-label-lg text-on-surface transition-colors duration-state-change"
+          >Reintentar</button
         >
       </section>
       <section
@@ -124,8 +122,7 @@ import Chip from '../ui/Chip.astro';
         role="tabpanel"
         aria-labelledby="tab-phone"
         hidden
-        class="mt-gutter-lg flex flex-col gap-gutter-md rounded-xl border
-          border-glass-specular/80 bg-surface-container-low/50 p-gutter-lg"
+        class="glass-card mt-gutter-lg flex flex-col gap-gutter-md rounded-xl p-gutter-lg"
       >
         <p class="text-body-sm text-on-surface-variant">
           En tu teléfono abre WhatsApp → Dispositivos vinculados → Vincular con número
@@ -144,9 +141,8 @@ import Chip from '../ui/Chip.astro';
             placeholder="+34 612 345 678"
             required
             aria-describedby="phone-hint phone-error"
-            class="min-h-11 w-full rounded-xl border border-glass-specular/90
-              bg-surface-container-lowest/80 px-gutter-md py-gutter-sm text-body-lg
-              text-on-surface placeholder:text-on-surface-variant backdrop-blur-md"
+            class="glass-field min-h-11 w-full rounded-xl px-gutter-md py-gutter-sm
+              text-body-lg text-on-surface placeholder:text-on-surface-variant"
           />
           <p id="phone-hint" class="text-body-sm text-on-surface-variant">
             Incluye el prefijo de país: entre 8 y 15 dígitos.
@@ -160,17 +156,17 @@ import Chip from '../ui/Chip.astro';
           <button
             id="phone-submit"
             type="submit"
-            class="min-h-11 w-full rounded-full bg-primary px-gutter-xl py-gutter-sm text-label-lg
-              text-on-primary shadow-sm hover:opacity-95 disabled:opacity-50"
+            class="min-h-11 w-full rounded-full border border-glass-specular/70 bg-primary
+              px-gutter-xl py-gutter-sm font-label text-label-lg text-on-primary shadow-sm
+              hover:opacity-95 disabled:opacity-50"
             >Solicitar código</button
           >
         </form>
         <div
           id="pair-code-area"
           hidden
-          class="flex flex-col items-center gap-gutter-sm rounded-xl border
-            border-glass-specular/90 bg-surface-container-lowest/80 p-gutter-lg text-center
-            shadow-sm"
+          class="glass-card flex flex-col items-center gap-gutter-sm rounded-xl p-gutter-lg
+            text-center"
         >
           <p class="text-label-lg text-on-surface-variant">Tu código de vinculación</p>
           <p
@@ -180,8 +176,8 @@ import Chip from '../ui/Chip.astro';
           <button
             id="copy-code"
             type="button"
-            class="min-h-11 rounded-full border border-outline px-gutter-lg py-gutter-xs
-              text-label-lg text-on-surface hover:bg-surface-container-high"
+            class="glass-button min-h-11 rounded-full px-gutter-lg py-gutter-xs font-label
+              text-label-lg text-on-surface transition-colors duration-state-change"
             >Copiar código</button
           >
           <p

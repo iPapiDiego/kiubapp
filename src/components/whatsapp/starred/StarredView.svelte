@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import searchIcon from '../../../assets/icons/search.svg?raw';
   import type { Message } from '../../../types/wa';
   import type { ChatMeta } from '../../../scripts/media-logic';
   import {
@@ -19,6 +18,7 @@
     setMessageStarred,
   } from '../../../scripts/media-data';
   import StarredCard from './StarredCard.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
   let messages = $state<Message[]>([]);
   let chats = $state<Record<string, ChatMeta>>({});
@@ -29,13 +29,6 @@
   let now = $state(Math.floor(Date.now() / 1000));
   let removingIds = $state<string[]>([]);
   let status = $state('');
-
-  const ICON = {
-    star: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73'
-      + 'L5.82 21z',
-    more: 'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 '
-      + '2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
-  };
 
   const filters = $derived(buildStarredFilters(messages));
   const visible = $derived(filterStarred(messages, { senderJid, query }, chats));
@@ -125,12 +118,9 @@
 
   function folderClass(active: boolean): string {
     const base = 'flex w-full shrink-0 items-center gap-gutter-md rounded-lg p-gutter-md text-left '
-      + 'transition-all duration-state-change';
-    if (active) {
-      return `${base} border border-glass-specular bg-surface-container-lowest/70 shadow-md `
-        + 'ring-1 ring-glass-specular/50 backdrop-blur-xl';
-    }
-    return `${base} border border-transparent `
+      + 'transition-all duration-state-change border ';
+    if (active) return `${base} glass-row-active ring-1 ring-glass-specular/50`;
+    return `${base} border-transparent `
       + 'hover:border-glass-specular/70 hover:bg-surface-container-lowest/50';
   }
 </script>
@@ -138,8 +128,7 @@
 <div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
   <aside
     aria-label="Filtros de destacados"
-    class="flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r
-      border-glass-specular/60 bg-surface-container-lowest/30 p-gutter-lg backdrop-blur-xl"
+    class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
   >
     <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
       <div class="flex min-w-0 items-center gap-gutter-sm">
@@ -155,29 +144,20 @@
         type="button"
         aria-label="Opciones de destacados"
         disabled
-        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border
-          border-glass-specular/90 bg-surface-container-lowest/60 text-on-surface shadow-sm
-          backdrop-blur-xl disabled:opacity-50"
+        class="glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full
+          text-on-surface transition-colors duration-state-change disabled:opacity-50"
       >
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.more} />
-        </svg>
+        <Icon name="more_horiz" class="h-[18px] w-[18px]" />
       </button>
     </header>
 
     <form
       role="search"
       onsubmit={(event) => event.preventDefault()}
-      class="flex w-full items-center gap-gutter-sm rounded-full border border-glass-specular/90
-        bg-surface-container-lowest/55 px-gutter-lg py-gutter-sm shadow-sm backdrop-blur-xl
-        transition-colors duration-state-change focus-within:border-primary/45
-        focus-within:bg-surface-container-lowest/85"
+      class="glass-field flex w-full items-center gap-gutter-sm rounded-full px-gutter-lg
+        py-gutter-sm transition-colors duration-state-change"
     >
-      <span
-        class="inline-flex h-5 w-5 shrink-0 items-center justify-center text-on-surface-variant
-          [&>svg]:h-full [&>svg]:w-full"
-        aria-hidden="true">{@html searchIcon}</span
-      >
+      <Icon name="search" class="h-[18px] w-[18px] text-on-surface-variant" />
       <input
         type="search"
         aria-label="Buscar mensajes destacados"
@@ -211,9 +191,7 @@
                 border-glass-specular bg-primary text-on-primary shadow-sm"
               aria-hidden="true"
             >
-              <svg class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="currentColor">
-                <path d={ICON.star} />
-              </svg>
+              <Icon name="star" class="h-[22px] w-[22px]" />
             </span>
           {:else}
             <span
@@ -235,12 +213,10 @@
     </div>
   </aside>
 
-  <main
-    class="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-lowest/20 backdrop-blur-md"
-  >
+  <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
     <header
       class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-        bg-surface-container-lowest/45 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+        bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
     >
       <div class="min-w-0">
         <h2 class="font-headline text-headline-md text-on-surface">Mensajes destacados</h2>

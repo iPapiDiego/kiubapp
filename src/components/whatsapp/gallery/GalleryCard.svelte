@@ -5,6 +5,7 @@
   import { loadMessageThumb } from '../../../scripts/media-data';
   import { previewFor } from '../../../scripts/media-preview';
   import { isTauriRuntime } from '../../../lib/platform';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     message: Message;
@@ -23,13 +24,6 @@
     selected = false,
     onactivate,
   }: Props = $props();
-
-  const ICON = {
-    audio: 'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 '
-      + '4-1.79 4-4V7h4V3h-6z',
-    check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
-    play: 'M8 5v14l11-7z',
-  };
 
   let thumb = $state<string | null>(null);
 
@@ -67,14 +61,13 @@
   aria-haspopup={selectionMode ? undefined : 'dialog'}
   aria-pressed={selectionMode ? selected : undefined}
   onclick={() => onactivate(message)}
-  class="group flex h-full w-full flex-col overflow-hidden rounded-2xl border
-    bg-surface-container-lowest/60 text-left shadow-md transition-all
-    duration-state-change focus-visible:outline-primary
-    {selected ? 'border-primary ring-2 ring-primary' : 'border-glass-specular'}"
+  class="group flex h-full w-full flex-col overflow-hidden rounded-2xl text-left
+    transition-all duration-state-change focus-visible:outline-primary
+    {selected ? 'glass-row-active outline-2 outline-primary' : 'glass-card'}"
 >
   <span
     class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden
-      bg-surface-container-high"
+      bg-surface-container-high/50"
   >
     {#if preview}
       <img
@@ -87,15 +80,13 @@
       />
     {:else if isAudio}
       <span class="flex flex-col items-center gap-gutter-xs text-primary" aria-hidden="true">
-        <svg class="h-9 w-9" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.audio} />
-        </svg>
+        <Icon name="mic" class="h-9 w-9" />
         {#if duration}
           <span class="font-mono text-mono-sm text-on-surface-variant">{duration}</span>
         {/if}
       </span>
     {:else}
-      <span class="h-full w-full bg-secondary-container" aria-hidden="true"></span>
+      <span class="h-full w-full bg-secondary-container/60" aria-hidden="true"></span>
     {/if}
 
     {#if isHD}
@@ -114,9 +105,7 @@
           text-on-surface shadow-sm"
         aria-hidden="true"
       >
-        <svg class="h-4 w-4 text-primary" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.play} />
-        </svg>
+        <Icon name="play_arrow_fill" class="h-4 w-4 text-primary" />
         {#if duration}<span>{duration}</span>{/if}
       </span>
     {/if}
@@ -130,15 +119,12 @@
             : 'bg-surface-container-lowest/85 text-transparent'}"
         aria-hidden="true"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.check} />
-        </svg>
+        <Icon name="check" class="h-4 w-4" />
       </span>
     {/if}
   </span>
   <span
-    class="flex shrink-0 flex-col gap-0.5 bg-surface-container-lowest/75 px-gutter-md py-gutter-sm
-      backdrop-blur-md"
+    class="flex shrink-0 flex-col gap-0.5 bg-surface-container-lowest/40 px-gutter-md py-gutter-sm"
   >
     <span class="truncate font-title text-title-md text-on-surface">{chatName}</span>
     <span class="font-mono text-mono-sm tabular-nums text-on-surface-variant">{time}</span>

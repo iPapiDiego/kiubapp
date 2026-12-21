@@ -9,6 +9,7 @@
   } from '../../../scripts/media-logic';
   import GalleryCard from './GalleryCard.svelte';
   import GalleryDocCard from './GalleryDocCard.svelte';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     items: Message[];
@@ -31,12 +32,6 @@
     title,
     onactivate,
   }: Props = $props();
-
-  const ICON = {
-    grid: 'M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8z' +
-      'm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z',
-    sort: 'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z',
-  };
 
   let scroller = $state<HTMLDivElement | null>(null);
   let width = $state(780);
@@ -76,10 +71,10 @@
   }
 </script>
 
-<div class="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-lowest/20 backdrop-blur-md">
+<div class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
     class="flex items-center justify-between gap-gutter-md border-b border-glass-specular/60
-      bg-surface-container-lowest/45 px-gutter-xl py-gutter-lg backdrop-blur-xl"
+      bg-surface-container-lowest/55 px-gutter-xl py-gutter-lg backdrop-blur-xl"
   >
     <div class="min-w-0">
       <div class="flex items-center gap-gutter-sm">
@@ -95,24 +90,18 @@
       <span
         role="img"
         aria-label="Vista en cuadrícula"
-        class="inline-flex h-9 w-9 items-center justify-center rounded-full border
-          border-glass-specular/90 bg-surface-container-lowest/70 text-primary shadow-sm
-          backdrop-blur-xl"
+        class="glass-button inline-flex h-9 w-9 items-center justify-center rounded-full
+          text-primary"
       >
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.grid} />
-        </svg>
+        <Icon name="grid_view" class="h-[18px] w-[18px]" />
       </span>
       <span
         role="img"
         aria-label="Ordenado por fecha, más recientes primero"
-        class="inline-flex h-9 w-9 items-center justify-center rounded-full border
-          border-glass-specular/90 bg-surface-container-lowest/70 text-on-surface shadow-sm
-          backdrop-blur-xl"
+        class="glass-button inline-flex h-9 w-9 items-center justify-center rounded-full
+          text-on-surface"
       >
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor">
-          <path d={ICON.sort} />
-        </svg>
+        <Icon name="sort" class="h-[18px] w-[18px]" />
       </span>
     </div>
   </header>

@@ -515,11 +515,11 @@
     }}
   />
   {#if loading}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">Cargando estados…</p>
     </main>
   {:else if error}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p role="alert" class="text-body-sm text-error">{error}</p>
     </main>
   {:else if selectedGroup && currentItem}
@@ -550,11 +550,11 @@
       onreply={() => sendReply(replyText)}
     />
   {:else if order.length > 0}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">Elige un estado para ver</p>
     </main>
   {:else}
-    <main class="flex h-full items-center justify-center bg-surface-container-lowest/20 backdrop-blur-md">
+    <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">No hay estados para mostrar</p>
     </main>
   {/if}
@@ -575,9 +575,8 @@
   <p
     role="status"
     aria-live="polite"
-    class="fixed bottom-gutter-lg right-gutter-lg z-40 rounded-full border border-glass-specular/90
-      bg-surface-container-lowest/90 px-gutter-lg py-gutter-sm text-body-sm text-primary shadow-lg
-      backdrop-blur-xl"
+    class="glass-float fixed bottom-gutter-lg right-gutter-lg z-40 rounded-full px-gutter-lg
+      py-gutter-sm text-body-sm text-primary"
   >
     {notice}
   </p>

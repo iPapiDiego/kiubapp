@@ -1,7 +1,7 @@
 <script lang="ts">
-  import searchIcon from '../../../assets/icons/search.svg?raw';
   import type { GalleryFolder, MediaFilter } from '../../../scripts/media-logic';
   import { initialsFor } from '../../../scripts/chats-logic';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     folders: GalleryFolder[];
@@ -38,50 +38,32 @@
     { id: 'document', label: 'Docs' },
     { id: 'link', label: 'Enlaces' },
   ];
-  const ICON = {
-    collections:
-      'M2 6H0v5h.01L0 20c0 1.1.9 2 2 2h18v-2H2V6zm20-2h-8l-2-2H6c-1.1 0-1.99.9-1.99 2L4 16c0 '
-      + '1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z',
-    select: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 '
-      + '16H5V5h14v14zM17.99 9l-1.41-1.42-6.59 6.59-2.58-2.57-1.42 1.41 4 3.99z',
-    more: 'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 '
-      + '2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
-  };
-  const ICON_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
-    + 'border border-glass-specular/90 bg-surface-container-lowest/60 text-on-surface '
-    + 'shadow-sm backdrop-blur-xl transition-all duration-state-change '
-    + 'hover:bg-surface-container-lowest/90 active:scale-95 disabled:opacity-50';
+  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
+    + 'rounded-full text-on-surface transition-all duration-state-change active:scale-95 '
+    + 'disabled:opacity-50';
+  const ICON_BUTTON_ACTIVE = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
+    + 'border border-glass-specular bg-primary text-on-primary shadow-sm transition-all '
+    + 'duration-state-change active:scale-95';
 
   function chipClass(active: boolean): string {
-    if (active) {
-      return 'inline-flex shrink-0 items-center justify-center rounded-full border '
-        + 'border-glass-specular/80 bg-secondary-container/90 px-gutter-sm py-gutter-xs '
-        + 'font-label text-label-md '
-        + 'text-on-secondary-container shadow-sm backdrop-blur-md';
-    }
-    return 'inline-flex shrink-0 items-center justify-center rounded-full border '
-      + 'border-glass-specular/75 bg-surface-container-lowest/50 px-gutter-sm py-gutter-xs '
-      + 'font-label text-label-md '
-      + 'text-on-surface shadow-sm backdrop-blur-md transition-colors duration-state-change '
-      + 'hover:bg-surface-container-lowest/85';
+    const base = 'glass-chip inline-flex shrink-0 items-center justify-center rounded-full '
+      + 'px-gutter-sm py-gutter-xs font-label text-label-md '
+      + 'transition-colors duration-state-change';
+    return active ? base : `${base} text-on-surface hover:bg-surface-container-lowest/85`;
   }
 
   function folderClass(active: boolean): string {
     const base = 'flex w-full shrink-0 items-center gap-gutter-md rounded-lg p-gutter-md text-left '
-      + 'transition-all duration-state-change';
-    if (active) {
-      return `${base} border border-glass-specular bg-surface-container-lowest/70 shadow-md `
-        + 'ring-1 ring-glass-specular/50 backdrop-blur-xl';
-    }
-    return `${base} border border-transparent `
+      + 'transition-all duration-state-change border ';
+    if (active) return `${base} glass-row-active ring-1 ring-glass-specular/50`;
+    return `${base} border-transparent `
       + 'hover:border-glass-specular/70 hover:bg-surface-container-lowest/50';
   }
 </script>
 
 <aside
   aria-label="Carpetas multimedia"
-  class="flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r border-glass-specular/60
-    bg-surface-container-lowest/30 p-gutter-lg backdrop-blur-xl"
+  class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
   <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
@@ -100,16 +82,12 @@
         aria-pressed={selectionMode}
         title={selectionMode ? 'Salir de la selección' : 'Seleccionar varios'}
         onclick={ontoggleselection}
-        class="{ICON_BUTTON} {selectionMode ? 'bg-primary text-on-primary' : ''}"
+        class={selectionMode ? ICON_BUTTON_ACTIVE : ICON_BUTTON}
       >
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.select} />
-        </svg>
+        <Icon name="check_box" class="h-[18px] w-[18px]" />
       </button>
       <button type="button" aria-label="Opciones de galería" disabled class={ICON_BUTTON}>
-        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={ICON.more} />
-        </svg>
+        <Icon name="more_horiz" class="h-[18px] w-[18px]" />
       </button>
     </div>
   </header>
@@ -117,16 +95,10 @@
   <form
     role="search"
     onsubmit={(event) => event.preventDefault()}
-    class="flex w-full items-center gap-gutter-sm rounded-full border border-glass-specular/90
-      bg-surface-container-lowest/55 px-gutter-lg py-gutter-sm shadow-sm backdrop-blur-xl
-      transition-colors duration-state-change focus-within:border-primary/45
-      focus-within:bg-surface-container-lowest/85"
+    class="glass-field flex w-full items-center gap-gutter-sm rounded-full px-gutter-lg
+      py-gutter-sm transition-colors duration-state-change"
   >
-    <span
-      class="inline-flex h-5 w-5 shrink-0 items-center justify-center text-on-surface-variant
-        [&>svg]:h-full [&>svg]:w-full"
-      aria-hidden="true">{@html searchIcon}</span
-    >
+    <Icon name="search" class="h-[18px] w-[18px] text-on-surface-variant" />
     <input
       type="search"
       aria-label="Buscar fotos, enlaces o documentos"
@@ -157,8 +129,8 @@
     <p
       role="status"
       aria-live="polite"
-      class="rounded-full border border-glass-specular/80 bg-surface-container-lowest/60
-        px-gutter-md py-gutter-xs text-center text-body-sm text-primary shadow-sm"
+      class="glass-field rounded-full px-gutter-md py-gutter-xs text-center text-body-sm
+        text-primary"
     >
       {selectedCount === 0
         ? 'Toca miniaturas para seleccionarlas'
@@ -181,17 +153,13 @@
               border-glass-specular bg-primary text-on-primary shadow-sm"
             aria-hidden="true"
           >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-              <path d={ICON.collections} />
-            </svg>
+            <Icon name="photo_library" class="h-[22px] w-[22px]" />
           </span>
         {:else}
           <span
             class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2
-              border-glass-specular/90 font-title text-title-md shadow-sm
-              {folder.kind === 'group'
-                ? 'bg-primary-container text-on-primary-container'
-                : 'bg-secondary-container text-on-secondary-container'}"
+              border-glass-specular/90 bg-primary-container font-title text-title-md
+              text-on-primary-container shadow-sm"
             aria-hidden="true">{initialsFor(folder.name)}</span
           >
         {/if}

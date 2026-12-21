@@ -3,6 +3,7 @@
     STATUS_COLORS,
     statusPostError,
   } from '../../../scripts/status-logic';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     open: boolean;
@@ -16,10 +17,6 @@
   let { open, busy, error, feedback, onpost, onclose }: Props = $props();
 
   const COLOR_NAMES = ['Verde bosque', 'Verde WhatsApp', 'Verde salvia', 'Terracota', 'Pino', 'Granate'];
-  const ICON = {
-    close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 '
-      + '17.59 19 19 17.59 13.41 12z',
-  };
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let previousFocus: HTMLElement | null = null;
@@ -61,8 +58,8 @@
   onclick={(event) => {
     if (event.target === dialogEl) onclose();
   }}
-  class="m-auto w-full max-w-md rounded-2xl border border-glass-specular/90
-    bg-surface-container-lowest p-0 text-on-surface shadow-2xl backdrop:bg-scrim/60"
+  class="glass-menu m-auto w-full max-w-md overflow-hidden rounded-2xl p-0 text-on-surface
+    shadow-2xl backdrop:bg-scrim/60"
 >
   {#if open}
     <form
@@ -78,18 +75,16 @@
           type="button"
           aria-label="Cerrar compositor de estado"
           onclick={onclose}
-          class="inline-flex h-9 w-9 items-center justify-center rounded-full border
-            border-outline-variant text-on-surface hover:bg-surface-container-high"
+          class="glass-button inline-flex h-9 w-9 items-center justify-center rounded-full
+            text-on-surface transition-all duration-state-change active:scale-95"
         >
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={ICON.close} />
-          </svg>
+          <Icon name="close" class="h-5 w-5" />
         </button>
       </header>
 
       <div
-        class="flex min-h-36 items-center justify-center rounded-xl border border-glass-specular p-gutter-lg
-          text-center"
+        class="flex min-h-36 items-center justify-center rounded-xl border border-glass-specular
+          p-gutter-lg text-center shadow-sm"
         style={`background-color: ${color};`}
       >
         <p class="break-words font-title text-title-lg text-white">
@@ -104,8 +99,8 @@
         maxlength="700"
         placeholder="¿Qué estás pensando?"
         bind:value={text}
-        class="w-full resize-none rounded-xl border border-outline bg-surface-container-low
-          px-gutter-md py-gutter-sm text-body-md text-on-surface"
+        class="glass-field w-full resize-none rounded-xl px-gutter-md py-gutter-sm
+          text-body-md text-on-surface placeholder:text-on-surface-variant"
       ></textarea>
       <div class="flex items-center justify-between gap-gutter-sm">
         <div class="flex items-center gap-gutter-xs" role="group" aria-label="Color del estado">
@@ -140,17 +135,18 @@
         <button
           type="button"
           onclick={onclose}
-          class="inline-flex min-h-9 items-center rounded-full border border-outline px-gutter-lg
-            py-gutter-xs font-label text-label-lg text-on-surface hover:bg-surface-container-high"
+          class="glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg
+            py-gutter-xs font-label text-label-lg text-on-surface transition-colors
+            duration-state-change"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={!canPost}
-          class="inline-flex min-h-9 items-center rounded-full bg-primary px-gutter-lg
-            py-gutter-xs font-label text-label-lg text-on-primary shadow-sm hover:opacity-95
-            disabled:opacity-50"
+          class="inline-flex min-h-9 items-center rounded-full border border-glass-specular/70
+            bg-primary px-gutter-lg py-gutter-xs font-label text-label-lg text-on-primary shadow-sm
+            transition-opacity hover:opacity-95 disabled:opacity-50"
         >
           {busy ? 'Publicando…' : 'Publicar estado'}
         </button>
