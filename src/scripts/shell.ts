@@ -10,6 +10,7 @@ import { setupLockScreen, updateLockScreen } from './lock-screen';
 import { LOCK_STATUS_TIMEOUT_MS, lockCheckOutcome } from './lock-state';
 import { sectionView } from './sections';
 import { canShowData } from './data-state';
+import { chatPanelView, onChatPanelViewChange, setChatPanelView } from './conversation-bus';
 
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
@@ -47,6 +48,22 @@ function syncSectionViews(): void {
   if (communitiesView) communitiesView.hidden = !visible || currentSection !== 'communities';
 }
 
+function syncActiveRail(): void {
+  const data = document.documentElement.dataset;
+  const showSettings = data.locked === 'false' && visiblePanel === 'settings';
+  const archived = currentSection === 'chats' && chatPanelView() === 'archived';
+  document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
+    const section = button.dataset.section;
+    const active = showSettings
+      ? section === 'settings'
+      : archived
+        ? section === 'archived'
+        : section === currentSection;
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+}
+
 function renderPanel(value: string): void {
   visiblePanel = value;
   const data = document.documentElement.dataset;
@@ -63,13 +80,7 @@ function renderPanel(value: string): void {
     comingSoonTitle.textContent = view.label;
   }
   if (comingSoon) comingSoon.hidden = !showComingSoon;
-  document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
-    const active = showSettings
-      ? button.dataset.section === 'settings'
-      : button.dataset.section === currentSection;
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  });
+  syncActiveRail();
   window.dispatchEvent(
     new CustomEvent('shell-view-changed', {
       detail: { section: currentSection, panel: visiblePanel },
@@ -77,8 +88,8 @@ function renderPanel(value: string): void {
   );
 }
 
-function updateRailUnread(event: Event): void {
-  const badge = document.querySelector<HTMLElement>('#rail-unread');
+function updateRailBadge(event: Event, badgeId: string): void {
+  const badge = document.querySelector<HTMLElement>(`#${badgeId}`);
   if (!badge) return;
   const raw = Number((event as CustomEvent<number>).detail);
   const count = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
@@ -136,7 +147,8 @@ async function navigate(section: string): Promise<void> {
   const request = ++navigationRequest;
   const message = document.querySelector<HTMLElement>('#navigation-message');
   if (message) message.textContent = '';
-  const view = sectionView(section);
+  const targetSection = section === 'archived' ? 'chats' : section;
+  const view = sectionView(targetSection);
   const target: 'whatsapp' | 'settings' = view.kind === 'settings' ? 'settings' : 'whatsapp';
   if (native && visiblePanel !== target) {
     try {
@@ -149,7 +161,9 @@ async function navigate(section: string): Promise<void> {
   if (view.kind === 'settings') {
     renderPanel('settings');
   } else {
-    currentSection = section;
+    currentSection = targetSection;
+    if (section === 'archived') setChatPanelView('archived');
+    else if (targetSection === 'chats') setChatPanelView('list');
     renderPanel('whatsapp');
   }
 }
@@ -161,7 +175,11 @@ if (native && detectPlatform() === 'macos') {
   document.documentElement.classList.add('platform-macos');
   document.querySelector('.mac-title-space')?.classList.remove('hidden');
 }
-window.addEventListener('chats-unread-total', updateRailUnread);
+window.addEventListener('chats-unread-total', (event) => updateRailBadge(event, 'rail-unread'));
+window.addEventListener('chats-archived-total', (event) =>
+  updateRailBadge(event, 'rail-archived-count'),
+);
+onChatPanelViewChange(syncActiveRail);
 window.addEventListener('wa-state-change', () => renderPanel(visiblePanel));
 window.addEventListener('shell-lock-changed', () => renderPanel(visiblePanel));
 window.addEventListener('shell-navigate', (event) => {

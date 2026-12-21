@@ -11,9 +11,15 @@ export interface ChatSelection {
 type Listener = (value: ChatSelection | null) => void;
 type UnarchiveListener = (jid: string) => void;
 
+/** Vista visible de la columna de chats: lista normal o Archivados. */
+export type ChatPanelView = 'list' | 'archived';
+type PanelViewListener = (view: ChatPanelView) => void;
+
 let current: ChatSelection | null = null;
 const listeners = new Set<Listener>();
 const unarchiveListeners = new Set<UnarchiveListener>();
+let panelView: ChatPanelView = 'list';
+const panelViewListeners = new Set<PanelViewListener>();
 
 function same(a: ChatSelection | null, b: ChatSelection | null): boolean {
   if (a === b) return true;
@@ -53,5 +59,24 @@ export function onUnarchiveRequest(listener: UnarchiveListener): () => void {
   unarchiveListeners.add(listener);
   return () => {
     unarchiveListeners.delete(listener);
+  };
+}
+
+/** Vista actual de la columna de chats (compartida entre la barra lateral y la lista). */
+export function chatPanelView(): ChatPanelView {
+  return panelView;
+}
+
+/** Cambia la lista visible entre lista normal y Archivados; ignora repetidos. */
+export function setChatPanelView(view: ChatPanelView): void {
+  if (panelView === view) return;
+  panelView = view;
+  panelViewListeners.forEach((listener) => listener(view));
+}
+
+export function onChatPanelViewChange(listener: PanelViewListener): () => void {
+  panelViewListeners.add(listener);
+  return () => {
+    panelViewListeners.delete(listener);
   };
 }

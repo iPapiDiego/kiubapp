@@ -9,7 +9,14 @@
   } from '../../scripts/chats-logic';
   import { createChatsStore } from '../../scripts/chats-store.svelte';
   import { reconcileChatSelection, resolveArchivedSelection } from '../../scripts/chats-selection';
-  import { onUnarchiveRequest, selectConversation } from '../../scripts/conversation-bus';
+  import {
+    chatPanelView,
+    onChatPanelViewChange,
+    onUnarchiveRequest,
+    selectConversation,
+    setChatPanelView,
+    type ChatPanelView,
+  } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
   import HistoryBanner from './HistoryBanner.svelte';
@@ -30,7 +37,7 @@
   let filter = $state<ChatFilter>('all');
   let inputQuery = $state('');
   let query = $state('');
-  let panelView = $state<'list' | 'archived'>('list');
+  let panelView = $state<ChatPanelView>(chatPanelView());
   let menuOpen = $state(false);
   let now = $state(Math.floor(Date.now() / 1000));
   let scrollTop = $state(0);
@@ -113,15 +120,21 @@
     window.dispatchEvent(new CustomEvent('shell-navigate', { detail: { section } }));
   }
 
-  function openArchived(): void {
+  function applyPanelView(view: ChatPanelView): void {
     menuOpen = false;
-    panelView = 'archived';
+    panelView = view;
+    if (view !== 'archived') return;
     selectedContactJid = null;
     focusedJid = null;
     activeJid = resolveArchivedSelection(
       null,
       store.archivedChats.map((chat) => chat.jid),
     );
+  }
+
+  function openArchived(): void {
+    menuOpen = false;
+    setChatPanelView('archived');
   }
 
   function menuItems(): HTMLButtonElement[] {
@@ -275,6 +288,7 @@
   onMount(() => {
     const stop = store.start();
     const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const stopPanelView = onChatPanelViewChange(applyPanelView);
     const stopUnarchive = onUnarchiveRequest((jid) => {
       if (!store.unarchive(jid)) return;
       if (panelView === 'archived' && activeJid === jid) {
@@ -294,10 +308,17 @@
     window.addEventListener('shell-lock-changed', onLock);
     return () => {
       stop();
+      stopPanelView();
       stopUnarchive();
       clearInterval(clock);
       window.removeEventListener('shell-lock-changed', onLock);
     };
+  });
+
+  $effect(() => {
+    window.dispatchEvent(
+      new CustomEvent('chats-archived-total', { detail: store.archivedChats.length }),
+    );
   });
 </script>
 
@@ -321,7 +342,7 @@
       openJid={activeJid}
       presence={store.presence}
       onselect={openArchivedChat}
-      onback={() => (panelView = 'list')}
+      onback={() => setChatPanelView('list')}
     />
   {:else}
     <header class="relative flex items-center justify-between gap-gutter-sm px-gutter-xs"
