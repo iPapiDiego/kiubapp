@@ -13,26 +13,59 @@
     clearMediaCaches,
     isShellReady,
     loadChatMeta,
-    loadStarred,
+    loadStarredPage,
     openChatInShell,
     setMessageStarred,
   } from '../../../scripts/media-data';
+  import {
+    EMPTY_MEDIA_PAGE,
+    MediaPager,
+    type MediaPageSnapshot,
+  } from '../../../scripts/media-pagination';
   import StarredCard from './StarredCard.svelte';
   import Icon from '../../ui/Icon.svelte';
 
-  let messages = $state<Message[]>([]);
+  const LOAD_MORE_THRESHOLD_PX = 320;
+  const RETRY_BUTTON = 'glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg '
+    + 'py-gutter-xs font-label text-label-sm text-primary transition-colors '
+    + 'duration-state-change focus-visible:outline-primary';
+
+  let feed = $state<MediaPageSnapshot>(EMPTY_MEDIA_PAGE);
+  const pager = new MediaPager(loadStarredPage, (next) => {
+    feed = next;
+  });
   let chats = $state<Record<string, ChatMeta>>({});
-  let loading = $state(true);
   let senderJid = $state<string | null>(null);
   let inputQuery = $state('');
   let query = $state('');
   let now = $state(Math.floor(Date.now() / 1000));
   let removingIds = $state<string[]>([]);
+  let removedIds = $state<string[]>([]);
   let status = $state('');
+  let scroller = $state<HTMLDivElement | null>(null);
+  let scrollTick = $state(0);
 
-  const filters = $derived(buildStarredFilters(messages));
+  const messages = $derived(feed.messages.filter((item) => !removedIds.includes(item.id)));
+  const loading = $derived(feed.loading && feed.messages.length === 0);
+  const partial = $derived(feed.hasMore && messages.length > 0);
+  const filters = $derived(buildStarredFilters(messages, partial));
   const visible = $derived(filterStarred(messages, { senderJid, query }, chats));
   const activeSummary = $derived(filters.find((filter) => filter.senderJid === senderJid)?.summary);
+
+  let lastScope: string | null = null;
+  $effect(() => {
+    const next = `${senderJid ?? ''}|${query}`;
+    if (lastScope === null) {
+      lastScope = next;
+      return;
+    }
+    if (next === lastScope) return;
+    lastScope = next;
+    pager.setQuery(next);
+    if (isShellReady() && !pager.snapshot.loadedOnce && !pager.snapshot.loading && !pager.snapshot.error) {
+      void pager.loadFirst();
+    }
+  });
 
   $effect(() => {
     const next = inputQuery.trim();
@@ -43,19 +76,44 @@
     return () => clearTimeout(timer);
   });
 
+  $effect(() => {
+    const el = scroller;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      scrollTick += 1;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    void scrollTick;
+    void visible.length;
+    void messages.length;
+    if (!feed.hasMore || feed.loadingMore || feed.error || feed.loading) return;
+    const el = scroller;
+    if (!el || el.clientHeight === 0 || el.clientWidth === 0) return;
+    if (visible.length === 0) {
+      void pager.loadMore();
+      return;
+    }
+    const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - LOAD_MORE_THRESHOLD_PX;
+    if (atEnd) void pager.loadMore();
+  });
+
   onMount(() => {
     let active = true;
     let loadSeq = 0;
 
     function clearView(): void {
       loadSeq += 1;
-      messages = [];
+      pager.reset();
       chats = {};
-      loading = true;
       senderJid = null;
       inputQuery = '';
       query = '';
       removingIds = [];
+      removedIds = [];
       status = '';
     }
 
@@ -63,16 +121,12 @@
       if (!active) return;
       const generation = accountGeneration();
       const seq = ++loadSeq;
-      if (messages.length === 0) loading = true;
       void loadChatMeta(force).then((meta) => {
         if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+        if (!isShellReady()) return;
         chats = meta;
       });
-      void loadStarred(force).then((list) => {
-        if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
-        messages = list;
-        loading = false;
-      });
+      void pager.loadFirst();
     }
 
     const stopAccount = onAccountChange((change) => {
@@ -84,14 +138,24 @@
       }
       if (isShellReady()) loadData(true);
     });
+    const onLock = (event: Event): void => {
+      if (!active) return;
+      const locked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
+      if (!locked) return;
+      pager.reset();
+      status = '';
+    };
+    window.addEventListener('shell-lock-changed', onLock);
     if (isShellReady()) loadData(false);
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
       active = false;
+      window.removeEventListener('shell-lock-changed', onLock);
       stopAccount();
       clearInterval(clock);
+      pager.dispose();
     };
   });
 
@@ -107,8 +171,16 @@
       status = 'No se pudo quitar la estrella.';
       return;
     }
-    messages = messages.filter((item) => item.id !== message.id);
-    if (senderJid && !messages.some((item) => item.sender_jid === senderJid)) senderJid = null;
+    const nextRemoved = [...removedIds, message.id];
+    removedIds = nextRemoved;
+    if (
+      senderJid &&
+      !pager.snapshot.messages.some(
+        (item) => item.id !== message.id && !nextRemoved.includes(item.id) && item.sender_jid === senderJid,
+      )
+    ) {
+      senderJid = null;
+    }
     status = 'Mensaje quitado de destacados.';
   }
 
@@ -137,7 +209,7 @@
           class="shrink-0 rounded-full border border-glass-specular/80
             glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
             tabular-nums text-primary shadow-sm"
-          >{messages.length}</span
+          >{loading && messages.length === 0 ? '…' : `${messages.length}${partial ? '+' : ''}`}</span
         >
       </div>
       <button
@@ -236,6 +308,10 @@
     <p class="sr-only" role="status" aria-live="polite">{status}</p>
 
     <div
+      bind:this={scroller}
+      onscroll={() => {
+        scrollTick += 1;
+      }}
       class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-md overflow-y-auto
         p-gutter-xl"
     >
@@ -243,25 +319,89 @@
         <p class="py-section text-center font-body text-body-sm text-on-surface-variant">
           Cargando destacados…
         </p>
-      {:else if visible.length === 0}
-        <p class="py-section text-center font-body text-body-sm text-on-surface-variant">
-          {messages.length === 0
-            ? 'Aún no hay mensajes destacados'
-            : 'No hay mensajes que coincidan'}
+      {:else if visible.length === 0 && feed.error}
+        <div
+          role="alert"
+          class="flex flex-1 flex-col items-center justify-center gap-gutter-sm py-section
+            text-center"
+        >
+          <p class="font-body text-body-sm text-error">
+            {messages.length === 0
+              ? 'No se pudieron cargar los mensajes destacados'
+              : 'No se pudieron cargar más mensajes destacados'}
+          </p>
+          <button type="button" onclick={() => void pager.retry()} class={RETRY_BUTTON}>
+            Reintentar
+          </button>
+        </div>
+      {:else if visible.length === 0 && (feed.loadingMore || feed.hasMore)}
+        <p
+          role="status"
+          class="py-section text-center font-body text-body-sm text-on-surface-variant"
+        >
+          Cargando más…
         </p>
+      {:else if visible.length === 0}
+        {#if messages.length === 0}
+          <div
+            class="flex flex-1 flex-col items-center justify-center gap-gutter-md rounded-2xl
+              glass-card px-gutter-xl py-section text-center"
+          >
+            <span
+              class="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full border
+                border-glass-specular bg-secondary-container text-primary shadow-sm"
+              aria-hidden="true"
+            >
+              <Icon name="star" class="h-8 w-8" />
+            </span>
+            <div class="flex max-w-md flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-on-surface">
+                Aún no tienes mensajes destacados
+              </h3>
+              <p class="font-body text-body-md text-on-surface-variant">
+                En un chat, pulsa «Más opciones» en un mensaje y elige «Destacar» para guardarlo
+                aquí.
+              </p>
+            </div>
+          </div>
+        {:else}
+          <p class="py-section text-center font-body text-body-sm text-on-surface-variant">
+            No hay mensajes que coincidan
+          </p>
+        {/if}
       {:else}
-        {#each visible as message, index (message.id)}
+        {#each visible as message (message.id)}
           <StarredCard
             {message}
             chatName={chats[message.chat_jid]?.name ?? 'Chat'}
             target={starredTarget(message, chats)}
             {now}
-            featured={index === 0}
             removing={removingIds.includes(message.id)}
             onremove={() => removeStar(message)}
             onopenchat={() => goToChat(message)}
           />
         {/each}
+        {#if feed.loadingMore}
+          <p
+            role="status"
+            aria-live="polite"
+            class="py-gutter-lg text-center font-body text-body-sm text-on-surface-variant"
+          >
+            Cargando más…
+          </p>
+        {:else if feed.error}
+          <div
+            role="alert"
+            class="flex flex-wrap items-center justify-center gap-gutter-sm py-gutter-lg text-center"
+          >
+            <p class="font-body text-body-sm text-error">
+              No se pudieron cargar más mensajes destacados
+            </p>
+            <button type="button" onclick={() => void pager.retry()} class={RETRY_BUTTON}>
+              Reintentar
+            </button>
+          </div>
+        {/if}
       {/if}
     </div>
   </main>

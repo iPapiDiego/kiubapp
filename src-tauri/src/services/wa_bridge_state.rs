@@ -17,6 +17,8 @@ pub enum BridgeError {
     Timeout,
     Rejected,
     Unsupported,
+    MediaGone,
+    MediaPhoneUnreachable,
 }
 type Pending = HashMap<String, Sender<Result<Value, BridgeError>>>;
 
@@ -63,6 +65,13 @@ impl BridgeState {
             pending.remove(id);
         }
     }
+    /// Número de peticiones vivas; usado para drenar envíos antes de reiniciar.
+    pub fn pending_count(&self) -> usize {
+        self.pending
+            .lock()
+            .map(|pending| pending.len())
+            .unwrap_or(0)
+    }
     pub fn disconnect(&self) -> (Value, bool) {
         if let Ok(mut pending) = self.pending.lock() {
             pending.clear();
@@ -103,15 +112,12 @@ impl BridgeState {
                     let _ = sender.send(if ok {
                         Ok(message.data)
                     } else {
-                        Err(
-                            if message.error.get("code").and_then(Value::as_str)
-                                == Some("unsupported")
-                            {
-                                BridgeError::Unsupported
-                            } else {
-                                BridgeError::Rejected
-                            },
-                        )
+                        Err(match message.error.get("code").and_then(Value::as_str) {
+                            Some("unsupported") => BridgeError::Unsupported,
+                            Some("media_gone") => BridgeError::MediaGone,
+                            Some("media_phone_unreachable") => BridgeError::MediaPhoneUnreachable,
+                            _ => BridgeError::Rejected,
+                        })
                     });
                 }
             }
@@ -187,6 +193,7 @@ impl BridgeState {
             "status_update" => Some(("wa://status-update", data)),
             "profile_update" => Some(("wa://profile-update", data)),
             "media_progress" if !locked => Some(("wa://media-progress", data)),
+            "media_retry" if !locked => Some(("wa://media-retry", data)),
             "message_upsert" if !locked => Some(("wa://message-upsert", data)),
             "reaction" if !locked => Some(("wa://reaction", data)),
             "chat_pinned"
@@ -219,3 +226,7 @@ mod wa_bridge_lock_tests;
 #[cfg(test)]
 #[path = "wa_bridge_chat_pinned_tests.rs"]
 mod wa_bridge_chat_pinned_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_media_tests.rs"]
+mod wa_bridge_media_tests;

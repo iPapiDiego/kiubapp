@@ -95,7 +95,9 @@ func buildQuotedContext(q store.Message) (*waE2E.ContextInfo, *store.Quoted) {
 		Participant:   proto.String(q.SenderJID),
 		QuotedMessage: quotedInner(q, preview),
 	}
-	return ctx, &store.Quoted{ID: q.ID, SenderName: q.SenderName, Preview: preview}
+	available := true
+	hasThumb := q.Media != nil && q.Media.HasThumb
+	return ctx, &store.Quoted{ID: q.ID, SenderName: q.SenderName, Preview: preview, Kind: q.Kind, HasThumb: &hasThumb, Available: &available}
 }
 
 // loadQuotedContext lee el mensaje citado; si no está en el almacén o fue

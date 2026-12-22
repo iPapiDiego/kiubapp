@@ -1,3 +1,4 @@
+import { listen } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../lib/platform';
 import {
   waChatsList,
@@ -20,10 +21,14 @@ import type { ChatMeta } from './media-logic';
 import { normalizeChatKind } from './media-logic';
 import { accountGeneration, revokeObjectUrl } from './account-reset';
 import { shellReady } from './data-state';
+import { isSidecarUnavailable } from './link-device-state';
+import { PhotoThumbQueue } from './media-thumb-queue';
+import { clearStickerCache, runPhotoDownload } from './conversation-media';
+import { mediaUi } from './conversation-media-state.svelte';
+import { markPhotoGone, onPhoneRequest, photoFailureStatus, photoRetryDelay, recordPhotoAttempt, type PhotoStatus } from './conversation-media-retry';
 import { retryUntil } from './retry';
 
-const PAGE_LIMIT = 100;
-const MAX_PAGES = 5;
+const MEDIA_PAGE_LIMIT = 100;
 const GALLERY_KINDS: MediaKind[] = [
   'image',
   'video',
@@ -34,18 +39,109 @@ const GALLERY_KINDS: MediaKind[] = [
 ];
 const THUMB_CACHE_LIMIT = 400;
 
-let galleryCache: Promise<Message[]> | null = null;
-let starredCache: Promise<Message[]> | null = null;
 let chatMetaCache: Promise<Record<string, ChatMeta>> | null = null;
 const thumbCache = new Map<string, string | null>();
 const thumbPending = new Map<string, Promise<string | null>>();
 let cacheGeneration = accountGeneration();
+let mediaEpoch = 0;
+const demoCache: { gallery?: Message[]; starred?: Message[] } = {};
+
+function photoNetworkAvailable(): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (typeof document === 'undefined') return true;
+  const state = document.documentElement.dataset.waState;
+  return !state || state === 'connected';
+}
+
+const photoQueue = new PhotoThumbQueue({
+  load: (message, shouldStart) => runPhotoDownload(message, () => {
+    if (!shouldStart() || photoRetryDelay(message) !== 0) return Promise.resolve(null);
+    recordPhotoAttempt(message);
+    return waMediaOpen(message.chat_jid, message.id);
+  }),
+  isOnline: photoNetworkAvailable,
+  retryDelay: photoRetryDelay,
+});
+onPhoneRequest((key) => photoQueue.release(key));
+
+/** Pide la foto real de una tarjeta visible; la cola decide tamaño, conexión y límite. */
+export function requestPhotoThumb(message: Message): Promise<string | null> {
+  syncAccountCaches();
+  return photoQueue.enqueue(message).finally(() => clearPhoneRetry(message));
+}
+
+/** Estado de una foto visible cuyo intento terminó sin URL. */
+export function photoThumbFailure(message: Message): PhotoStatus {
+  const status = photoFailureStatus(photoQueue.failure(message), photoNetworkAvailable());
+  if (status === 'gone') markPhotoGone(message);
+  return status;
+}
+
+/** Programa el siguiente intento automático de una tarjeta visible; devuelve cómo cancelarlo. */
+export function schedulePhotoRetry(message: Message, run: () => void): () => void {
+  const delay = photoRetryDelay(message);
+  if (delay === null) return () => {};
+  const timer = setTimeout(run, Math.max(1000, delay));
+  return () => clearTimeout(timer);
+}
+
+/** Un intento iniciado por el usuario no consume el límite automático. */
+export function retryPhotoThumb(message: Message): Promise<MediaSource> {
+  return runPhotoDownload(message, () => waMediaOpen(message.chat_jid, message.id))
+    .catch((error: unknown) => {
+      if (error === 'media_gone') markPhotoGone(message);
+      throw error;
+    })
+    .finally(() => clearPhoneRetry(message));
+}
+
+function clearPhoneRetry(message: Message): void {
+  const key = `${message.chat_jid}:${message.id}`;
+  if (!mediaUi.retrying[key]) return;
+  const next = { ...mediaUi.retrying };
+  delete next[key];
+  mediaUi.retrying = next;
+}
+
+/** Quita de la cola la tarjeta que salió de pantalla o cambió de sección. */
+export function cancelPhotoThumb(message: Message): void {
+  photoQueue.cancel(message);
+}
+
+/** URL real ya cargada en memoria para una tarjeta, si existe. */
+export function peekPhotoThumb(message: Message): string | null {
+  return photoQueue.peek(message);
+}
+
+/** Olvida la URL real de una tarjeta si falla al pintarse; no reintenta en bucle. */
+export function forgetPhotoThumb(message: Message): void {
+  photoQueue.forget(message);
+}
+
+/** Vacía la cola de miniaturas y las imágenes reales en memoria. */
+export function clearPhotoThumbs(): void {
+  photoQueue.clear();
+}
+
+/** Olvida descargas y URLs en memoria tras borrar la caché en disco. */
+export function clearDownloadedMediaCaches(): void {
+  mediaEpoch += 1;
+  clearStickerCache();
+  photoQueue.clear();
+  for (const value of thumbCache.values()) revokeObjectUrl(value);
+  thumbCache.clear();
+  thumbPending.clear();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('wa-media-cache-cleared'));
+  }
+}
 
 /** Vacía las cachés dependientes de la cuenta y revoca URLs de objeto guardadas. */
 export function clearMediaCaches(): void {
-  galleryCache = null;
-  starredCache = null;
+  mediaEpoch += 1;
+  clearStickerCache();
   chatMetaCache = null;
+  photoQueue.clear();
   for (const value of thumbCache.values()) revokeObjectUrl(value);
   thumbCache.clear();
   thumbPending.clear();
@@ -54,6 +150,17 @@ export function clearMediaCaches(): void {
 
 function syncAccountCaches(): void {
   if (cacheGeneration !== accountGeneration()) clearMediaCaches();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('shell-lock-changed', (event) => {
+    const detail = (event as CustomEvent<{ locked?: boolean }>).detail;
+    if (detail?.locked !== false) clearMediaCaches();
+  });
+  window.addEventListener('wa-storage-cleared', clearDownloadedMediaCaches);
+  if (isTauriRuntime()) {
+    void listen('wa://media-cache-cleared', clearDownloadedMediaCaches).catch(() => {});
+  }
 }
 
 function parseJson(raw: unknown): unknown {
@@ -75,14 +182,40 @@ function readMessages(raw: unknown): Message[] {
 }
 
 function demoFixture(path: 'gallery' | 'starred'): Promise<Message[]> {
+  const cached = demoCache[path];
+  if (cached) return Promise.resolve(cached);
   if (path === 'gallery') {
-    return import('../../tests/fixtures/gallery.json?raw').then((mod) =>
-      readMessages((mod as { default?: unknown }).default ?? mod),
-    );
+    return import('../../tests/fixtures/gallery.json?raw').then((mod) => {
+      const list = readMessages((mod as { default?: unknown }).default ?? mod);
+      demoCache.gallery = list;
+      return list;
+    });
   }
-  return import('../../tests/fixtures/starred.json?raw').then((mod) =>
-    readMessages((mod as { default?: unknown }).default ?? mod),
-  );
+  return import('../../tests/fixtures/starred.json?raw').then((mod) => {
+    const list = readMessages((mod as { default?: unknown }).default ?? mod);
+    demoCache.starred = list;
+    return list;
+  });
+}
+
+function demoCursorOffset(before: string | null): number {
+  if (before === null || !/^\d+$/.test(before)) return 0;
+  const parsed = Number(before);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+/** En demo el mismo fixture se sirve por páginas de 100 para probar el scroll infinito. */
+async function demoPage(
+  path: 'gallery' | 'starred',
+  before: string | null,
+): Promise<GalleryResult> {
+  const list = await demoFixture(path);
+  const start = demoCursorOffset(before);
+  const items = list
+    .slice(start, start + MEDIA_PAGE_LIMIT)
+    .map((message) => ({ message }));
+  const next = start + MEDIA_PAGE_LIMIT < list.length ? String(start + MEDIA_PAGE_LIMIT) : null;
+  return { items, next_before: next };
 }
 
 function readChatMeta(raw: unknown): Record<string, ChatMeta> {
@@ -97,72 +230,41 @@ function readChatMeta(raw: unknown): Record<string, ChatMeta> {
   return map;
 }
 
-async function pagesFromSidecar(
-  load: (before: string | null) => Promise<GalleryResult>,
-): Promise<Message[]> {
-  const messages: Message[] = [];
-  const seen = new Set<string>();
-  let before: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await load(before);
-    for (const item of result?.items ?? []) {
-      const message = item?.message;
-      if (!message || seen.has(message.id)) continue;
-      seen.add(message.id);
-      messages.push(message);
-    }
-    if (!result?.next_before || result.next_before === before) break;
-    before = result.next_before;
-  }
-  return messages;
+async function loadPage(
+  generation: number,
+  load: () => Promise<GalleryResult>,
+): Promise<GalleryResult> {
+  return retryUntil(load, {
+    isCancelled: () => generation !== accountGeneration() || !isShellReady(),
+    shouldRetry: (error) => isSidecarUnavailable(error),
+    maxAttempts: 4,
+  });
 }
 
-async function fetchGalleryNative(): Promise<Message[]> {
-  const params = (before: string | null): GalleryParams => ({
+/** Primera página de Galería (y siguientes con el `before` devuelto); sin tope de páginas. */
+export async function loadGalleryPage(before: string | null): Promise<GalleryResult> {
+  syncAccountCaches();
+  const generation = accountGeneration();
+  const params: GalleryParams = {
     kinds: GALLERY_KINDS,
     chat_jid: null,
     before,
-    limit: PAGE_LIMIT,
-  });
-  return pagesFromSidecar((before) => waGalleryList(params(before)));
+    limit: MEDIA_PAGE_LIMIT,
+  };
+  const load = (): Promise<GalleryResult> =>
+    isTauriRuntime() ? waGalleryList(params) : demoPage('gallery', before);
+  return loadPage(generation, load);
 }
 
-async function fetchStarredNative(): Promise<Message[]> {
-  return pagesFromSidecar((before) => waStarredList({ before, limit: PAGE_LIMIT }));
-}
-
-/** Lista de multimedia para Galería; en demo se usan fixtures inventados. */
-export function loadGallery(force = false): Promise<Message[]> {
+/** Primera página de Destacados (y siguientes con el `before` devuelto); sin tope de páginas. */
+export async function loadStarredPage(before: string | null): Promise<GalleryResult> {
   syncAccountCaches();
-  if (!force && galleryCache) return galleryCache;
   const generation = accountGeneration();
-  const load = () => (isTauriRuntime() ? fetchGalleryNative() : demoFixture('gallery'));
-  let request: Promise<Message[]>;
-  request = retryUntil(load, {
-    isCancelled: () => generation !== accountGeneration() || !isShellReady(),
-  }).catch((): Message[] => {
-    if (galleryCache === request) galleryCache = null;
-    return [];
-  });
-  galleryCache = request;
-  return request;
-}
-
-/** Lista de mensajes destacados; en demo se usan fixtures inventados. */
-export function loadStarred(force = false): Promise<Message[]> {
-  syncAccountCaches();
-  if (!force && starredCache) return starredCache;
-  const generation = accountGeneration();
-  const load = () => (isTauriRuntime() ? fetchStarredNative() : demoFixture('starred'));
-  let request: Promise<Message[]>;
-  request = retryUntil(load, {
-    isCancelled: () => generation !== accountGeneration() || !isShellReady(),
-  }).catch((): Message[] => {
-    if (starredCache === request) starredCache = null;
-    return [];
-  });
-  starredCache = request;
-  return request;
+  const load = (): Promise<GalleryResult> =>
+    isTauriRuntime()
+      ? waStarredList({ before, limit: MEDIA_PAGE_LIMIT })
+      : demoPage('starred', before);
+  return loadPage(generation, load);
 }
 
 async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
@@ -215,7 +317,7 @@ function validImageData(value: unknown): string | null {
   return typeof value === 'string' && value.startsWith('data:image/') ? value : null;
 }
 
-/** Pide la miniatura nativa una sola vez; en demo o error devuelve null. */
+/** Pide la miniatura incrustada nativa una sola vez; en demo o error devuelve null. */
 export function loadMessageThumb(chatJid: string, messageId: string): Promise<string | null> {
   syncAccountCaches();
   if (!isTauriRuntime()) return Promise.resolve(null);
@@ -224,16 +326,17 @@ export function loadMessageThumb(chatJid: string, messageId: string): Promise<st
   const inFlight = thumbPending.get(key);
   if (inFlight) return inFlight;
   const generation = accountGeneration();
+  const epoch = mediaEpoch;
   const request = waMessageThumb(chatJid, messageId)
     .then((result) => {
-      if (generation !== accountGeneration()) return null;
+      if (generation !== accountGeneration() || epoch !== mediaEpoch) return null;
       const png = validImageData(result?.png);
       rememberThumb(key, png);
       return png;
     })
     .catch(() => null)
     .finally(() => {
-      if (generation === accountGeneration()) thumbPending.delete(key);
+      if (generation === accountGeneration() && epoch === mediaEpoch) thumbPending.delete(key);
     });
   thumbPending.set(key, request);
   return request;

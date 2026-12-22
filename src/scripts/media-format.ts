@@ -12,8 +12,14 @@ export interface MediaCounts {
 
 const URL_PATTERN = /(?:https?:\/\/|www\.)\S+/i;
 
-export function countLabel(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+export function countLabel(
+  count: number,
+  singular: string,
+  plural: string,
+  partial = false,
+): string {
+  const word = count === 1 ? singular : plural;
+  return `${count}${partial ? '+' : ''} ${word}`;
 }
 
 export function isLinkMessage(message: Message): boolean {
@@ -39,19 +45,19 @@ export function mediaCounts(messages: readonly Message[]): MediaCounts {
   return counts;
 }
 
-/** Resumen legible por tipo: «12 fotos · 2 documentos». */
-export function mediaBreakdown(messages: readonly Message[]): string {
+/** Resumen legible por tipo: «12 fotos · 2 documentos»; con parcial añade «+» a cada contador. */
+export function mediaBreakdown(messages: readonly Message[], partial = false): string {
   const counts = mediaCounts(messages);
   const parts: string[] = [];
-  if (counts.image) parts.push(countLabel(counts.image, 'foto', 'fotos'));
-  if (counts.video) parts.push(countLabel(counts.video, 'vídeo', 'vídeos'));
-  if (counts.audio) parts.push(countLabel(counts.audio, 'audio', 'audios'));
-  if (counts.document) parts.push(countLabel(counts.document, 'documento', 'documentos'));
-  if (counts.link) parts.push(countLabel(counts.link, 'enlace', 'enlaces'));
+  if (counts.image) parts.push(countLabel(counts.image, 'foto', 'fotos', partial));
+  if (counts.video) parts.push(countLabel(counts.video, 'vídeo', 'vídeos', partial));
+  if (counts.audio) parts.push(countLabel(counts.audio, 'audio', 'audios', partial));
+  if (counts.document) parts.push(countLabel(counts.document, 'documento', 'documentos', partial));
+  if (counts.link) parts.push(countLabel(counts.link, 'enlace', 'enlaces', partial));
   return parts.join(' · ');
 }
 
-export function formatGroupMeta(messages: readonly Message[]): string {
+export function formatGroupMeta(messages: readonly Message[], partial = false): string {
   const counts = mediaCounts(messages);
   const onlyPhotos =
     counts.image > 0 &&
@@ -59,8 +65,8 @@ export function formatGroupMeta(messages: readonly Message[]): string {
     counts.audio === 0 &&
     counts.document === 0 &&
     counts.link === 0;
-  if (onlyPhotos) return `${countLabel(counts.image, 'foto', 'fotos')} HD`;
-  return mediaBreakdown(messages);
+  if (onlyPhotos) return `${countLabel(counts.image, 'foto', 'fotos', partial)} HD`;
+  return mediaBreakdown(messages, partial);
 }
 
 const SHORT_MONTHS = [

@@ -102,9 +102,6 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 	if _, err = tx.Exec(`DELETE FROM messages WHERE chat_jid=?`, lid); err != nil {
 		return false, err
 	}
-	if _, err = tx.Exec(`DELETE FROM messages WHERE chat_jid=? AND id IN (SELECT id FROM messages WHERE chat_jid=? ORDER BY timestamp DESC,id DESC LIMIT -1 OFFSET 2000)`, pn, pn); err != nil {
-		return false, err
-	}
 	if _, err = tx.Exec(`DELETE FROM chats WHERE jid=?`, lid); err != nil {
 		return false, err
 	}

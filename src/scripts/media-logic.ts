@@ -130,7 +130,9 @@ export function filterGallery(
 export function buildGalleryFolders(
   messages: readonly Message[],
   chats: Record<string, ChatMeta> = {},
+  options: { partial?: boolean } = {},
 ): GalleryFolder[] {
+  const partial = options.partial === true;
   const visible = messages.filter((message) => messageCategory(message) !== null);
   const groups = new Map<string, Message[]>();
   for (const message of visible) {
@@ -144,7 +146,7 @@ export function buildGalleryFolders(
       chatJid: null,
       name: 'Todos los chats',
       count: total,
-      summary: `${countLabel(total, 'archivo compartido', 'archivos compartidos')}`,
+      summary: `${countLabel(total, 'archivo compartido', 'archivos compartidos', partial)}`,
       kind: 'all',
     },
   ];
@@ -155,7 +157,7 @@ export function buildGalleryFolders(
         chatJid,
         name: meta?.name ?? chatNameFor(list[0]!, chats),
         count: list.length,
-        summary: mediaBreakdown(list).split(' · ').slice(0, 2).join(' · '),
+        summary: mediaBreakdown(list, partial).split(' · ').slice(0, 2).join(' · '),
         kind: meta?.kind ?? 'direct',
       } satisfies GalleryFolder;
     })
@@ -197,17 +199,24 @@ export function columnsForWidth(width: number): number {
 }
 
 /** Filas virtualizables: cabeceras de mes, cuadrícula de medios y documentos. */
-export function buildGalleryRows(messages: readonly Message[], columns: number): GalleryRow[] {
+export function buildGalleryRows(
+  messages: readonly Message[],
+  columns: number,
+  options: { partial?: boolean } = {},
+): GalleryRow[] {
   const cols = Math.max(GALLERY_COLUMNS_MIN, Math.floor(columns));
   const docs = messages.filter((message) => messageCategory(message) === 'document');
   const media = messages.filter((message) => messageCategory(message) !== 'document');
   const rows: GalleryRow[] = [];
-  for (const group of groupByMonth(media)) {
+  const groups = groupByMonth(media);
+  for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+    const group = groups[groupIndex]!;
+    const partial = options.partial === true && groupIndex === groups.length - 1;
     rows.push({
       kind: 'month',
       key: `month-${group.key}`,
       label: group.label,
-      meta: group.meta,
+      meta: partial ? formatGroupMeta(group.messages, true) : group.meta,
       height: GALLERY_MONTH_ROW_HEIGHT,
     });
     for (let index = 0; index < group.messages.length; index += cols) {

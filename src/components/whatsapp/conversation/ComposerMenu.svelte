@@ -1,12 +1,14 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import { SEND_KINDS, type SendKind } from '../../../scripts/conversation-media';
+  import { nextMenuIndex } from '../../../scripts/menu-navigation';
   import type { IconName } from '../../../lib/icons';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     busy: boolean;
     onpick: (kind: SendKind) => void;
-    onclose: () => void;
+    onclose: (restoreFocus?: boolean) => void;
   }
   let { busy, onpick, onclose }: Props = $props();
 
@@ -21,6 +23,8 @@
     + 'font-label text-label-lg text-on-surface hover:bg-surface-container-high '
     + 'focus-visible:bg-surface-container-high focus-visible:outline-primary '
     + 'disabled:cursor-default disabled:opacity-40';
+
+  let menuEl = $state<HTMLDivElement | null>(null);
 
   /** Saca el nodo del `form` con `backdrop-filter` para que el desenfoque del menú sea real. */
   function teleport(node: HTMLElement) {
@@ -50,13 +54,42 @@
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
         node.remove();
-      },
+      }
     };
   }
 
-  function onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') onclose();
+  function menuItems(): HTMLButtonElement[] {
+    return menuEl
+      ? [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')]
+      : [];
   }
+
+  function onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onclose(true);
+      return;
+    }
+    if (event.key === 'Tab') {
+      onclose(false);
+      return;
+    }
+    const items = menuItems();
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = nextMenuIndex(event.key, current, items.length);
+    if (next === null) return;
+    event.preventDefault();
+    items[next]?.focus({ preventScroll: true });
+  }
+
+  onMount(() => {
+    void tick().then(() => {
+      const items = menuItems();
+      (items[0] ?? menuEl)?.focus({ preventScroll: true });
+    });
+  });
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -67,11 +100,13 @@
   aria-label="Cerrar menú multimedia"
   use:teleport
   class="fixed inset-0 z-20 cursor-default"
-  onclick={onclose}
+  onclick={() => onclose(false)}
 ></button>
 <div
+  bind:this={menuEl}
   role="menu"
   aria-label="Enviar multimedia"
+  tabindex="-1"
   use:portal={4}
   class="glass-menu fixed z-30 flex w-44 flex-col gap-0.5 rounded-xl p-gutter-xs"
 >

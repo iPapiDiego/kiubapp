@@ -20,7 +20,8 @@ const iconSize = variant === 'top' ? 'h-[22px] w-[22px]' : 'h-5 w-5';
   title={label}
   class:list={[
     'rail-item glass-button relative inline-flex shrink-0 items-center justify-center rounded-full ' +
-      'text-on-surface transition-all duration-state-change active:scale-95',
+      'text-on-surface transition-all duration-state-change active:scale-95 ' +
+      'disabled:cursor-default disabled:opacity-40',
     size,
   ]}
 >

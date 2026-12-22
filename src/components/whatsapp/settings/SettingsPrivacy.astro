@@ -10,9 +10,9 @@ import SettingsCard from './SettingsCard.astro';
   aria-labelledby="settings-section-title"
   hidden
 >
-  <SettingsCard title="Bloqueo con PIN" description="Protege la aplicación con un PIN local">
+  <SettingsCard title="Bloqueo con PIN" description="Protege la app con un PIN">
     <div class="settings-rows">
-      <ListRow title="Proteger con PIN" description="Solicitar un PIN para abrir la aplicación.">
+      <ListRow title="Proteger con PIN" description="Pide un PIN al abrir la app.">
         <Toggle id="pin-toggle" label="Activar bloqueo con PIN" />
       </ListRow>
       <ListRow title="Cambiar PIN">
@@ -25,17 +25,21 @@ import SettingsCard from './SettingsCard.astro';
       </ListRow>
       <ListRow
         title="Bloquear por inactividad"
-        description="Tiempo de espera antes del bloqueo automático."
+        description="Minutos sin actividad antes de bloquear la app."
       >
         <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
-        <select
-          id="lock-timeout"
-          class="glass-field rounded-lg px-gutter-md py-gutter-md text-on-surface disabled:opacity-50"
-        >
-          {[1, 5, 15, 30, 60].map((m) => <option value={m}>{m} min</option>)}
-        </select>
+        <span class="glass-select-wrap">
+          <select
+            id="lock-timeout"
+            class="glass-field glass-select rounded-lg px-gutter-md py-gutter-md text-on-surface disabled:opacity-50"
+          >
+            {[1, 5, 15, 30, 60].map((m) => (
+              <option value={m}>{m} {m === 1 ? 'minuto' : 'minutos'}</option>
+            ))}
+          </select>
+        </span>
       </ListRow>
-      <ListRow title="Bloqueo inmediato">
+      <ListRow title="Bloquear la app">
         <button
           id="lock-now"
           type="button"

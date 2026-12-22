@@ -1,5 +1,11 @@
 /* Tema oscuro. Contrato de tokens y guía para añadir temas: docs/THEMES.md. */
 html[data-theme="dark"] {
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #7db8ff;
+  --color-storage-videos: #f5d76e;
+  --color-storage-audios: #e08be0;
+  --color-storage-documents: #4fd1b0;
+  --color-storage-others: #ff7f66;
   --prism-base: #0d1411;
   --prism-image:
     radial-gradient(18% 70% at 1% 58%, rgb(32 116 82 / 0.7) 0%, rgb(32 116 82 / 0.45) 35%, rgb(32 116 82 / 0.18) 62%, transparent 88%),
@@ -59,4 +65,7 @@ html[data-theme="dark"] {
   --color-glass-specular: rgb(255 255 255 / 0.10);
   --wa-accent: #25D366;
   --glass-base: var(--color-surface-container-lowest);
+  --theme-glass-menu-o: 96%;
+  --theme-glass-row-c: var(--color-secondary-container);
+  --theme-glass-row-o: 90%;
 }

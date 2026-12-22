@@ -9,7 +9,7 @@ export interface ConversationEventHandlers {
   activeChat: () => ChatSelection | null;
   upsertIncoming: (message: Message) => void;
   applyStatus: (event: MessageStatusEvent) => void;
-  removeMessage: (id: string) => void;
+  removeMessage: (jid: string, id: string) => void;
   applyReaction: (messageId: string, reactions: ReactionEvent['reactions']) => void;
   applyPinned: (pinned: PinnedMessage | null) => void;
   applyPresence: (event: PresenceEvent) => void;
@@ -28,10 +28,10 @@ export function startConversationEvents(
     else listeners.push(fn);
   };
   void Promise.all([
-    listen<{ message?: Message }>('wa://message-upsert', ({ payload }) => {
+    listen<{ message?: Message; live?: boolean }>('wa://message-upsert', ({ payload }) => {
       const active = handlers.activeChat();
       const message = payload?.message;
-      if (!active || !message || message.chat_jid !== active.jid) return;
+      if (payload?.live === false || !active || !message || message.chat_jid !== active.jid) return;
       handlers.upsertIncoming(message);
     }),
     listen<MessageStatusEvent>('wa://message-status', ({ payload }) => {
@@ -41,10 +41,8 @@ export function startConversationEvents(
       handlers.applyStatus(payload);
     }),
     listen<MessageDeletedEvent>('wa://message-deleted', ({ payload }) => {
-      const active = handlers.activeChat();
-      if (!active || !payload || payload.chat_jid !== active.jid) return;
-      if (typeof payload.id !== 'string') return;
-      handlers.removeMessage(payload.id);
+      if (!payload || typeof payload.chat_jid !== 'string' || typeof payload.id !== 'string') return;
+      handlers.removeMessage(payload.chat_jid, payload.id);
     }),
     listen<ReactionEvent>('wa://reaction', ({ payload }) => {
       const active = handlers.activeChat();

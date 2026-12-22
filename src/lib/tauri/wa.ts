@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { ChatsListParams, ChatsListResult, WaStateEvent } from '../../types/wa';
+import { isTauriRuntime } from '../platform';
 
 /** Requests are restricted to the trusted, unlocked local shell. */
 export const waStatus = (): Promise<WaStateEvent> => invoke('wa_status');
@@ -14,6 +15,12 @@ export const waChatAvatar = (jid: string): Promise<{ png: string | null }> => in
 
 /** Carga mensajes ordenados por fecha, con paginación hacia atrás. */
 export const waMessagesList = (params: import('../../types/wa').MessagesListParams): Promise<import('../../types/wa').MessagesListResult> => invoke('wa_messages_list', { params });
+/** Busca en el historial local del chat; before contiene next_cursor de la página anterior. */
+export const waMessagesSearch = async (params: import('../../types/wa').MessagesSearchParams): Promise<import('../../types/wa').MessagesSearchResult> => isTauriRuntime() ? invoke('wa_messages_search', { params }) : (await import('./demo-search')).demoMessagesSearch(params);
+/** Carga mensajes próximos a un resultado almacenado. */
+export const waMessagesAround = async (params: import('../../types/wa').MessagesAroundParams): Promise<import('../../types/wa').MessagesListResult> => isTauriRuntime() ? invoke('wa_messages_around', { params }) : (await import('./demo-search')).demoMessagesAround(params);
+/** Pide al teléfono o al canal mensajes anteriores a los más antiguos guardados. */
+export const waMessagesOlder = (chatJid: string): Promise<import('../../types/wa').MessagesOlderResult> => invoke('wa_messages_older', { chatJid });
 export const waSendText = (params: import('../../types/wa').SendTextParams): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_text', { params });
 export const waReact = (params: import('../../types/wa').ReactionParams): Promise<Record<string, never>> => invoke('wa_react', { params });
 export const waMarkRead = (chatJid: string): Promise<Record<string, never>> => invoke('wa_mark_read', { chatJid });

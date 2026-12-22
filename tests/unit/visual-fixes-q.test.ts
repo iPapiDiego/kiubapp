@@ -27,7 +27,7 @@ describe('TAREA Q: pulido de Ajustes > Apariencia y especular en oscuro', () => 
     expect(panel).toContain("#settings-panel .settings-option[aria-pressed='true']");
   });
 
-  test('el tema oscuro reduce el especular a 0.10 sin tocar los temas nuevos', () => {
+  test('el tema oscuro reduce el especular a 0.10, igual que los temas de escritorio', () => {
     const dark = read('src/styles/themes/dark.css');
     expect(dark).toMatch(/--color-glass-specular:\s*rgb\(255 255 255 \/ 0\.10\);/);
     for (const id of [
@@ -38,7 +38,7 @@ describe('TAREA Q: pulido de Ajustes > Apariencia y especular en oscuro', () => 
       'macos',
     ]) {
       const css = read(`src/styles/themes/${id}.css`);
-      expect(css).toMatch(/--color-glass-specular:\s*rgb\(255 255 255 \/ 0\.14\);/);
+      expect(css).toMatch(/--color-glass-specular:\s*rgb\(255 255 255 \/ 0\.10\);/);
     }
   });
 });

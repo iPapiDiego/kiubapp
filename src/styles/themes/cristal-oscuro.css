@@ -5,10 +5,16 @@
  * (opcionales) descritos en docs/THEMES.md.
  */
 html[data-theme="cristal-oscuro"] {
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #7db8ff;
+  --color-storage-videos: #f5d76e;
+  --color-storage-audios: #e08be0;
+  --color-storage-documents: #4fd1b0;
+  --color-storage-others: #ff7f66;
   --color-primary: #7bda9a;
   --color-on-primary: #00391c;
   --color-primary-container: #0f7b45;
-  --color-on-primary-container: #aeffc4;
+  --color-on-primary-container: #c2ffd2;
   --color-secondary: #aad0b1;
   --color-on-secondary: #153721;
   --color-secondary-container: #2c4e36;
@@ -41,19 +47,21 @@ html[data-theme="cristal-oscuro"] {
   --color-inverse-primary: #006d3b;
   --color-shadow: #000000;
   --color-scrim: #000000;
-  --color-read: #7bda9a;
-  --color-tick: #7bda9a;
-  --color-glass-specular: rgb(255 255 255 / 0.14);
+  --color-read: #6cc7ff;
+  --color-tick: #b0bbb5;
+  --color-active-container: #2c4e36;
+  --color-on-active-container: #dcebdf;
+  --color-glass-specular: rgb(255 255 255 / 0.10);
   --wa-accent: #25d366;
   --glass-base: #181d18;
   /* Valor por defecto de Transparencia: 60. En el modelo de desktop-glass.css
      es el punto exacto donde --desktop-fade = 1 y --desktop-dense = 0, de modo
      que cada superficie reproduce el tono y alfa Tailwind del mockup. */
   --theme-glass-transparency-default: 0.6;
-  --theme-desktop-veil: #dfe4dc;
   --window-backdrop: desktop;
-  /* El mockup tiñe la ventana con #181d18 al 50 % y blur(40px); el tinte
-     nativo de macOS queda a 0 para no duplicar la capa. */
+  /* Velo de ventana a la transparencia por defecto (lo pinta desktop-glass.css). */
+  --theme-window-veil-o: 82%;
+  /* El tinte nativo de macOS queda a 0 para no duplicar la capa. */
   --window-tint: rgb(24 29 24 / 0%);
   --window-tint-rgb: 24 29 24;
   --window-tint-o: 0%;
@@ -82,24 +90,23 @@ html[data-theme="cristal-oscuro"] {
   --theme-glass-field-o: 65%;
   --theme-glass-field-focus-o: 90%;
   --theme-glass-menu-c: #262b26;
-  --theme-glass-menu-o: 92%;
+  --theme-glass-menu-o: 96%;
   --theme-glass-row-c: #262b26;
   --theme-glass-row-o: 75%;
   --theme-glass-card-c: #1c211c;
   --theme-glass-card-o: 65%;
   --theme-glass-bubble-in-c: #262b26;
-  --theme-glass-bubble-in-o: 70%;
   --theme-glass-bubble-out-c: #2c4e36;
   --theme-glass-bubble-out-o: 75%;
   --theme-glass-chip-c: #1c211c;
   --theme-glass-chip-o: 55%;
   --theme-glass-chip-active-c: #2c4e36;
   --theme-glass-chip-active-o: 90%;
-  --theme-glass-chip-active-text: #99bea0;
+  --theme-glass-chip-active-text: var(--color-on-active-container);
   --theme-glass-button-c: #1c211c;
   --theme-glass-button-o: 55%;
   --theme-glass-button-hover-o: 85%;
-  --theme-glass-specular-top: rgb(255 255 255 / 0.32);
+  --theme-glass-specular-top: rgb(255 255 255 / 0.12);
   --theme-glass-specular-bottom: rgb(255 255 255 / 0.06);
   --theme-glass-reflection: rgb(255 255 255 / 0.09);
   --theme-glass-saturation: 100%;
@@ -116,18 +123,8 @@ html[data-theme="cristal-oscuro"] {
    [data-theme='cristal-oscuro']; el resto de temas no cambia.
    ========================================================================== */
 
-/* Modelo de transparencia propio de cristal-oscuro.
-   En el valor por defecto (60) la ventana y cada superficie usan el tono y el
-   alfa Tailwind del mockup (ventana #181d18 50 %, rail 45 %, lista 50 %,
-   main 30 %, bloques 65/70/75 %). Al subir (>60) los velos se desvanecen
-   hasta 0 en 100; al bajarlo (<60) se vuelven más opacos hasta el 90 %. */
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root {
-  --desktop-panel-color: #181d18;
-  --desktop-panel-o: calc(50% * var(--desktop-fade) + 40% * var(--desktop-dense));
-  --desktop-veil-color: #181d18;
-}
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-window {
-  border: 1px solid rgb(255 255 255 / 0.15);
+  border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 28px;
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   overflow: hidden;
@@ -137,29 +134,10 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:not(
   backdrop-filter: blur(40px);
 }
 
-/* Columnas: rail #181d18/45, lista /50 y conversación /30. El mockup usa
-   backdrop-blur en cada columna; se omite el filtro anidado por rendimiento
-   WebKit (regla de no añadir filtros en listas ni rail) y se aproxima con
-   relleno + borde. */
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #nav-rail {
-  background-color: color-mix(in srgb, #181d18 calc(45% * var(--desktop-fade) + 45% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.1);
-}
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #app-shell aside[aria-label="Lista de conversaciones"] {
-  background-color: color-mix(in srgb, #181d18 calc(50% * var(--desktop-fade) + 40% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.1);
-}
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"]:not(#empty-conversation) {
-  background-color: color-mix(in srgb, #181d18 calc(30% * var(--desktop-fade) + 60% * var(--desktop-dense)), transparent);
-  /* El mockup añade backdrop-blur-md (12px) solo en la columna de conversación;
-     es el único filtro anidado que se conserva además del de la ventana. */
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #app-shell :is(#nav-rail, aside[aria-label="Lista de conversaciones"], main[aria-label="Conversación activa"], .glass-float, .glass-menu, .glass-bar) {
   text-shadow: none;
   font-weight: 400;
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 
 /* Bloques base: sin el bisel especular ni el degradado de reflejo globales;
@@ -176,75 +154,75 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root :is(
 /* Cabecera flotante y composer: surface-container-high/70, borde white/15,
    shadow-lg, radio full (ya en el marcado). */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-float {
-  background-color: color-mix(in srgb, #262b26 calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.15);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
+  border-color: rgb(255 255 255 / 0.12);
   box-shadow: var(--co-shadow-lg);
 }
 /* Buscador (surface-container/65) y strip Fijado (mismo material). */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-field {
-  background-color: color-mix(in srgb, #1c211c calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.1);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
+  border-color: var(--color-outline-variant);
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-field:focus-within {
-  background-color: rgb(38 43 38 / 0.9);
-  border-color: rgb(123 218 154 / 0.5);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) 90%, transparent);
+  border-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-card {
-  background-color: color-mix(in srgb, #1c211c calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
   border-color: rgb(255 255 255 / 0.1);
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-button {
-  background-color: color-mix(in srgb, #1c211c calc(55% * var(--desktop-fade) + 35% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(55% * var(--desktop-fade) + 35% * var(--desktop-dense)), transparent);
   border-width: 0;
   box-shadow: var(--co-shadow-sm);
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-button:hover {
-  background-color: rgb(38 43 38 / 0.85);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) 85%, transparent);
 }
 /* Chips de filtro: inactivo surface-container/55 sin borde; activo
    secondary-container/90 con shadow-sm y texto on-secondary-container. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-chip {
-  background-color: color-mix(in srgb, #1c211c calc(55% * var(--desktop-fade) + 35% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(55% * var(--desktop-fade) + 35% * var(--desktop-dense)), transparent);
   border-width: 0;
   box-shadow: none;
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-chip[aria-pressed='true'] {
-  background-color: color-mix(in srgb, #2c4e36 calc(90% * var(--desktop-fade)), transparent);
-  color: #99bea0;
+  background-color: color-mix(in srgb, var(--color-secondary-container) calc(90% * var(--desktop-fade)), transparent);
+  color: var(--color-on-secondary-container);
   box-shadow: var(--co-shadow-sm);
 }
 /* Fila activa: surface-container-high/75, borde white/10, shadow-md. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-row-active {
-  background-color: color-mix(in srgb, #262b26 calc(75% * var(--desktop-fade) + 15% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(75% * var(--desktop-fade) + 15% * var(--desktop-dense)), transparent);
   border-width: 1px;
   border-color: rgb(255 255 255 / 0.1);
   box-shadow: var(--co-shadow-md);
 }
 /* Burbuja entrante: surface-container-high/70, borde white/10, shadow-md. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in {
-  background-color: color-mix(in srgb, #262b26 calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
   border-color: rgb(255 255 255 / 0.1);
   box-shadow: var(--co-shadow-md);
 }
 /* Burbuja saliente: secondary-container/75, borde white/15, shadow-md. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-out {
-  background-color: color-mix(in srgb, #2c4e36 calc(75% * var(--desktop-fade) + 15% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.15);
+  background-color: color-mix(in srgb, var(--color-secondary-container) calc(75% * var(--desktop-fade) + 15% * var(--desktop-dense)), transparent);
+  border-color: rgb(255 255 255 / 0.12);
   box-shadow: var(--co-shadow-md);
 }
 /* Tinte base (citas y superficies tintadas): surface-container/65. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-tint {
-  background-color: color-mix(in srgb, #1c211c calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
   border-width: 0;
   box-shadow: none;
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bar {
-  background-color: color-mix(in srgb, #1c211c calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
   box-shadow: none;
 }
 
@@ -254,56 +232,50 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #nav
   width: 48px;
   height: 12px;
 }
-/* Controles decorativos del mockup (tres puntos) solo sin controles nativos:
-   en macOS los dibuja el sistema y aquí queda el espacio de 12 px. */
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:not(.platform-macos) #nav-rail .mac-title-space {
-  background-repeat: no-repeat;
-  background-image:
-    radial-gradient(circle at 6px 6px, rgb(255 178 183 / 0.85) 0 6px, transparent 6.5px),
-    radial-gradient(circle at 24px 6px, rgb(170 208 177 / 0.65) 0 6px, transparent 6.5px),
-    radial-gradient(circle at 42px 6px, rgb(37 211 102 / 0.95) 0 6px, transparent 6.5px);
-}
+/* Sin puntos decorativos: los controles de ventana son los nativos y queda
+   solo el espacio reservado de 12 px. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
-  background-color: #7bda9a;
-  color: #00391c;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
   border-width: 0;
   box-shadow: var(--co-shadow-md);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #nav-rail [data-section='profile'] {
-  background-color: color-mix(in srgb, #2c4e36 calc(90% * var(--desktop-fade)), transparent);
-  border: 1px solid rgb(255 255 255 / 0.15);
-  color: #99bea0;
+  /* Suelo del 45 % para que el avatar siga visible a transparencia 100. */
+  background-color: color-mix(in srgb, var(--color-secondary-container) calc(45% + 45% * var(--desktop-fade)), transparent);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  color: var(--color-on-secondary-container);
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root :is(#rail-unread, #rail-archived-count) {
-  border-color: #181d18;
+  border-color: var(--color-surface-container-low);
   padding-inline: 6px;
 }
 
 /* Lista: cabecera, buscador, filtros y filas. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside[aria-label="Lista de conversaciones"] > header h1 {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside[aria-label="Lista de conversaciones"] > header .glass-tint {
-  background-color: color-mix(in srgb, #1c211c calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
   border-width: 0;
   padding-block: 2px;
-  color: #7bda9a;
+  color: var(--color-primary);
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside[aria-label="Lista de conversaciones"] form[role='search'] {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside[aria-label="Lista de conversaciones"] form[role='search'] > span {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside[aria-label="Lista de conversaciones"] form[role='search'] input {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside[aria-label="Lista de conversaciones"] form[role='search'] input::placeholder {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside [role='group'] {
   margin: 0;
@@ -313,14 +285,14 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root asid
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside [role='group'] .glass-chip {
   border-width: 0;
   box-shadow: none;
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root aside [role='group'] .glass-chip[aria-pressed='true'] {
-  color: #99bea0;
+  color: var(--color-on-secondary-container);
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row[aria-selected='false'] {
@@ -331,34 +303,31 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .cha
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row > div:first-child > div:first-child:not(.bg-primary-container) {
-  background-color: rgb(44 78 54 / 0.9);
-  color: #99bea0;
+  background-color: color-mix(in srgb, var(--color-secondary-container) 90%, transparent);
+  color: var(--color-on-secondary-container);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row [role='img'][aria-label='En línea'] {
-  border: 2px solid #181d18;
+  border: 2px solid var(--color-surface-container-low);
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row span.font-title {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row .font-body.text-body-sm.text-on-surface {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row .font-body.text-body-sm.text-on-surface-variant {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row > div.flex-1 > div:first-child > span:last-child.text-on-surface-variant {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row[aria-selected='true'] .font-body.text-body-sm {
-  color: #7bda9a;
-}
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row :is(.text-read, .text-tick) {
-  color: #7bda9a;
+  color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .chat-row span.rounded-full.bg-primary {
   padding-inline: 6px;
-  color: #00391c;
+  color: var(--color-on-primary);
   box-shadow: var(--co-shadow-sm);
 }
 
@@ -374,24 +343,24 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main
   box-shadow: var(--co-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] header .relative.shrink-0 > div:first-child:not(.bg-primary-container) {
-  background-color: rgb(44 78 54 / 0.9);
-  color: #99bea0;
+  background-color: color-mix(in srgb, var(--color-secondary-container) 90%, transparent);
+  color: var(--color-on-secondary-container);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] header [role='img'][aria-label='En línea'] {
-  border: 2px solid #181d18;
+  border: 2px solid var(--color-surface-container-low);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] header h2 {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] header h2 + span {
   width: 15px;
   height: 15px;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] header .glass-button {
-  background-color: color-mix(in srgb, #262b26 calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
   border-width: 0;
   box-shadow: var(--co-shadow-sm);
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] {
   padding-block: 12px;
@@ -404,29 +373,29 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [rol
   margin-top: -4px;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-chip {
-  background-color: color-mix(in srgb, #262b26 calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
   border: 1px solid rgb(255 255 255 / 0.1);
   box-shadow: var(--co-shadow-sm);
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-chip:has(> span[aria-hidden='true']) {
-  background-color: color-mix(in srgb, #1c211c calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
-  color: #becabd;
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-chip span.bg-primary {
-  background-color: #7bda9a;
+  background-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-chip span[class*='bg-primary/70'] {
-  background-color: rgb(123 218 154 / 0.7);
+  background-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-chip span[class*='bg-primary/40'] {
-  background-color: rgb(123 218 154 / 0.4);
+  background-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
 }
 
 /* Burbujas: citas, metadatos, fotos, reacción y nota de voz. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in,
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-out {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 400;
   text-shadow: none;
 }
@@ -435,30 +404,27 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root :is(
   line-height: 0;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in > span.self-end > span {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
   font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-out > span.self-end > span {
-  color: #99bea0;
+  color: var(--color-on-secondary-container);
   font-weight: 400;
-}
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-out > span.self-end > span :is(.text-read, .text-tick, svg, span) {
-  color: #7bda9a;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .glass-tint {
   border: 0;
   border-radius: 16px;
   box-shadow: none;
-  background-color: color-mix(in srgb, #1c211c calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container) calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .glass-tint > span:first-child {
-  background-color: #7bda9a;
+  background-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .glass-tint .text-primary {
-  color: #7bda9a;
+  color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .glass-tint .text-on-surface-variant {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) {
   width: 100%;
@@ -482,18 +448,18 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [rol
   align-items: flex-end;
   gap: 12px;
   padding: 0 8px 4px;
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full > span {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
   padding-inline: 0;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root [role='log'] [class~='-mt-3'] .glass-tint {
-  background-color: color-mix(in srgb, #313631 calc(90% * var(--desktop-fade)), transparent);
-  border: 1px solid rgb(255 255 255 / 0.15);
+  background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(90% * var(--desktop-fade)), transparent);
+  border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 9999px;
   box-shadow: var(--co-shadow-sm);
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in button[aria-label^='Velocidad'] {
   margin-inline: 0;
@@ -501,43 +467,43 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .gla
   border: 0;
   border-radius: 9999px;
   box-shadow: none;
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 500;
-  background-color: color-mix(in srgb, #262b26 calc(85% * var(--desktop-fade) + 5% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(85% * var(--desktop-fade) + 5% * var(--desktop-dense)), transparent);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span {
-  background-color: #3f4940;
+  background-color: var(--color-outline-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span:nth-child(-n + 5) {
-  background-color: #7bda9a;
+  background-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .font-body.text-body-sm.text-on-surface-variant {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .text-mono-sm {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 500;
 }
 
 /* Composer. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Enviar foto o vídeo']) {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form .glass-button {
-  background-color: color-mix(in srgb, #262b26 calc(80% * var(--desktop-fade) + 10% * var(--desktop-dense)), transparent);
+  background-color: color-mix(in srgb, var(--color-surface-container-high) calc(80% * var(--desktop-fade) + 10% * var(--desktop-dense)), transparent);
   border-width: 0;
   box-shadow: var(--co-shadow-sm);
-  color: #dfe4dc;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form textarea {
-  color: #dfe4dc;
+  color: var(--color-on-surface);
   font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form textarea::placeholder {
-  color: #becabd;
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form button[aria-label='Enviar mensaje'] {
-  color: #00391c;
+  color: var(--color-on-primary);
   --tw-ring-color: transparent;
   box-shadow: var(--co-shadow-md);
 }
@@ -546,8 +512,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main
    relleno de lista del mockup y los controles activos recuperan los acentos del
    tema (el velo genérico de desktop-glass.css queda sustituido solo aquí). */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root #settings-panel aside.glass-panel {
-  background-color: color-mix(in srgb, #181d18 calc(50% * var(--desktop-fade) + 40% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.1);
+  border-color: var(--color-outline-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-category-icon {
   background-color: var(--color-secondary-container);
@@ -555,7 +520,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-category[aria-current] {
   background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
-  border-color: rgb(255 255 255 / 0.2);
+  border-color: rgb(255 255 255 / 0.12);
   color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
@@ -574,12 +539,6 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root #settings
 /* Sin transparencia: superficies opacas del respaldo y sin filtros, como
    pide prefers-reduced-transparency (misma regla que desktop-glass.css). */
 @media (prefers-reduced-transparency: reduce) {
-  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root .glass-window,
-  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root:not(.platform-macos) .glass-window,
-  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #nav-rail,
-  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #app-shell aside[aria-label="Lista de conversaciones"],
-  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root main[aria-label="Conversación activa"]:not(#empty-conversation),
-  html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #settings-panel aside.glass-panel,
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar),
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #nav-rail .rail-item.glass-button[aria-current='page'],
   html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root:root #nav-rail [data-section='profile'],

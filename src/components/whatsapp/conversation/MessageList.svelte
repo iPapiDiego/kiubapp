@@ -1,18 +1,31 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import type { Message } from '../../../types/wa';
   import { onMessageJump } from '../../../scripts/conversation-bus';
   import { centeredScrollTop, findMessageRow } from '../../../scripts/conversation-jump';
   import { createJumpFeedback } from '../../../scripts/conversation-jump-feedback.svelte';
   import {
-    estimateMessageHeight,
-    groupMessagesByDay,
     pickScrollAnchor,
     resolveAnchoredScrollTop,
     type ScrollAnchor,
   } from '../../../scripts/conversation-logic';
-  import { groupPhotoRuns } from '../../../scripts/conversation-media';
+  import {
+    buildConversationRows,
+    estimateRowHeight,
+    type ConversationRow,
+  } from '../../../scripts/conversation-rows';
+  import {
+    currentTextScale,
+    subscribeTextScale,
+    textScaleFactor,
+    type TextScale,
+  } from '../../../scripts/text-scale';
+  import { mediaMeasureVersion } from '../../../scripts/conversation-media-size.svelte';
+  import {
+    OLDER_TEXT, canAskPhoneOlder, canRetryOlder, shouldShowOlderNotice,
+    type OlderPhase,
+  } from '../../../scripts/conversation-older';
   import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
 
@@ -26,9 +39,16 @@
     hasMore?: boolean;
     onretry?: () => void;
     onloadolder?: () => void;
+    onretryolder?: () => void;
+    olderPhase?: OlderPhase;
     onreact: (message: Message, emoji: string) => void;
     onreply: (message: Message) => void;
     onstar: (message: Message) => void;
+    onretrymessage: (message: Message) => void;
+    isRetrying: (message: Message) => boolean;
+    onaround: (id: string) => Promise<boolean>;
+    historical: boolean;
+    onrecent: () => void;
     readOnly?: boolean;
   }
   let {
@@ -41,23 +61,20 @@
     hasMore = false,
     onretry,
     onloadolder,
+    onretryolder,
+    olderPhase = 'idle',
     onreact,
     onreply,
-    onstar,
+    onstar, onretrymessage, onaround, historical, onrecent, isRetrying,
     readOnly = false,
   }: Props = $props();
 
-  type Row =
-    | { key: string; kind: 'day'; label: string }
-    | { key: string; kind: 'message'; message: Message; group?: Message[] }
-    | { key: string; kind: 'typing' };
-
   const OVERSCAN = 3;
-  const DAY_ROW_HEIGHT = 28;
-  const TYPING_ROW_HEIGHT = 30;
   const LOAD_OLDER_MARGIN = 1;
   const typingName = $derived(chatName.split(/\s+/)[0] || chatName);
   let now = $state(Math.floor(Date.now() / 1000));
+  let textScale = $state<TextScale>(currentTextScale());
+  const scale = $derived(textScaleFactor(textScale));
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
@@ -71,37 +88,17 @@
   let initialised = false;
   const jumpFeedback = createJumpFeedback();
 
-  const rows = $derived.by((): Row[] => {
-    const out: Row[] = [];
-    for (const group of groupMessagesByDay(messages, now)) {
-      out.push({ key: `day:${group.key}`, kind: 'day', label: group.label });
-      for (const run of groupPhotoRuns(group.messages)) {
-        const primary = run[run.length - 1];
-        if (!primary) continue;
-        out.push({
-          key: run.length > 1 ? `photos:${run[0]?.id}:${primary.id}` : primary.id,
-          kind: 'message',
-          message: primary,
-          group: run.length > 1 ? run : undefined,
-        });
-      }
-    }
-    if (typing && !readOnly) out.push({ key: 'typing', kind: 'typing' });
-    return out;
-  });
-
-  const heights = $derived(
-    rows.map((row) => {
-      const known = measured.get(row.key);
-      if (known !== undefined) return known;
-      if (row.kind === 'day') return DAY_ROW_HEIGHT;
-      if (row.kind === 'typing') return TYPING_ROW_HEIGHT;
-      return estimateMessageHeight(row.message, {
-        group: row.group,
-        width: viewportWidth,
-      });
-    }),
+  const rows = $derived(
+    buildConversationRows(messages, now, typing && !readOnly) as ConversationRow[],
   );
+
+  const heights = $derived.by(() => {
+    mediaMeasureVersion();
+    return rows.map((row) => {
+      const known = measured.get(row.key);
+      return known !== undefined ? known : estimateRowHeight(row, viewportWidth, scale);
+    });
+  });
 
   const layout = $derived.by(() => {
     const out: number[] = [];
@@ -167,10 +164,14 @@
     return rows.map((row) => row.key);
   }
 
+  /** Alto del hueco de avisos (`h-10`) que precede a las filas. */
+  const OLDER_SLOT_PX = 40;
+
   async function jumpToMessage(id: string): Promise<void> {
     const el = scroller;
-    const index = findMessageRow(rows, id);
+    let index = findMessageRow(rows, id);
     jumpFeedback.clearHighlight();
+    if (index < 0 && await onaround(id)) { await tick(); index = findMessageRow(rows, id); }
     if (index < 0 || !el) {
       jumpFeedback.showNotice();
       return;
@@ -183,7 +184,7 @@
     const height = heights[index] ?? 0;
     const offset = layout.out[index] ?? 0;
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
-    const target = centeredScrollTop(offset, height, el.clientHeight, maxScroll);
+    const target = centeredScrollTop(offset + OLDER_SLOT_PX, height, el.clientHeight, maxScroll);
     el.scrollTop = target;
     const actual = el.scrollTop;
     scrollTop = actual;
@@ -202,7 +203,7 @@
   }
 
   function loadOlder(): void {
-    if (!hasMore || loadingOlder || olderPending || !scroller) return;
+    if (!canAskPhoneOlder(olderPhase, hasMore) || loadingOlder || olderPending || !scroller) return;
     scrollAnchor = pickScrollAnchor(rowKeys(), layout.out, scroller.scrollTop) ?? scrollAnchor;
     olderPending = true;
     onloadolder?.();
@@ -219,7 +220,8 @@
       : pickScrollAnchor(rowKeys(), layout.out, el.scrollTop);
     const threshold = Math.max(96, el.clientHeight * LOAD_OLDER_MARGIN);
     if (
-      hasMore && !loadingOlder && !olderPending &&
+      canAskPhoneOlder(olderPhase, hasMore) && !loadingOlder && !olderPending &&
+      olderPhase !== 'requesting' &&
       el.scrollTop < threshold && (!atBottom || el.scrollTop <= 0)
     ) {
       loadOlder();
@@ -287,11 +289,13 @@
 
   onMount(() => {
     const offJump = onMessageJump((id) => void jumpToMessage(id));
+    const stopScale = subscribeTextScale((value) => { textScale = value; });
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
       offJump();
+      stopScale();
       clearInterval(clock);
     };
   });
@@ -339,9 +343,40 @@
       </div>
     {:else if rows.length === 0}
       <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
-        Aún no hay mensajes
+        {olderPhase === 'no_anchor' ? OLDER_TEXT.no_anchor : 'Aún no hay mensajes'}
       </p>
     {:else}
+      <!-- Hueco fijo para los avisos del historial: no pisan mensajes ni mueven el scroll. -->
+      <div class="relative h-10">
+        {#if rows.length > 0 && (loadingOlder || shouldShowOlderNotice(olderPhase))}
+          <div
+            role="status"
+            aria-live="polite"
+            class="pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center px-gutter-lg"
+          >
+            <span
+              class="glass-chip pointer-events-auto inline-flex items-center gap-gutter-sm rounded-full
+                px-gutter-md py-gutter-xs font-body text-body-sm text-on-surface-variant shadow-sm"
+            >
+              <span>
+                {#if loadingOlder && olderPhase === 'idle'}
+                  Cargando mensajes anteriores…
+                {:else if olderPhase !== 'idle'}
+                  {OLDER_TEXT[olderPhase]}
+                {/if}
+              </span>
+              {#if olderPhase !== 'idle' && canRetryOlder(olderPhase)}
+                <button
+                  type="button"
+                  onclick={() => onretryolder?.()}
+                  class="rounded-full bg-primary px-gutter-sm py-0.5 font-label text-label-sm
+                    text-on-primary shadow-sm"
+                >Reintentar</button>
+              {/if}
+            </span>
+          </div>
+        {/if}
+      </div>
       <div class="relative w-full" style={`height: ${layout.total}px`}>
         <div
           class="absolute inset-x-0 flex flex-col"
@@ -383,6 +418,8 @@
                   onreact={(emoji) => onreact(row.message, emoji)}
                   onreply={onreply}
                   {onstar}
+                  onretry={onretrymessage}
+                  retrying={isRetrying(row.message)}
                   {readOnly}
                 />
               {/if}
@@ -392,17 +429,6 @@
       </div>
     {/if}
   </div>
-  {#if loadingOlder}
-    <p
-      role="status"
-      class="pointer-events-none absolute inset-x-0 top-1 z-20 flex justify-center"
-    >
-      <span
-        class="glass-chip rounded-full px-gutter-md py-gutter-xs font-body text-body-sm
-          text-on-surface-variant"
-      >Cargando mensajes anteriores…</span>
-    </p>
-  {/if}
   {#if jumpFeedback.notice}
     <p
       role="status"
@@ -415,7 +441,9 @@
       >{jumpFeedback.notice}</span>
     </p>
   {/if}
-  {#if !atBottom && rows.length > 0}
+  {#if historical}
+    <button type="button" onclick={onrecent} class="absolute bottom-gutter-md right-gutter-lg z-20 min-h-9 rounded-full bg-primary px-4 text-on-primary shadow-md focus-visible:outline-2 focus-visible:outline-primary">Ir a los mensajes recientes</button>
+  {:else if !atBottom && rows.length > 0}
     <button
       type="button"
       aria-label="Ir al final"

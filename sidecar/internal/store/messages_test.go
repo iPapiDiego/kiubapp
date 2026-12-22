@@ -28,8 +28,8 @@ func TestMessagesRetentionCursorAndDedupe(t *testing.T) {
 	if err != nil || len(p2.Messages) != 100 || p2.Messages[99].Timestamp != 1900 {
 		t.Fatal("previous page")
 	}
-	if _, err = s.GetMessage("1@s.whatsapp.net", "0000"); err == nil {
-		t.Fatal("retention")
+	if _, err = s.GetMessage("1@s.whatsapp.net", "0000"); err != nil {
+		t.Fatal("el mensaje 0000 debe seguir existiendo sin retención")
 	}
 	m, err := s.FindClient("fixture")
 	if err != nil {

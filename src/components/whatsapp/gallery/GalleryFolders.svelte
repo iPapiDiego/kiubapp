@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { GalleryFolder, MediaFilter } from '../../../scripts/media-logic';
-  import { initialsFor } from '../../../scripts/chats-logic';
   import Icon from '../../ui/Icon.svelte';
+  import FolderAvatar from './FolderAvatar.svelte';
 
   interface Props {
     folders: GalleryFolder[];
     totalCount: number;
+    partial?: boolean;
+    loading?: boolean;
     activeJid: string | null;
     filter: MediaFilter;
     inputQuery: string;
@@ -20,6 +22,8 @@
   let {
     folders,
     totalCount,
+    partial = false,
+    loading = false,
     activeJid,
     filter,
     inputQuery,
@@ -72,7 +76,7 @@
         class="shrink-0 rounded-full border border-glass-specular/80
           glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
           tabular-nums text-primary shadow-sm"
-        >{totalCount}</span
+        >{loading && totalCount === 0 ? '…' : `${totalCount}${partial ? '+' : ''}`}</span
       >
     </div>
     <div class="flex shrink-0 items-center gap-gutter-xs">
@@ -155,13 +159,12 @@
           >
             <Icon name="photo_library" class="h-[22px] w-[22px]" />
           </span>
-        {:else}
-          <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2
-              border-glass-specular/90 bg-primary-container font-title text-title-md
-              text-on-primary-container shadow-sm"
-            aria-hidden="true">{initialsFor(folder.name)}</span
-          >
+        {:else if folder.chatJid}
+          <FolderAvatar
+            jid={folder.chatJid}
+            name={folder.name}
+            group={folder.kind === 'group'}
+          />
         {/if}
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="truncate font-title text-title-md text-on-surface">{folder.name}</span>

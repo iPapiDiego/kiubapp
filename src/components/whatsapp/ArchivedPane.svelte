@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Chat } from '../../types/wa';
   import {
-    CHAT_OVERSCAN, CHAT_ROW_HEIGHT, computeVirtualWindow, paintedIndex,
-    supportsOnlinePresence,
+    CHAT_OVERSCAN, computeVirtualWindow, paintedIndex, supportsOnlinePresence,
   } from '../../scripts/chats-logic';
+  import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../scripts/text-scale';
   import ChatRow from './ChatRow.svelte';
   import Icon from '../ui/Icon.svelte';
 
@@ -33,12 +33,14 @@
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
   let scroller = $state<HTMLDivElement | null>(null);
+  let textScale = $state<TextScale>(currentTextScale());
 
+  const rowHeight = $derived(chatRowHeight(textScale));
   const focusedIndex = $derived(
     focusedJid ? chats.findIndex((chat) => chat.jid === focusedJid) : -1,
   );
   const win = $derived(computeVirtualWindow({
-    scrollTop, viewportHeight, count: chats.length, overscan: CHAT_OVERSCAN,
+    scrollTop, viewportHeight, count: chats.length, rowHeight, overscan: CHAT_OVERSCAN,
   }));
   const visible = $derived(chats.slice(win.start, win.end));
   const paintedFocused = $derived(paintedIndex(focusedIndex, win));
@@ -55,8 +57,8 @@
     focusedJid = chats[next]?.jid ?? null;
     const el = scroller;
     if (!el) return;
-    const top = next * CHAT_ROW_HEIGHT;
-    const bottom = top + CHAT_ROW_HEIGHT;
+    const top = next * rowHeight;
+    const bottom = top + rowHeight;
     if (top < el.scrollTop) el.scrollTop = top;
     else if (bottom > el.scrollTop + viewportHeight) el.scrollTop = bottom - viewportHeight;
     scrollTop = el.scrollTop;
@@ -88,6 +90,11 @@
     const observer = new ResizeObserver(() => { viewportHeight = element.clientHeight; });
     observer.observe(element);
     return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    const stop = subscribeTextScale((scale) => { textScale = scale; });
+    return stop;
   });
 </script>
 
@@ -143,7 +150,7 @@
         <div class="absolute inset-x-0 flex flex-col"
           style={`transform: translateY(${win.offsetTop}px)`}>
           {#each visible as chat, index (chat.jid)}
-            <div class="shrink-0 pb-gutter-xs" style={`height: ${CHAT_ROW_HEIGHT}px`}>
+            <div class="shrink-0" style={`height: ${rowHeight}px`}>
               <ChatRow
                 {chat}
                 active={openJid === chat.jid}

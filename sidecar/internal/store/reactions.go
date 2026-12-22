@@ -1,9 +1,5 @@
 package store
 
-import (
-	"encoding/json"
-)
-
 // React conserva una reacción por autor y devuelve el agregado actualizado.
 func (s *Store) React(chat, id, actor, emoji string, fromMe bool) ([]Reaction, error) {
 	s.mu.Lock()
@@ -44,7 +40,7 @@ func (s *Store) React(chat, id, actor, emoji string, fromMe bool) ([]Reaction, e
 		return nil, err
 	}
 	m.Reactions = result
-	b, err := json.Marshal(m)
+	b, err := marshalStoredMessage(m)
 	if err != nil {
 		return nil, err
 	}

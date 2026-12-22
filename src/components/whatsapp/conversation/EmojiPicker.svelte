@@ -1,5 +1,6 @@
 <script lang="ts">
   import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     onpick: (emoji: string) => void;
@@ -10,28 +11,28 @@
   const CATEGORIES = [
     {
       id: 'caras',
-      label: '😀',
+      icon: 'mood',
       title: 'Caras',
       emojis: ['😀', '😃', '😄', '😁', '😊', '🙂', '😉', '😍', '🥰', '😘', '😋', '😎',
         '🤩', '🤔', '😅', '😂', '🥹', '😢', '😭', '😡', '😮', '😴', '🤗', '🤭'],
     },
     {
       id: 'gestos',
-      label: '👍',
+      icon: 'thumb_up',
       title: 'Gestos',
       emojis: ['👍', '👎', '👌', '✌️', '🤞', '🙏', '👏', '🙌', '💪', '❤️', '🧡', '💛',
         '💚', '💙', '💜', '🖤', '🔥', '✨', '🎉', '🎁', '💯', '✅', '❌', '👀'],
     },
     {
       id: 'objetos',
-      label: '📷',
+      icon: 'lightbulb',
       title: 'Objetos',
       emojis: ['📷', '🎤', '📄', '📎', '📌', '📅', '⏰', '☕', '🍕', '🍰', '🎂', '⚽',
         '🚗', '✈️', '🏖️', '🌊', '🌞', '🌙', '⭐', '💡', '💻', '📱', '🎧', '📚'],
     },
     {
       id: 'simbolos',
-      label: '❤️',
+      icon: 'favorite',
       title: 'Símbolos',
       emojis: ['❤️', '💔', '💕', '💫', '💥', '❗', '❓', '⚠️', '♻️', '🔔', '🔒', '🔑',
         '⏳', '▶️', '⏸️', '✔️', '➡️', '⬅️', '⬆️', '⬇️'],
@@ -139,7 +140,9 @@
           {active === category.id
             ? 'bg-secondary-container text-on-secondary-container shadow-sm'
             : 'text-on-surface-variant hover:bg-surface-container-high'}"
-      >{category.label}</button>
+      >
+        <Icon name={category.icon} class="h-[18px] w-[18px]" />
+      </button>
     {/each}
   </div>
   <div class="grid grid-cols-8 gap-1">

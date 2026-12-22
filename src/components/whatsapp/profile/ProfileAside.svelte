@@ -7,10 +7,9 @@
     profile: WaProfile;
     demo?: boolean;
     onopenqr: () => void;
-    onphoto: () => void;
   }
 
-  let { profile, demo = false, onopenqr, onphoto }: Props = $props();
+  let { profile, demo = false, onopenqr }: Props = $props();
 
   const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
     + 'rounded-full text-on-surface transition-colors duration-state-change';
@@ -26,7 +25,8 @@
 
 <aside
   aria-label="Resumen de perfil"
-  class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-lg border-r p-gutter-lg"
+  class="glass-panel scrollbar-overlay flex h-full min-h-0 min-w-0 flex-col gap-gutter-lg
+    overflow-y-auto border-r p-gutter-lg"
 >
   <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <h1 class="font-headline text-headline-lg text-on-surface">Mi perfil</h1>
@@ -38,32 +38,19 @@
   <div
     class="glass-card flex flex-col items-center gap-gutter-md rounded-2xl p-gutter-xl text-center"
   >
-    <div class="relative">
-      <div
-        class="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4
-          border-glass-specular bg-primary-container font-headline text-display-lg
-          text-on-primary-container shadow-lg"
-      >
-        <ProfileAvatar avatar={profile.avatar} />
-      </div>
-      <button
-        type="button"
-        aria-label="Cambiar foto de perfil"
-        title="Cámbiala desde tu teléfono"
-        onclick={onphoto}
-        class="absolute bottom-0 right-0 inline-flex h-8 w-8 items-center justify-center
-          rounded-full border-2 border-surface-container-lowest bg-primary text-on-primary
-          shadow-sm transition-transform duration-state-change active:scale-95"
-      >
-        <Icon name="photo_camera" class="h-4 w-4" />
-      </button>
+    <div
+      class="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4
+        border-glass-specular bg-primary-container font-headline text-display-lg
+        text-on-primary-container shadow-lg"
+    >
+      <ProfileAvatar avatar={profile.avatar} />
     </div>
     <div>
       <p class="font-headline text-headline-md text-on-surface">{profile.name || 'Tu perfil'}</p>
       {#if demo}
         <p class="mt-0.5 text-body-sm text-primary">Disponible · En línea</p>
       {/if}
-      <p class="mt-0.5 text-body-sm text-on-surface-variant">Cámbiala desde tu teléfono</p>
+      <p class="mt-0.5 text-body-sm text-on-surface-variant">La foto se cambia desde tu teléfono</p>
     </div>
   </div>
 
@@ -80,7 +67,7 @@
       class={linkClass(false)}
     >
       <Icon name="devices" class="h-5 w-5 shrink-0 text-on-surface-variant" />
-      <span class="truncate font-title text-title-md text-on-surface">Dispositivos vinculados</span>
+      <span class="min-w-0 font-title text-title-md leading-tight text-on-surface">Dispositivos vinculados</span>
     </button>
     <button type="button" onclick={onopenqr} class={linkClass(false)}>
       <Icon name="qr_code" class="h-5 w-5 shrink-0 text-on-surface-variant" />

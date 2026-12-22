@@ -2,6 +2,7 @@ package waclient
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -29,6 +30,15 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	}
 	if cmd == "messages_list" {
 		return c.chats.ListMessages(jid.ToNonAD().String(), *a.Limit, a.Before)
+	}
+	if cmd == "messages_search" {
+		return c.chats.SearchMessages(jid.ToNonAD().String(), *a.Text, *a.Limit, a.Before)
+	}
+	if cmd == "messages_around" {
+		return c.chats.MessagesAround(jid.ToNonAD().String(), *a.MessageID, *a.Limit)
+	}
+	if cmd == "messages_older" {
+		return c.messagesOlder(parent, jid)
 	}
 	jid = c.syncer.Canonical(jid)
 	chat := jid.String()
@@ -83,28 +93,72 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	return map[string]any{}, nil
 }
 func (c *Client) sendText(ctx context.Context, cli *whatsmeow.Client, jid types.JID, a protocol.Conversation) (any, error) {
-	if old, err := c.chats.FindClient(*a.ClientID); err == nil {
-		return map[string]any{"message": old}, nil
-	}
+	return c.withTextFlight(ctx, *a.ClientID, func() (any, error) {
+		return c.sendTextOnce(ctx, jid, cli.Store.GetJID().ToNonAD(), a, cli.SendMessage)
+	})
+}
+
+func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protocol.Conversation, send func(context.Context, types.JID, *waE2E.Message, ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)) (any, error) {
 	id := strings.ToUpper(strings.ReplaceAll(*a.ClientID, "-", ""))
-	own := cli.Store.GetJID().ToNonAD()
 	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: "text", Text: a.Text, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
 	pending := "pending"
 	m.Status = &pending
 	body := &waE2E.Message{Conversation: proto.String(*a.Text)}
-	if a.ReplyTo != nil {
+	old, findErr := c.chats.FindClient(*a.ClientID)
+	if findErr == nil {
+		if old.ChatJID != jid.String() || old.ID != id || old.Kind != "text" || old.Text == nil {
+			return nil, errors.New("client id does not match message")
+		}
+		if old.Status == nil || *old.Status != "failed" {
+			return map[string]any{"message": old}, nil
+		}
+		m = old
+		if len(old.RetryPayload) > 0 {
+			if err := proto.Unmarshal(old.RetryPayload, body); err != nil {
+				return nil, err
+			}
+		} else {
+			body = &waE2E.Message{Conversation: proto.String(*old.Text)}
+			a.ReplyTo = nil
+			if old.Quoted != nil {
+				a.ReplyTo = &old.Quoted.ID
+			}
+		}
+	} else if !errors.Is(findErr, sql.ErrNoRows) {
+		return nil, findErr
+	}
+	if a.ReplyTo != nil && len(m.RetryPayload) == 0 {
 		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
 		if ctxInfo != nil && local != nil {
-			body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*a.Text)}}
+			body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*m.Text)}}
 			attachQuotedContext(body, ctxInfo)
 			m.Quoted = local
+		} else if findErr == nil && old.Quoted != nil {
+			return nil, errors.New("original quote unavailable for retry")
 		}
 	}
-	if err := c.chats.PutMessage(m); err != nil {
-		return nil, err
+	if findErr == nil {
+		var claimed bool
+		var err error
+		m, claimed, err = c.chats.BeginTextRetry(jid.String(), id)
+		if err != nil {
+			return nil, err
+		}
+		if !claimed {
+			return map[string]any{"message": m}, nil
+		}
+	} else {
+		var err error
+		m.RetryPayload, err = proto.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.chats.PutMessage(m); err != nil {
+			return nil, err
+		}
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
-	resp, err := cli.SendMessage(ctx, jid, body, whatsmeow.SendRequestExtra{ID: id, Timeout: 20 * time.Second})
+	resp, err := send(ctx, jid, body, whatsmeow.SendRequestExtra{ID: id, Timeout: 20 * time.Second})
 	result := "sent"
 	if err != nil {
 		result = "failed"

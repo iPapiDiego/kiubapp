@@ -6,16 +6,17 @@ import lock from '../../assets/icons/lock.svg?raw';
 <section
   id="lock-screen"
   aria-labelledby="lock-title"
-  class="fixed inset-0 z-50 flex justify-center overflow-y-auto p-page-margin text-on-surface"
+  class="fixed inset-0 z-50 flex justify-center overflow-y-auto p-gutter-md text-on-surface
+    lg:p-page-margin"
 >
-  <div class="prism-backdrop" style="opacity: 1" aria-hidden="true"></div>
+  <div class="prism-backdrop" aria-hidden="true"></div>
   <form
     id="unlock-form"
     class="glass-float relative z-10 my-auto flex w-full max-w-sm flex-col items-center
-      gap-gutter-lg rounded-2xl p-section"
+      gap-gutter-sm rounded-2xl p-gutter-lg lg:gap-gutter-lg lg:p-section"
   >
     <span
-      class="inline-flex h-10 w-10 items-center justify-center text-primary
+      class="inline-flex h-9 w-9 items-center justify-center text-primary lg:h-10 lg:w-10
         [&>svg]:h-full [&>svg]:w-full"
       aria-hidden="true"
       set:html={lock}
@@ -27,27 +28,17 @@ import lock from '../../assets/icons/lock.svg?raw';
         Introduce tu PIN para continuar.
       </p>
     </div>
-    <div
-      class="w-full [&>div]:max-w-none [&_input]:rounded-xl [&_input]:border-glass-specular/90
-        [&_input]:bg-surface-container-lowest/55 [&_input]:shadow-sm
-        [&_[data-digit]]:rounded-lg [&_[data-digit]]:border [&_[data-digit]]:border-glass-specular/75
-        [&_[data-digit]]:bg-surface-container-lowest/45 [&_[data-digit]]:shadow-sm
-        [&_[data-digit]]:transition-colors [&_[data-digit]]:duration-state-change
-        [&_[data-digit]]:hover:bg-surface-container-lowest/85
-        [&_[data-delete]]:rounded-lg [&_[data-delete]]:border [&_[data-delete]]:border-glass-specular/75
-        [&_[data-delete]]:bg-surface-container-lowest/45 [&_[data-delete]]:shadow-sm
-        [&_[data-delete]]:transition-colors [&_[data-delete]]:duration-state-change
-        [&_[data-delete]]:hover:bg-surface-container-lowest/85"
-    >
+    <div class="w-full">
       <PinPad id="unlock-pin" label="PIN de desbloqueo" />
     </div>
-    <p id="unlock-message" aria-live="polite" class="text-body-md text-error"></p>
+    <p id="unlock-message" aria-live="polite" class="min-h-5 text-center text-body-md text-error"
+    ></p>
     <button
       id="unlock-submit"
       type="submit"
-      class="w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
+      class="min-h-11 w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
         py-gutter-md font-label text-label-lg text-on-primary shadow-sm transition-opacity
-        hover:opacity-95 disabled:opacity-50"
+        hover:opacity-95"
       >Desbloquear</button
     >
   </form>
@@ -57,10 +48,10 @@ import lock from '../../assets/icons/lock.svg?raw';
     role="alert"
     aria-labelledby="lock-keyring-title"
     class="glass-float relative z-10 my-auto flex w-full max-w-sm flex-col items-center
-      gap-gutter-lg rounded-2xl p-section text-center"
+      gap-gutter-md rounded-2xl p-gutter-lg text-center lg:gap-gutter-lg lg:p-section"
   >
     <span
-      class="inline-flex h-10 w-10 items-center justify-center text-error
+      class="inline-flex h-9 w-9 items-center justify-center text-error lg:h-10 lg:w-10
         [&>svg]:h-full [&>svg]:w-full"
       aria-hidden="true"
       set:html={lock}
@@ -80,10 +71,25 @@ import lock from '../../assets/icons/lock.svg?raw';
     <button
       id="lock-retry"
       type="button"
-      class="w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
+      class="min-h-11 w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
         py-gutter-md font-label text-label-lg text-on-primary shadow-sm transition-opacity
-        hover:opacity-95 disabled:opacity-50"
+        hover:opacity-95"
       >Reintentar</button
     >
   </div>
 </section>
+
+<style>
+  /* La CSP bloquea el atributo style; el id supera a html.platform-macos .prism-backdrop. */
+  #lock-screen .prism-backdrop {
+    opacity: 1;
+  }
+  #unlock-submit:disabled,
+  #lock-retry:disabled {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--color-outline) 55%, transparent) !important;
+    background-color: var(--color-surface-container-high) !important;
+    color: var(--color-on-surface-variant) !important;
+    box-shadow: none;
+  }
+</style>

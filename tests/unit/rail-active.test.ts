@@ -6,9 +6,9 @@ const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 describe('barra lateral activa según la vista', () => {
-  test('Comunidades y Canales mantienen activo Chats', () => {
-    expect(railSection('communities')).toBe('chats');
-    expect(railSection('channels')).toBe('chats');
+  test('Canales y Comunidades tienen su propio ítem activo', () => {
+    expect(railSection('communities')).toBe('communities');
+    expect(railSection('channels')).toBe('channels');
   });
 
   test('el resto de secciones conserva su propio ítem', () => {

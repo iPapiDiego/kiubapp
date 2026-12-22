@@ -1,0 +1,287 @@
+name: Release
+
+# Solo a mano o al subir una etiqueta v*. Deja la versión en borrador; publicarla es manual.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      updater: ${{ steps.updater.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check versions match
+        id: check
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            scripts/check-version.sh "$GITHUB_REF_NAME"
+          else
+            scripts/check-version.sh
+          fi
+          echo "tag=v$(jq -r .version src-tauri/tauri.conf.json)" >>"$GITHUB_OUTPUT"
+
+      - name: Check updater signing secrets
+        id: updater
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          pubkey="$(jq -r '.plugins.updater.pubkey // ""' src-tauri/tauri.conf.json)"
+          if [[ -n "$TAURI_SIGNING_PRIVATE_KEY" && -n "$pubkey" ]]; then
+            echo "enabled=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >>"$GITHUB_OUTPUT"
+            echo '::warning::Faltan TAURI_SIGNING_PRIVATE_KEY o plugins.updater.pubkey; se crearán instaladores sin actualizador.'
+          fi
+
+  macos:
+    needs: version
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.x
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: sidecar/go.mod
+          cache-dependency-path: sidecar/go.sum
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Opcional: sin estos secretos el .dmg se firma ad hoc.
+      - name: Import signing certificate
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [[ -z "$MACOS_CERTIFICATE_P12_BASE64" ]]; then
+            echo 'Sin certificado: firma ad hoc.'
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          printf '%s' "$MACOS_CERTIFICATE_P12_BASE64" | base64 --decode >"$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Build and verify .dmg
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: scripts/build-macos.sh
+
+      - name: Collect macOS artifacts
+        env:
+          UPDATER_ENABLED: ${{ needs.version.outputs.updater }}
+        run: |
+          mkdir dist-macos
+          cp src-tauri/target/release/bundle/dmg/*.dmg dist-macos/
+          if [[ "$UPDATER_ENABLED" == "true" ]]; then
+            cp src-tauri/target/release/bundle/macos/*.app.tar.gz dist-macos/
+            cp src-tauri/target/release/bundle/macos/*.app.tar.gz.sig dist-macos/
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos
+          path: dist-macos/
+          retention-days: 7
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl wget file patchelf pkg-config libssl-dev libxdo-dev librsvg2-dev \
+            libayatana-appindicator3-dev libwebkit2gtk-4.1-dev libdbus-1-dev libasound2-dev xdg-utils \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.x
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: sidecar/go.mod
+          cache-dependency-path: sidecar/go.sum
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build sidecar
+        run: scripts/build-sidecar.sh
+
+      - name: Build .deb and AppImage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          UPDATER_ENABLED: ${{ needs.version.outputs.updater }}
+        run: |
+          if [[ "$UPDATER_ENABLED" == "true" ]]; then
+            bun run tauri build --bundles deb,appimage
+          else
+            echo 'AVISO: sin secretos de firma; se crean instaladores sin actualizador.'
+            bun run tauri build --bundles deb,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          fi
+
+      - name: Collect installers
+        env:
+          UPDATER_ENABLED: ${{ needs.version.outputs.updater }}
+        run: |
+          mkdir dist-linux
+          cp src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage dist-linux/
+          if [[ "$UPDATER_ENABLED" == "true" ]]; then
+            cp src-tauri/target/release/bundle/appimage/*.AppImage.sig dist-linux/
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: linux
+          path: dist-linux/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Contenedor limpio: sin paquetes de desarrollo que tapen dependencias que falten.
+  smoke:
+    needs: linux
+    runs-on: ubuntu-22.04
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04']
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: linux
+
+      - name: Install, check and remove the .deb
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ./*.deb
+          package="$(dpkg-deb -f ./*.deb Package)"
+          ldd /usr/bin/whatsapp-app | tee ldd.txt
+          if grep -q 'not found' ldd.txt; then echo 'Faltan bibliotecas.'; exit 1; fi
+          test -x /usr/bin/wa-sidecar
+          entry="$(dpkg -L "$package" | grep '\.desktop$')"
+          cat "$entry"
+          grep -q '^Icon=.' "$entry"
+          grep -q '^Categories=.' "$entry"
+          apt-get remove -y "$package"
+          test ! -e /usr/bin/whatsapp-app
+
+  draft:
+    needs: [version, macos, linux, smoke]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: assets
+          merge-multiple: true
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.x
+
+      - name: Create checksums and draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          cp scripts/linux/whatsapp.sh assets/
+          cd assets
+          sha256sum -- *.dmg *.deb *.AppImage whatsapp.sh >SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --title "$TAG" --generate-notes -- *.dmg *.deb *.AppImage whatsapp.sh SHA256SUMS
+
+      - name: Upload updater assets and latest.json
+        if: needs.version.outputs.updater == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cd assets
+          mkdir -p updater
+          cp *.app.tar.gz *.app.tar.gz.sig updater/
+          cp *.AppImage *.AppImage.sig updater/
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            updater/*.app.tar.gz updater/*.app.tar.gz.sig updater/*.AppImage.sig
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)"
+          test -n "$release_id"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" >release.json
+          jq -r '.body // ""' release.json >notes.md
+          bun "$GITHUB_WORKSPACE/scripts/release/latest-json.ts" \
+            --version "${TAG#v}" --assets-dir updater --release-json release.json \
+            --notes-file notes.md --out latest.json
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
+
+      - name: Warn updater skipped
+        if: needs.version.outputs.updater != 'true'
+        run: |
+          echo '::warning::Release creada sin actualizador: faltan TAURI_SIGNING_PRIVATE_KEY o plugins.updater.pubkey.'

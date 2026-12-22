@@ -21,6 +21,21 @@ pub struct MessagesListParams {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct MessagesSearchParams {
+    chat_jid: String,
+    text: String,
+    limit: u16,
+    before: Option<String>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessagesAroundParams {
+    chat_jid: String,
+    message_id: String,
+    limit: u16,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SendTextParams {
     chat_jid: String,
     text: String,
@@ -83,6 +98,50 @@ pub async fn wa_messages_list(
         return Err(invalid());
     };
     execute(window, app, "messages_list", json!(params)).await
+}
+/// Busca texto o pies de foto en el historial local de un chat.
+#[tauri::command]
+pub async fn wa_messages_search(
+    window: Webview,
+    app: AppHandle,
+    mut params: MessagesSearchParams,
+) -> AppResult<Value> {
+    params.text = params.text.trim().to_owned();
+    if !valid_chat_jid(&params.chat_jid)
+        || !(2..=100).contains(&params.text.chars().count())
+        || !(1..=100).contains(&params.limit)
+        || params.before.as_ref().is_some_and(|v| v.len() > 2048)
+    {
+        return Err(invalid());
+    }
+    execute(window, app, "messages_search", json!(params)).await
+}
+/// Carga un tramo local alrededor de un mensaje almacenado.
+#[tauri::command]
+pub async fn wa_messages_around(
+    window: Webview,
+    app: AppHandle,
+    params: MessagesAroundParams,
+) -> AppResult<Value> {
+    if !valid_chat_jid(&params.chat_jid)
+        || !valid_id(&params.message_id)
+        || !(1..=100).contains(&params.limit)
+    {
+        return Err(invalid());
+    }
+    execute(window, app, "messages_around", json!(params)).await
+}
+/// Pide al teléfono (o al canal) 50 mensajes anteriores a los más antiguos guardados.
+#[tauri::command]
+pub async fn wa_messages_older(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+) -> AppResult<Value> {
+    if !valid_chat_jid(&chat_jid) {
+        return Err(invalid());
+    }
+    execute(window, app, "messages_older", json!({"chat_jid":chat_jid})).await
 }
 #[tauri::command]
 pub async fn wa_send_text(

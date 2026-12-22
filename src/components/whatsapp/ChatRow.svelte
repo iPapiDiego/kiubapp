@@ -3,7 +3,7 @@
   import type { Chat } from '../../types/wa';
   import { isTauriRuntime } from '../../lib/platform';
   import { loadChatAvatar } from '../../scripts/chat-avatar';
-  import { formatDuration } from '../../scripts/conversation-logic';
+  import { chatPreview } from '../../scripts/chat-preview';
   import { formatChatTime, formatUnread, initialsFor, supportsOnlinePresence } from '../../scripts/chats-logic';
   import {
     readReadReceipts,
@@ -74,26 +74,14 @@
   const time = $derived(formatChatTime(chat.last?.timestamp ?? 0, now));
   const highlight = $derived(typing || isUnread);
   const last = $derived(chat.last);
-  const voiceLast = $derived(last?.kind === 'voice' || last?.kind === 'audio');
-  const voiceDuration = $derived.by(() => {
-    if (typeof last?.duration_s === 'number' && last.duration_s > 0) {
-      return formatDuration(last.duration_s);
-    }
-    return last?.preview.match(/\((\d+:\d{2})\)/)?.[1] ?? '';
-  });
+  const preview = $derived(chatPreview(last));
   const previewText = $derived.by(() => {
     if (!last) return 'Sin mensajes';
-    if (voiceLast) {
-      const label = `Nota de voz${voiceDuration ? ` (${voiceDuration})` : ''}`;
-      return chat.kind === 'group' && last.sender_name && !last.from_me
-        ? `${last.sender_name}: ${label}`
-        : label;
-    }
     if (chat.kind === 'group' && last.sender_name && !last.from_me
-      && !last.preview.startsWith(`${last.sender_name}:`)) {
-      return `${last.sender_name}: ${last.preview}`;
+      && !preview.text.startsWith(`${last.sender_name}:`)) {
+      return `${last.sender_name}: ${preview.text}`;
     }
-    return last.preview;
+    return preview.text;
   });
   const lastStatus = $derived(
     chat.last?.from_me ? visibleReceiptStatus(chat.last.status, readReceipts) : null,
@@ -107,7 +95,12 @@
   });
   const statusClass = $derived(lastStatus === 'read' ? 'text-read' : 'text-tick');
   const previewClass = $derived(
-    typing ? 'text-primary' : isUnread ? 'text-on-surface' : 'text-on-surface-variant',
+    active
+      ? 'text-on-surface'
+      : typing ? 'text-primary' : isUnread ? 'text-on-surface' : 'text-on-surface-variant',
+  );
+  const timeClass = $derived(
+    active ? 'text-on-surface' : highlight ? 'text-primary' : 'text-on-surface-variant',
   );
   const avatarClass = $derived(
     chat.kind === 'group'
@@ -115,7 +108,7 @@
       : 'bg-secondary-container text-on-secondary-container',
   );
   const rowClass = $derived.by(() => {
-    const base = 'chat-row flex h-full w-full items-center gap-gutter-md p-gutter-md '
+    const base = 'chat-row flex h-full w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm '
       + 'rounded-lg text-left transition-colors duration-state-change border ';
     if (active) {
       const ring = focused ? 'ring-2 ring-inset ring-primary/60' : 'ring-1 ring-inset ring-glass-specular/50';
@@ -142,7 +135,7 @@
 >
   <div class="relative shrink-0">
     <div
-      class="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full
+      class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full
         border-2 border-glass-specular/90 shadow-sm {avatarClass}"
     >
       {#if avatar}
@@ -164,15 +157,14 @@
     <div class="flex items-baseline justify-between gap-gutter-sm">
       <span class="truncate font-title text-title-md text-on-surface">{chat.name}</span>
       <span
-        class="shrink-0 font-body text-body-sm tabular-nums
-          {highlight ? 'text-primary' : 'text-on-surface-variant'}"
+        class="shrink-0 font-body text-body-sm tabular-nums {timeClass}"
         >{time}</span
       >
     </div>
     <div class="flex items-center justify-between gap-gutter-sm">
       <span class="flex min-w-0 items-center gap-1 font-body text-body-sm {previewClass}">
         {#if typing}
-          <Icon name="edit" class="h-4 w-4 text-primary" />
+          <Icon name="edit" class="h-4 w-4 {active ? 'text-on-surface' : 'text-primary'}" />
           <span class="truncate">Escribiendo…</span>
         {:else if last}
           {#if statusKind}
@@ -181,8 +173,12 @@
               class="h-4 w-4 shrink-0 {statusClass}"
               label={STATUS_LABEL[lastStatus ?? ''] ?? ''}
             />
-          {:else if voiceLast}
-            <Icon name="mic" class="h-4 w-4 shrink-0 text-primary" />
+          {/if}
+          {#if preview.icon}
+            <Icon
+              name={preview.icon}
+              class="h-4 w-4 shrink-0 {active ? 'text-on-surface' : 'text-on-surface-variant'}"
+            />
           {/if}
           <span class="truncate">{previewText}</span>
         {:else}

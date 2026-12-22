@@ -10,6 +10,7 @@ import {
   loadPhotoImage,
   loadStickerImage,
 } from '../../src/scripts/conversation-media';
+import { clearPhotoAttempts, photoRetryDelay, recordPhotoAttempt } from '../../src/scripts/conversation-media-retry';
 
 function mediaMessage(id: string, size: number, kind: Message['kind'] = 'image'): Message {
   return {
@@ -38,8 +39,8 @@ function mediaMessage(id: string, size: number, kind: Message['kind'] = 'image')
 }
 
 describe('autodescarga de fotos', () => {
-  test('solo las fotos de hasta 2 MB se descargan solas', () => {
-    expect(IMAGE_MAX_BYTES).toBe(2 * 1024 * 1024);
+  test('solo las fotos de hasta 5 MiB se descargan solas', () => {
+    expect(IMAGE_MAX_BYTES).toBe(5 * 1024 * 1024);
     expect(IMAGE_MAX_CONCURRENT).toBe(3);
     expect(imageAutoDownload(mediaMessage('a', 1))).toBe(true);
     expect(imageAutoDownload(mediaMessage('b', IMAGE_MAX_BYTES))).toBe(true);
@@ -49,7 +50,7 @@ describe('autodescarga de fotos', () => {
     expect(imageAutoDownload({ ...mediaMessage('f', 1000), media: null })).toBe(false);
   });
 
-  test('no repite una foto ya cargada ni un intento fallido', async () => {
+  test('no repite una foto ya cargada y limita los intentos fallidos', async () => {
     clearStickerCache();
     let calls = 0;
     const ok = mediaMessage('ok', 1000);
@@ -61,15 +62,20 @@ describe('autodescarga de fotos', () => {
     expect(await loadPhotoImage(true, ok, loadOk)).toBe('asset://localhost/%2Fcache%2Ffoto.jpg');
     expect(calls).toBe(1);
 
+    // Un fallo no queda guardado; el tope de intentos automáticos evita bucles.
     let failures = 0;
     const bad = mediaMessage('bad', 1000);
     const loadBad = () => {
       failures += 1;
       return Promise.reject(new Error('offline'));
     };
-    expect(await loadPhotoImage(true, bad, loadBad)).toBeNull();
-    expect(await loadPhotoImage(true, bad, loadBad)).toBeNull();
-    expect(failures).toBe(1);
+    clearPhotoAttempts();
+    for (let now = 0; photoRetryDelay(bad, now) !== null; now += 10_000) {
+      recordPhotoAttempt(bad, now);
+      await expect(loadPhotoImage(true, bad, loadBad)).rejects.toThrow('offline');
+    }
+    expect(failures).toBe(3);
+    clearPhotoAttempts();
     clearStickerCache();
   });
 

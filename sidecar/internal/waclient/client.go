@@ -29,6 +29,8 @@ type Client struct {
 	groupAdmins          *groupAdminVerifier
 	mu                   sync.Mutex
 	presenceMu           sync.Mutex
+	textFlightsMu        sync.Mutex
+	textFlights          map[string]*textFlight
 	chats                *store.Store
 	syncer               *chatsync.Engine
 	dataDir              string
@@ -38,6 +40,17 @@ type Client struct {
 	recoveryRunning      bool
 	historyRequested     bool
 	newslettersRequested bool
+	historyMu            sync.Mutex
+	historyPending       map[string]*historyFlight
+	historyUserPending   int
+	historyAutoRunning   bool
+	historyAutoCancel    context.CancelFunc
+	historyAutoGen       int
+	historyAutoDone      map[string]bool
+	historyAutoCount     int
+	historyInterval      time.Duration
+	historyAutoDelay     time.Duration
+	olderTimeout         time.Duration
 	closing              bool
 	pairing              bool
 	pairPhone            string
@@ -122,6 +135,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		db.Close()
 		return nil, err
 	}
+	configureHistoryDeviceProps()
 	cli := whatsmeow.NewClient(device, nil)
 	c := &Client{operations: newOperationGate(ctx), eventEpoch: 1, state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emitRaw: emit, ctx: ctx, cancel: cancel, unreadWake: make(chan struct{}, 1), unreadDone: make(chan struct{}), unreadLoopEnd: make(chan struct{}), unreadFlush: make(chan chan struct{}), unreadInterval: unreadInterval}
 	c.groupAdmins = newGroupAdminVerifier(func(ctx context.Context, group types.JID) (*types.GroupInfo, error) {
@@ -163,6 +177,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return c.contactName(ctx, current, jid)
 	}}
 	c.syncer.VerifyGroupAdmin = c.verifyGroupAdmin
+	c.syncer.FetchGroup = c.fetchGroupInfo
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
@@ -188,8 +203,16 @@ func (c *Client) setState(state string) {
 		c.recoveryRunning = false
 		c.historyRequested = false
 		c.newslettersRequested = false
+		c.historyMu.Lock()
+		c.historyPending = nil
+		c.historyAutoDone = nil
+		c.historyAutoCount = 0
+		c.historyMu.Unlock()
 	}
 	c.mu.Unlock()
+	if state == "disconnected" || state == "logged_out" {
+		c.stopAutoHistory()
+	}
 	c.emit("state", map[string]any{"state": state, "history": c.HistoryState()})
 }
 func (c *Client) State() string { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
@@ -405,6 +428,7 @@ func (c *Client) Close() {
 	c.mu.Unlock()
 	c.operations.block()
 	c.cancel()
+	c.stopAutoHistory()
 	<-c.operations.block()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()

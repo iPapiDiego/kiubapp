@@ -1,3 +1,4 @@
+import { clearPhotoAttempts, onPhoneRequest } from './conversation-media-retry';
 import type { Message, MediaSource } from '../types/wa';
 import { waMessageThumb, waMediaOpen, waMediaSaveAs, waOpenDocument } from '../lib/tauri/wa';
 import { messageIdForClient, messagePreview } from './conversation-logic';
@@ -17,7 +18,8 @@ export const STICKER_MAX_CONCURRENT = 3;
 export const STICKER_MAX_RETRIES = 2;
 
 export interface TaskLimiter {
-  run<T>(task: () => Promise<T>): Promise<T>;
+  /** `release` libera la plaza antes de que la tarea termine. */
+  run<T>(task: (release: () => void) => Promise<T>): Promise<T>;
 }
 
 /** Cola con límite de tareas simultáneas; el resto espera sin bloquear. */
@@ -34,16 +36,20 @@ export function createTaskLimiter(max: number): TaskLimiter {
     }
   }
   return {
-    run<T>(task: () => Promise<T>): Promise<T> {
+    run<T>(task: (release: () => void) => Promise<T>): Promise<T> {
       return new Promise<T>((resolve, reject) => {
         waiting.push(() => {
+          let released = false;
+          const release = (): void => {
+            if (released) return;
+            released = true;
+            active -= 1;
+            pump();
+          };
           Promise.resolve()
-            .then(task)
+            .then(() => task(release))
             .then(resolve, reject)
-            .finally(() => {
-              active -= 1;
-              pump();
-            });
+            .finally(release);
         });
         pump();
       });
@@ -86,7 +92,7 @@ export function clearStickerImage(message: Message): void {
   stickerCache.delete(`${message.chat_jid}:${message.id}`);
 }
 
-export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const IMAGE_MAX_CONCURRENT = 3;
 
 export const imageLimiter = createTaskLimiter(IMAGE_MAX_CONCURRENT);
@@ -96,33 +102,58 @@ const imageCache = new Map<string, Promise<string | null>>();
 export const clearStickerCache = (): void => {
   stickerCache.clear();
   imageCache.clear();
+  thumbCache.clear();
+  clearPhotoAttempts();
 };
+if (typeof window !== 'undefined') {
+  window.addEventListener('wa-media-cache-cleared', clearStickerCache);
+}
 
-/** Solo fotos de hasta 2 MB se descargan solas al entrar en pantalla. */
+/** Solo fotos de hasta 5 MiB se descargan solas al entrar en pantalla. */
 export function imageAutoDownload(message: Message): boolean {
   if (message.kind !== 'image' || !message.media) return false;
   const size = message.media.size;
   return Number.isFinite(size) && size > 0 && size <= IMAGE_MAX_BYTES;
 }
 
-/** Descarga la foto real con límite global y no repite intentos ya hechos. */
+/** Descarga de foto con plaza; la suelta mientras espera al teléfono. */
+export function runPhotoDownload<T>(message: Message, task: () => Promise<T>): Promise<T> {
+  const key = `${message.chat_jid}:${message.id}`;
+  return imageLimiter.run((release) => {
+    const stop = onPhoneRequest((requested) => { if (requested === key) release(); });
+    return task().finally(stop);
+  });
+}
+
+/** Comparte la descarga en curso y conserva solo las respuestas válidas. */
 export function loadPhotoImage(
   native: boolean,
   message: Message,
   source: (native: boolean, message: Message) => Promise<MediaSource> = openMediaSource,
+  shouldStart: () => boolean = () => true,
 ): Promise<string | null> {
   const key = `${message.chat_jid}:${message.id}`;
   const cached = imageCache.get(key);
   if (cached) return cached;
-  const task: Promise<string | null> = !native
+  const task: Promise<string | null> = (!native
     ? Promise.resolve(demoThumb(message))
-    : imageLimiter
-        .run(() => source(true, message))
-        .then((result) => (typeof result?.url === 'string' && result.url ? result.url : null))
-        .catch(() => null);
+    : runPhotoDownload(message, () => shouldStart() ? source(true, message) : Promise.resolve(null))
+      .then((result) => (typeof result?.url === 'string' && result.url ? result.url : null)))
+    .then((value) => {
+      if (!value && imageCache.get(key) === task) imageCache.delete(key);
+      return value;
+    }, (error: unknown) => {
+      if (imageCache.get(key) === task) imageCache.delete(key);
+      throw error;
+    });
   imageCache.set(key, task);
   return task;
 }
+/** Olvida una URL que dejó de poder mostrarse. */
+export function clearPhotoImage(message: Message): void {
+  imageCache.delete(`${message.chat_jid}:${message.id}`);
+}
+
 export const MEDIA_KINDS: ReadonlySet<Message['kind']> = new Set([
   'image', 'video', 'audio', 'voice', 'document', 'sticker',
 ]);
@@ -336,18 +367,26 @@ export function demoThumb(message: Message): string {
       + `${title}</text></svg>`,
     );
   }
+  const rawWidth = Number(message.media?.width);
+  const rawHeight = Number(message.media?.height);
+  const hasSize = Number.isFinite(rawWidth) && Number.isFinite(rawHeight)
+    && rawWidth > 0 && rawHeight > 0;
+  const boxWidth = hasSize ? rawWidth : 800;
+  const boxHeight = hasSize ? rawHeight : 520;
+  const scale = `scale(${boxWidth / 800} ${boxHeight / 520})`;
   const shape = hash % 2 === 0
     ? '<path d="M0 390 Q200 300 400 380 T800 350 V520 H0Z" fill="#ffffff" opacity="0.28"/>'
     : '<path d="M0 340 Q240 420 480 350 T800 380 V520 H0Z" fill="#ffffff" opacity="0.26"/>';
   return encodeSvg(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520">`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${boxWidth} ${boxHeight}">`
     + `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">`
     + `<stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>`
-    + `</linearGradient></defs><rect width="800" height="520" fill="url(#g)"/>`
+    + `</linearGradient></defs><g transform="${scale}">`
+    + `<rect width="800" height="520" fill="url(#g)"/>`
     + `<circle cx="${560 + (hash % 80)}" cy="120" r="66" fill="${c3}" opacity="0.85"/>`
     + shape
     + '<path d="M0 450 Q260 390 520 445 T800 430 V520 H0Z" fill="#0b3d4a" opacity="0.25"/>'
-    + '</svg>',
+    + '</g></svg>',
   );
 }
 

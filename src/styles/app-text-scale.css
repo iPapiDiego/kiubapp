@@ -1,0 +1,47 @@
+/* Tamaño del texto de la app (Ajustes > Apariencia).
+   `--app-text-scale` escala mensajes, lista de chats y caja de escribir.
+   La tarea 4 debe usar la variable en los componentes de conversación que
+   definan tamaños propios; las alturas virtuales se recalculan con
+   chatRowHeight() de src/scripts/text-scale.ts, que coincide con esta tabla. */
+:root {
+  --app-text-scale: 1;
+  --chat-row-height: 64px;
+}
+html[data-text-scale='small'] {
+  --app-text-scale: 0.875;
+  --chat-row-height: 60px;
+}
+html[data-text-scale='normal'] {
+  --app-text-scale: 1;
+  --chat-row-height: 64px;
+}
+html[data-text-scale='large'] {
+  --app-text-scale: 1.125;
+  --chat-row-height: 72px;
+}
+html[data-text-scale='xlarge'] {
+  --app-text-scale: 1.25;
+  --chat-row-height: 80px;
+}
+
+/* Lista de chats: nombre, vista previa y hora. */
+html .chat-row {
+  --text-title-md: calc(14px * var(--app-text-scale));
+  --text-title-md--line-height: calc(20px * var(--app-text-scale));
+  --text-body-sm: calc(12px * var(--app-text-scale));
+  --text-body-sm--line-height: calc(16px * var(--app-text-scale));
+}
+
+/* Mensajes: texto, citas, pies y metadatos de las burbujas. */
+html :is(.glass-bubble-in, .glass-bubble-out) {
+  --text-body-md: calc(14px * var(--app-text-scale));
+  --text-body-md--line-height: calc(20px * var(--app-text-scale));
+  --text-body-sm: calc(12px * var(--app-text-scale));
+  --text-body-sm--line-height: calc(16px * var(--app-text-scale));
+}
+
+/* Caja de escribir del compositor (sin tocar conversation/). */
+html #conversation-slot textarea {
+  font-size: calc(14px * var(--app-text-scale));
+  line-height: calc(20px * var(--app-text-scale));
+}

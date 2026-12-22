@@ -46,6 +46,7 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	if body == nil {
 		return nil, errors.New("invalid media")
 	}
+	imageWidth, imageHeight := applyUploadImageDimensions(body, data)
 	if a.Seconds != nil {
 		applyVoiceMetadata(body, *a.Seconds, a.Waveform)
 	}
@@ -58,7 +59,7 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	}
 	id := strings.ToUpper(strings.ReplaceAll(*a.ClientID, "-", ""))
 	own := cli.Store.GetJID().ToNonAD()
-	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: *a.Kind, Caption: a.Caption, Media: &store.Media{MIME: mime, Size: upload.FileLength, FileName: filepath.Base(*a.Path)}, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
+	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: *a.Kind, Caption: a.Caption, Media: &store.Media{MIME: mime, Size: upload.FileLength, FileName: filepath.Base(*a.Path), Width: imageWidth, Height: imageHeight}, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
 	if a.Seconds != nil {
 		m.Kind = "voice"
 		m.Media.FileName = "Nota de voz.ogg"
@@ -84,7 +85,7 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
 	if chat, e := c.chats.Update(jid.String(), func(chat *store.Chat) {
-		label := map[string]string{"image": "📷 Foto", "video": "📹 Video", "audio": "🎤 Audio", "document": "📄 Documento"}[*a.Kind]
+		label := map[string]string{"image": "📷 Foto", "video": "📹 Vídeo", "audio": "🎤 Audio", "document": "📄 Documento"}[*a.Kind]
 		last := &store.Last{ID: id, Preview: label, FromMe: true, Timestamp: m.Timestamp, Status: &pending}
 		store.ApplyLastMetadata(last, m, false)
 		chat.Last = last
@@ -108,6 +109,21 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	}
 	return map[string]any{"message": m}, nil
 }
+
+// applyUploadImageDimensions rellena las medidas conocidas de una imagen propia al enviarla.
+func applyUploadImageDimensions(body *waE2E.Message, data []byte) (uint32, uint32) {
+	if body == nil || body.ImageMessage == nil {
+		return 0, 0
+	}
+	w, h := store.MediaDimensions(media.ImageDimensions(data))
+	if w == 0 {
+		return 0, 0
+	}
+	body.ImageMessage.Width = &w
+	body.ImageMessage.Height = &h
+	return w, h
+}
+
 func buildMediaMessage(kind, mime, name string, caption *string, u whatsmeow.UploadResponse) *waE2E.Message {
 	switch kind {
 	case "image":

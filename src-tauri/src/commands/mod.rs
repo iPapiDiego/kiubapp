@@ -4,6 +4,8 @@ pub mod app;
 pub mod lock;
 pub mod notifications;
 pub mod shell;
+pub mod storage;
+pub mod updater;
 pub mod wa;
 pub mod whatsapp;
 

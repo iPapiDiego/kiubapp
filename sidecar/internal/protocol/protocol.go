@@ -62,7 +62,7 @@ func Parse(line []byte) (Command, *Error) {
 		return c, fault("invalid_args", "Invalid command arguments")
 	}
 	switch c.Cmd {
-	case "status", "pair_qr", "logout", "shutdown", "clear_media_cache":
+	case "status", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage":
 		if len(args) != 0 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
@@ -80,7 +80,7 @@ func Parse(line []byte) (Command, *Error) {
 		}
 		decoder := json.NewDecoder(bytes.NewReader(c.Args))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&fields) != nil || fields.Filter == nil || fields.Archived == nil || fields.Query == nil || fields.Limit == nil || (*fields.Filter != "all" && *fields.Filter != "unread" && *fields.Filter != "favorites" && *fields.Filter != "groups") || utf8.RuneCountInString(*fields.Query) > 100 || *fields.Limit < 1 || *fields.Limit > 200 || fields.Cursor != nil && len(*fields.Cursor) > 2048 {
+		if decoder.Decode(&fields) != nil || fields.Filter == nil || fields.Archived == nil || fields.Query == nil || fields.Limit == nil || (*fields.Filter != "all" && *fields.Filter != "unread" && *fields.Filter != "favorites" && *fields.Filter != "groups" && *fields.Filter != "channels" && *fields.Filter != "communities") || utf8.RuneCountInString(*fields.Query) > 100 || *fields.Limit < 1 || *fields.Limit > 200 || fields.Cursor != nil && len(*fields.Cursor) > 2048 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 		c.List = store.Query{Filter: *fields.Filter, Archived: *fields.Archived, Query: *fields.Query, Limit: *fields.Limit, Cursor: fields.Cursor}
@@ -88,7 +88,7 @@ func Parse(line []byte) (Command, *Error) {
 		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil || !validJID(c.JID) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence":
+	case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence":
 		var ok bool
 		c.Conversation, ok = parseConversation(c.Cmd, c.Args)
 		if !ok {

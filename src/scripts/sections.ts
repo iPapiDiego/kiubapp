@@ -33,14 +33,16 @@ export interface SectionView {
   label: string | null;
 }
 
-/** Sección de la barra lateral que representa una vista (Comunidades y Canales cuelgan de Chats). */
+/** La barra lateral usa la sección tal cual: Canales y Comunidades ya son vistas propias. */
 export function railSection(section: string): string {
-  return section === 'communities' || section === 'channels' ? 'chats' : section;
+  return section;
 }
 
 /** Resuelve qué vista local mostrar para cada sección de la barra lateral. */
 export function sectionView(section: string): SectionView {
-  if (section === 'chats') return { kind: 'content', label: sectionLabels.chats };
+  if (section === 'chats' || section === 'channels') {
+    return { kind: 'content', label: sectionLabels[section] };
+  }
   if (
     section === 'media' ||
     section === 'starred' ||

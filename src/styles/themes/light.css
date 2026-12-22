@@ -1,5 +1,11 @@
 /* Tema claro. Contrato de tokens y guía para añadir temas: docs/THEMES.md. */
 html[data-theme="light"] {
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #0b2e66;
+  --color-storage-videos: #a66a00;
+  --color-storage-audios: #9d2c8b;
+  --color-storage-documents: #0f766e;
+  --color-storage-others: #a11b1b;
   --color-glass-specular: #ffffff;
   --color-primary: #006033;
   --color-on-primary: #ffffff;
@@ -8,7 +14,7 @@ html[data-theme="light"] {
   --color-secondary: #44664d;
   --color-on-secondary: #ffffff;
   --color-secondary-container: #c5eccc;
-  --color-on-secondary-container: #496c53;
+  --color-on-secondary-container: #35523e;
   --color-tertiary: #8e3440;
   --color-on-tertiary: #ffffff;
   --color-tertiary-container: #ad4c57;
@@ -41,6 +47,9 @@ html[data-theme="light"] {
   --color-read: #0f5fae;
   --wa-accent: #25D366;
   --glass-base: var(--color-surface-container-lowest);
+  --theme-glass-menu-o: 96%;
+  --theme-glass-row-c: var(--color-secondary-container);
+  --theme-glass-row-o: 90%;
   --prism-base: #e2e7e1;
   --prism-image:
     radial-gradient(18% 70% at 1% 58%, rgb(134 188 164 / 0.67) 0%, rgb(134 188 164 / 0.48) 35%, rgb(134 188 164 / 0.2) 62%, transparent 88%),
@@ -59,4 +68,12 @@ html[data-theme="light"] {
     radial-gradient(30% 28% at 67% 98%, rgb(255 252 248 / 0.75) 0%, rgb(255 252 248 / 0.3) 50%, transparent 90%),
     radial-gradient(28% 36% at 73% 40%, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0.25) 50%, transparent 90%),
     radial-gradient(24% 44% at 99% 54%, rgb(170 198 178 / 0.4) 0%, rgb(170 198 178 / 0.18) 48%, transparent 90%);
+}
+
+/* Vincular dispositivo en claro: los paneles interiores se separan de la
+   tarjeta con tono y borde propios del tema. */
+html[data-theme='light'] #link-device .glass-float .glass-card,
+html[data-theme='light'] #link-device .glass-float .glass-field {
+  background-color: var(--color-surface-container-low);
+  border-color: color-mix(in srgb, var(--color-outline) 45%, transparent);
 }

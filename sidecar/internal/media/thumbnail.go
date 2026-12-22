@@ -9,6 +9,18 @@ import (
 	"io"
 )
 
+// ImageDimensions devuelve ancho y alto válidos del encabezado de una imagen local.
+func ImageDimensions(data []byte) (uint32, uint32) {
+	if len(data) == 0 {
+		return 0, 0
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 20000 || cfg.Height > 20000 {
+		return 0, 0
+	}
+	return uint32(cfg.Width), uint32(cfg.Height)
+}
+
 // Thumbnail reduce una imagen local a JPEG sin exponer datos adicionales.
 func Thumbnail(data []byte) *string {
 	if len(data) == 0 || len(data) > 4<<20 {

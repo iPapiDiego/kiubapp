@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { initialsFor } from '../../../scripts/chats-logic';
   import {
     callSummary,
     formatCallListTime,
@@ -8,6 +7,7 @@
     type CallGroup,
   } from '../../../scripts/calls-logic';
   import Icon from '../../ui/Icon.svelte';
+  import CallAvatar from './CallAvatar.svelte';
 
   interface Props {
     groups: CallGroup[];
@@ -38,7 +38,7 @@
   const FILTERS: { id: CallFilter; label: string }[] = [
     { id: 'all', label: 'Todas' },
     { id: 'missed', label: 'Perdidas' },
-    { id: 'video', label: 'Video' },
+    { id: 'video', label: 'Vídeo' },
     { id: 'group', label: 'Grupales' },
   ];
   const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
@@ -68,9 +68,8 @@
       <h1 class="font-headline text-headline-lg text-on-surface">Llamadas</h1>
       {#if missed > 0}
         <span
-          class="shrink-0 rounded-full border border-glass-specular/80
-            glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
-            tabular-nums text-tertiary shadow-sm"
+          class="shrink-0 rounded-full border border-error/40 bg-error-container px-gutter-sm py-0.5
+            font-label text-label-sm tabular-nums text-error shadow-sm"
           >{missed} {missed === 1 ? 'perdida' : 'perdidas'}</span
         >
       {/if}
@@ -136,14 +135,11 @@
           onclick={() => onselect(group.chatJid)}
           class={rowClass(active)}
         >
-          <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2
-              border-glass-specular/90 font-title text-title-md shadow-sm
-              {isGroupCall(call)
-                ? 'bg-primary-container text-on-primary-container'
-                : 'bg-secondary-container text-on-secondary-container'}"
-            aria-hidden="true">{initialsFor(group.name)}</span
-          >
+          <CallAvatar
+            jid={group.chatJid}
+            name={group.name}
+            group={isGroupCall(call)}
+          />
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="flex items-baseline justify-between gap-gutter-sm">
               <span

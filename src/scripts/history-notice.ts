@@ -5,6 +5,12 @@ export type HistoryStatus = NonNullable<WaStateEvent['history']>;
 export const HISTORY_NOTICE_TEXT =
   'Faltan chats anteriores. Vuelve a vincular este dispositivo para traer el historial completo.';
 
+/** Texto del aviso y de la confirmación antes de volver a vincular. */
+export const HISTORY_BANNER_TEXT =
+  'Faltan chats anteriores. Volver a vincular trae el historial completo. Se cierra la sesión en este equipo y se vuelve a pedir el QR. En el teléfono no se borra nada.';
+export const HISTORY_RELINK_CONFIRM_TEXT =
+  'Se cierra la sesión en este equipo y se vuelve a pedir el QR. En el teléfono no se borra nada.';
+
 /** Clave de localStorage para recordar «Ahora no» durante el vínculo actual. */
 export const HISTORY_DISMISSED_KEY = 'history-notice-dismissed';
 
@@ -37,6 +43,37 @@ export function shouldShowHistoryNotice(input: HistoryNoticeInput): boolean {
 /** Un vínculo nuevo (desvinculado/emparejando) olvida el descarte anterior. */
 export function shouldResetDismissalOnState(state: string | undefined): boolean {
   return state === 'unpaired' || state === 'pairing' || state === 'logged_out';
+}
+
+export interface SyncProgressState {
+  percent: number | null;
+  phase: 'syncing' | 'stalled' | 'complete' | null;
+  chats: number;
+  stalledDismissed: boolean;
+}
+
+/** Normaliza el avance: el porcentaje nunca retrocede y solo las fases iniciales lo actualizan. */
+export function applySyncProgressEvent(
+  state: SyncProgressState,
+  event: { percent?: unknown; phase?: unknown; chats?: unknown },
+): SyncProgressState {
+  const raw = Number(event?.percent);
+  if (!Number.isFinite(raw)) return state;
+  const percent = Math.min(100, Math.max(0, raw));
+  const phase: SyncProgressState['phase'] =
+    event.phase === 'syncing' || event.phase === 'stalled' || event.phase === 'complete'
+      ? event.phase
+      : percent >= 100 ? 'complete' : 'syncing';
+  const chatsRaw = Number(event.chats);
+  const chats = Number.isFinite(chatsRaw) && event.chats !== undefined && event.chats !== null
+    ? Math.max(0, Math.floor(chatsRaw))
+    : state.chats;
+  return {
+    phase,
+    chats,
+    percent: phase === 'complete' ? 100 : Math.max(state.percent ?? 0, percent),
+    stalledDismissed: phase === 'syncing' ? false : state.stalledDismissed,
+  };
 }
 
 function defaultStorage(): NoticeStorage | null {

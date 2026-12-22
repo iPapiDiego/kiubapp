@@ -11,10 +11,10 @@ const categories: {
 }[] = [
   {
     id: 'appearance',
-    label: 'Apariencia y Cristal',
-    hint: 'Tema Liquid Glass',
-    title: 'Apariencia y Cristal',
-    panelSubtitle: 'Personaliza la transparencia, el fondo y el tamaño del texto',
+    label: 'Apariencia',
+    hint: 'Colores, fondo y texto',
+    title: 'Apariencia',
+    panelSubtitle: 'Cambia el tema, el fondo y el tamaño del texto',
     icon: 'palette',
   },
   {
@@ -22,23 +22,23 @@ const categories: {
     label: 'Privacidad',
     hint: 'PIN y bloqueo automático',
     title: 'Privacidad',
-    panelSubtitle: 'Protege la aplicación con PIN y controla el bloqueo automático',
+    panelSubtitle: 'Protege la app con un PIN y el bloqueo automático',
     icon: 'lock',
   },
   {
     id: 'notifications',
     label: 'Notificaciones',
-    hint: 'Sonidos y avisos',
+    hint: 'Avisos y sonido',
     title: 'Notificaciones',
-    panelSubtitle: 'Configura los avisos de la aplicación',
+    panelSubtitle: 'Elige qué avisos quieres recibir',
     icon: 'notifications',
   },
   {
     id: 'storage',
-    label: 'Almacenamiento y datos',
+    label: 'Almacenamiento',
     hint: 'Caché y datos locales',
-    title: 'Almacenamiento y datos',
-    panelSubtitle: 'Libera espacio o elimina los datos locales',
+    title: 'Almacenamiento',
+    panelSubtitle: 'Libera espacio o borra los datos locales',
     icon: 'storage',
   },
   {
@@ -46,15 +46,15 @@ const categories: {
     label: 'Atajos de teclado',
     hint: 'Navegación rápida',
     title: 'Atajos de teclado',
-    panelSubtitle: 'Muévete por las secciones con el teclado',
+    panelSubtitle: 'Cambia de sección con el teclado',
     icon: 'keyboard',
   },
   {
     id: 'about',
     label: 'Acerca de',
-    hint: 'Información y versión',
+    hint: 'Versión de la app',
     title: 'Acerca de',
-    panelSubtitle: 'Información de la aplicación',
+    panelSubtitle: 'Datos de la aplicación',
     icon: 'info',
   },
 ];
@@ -116,10 +116,10 @@ const categories: {
           ></span>
         </span>
         <span class="min-w-0">
-          <span class="block truncate font-title text-title-md text-on-surface">
+          <span class="block font-title text-title-md text-on-surface">
             {category.label}
           </span>
-          <span class="settings-category-hint block truncate text-body-sm">{category.hint}</span>
+          <span class="settings-category-hint block text-body-sm">{category.hint}</span>
         </span>
       </button>
     ))

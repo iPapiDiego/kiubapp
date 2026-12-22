@@ -22,19 +22,50 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [],
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "externalBin": [
       "binaries/wa-sidecar"
     ],
+    "category": "SocialNetworking",
+    "shortDescription": "Cliente de escritorio de WhatsApp",
+    "longDescription": "Cliente de escritorio ligero de WhatsApp para macOS y Linux.",
     "macOS": {
       "signingIdentity": "WhatsApp Dev",
-      "entitlements": "./Entitlements.plist"
+      "entitlements": "./Entitlements.plist",
+      "minimumSystemVersion": "13.0",
+      "dmg": {
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 180, "y": 180 },
+        "applicationFolderPosition": { "x": 480, "y": 180 }
+      }
     },
     "linux": {
       "deb": {
-        "depends": ["libasound2"]
+        "section": "net",
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libayatana-appindicator3-1",
+          "libasound2t64 | libasound2",
+          "libdbus-1-3",
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-libav"
+        ],
+        "recommends": ["gnome-keyring | kwalletmanager"]
+      },
+      "appimage": {
+        "bundleMediaFramework": true
       }
     },
     "icon": [

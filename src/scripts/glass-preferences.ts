@@ -15,11 +15,11 @@ export type GlassStyle = 'satin' | 'translucent' | 'arctic';
 
 /** Opciones nativas permitidas para el selector de materiales de macOS. */
 export const GLASS_MATERIALS = [
-  ['under-window', 'Under Window'], ['under-page', 'Under Page'], ['sheet', 'Sheet'],
-  ['titlebar', 'Titlebar'], ['window-background', 'Window Background'],
-  ['content-background', 'Content Background'], ['tooltip', 'Tooltip'],
-  ['full-screen-ui', 'Full Screen UI'], ['menu', 'Menu'], ['popover', 'Popover'],
-  ['sidebar', 'Sidebar'], ['hud', 'HUD Window'], ['none', 'Ninguno (transparente total)'],
+  ['under-window', 'Ventana'], ['under-page', 'Página'], ['sheet', 'Panel'],
+  ['titlebar', 'Barra de título'], ['window-background', 'Fondo de ventana'],
+  ['content-background', 'Fondo de contenido'], ['tooltip', 'Ayuda'],
+  ['full-screen-ui', 'Pantalla completa'], ['menu', 'Menú'], ['popover', 'Ventana emergente'],
+  ['sidebar', 'Barra lateral'], ['hud', 'Panel flotante'], ['none', 'Sin efecto'],
 ] as const satisfies readonly (readonly [WindowMaterial, string])[];
 
 export type GlassMaterialPreference = 'auto' | (typeof GLASS_MATERIALS)[number][0];
@@ -290,8 +290,8 @@ const GLASS_BADGES: Record<GlassStyle, string> = {
   arctic: 'Cristal Ártico',
 };
 const GLASS_NOTES: Record<GlassStyle, string> = {
-  satin: 'Blur suave',
-  translucent: 'Blur medio',
+  satin: 'Desenfoque suave',
+  translucent: 'Desenfoque medio',
   arctic: 'Alta claridad',
 };
 

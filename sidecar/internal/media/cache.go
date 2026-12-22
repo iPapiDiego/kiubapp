@@ -2,27 +2,52 @@
 package media
 
 import (
+	"container/list"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
-const MaxBytes int64 = 500 * 1024 * 1024
+// MaxBytes es el límite total de la caché multimedia (10 GB).
+const MaxBytes int64 = 10 * 1024 * 1024 * 1024
+
+// MaxItemBytes es el tamaño máximo de cada archivo cacheado.
 const MaxItemBytes int64 = 100 * 1024 * 1024
 
+// MinFreeBytes es el margen libre que se intenta conservar en el disco.
+const MinFreeBytes int64 = 1024 * 1024 * 1024
+
+// DiskCushionBytes es el colchón extra que debe caber junto al archivo a escribir.
+const DiskCushionBytes int64 = 200 * 1024 * 1024
+
+var (
+	// ErrLowDiskSpace indica que no hay espacio libre suficiente ni borrando la caché.
+	ErrLowDiskSpace      = errors.New("insufficient free disk space")
+	errCacheCapacity     = errors.New("cache capacity")
+	errInvalidCacheEntry = errors.New("invalid cache entry")
+	errCacheCleared      = errors.New("cache cleared")
+)
+
 type Cache struct {
-	dir        string
-	limit      int64
-	mu         sync.Mutex
-	generation uint64
-	downloads  map[string]*downloadResult
+	dir         string
+	limit       int64
+	mu          sync.Mutex
+	generation  uint64
+	downloads   map[string]*downloadResult
+	entries     map[string]*cacheEntry
+	order       *list.List
+	total       int64
+	reserved    int64
+	minFree     int64
+	diskCushion int64
+	freeSpace   func(string) (int64, error)
 }
 
 type downloadResult struct {
@@ -30,6 +55,18 @@ type downloadResult struct {
 	path string
 	size int64
 	err  error
+}
+
+func diskFree(path string) (int64, error) {
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(path, &stat); err != nil {
+		return 0, err
+	}
+	free := uint64(stat.Bavail) * uint64(stat.Bsize)
+	if free > uint64(^uint64(0)>>1) {
+		return int64(^uint64(0) >> 1), nil
+	}
+	return int64(free), nil
 }
 
 func Open(dir string) (*Cache, error) {
@@ -46,24 +83,24 @@ func Open(dir string) (*Cache, error) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		return nil, err
 	}
-	c := &Cache{dir: dir, limit: MaxBytes}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
+	c := &Cache{
+		dir:         dir,
+		limit:       MaxBytes,
+		minFree:     MinFreeBytes,
+		diskCushion: DiskCushionBytes,
+		freeSpace:   diskFree,
+	}
+	if err := c.ensureIndexLocked(); err != nil {
 		return nil, err
 	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".incoming-") {
-			if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil {
-				return nil, err
-			}
-		}
-	}
-	if err = c.evict(0, "", ""); err != nil {
+	if err := c.fitLocked(0, ""); err != nil {
 		return nil, err
 	}
 	return c, nil
 }
+
 func (c *Cache) Dir() string { return c.dir }
+
 func (c *Cache) ensureRoot() error {
 	if err := os.MkdirAll(c.dir, 0700); err != nil {
 		return err
@@ -74,10 +111,12 @@ func (c *Cache) ensureRoot() error {
 	}
 	return os.Chmod(c.dir, 0700)
 }
+
 func key(chat, id string) string {
 	sum := sha256.Sum256([]byte(chat + "\x00" + id))
 	return hex.EncodeToString(sum[:])
 }
+
 func extension(mime string) string {
 	switch strings.ToLower(strings.Split(mime, ";")[0]) {
 	case "image/jpeg":
@@ -103,34 +142,103 @@ func extension(mime string) string {
 	}
 	return ".bin"
 }
+
 func (c *Cache) path(chat, id, mime string) string {
 	return filepath.Join(c.dir, key(chat, id)+extension(mime))
 }
 
-// Get actualiza la fecha de uso para el algoritmo LRU.
+// Get actualiza la fecha de uso y devuelve el archivo si sigue en disco.
 func (c *Cache) Get(chat, id, mime string) (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ensureRoot() != nil {
 		return "", false
 	}
+	if err := c.ensureIndexLocked(); err != nil {
+		return "", false
+	}
 	p := c.path(chat, id, mime)
+	e := c.entries[p]
+	if e == nil {
+		return "", false
+	}
 	info, err := os.Lstat(p)
 	if err != nil || !info.Mode().IsRegular() {
+		_ = c.dropEntryLocked(e, false)
 		return "", false
 	}
 	now := time.Now()
 	if os.Chtimes(p, now, now) != nil {
 		return "", false
 	}
+	c.touchEntryLocked(e, now)
 	return p, true
 }
 
-// Put escribe de manera atómica; los archivos temporales comparten el límite de tamaño.
+// ensureFreeSpaceLocked calcula una sola vez lo que falta para el margen y
+// borra de lo más antiguo como mucho esa cantidad. No vuelve a consultar el
+// disco tras cada borrado (APFS puede tardar en reflejar el espacio liberado);
+// solo falla si el espacio inicial más lo liberado no cubre el archivo que se
+// va a escribir y el colchón de seguridad.
+func (c *Cache) ensureFreeSpaceLocked(incoming int64) error {
+	if c.freeSpace == nil || c.minFree <= 0 {
+		return nil
+	}
+	free, err := c.freeSpace(c.dir)
+	if err != nil {
+		return nil
+	}
+	if incoming < 0 {
+		incoming = 0
+	}
+	cushion := c.diskCushion
+	if cushion <= 0 {
+		cushion = DiskCushionBytes
+	}
+	deficit := c.minFree - free
+	var freed int64
+	for freed < deficit {
+		e := c.oldestEntryLocked("")
+		if e == nil {
+			break
+		}
+		size := e.size
+		removeErr := os.Remove(e.path)
+		if removeErr != nil && !os.IsNotExist(removeErr) {
+			return removeErr
+		}
+		_ = c.dropEntryLocked(e, false)
+		if removeErr == nil {
+			freed += size
+		}
+	}
+	if free+freed < incoming+cushion {
+		return ErrLowDiskSpace
+	}
+	return nil
+}
+
+// readerSize aprovecha lector con tamaño conocido para el cálculo de espacio.
+func readerSize(r io.Reader) int64 {
+	if sized, ok := r.(interface{ Len() int }); ok {
+		if n := sized.Len(); n > 0 {
+			return int64(n)
+		}
+	}
+	return 0
+}
+
+// Put escribe de manera atómica; los archivos temporales comparten el límite.
 func (c *Cache) Put(chat, id, mime string, r io.Reader) (string, int64, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.ensureRoot(); err != nil {
+		return "", 0, err
+	}
+	if err := c.ensureIndexLocked(); err != nil {
+		return "", 0, err
+	}
+	if err := c.ensureFreeSpaceLocked(readerSize(r)); err != nil {
 		return "", 0, err
 	}
 	f, err := os.CreateTemp(c.dir, ".incoming-")
@@ -139,7 +247,8 @@ func (c *Cache) Put(chat, id, mime string, r io.Reader) (string, int64, error) {
 	}
 	tmp := f.Name()
 	defer os.Remove(tmp)
-	writer := &cacheWriter{cache: c, file: f, temp: tmp}
+	target := c.path(chat, id, mime)
+	writer := &cacheWriter{cache: c, file: f, temp: tmp, target: target}
 	n, err := io.Copy(writer, io.LimitReader(r, MaxItemBytes+1))
 	if err == nil && n > MaxItemBytes {
 		err = errors.New("media too large")
@@ -153,71 +262,35 @@ func (c *Cache) Put(chat, id, mime string, r io.Reader) (string, int64, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	if err = c.evict(n, c.path(chat, id, mime), tmp); err != nil {
+	if err = c.fitLocked(n, target); err != nil {
 		return "", 0, err
 	}
-	p := c.path(chat, id, mime)
-	if err = os.Rename(tmp, p); err != nil {
+	if err = os.Rename(tmp, target); err != nil {
 		return "", 0, err
 	}
-	return p, n, nil
+	c.replaceEntryLocked(target, n, time.Now(), kindForMIME(mime))
+	return target, n, nil
 }
 
-type entry struct {
-	path string
-	size int64
-	at   time.Time
-}
-
-func (c *Cache) evict(incoming int64, target, tmp string) error {
-	entries, err := os.ReadDir(c.dir)
-	if err != nil {
-		return err
-	}
-	var files []entry
-	var total int64
-	for _, e := range entries {
-		p := filepath.Join(c.dir, e.Name())
-		if p == tmp || p == target {
-			continue
-		}
-		if strings.HasPrefix(e.Name(), ".incoming-") {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			return errors.New("invalid cache entry")
-		}
-		total += info.Size()
-		files = append(files, entry{p, info.Size(), info.ModTime()})
-	}
-	sort.Slice(files, func(i, j int) bool { return files[i].at.Before(files[j].at) })
-	for _, f := range files {
-		if total+incoming <= c.limit {
-			break
-		}
-		if err := os.Remove(f.path); err != nil {
-			return err
-		}
-		total -= f.size
-	}
-	if total+incoming > c.limit {
-		return errors.New("cache capacity")
-	}
-	return nil
-}
 func (c *Cache) Clear() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.generation++
 	c.downloads = nil
+	c.reserved = 0
 	if err := os.RemoveAll(c.dir); err != nil {
 		return err
 	}
-	return os.MkdirAll(c.dir, 0700)
+	if err := os.MkdirAll(c.dir, 0700); err != nil {
+		return err
+	}
+	if err := os.Chmod(c.dir, 0700); err != nil {
+		return err
+	}
+	c.entries = make(map[string]*cacheEntry)
+	c.order = list.New()
+	c.total = 0
+	return nil
 }
 
 type LimitedFile struct {
@@ -262,8 +335,8 @@ func (f *LimitedFile) Truncate(n int64) error {
 // Download limita las escrituras antes de publicar el fichero descifrado.
 func (c *Cache) Download(chat, id, mime string, expected int64, run func(*LimitedFile) error, progress func(int64)) (string, int64, error) {
 	c.mu.Lock()
-	key := c.path(chat, id, mime)
-	if pending := c.downloads[key]; pending != nil {
+	p := c.path(chat, id, mime)
+	if pending := c.downloads[p]; pending != nil {
 		c.mu.Unlock()
 		<-pending.done
 		return pending.path, pending.size, pending.err
@@ -272,40 +345,56 @@ func (c *Cache) Download(chat, id, mime string, expected int64, run func(*Limite
 		c.downloads = make(map[string]*downloadResult)
 	}
 	result := &downloadResult{done: make(chan struct{})}
-	c.downloads[key] = result
+	c.downloads[p] = result
 	generation := c.generation
 	c.mu.Unlock()
-	result.path, result.size, result.err = c.download(key, expected, generation, run, progress)
+	result.path, result.size, result.err = c.download(p, mime, expected, generation, run, progress)
 	c.mu.Lock()
-	if c.downloads[key] == result {
-		delete(c.downloads, key)
+	if c.downloads[p] == result {
+		delete(c.downloads, p)
 	}
 	close(result.done)
 	c.mu.Unlock()
 	return result.path, result.size, result.err
 }
 
-func (c *Cache) download(target string, expected int64, generation uint64, run func(*LimitedFile) error, progress func(int64)) (string, int64, error) {
+func (c *Cache) download(target, mime string, expected int64, generation uint64, run func(*LimitedFile) error, progress func(int64)) (string, int64, error) {
 	c.mu.Lock()
 	if generation != c.generation {
 		c.mu.Unlock()
-		return "", 0, errors.New("cache cleared")
+		return "", 0, errCacheCleared
 	}
 	if err := c.ensureRoot(); err != nil {
 		c.mu.Unlock()
 		return "", 0, err
 	}
-	reserve := c.limit
-	if expected > 0 && expected <= c.limit-64 {
-		reserve = expected + 64
-	}
-	if err := c.evict(reserve, "", ""); err != nil {
+	if err := c.ensureIndexLocked(); err != nil {
 		c.mu.Unlock()
 		return "", 0, err
 	}
+	if err := c.ensureFreeSpaceLocked(min(expected, MaxItemBytes)); err != nil {
+		c.mu.Unlock()
+		return "", 0, err
+	}
+	reserve := c.limit
+	if maxReserve := MaxItemBytes + 64; reserve > maxReserve {
+		reserve = maxReserve
+	}
+	if expected > 0 && expected <= MaxItemBytes && expected <= c.limit-64 {
+		reserve = expected + 64
+		if reserve > c.limit {
+			reserve = c.limit
+		}
+	}
+	if err := c.fitLocked(reserve, target); err != nil {
+		c.mu.Unlock()
+		return "", 0, err
+	}
+	c.reserved += reserve
 	f, err := os.CreateTemp(c.dir, ".incoming-")
 	c.mu.Unlock()
 	if err != nil {
+		c.releaseReserve(reserve, generation)
 		return "", 0, err
 	}
 	tmp := f.Name()
@@ -318,7 +407,7 @@ func (c *Cache) download(target string, expected int64, generation uint64, run f
 		err = e
 		if e == nil {
 			n = info.Size()
-			if n > c.limit || (expected > 0 && n > expected) {
+			if n > c.limit || n > MaxItemBytes || (expected > 0 && n > expected) {
 				err = errors.New("media too large")
 			}
 		}
@@ -330,35 +419,56 @@ func (c *Cache) download(target string, expected int64, generation uint64, run f
 		err = e
 	}
 	if err != nil {
+		c.releaseReserve(reserve, generation)
 		return "", 0, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if generation != c.generation {
-		return "", 0, errors.New("cache cleared")
+		return "", 0, errCacheCleared
 	}
-	if err = c.evict(n, target, tmp); err != nil {
+	if c.reserved >= reserve {
+		c.reserved -= reserve
+	} else {
+		c.reserved = 0
+	}
+	if err = c.fitLocked(n, target); err != nil {
 		return "", 0, err
 	}
 	if err = os.Rename(tmp, target); err != nil {
 		return "", 0, err
 	}
+	c.replaceEntryLocked(target, n, time.Now(), kindForMIME(mime))
 	return target, n, nil
+}
+
+func (c *Cache) releaseReserve(reserve int64, generation uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if generation != c.generation {
+		return
+	}
+	if c.reserved >= reserve {
+		c.reserved -= reserve
+	} else {
+		c.reserved = 0
+	}
 }
 
 type cacheWriter struct {
 	cache   *Cache
 	file    *os.File
 	temp    string
+	target  string
 	written int64
 }
 
 func (w *cacheWriter) Write(p []byte) (int, error) {
 	size := w.written + int64(len(p))
 	if size > w.cache.limit || size > MaxItemBytes {
-		return 0, errors.New("cache capacity")
+		return 0, errCacheCapacity
 	}
-	if err := w.cache.evict(size, "", w.temp); err != nil {
+	if err := w.cache.fitLocked(size, w.target); err != nil {
 		return 0, err
 	}
 	n, err := w.file.Write(p)

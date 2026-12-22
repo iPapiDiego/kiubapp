@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
-  import { formatClock } from '../../../scripts/conversation-logic';
+  import { clientIdFromMessageId } from '../../../scripts/conversation-outbox';
+  import { formatClock, textDirection } from '../../../scripts/conversation-logic';
   import { saveMediaAs } from '../../../scripts/conversation-media';
   import { placeFloatingBar, resolveLayerBounds } from '../../../scripts/floating-placement';
   import { messageActionBar, type MenuAnchor } from '../../../scripts/message-menu';
@@ -25,9 +26,11 @@
     onreact: (emoji: string) => void;
     onreply: (message: Message) => void;
     onstar: (message: Message) => void;
+    onretry: (message: Message) => void;
+    retrying?: boolean;
     readOnly?: boolean;
   }
-  let { message, group, onreact, onreply, onstar, readOnly = false }: Props = $props();
+  let { message, group, onreact, onreply, onstar, onretry, retrying = false, readOnly = false }: Props = $props();
 
   type StatusIcon = '' | 'schedule' | 'done' | 'done_all' | 'error';
   const STATUS_LABEL: Record<string, string> = {
@@ -63,6 +66,8 @@
   }));
 
   const fromMe = $derived(message.from_me);
+  const isText = $derived(message.kind === 'text');
+  const direction = $derived(isText ? textDirection(message.text) : 'ltr');
   const isMedia = $derived(message.kind !== 'text' && message.kind !== 'deleted');
   const isVoice = $derived(message.kind === 'voice' || message.kind === 'audio');
   const photoGroup = $derived(Boolean(group && group.length > 1));
@@ -83,7 +88,9 @@
   );
   const bubbleClass = $derived.by(() => {
     if (message.kind === 'sticker') return 'flex min-w-0 flex-col gap-gutter-xs p-0';
-    const base = 'flex min-w-0 flex-col gap-gutter-xs rounded-xl text-on-surface ';
+    const base = isText
+      ? 'flex min-w-0 max-w-full flex-wrap items-end justify-start gap-x-gutter-sm gap-y-gutter-xs rounded-xl text-on-surface '
+      : 'flex min-w-0 flex-col gap-gutter-xs rounded-xl text-on-surface ';
     const width = photoGroup ? 'w-[444px] max-w-full ' : '';
     return fromMe
       ? `${base}${width}glass-bubble-out px-gutter-lg py-gutter-md rounded-br-sm`
@@ -99,7 +106,7 @@
     return message.caption?.trim() ?? '';
   });
   const metaClass = $derived(
-    `inline-flex shrink-0 items-center gap-1 px-gutter-xs font-body text-body-sm tabular-nums ` +
+    `msg-meta inline-flex shrink-0 items-center gap-1 px-gutter-xs font-body text-body-sm tabular-nums ` +
       (fromMe ? 'text-on-secondary-container' : 'text-on-surface-variant'),
   );
   const bar = $derived(messageActionBar(message, { readOnly }));
@@ -254,8 +261,8 @@
   }
 </script>
 
-{#snippet meta()}
-  <span class={metaClass}>
+{#snippet meta(extraClass = '')}
+  <span class="{metaClass} {extraClass}">
     {formatClock(message.timestamp)}
     {#if fromMe && statusKind}
       <Icon name={statusKind} class="h-4 w-4 shrink-0 {statusClass}"
@@ -275,13 +282,17 @@
   oncontextmenu={openContext}
 >
   <div bind:this={innerEl} class="relative flex max-w-[72%] items-end gap-gutter-sm">
-    <div class={bubbleClass}>
+    <div class={bubbleClass} dir={isText ? direction : undefined}>
       {#if message.quoted}
-        <QuotedPreview
-          senderName={message.quoted.sender_name}
-          preview={message.quoted.preview}
-          quotedId={message.quoted.id}
-        />
+        <div class="w-full shrink-0">
+          <QuotedPreview
+            senderName={message.quoted.sender_name}
+            preview={message.quoted.preview}
+            quoted={message.quoted}
+            chatJid={message.chat_jid}
+            quotedId={message.quoted.id}
+          />
+        </div>
       {/if}
       {#if isMedia}
         <MessageMedia {message} {group} />
@@ -290,19 +301,19 @@
           Este mensaje se eliminó
         </p>
       {:else if message.text}
-        <div class="px-gutter-xs font-body text-body-md text-on-surface">
+        <div dir="auto" class="msg-text min-w-0 px-gutter-xs font-body text-on-surface">
           <RichText text={message.text} />
         </div>
       {/if}
       {#if isMedia && caption}
-        <div class="flex w-full items-start justify-between gap-gutter-md px-gutter-xs">
-          <div class="min-w-0 flex-1 font-body text-body-md text-on-surface">
+        <div class="flex w-full min-w-0 flex-wrap items-end justify-start gap-x-gutter-sm gap-y-gutter-xs px-gutter-xs">
+          <div dir="auto" class="msg-text min-w-0 font-body text-on-surface">
             <RichText text={caption} />
           </div>
-          {#if !isVoice}{@render meta()}{/if}
+          {#if !isVoice}{@render meta('ms-auto')}{/if}
         </div>
       {:else if !isVoice}
-        <span class="self-end">{@render meta()}</span>
+        <span class="self-end shrink-0{isText ? ' ms-auto' : ''}">{@render meta()}</span>
       {/if}
     </div>
     {#if showBar}
@@ -353,6 +364,14 @@
       <EmojiPicker onpick={pickFromPicker} onclose={() => (pickerOpen = false)} />
     {/if}
   </div>
+  {#if fromMe && message.kind === 'text' && (message.status === 'failed' || (message.status === 'pending' && retrying))}
+    <div role="status" class="inline-flex items-center gap-1 rounded-full bg-error-container px-2 text-on-error-container text-body-sm">
+      {#if message.status === 'failed'}<Icon name="error" class="h-4 w-4" /><span>No se envió</span>{/if}
+      {#if clientIdFromMessageId(message.id)}
+        <button type="button" disabled={message.status === 'pending'} onclick={() => onretry(message)} class="min-h-9 rounded-full px-2 font-label underline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60">{message.status === 'pending' ? 'Enviando…' : 'Reintentar'}</button>
+      {/if}
+    </div>
+  {/if}
   {#if message.reactions.length > 0 || reactionsOpen}
     <div class="-mt-3 z-10 {fromMe ? 'mr-gutter-md' : 'ml-gutter-md'}">
       <ReactionBar
@@ -381,3 +400,19 @@
     onopenpicker={openPicker}
   />
 </div>
+
+<style>
+  .msg-text {
+    font-size: calc(14px * var(--app-text-scale, 1));
+    line-height: calc(20px * var(--app-text-scale, 1));
+  }
+
+  .msg-text :global(p) {
+    overflow-wrap: anywhere;
+  }
+
+  .msg-meta {
+    font-size: calc(12px * var(--app-text-scale, 1));
+    line-height: calc(16px * var(--app-text-scale, 1));
+  }
+</style>

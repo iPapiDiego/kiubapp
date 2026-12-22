@@ -16,32 +16,22 @@ function hexColor(css: string, token: string): number[] {
 
 // Las fórmulas reflejan desktop-glass.css: escritorio → tinte → panel → velo → brillo.
 interface LayerOpacity {
-  dense: number;
   tint: number;
   panel: number;
   block: number;
   fade: number;
-  veil?: number[];
 }
-function layers(transparency: number, block: number, pure = false): LayerOpacity {
+/** `--theme-window-veil-o` del tema, leído de su CSS. */
+function windowVeil(theme: string): number {
+  const value = readFileSync(`src/styles/themes/${theme}.css`, 'utf8').match(/--theme-window-veil-o: (\d+)%;/)?.[1];
+  if (!value) throw new Error(`Missing veil in ${theme}`);
+  return Number(value) / 100;
+}
+function layers(transparency: number, block: number, veil = 0.82): LayerOpacity {
   const dense = clamp((0.6 - transparency) / 0.6);
   const fade = clamp((1 - transparency) / 0.4);
-  const remaining = 1 - transparency;
-  if (pure) {
-    // Cristal puro reproduce el mockup: ventana transparente con blur (panel 0)
-    // desde el valor por defecto (60); por debajo oscurece la ventana y los
-    // velos pasan de blanco a la base oscura. Los bloques son blancos con su
-    // alfa Tailwind (5/10/15/20 %) y se desvanecen por encima de 60.
-    const panel = transparency >= 0.6 ? 0 : Math.min(0.9, (0.6 - transparency) * 1.5);
-    const blockAlpha = Math.min(0.9, 0.75 * dense + block * fade);
-    const veil = [0, 2, 4].map((i) => {
-      const base = i === 0 ? 10 : i === 2 ? 24 : 16; // #0a1018
-      return base * dense + 255 * (1 - dense);
-    });
-    return { dense, tint: 0, panel, block: blockAlpha, fade, veil };
-  }
-  return { dense, tint: 0, fade,
-    panel: Math.min(0.9, 0.55 * remaining + 0.5 * remaining * remaining), block: Math.min(0.9, 0.75 * dense + block * fade) };
+  return { tint: 0, fade,
+    panel: clamp(veil * fade + (1 - veil) * dense), block: Math.min(0.9, 0.75 * dense + block * fade) };
 }
 
 test('el deslizador atenúa todas las capas de forma continua y acotada hasta cero', () => {
@@ -72,82 +62,63 @@ test('los estilos modifican el velo sobre el deslizador sin alterar su valor', (
   expect(css).toContain('--desktop-blur: 26px');
   expect(css).toContain('--desktop-saturation: 160%');
   for (const theme of themes) {
-    const pure = theme === 'cristal-puro';
-    const value = pure ? 0.6 : 0.6;
-    const states = [-0.12, 0, 0.12].map((offset) => layers(clamp(value + offset), 0.12, pure));
-    if (pure) {
-      // En cristal-puro Satinado oscurece la ventana (panel > 0); Translúcido y
-      // Ártico la mantienen transparente y solo cambia el desvanecido del velo.
-      expect(states[0]?.panel).toBeGreaterThan(0);
-      expect(states[1]?.panel).toBe(0);
-      expect(states[2]?.panel).toBe(0);
-      expect(states[1]!.fade).toBeGreaterThan(states[2]!.fade);
-      expect(states[0]!.block).toBeGreaterThan(0);
-    } else {
-      const opacities = states.map(({ panel, tint }) => 1 - (1 - panel) * (1 - tint));
-      expect(opacities[0]).toBeGreaterThan(opacities[1]);
-      expect(opacities[1]).toBeGreaterThan(opacities[2]);
-    }
+    const veil = windowVeil(theme);
+    const states = [-0.12, 0, 0.12].map((offset) => layers(clamp(0.6 + offset), 0.12, veil));
+    const opacities = states.map(({ panel, tint }) => 1 - (1 - panel) * (1 - tint));
+    expect(opacities[0]).toBeGreaterThan(opacities[1]);
+    expect(opacities[1]).toBeGreaterThan(opacities[2]);
   }
 });
 
-test('el contraste modelado registra la excepción con halo en valores transparentes', () => {
+test('el contraste modelado con el velo del tema cumple el umbral sin halo', () => {
   const cssRecipe = readFileSync('src/styles/desktop-glass.css', 'utf8');
-  expect(cssRecipe).toContain('text-shadow:');
+  expect(cssRecipe).toContain('text-shadow: none;');
+  expect(cssRecipe).toContain('var(--window-veil-color, var(--window-fallback, #0f1510)) var(--desktop-panel-o)');
   for (const theme of themes) {
     const css = readFileSync(`src/styles/themes/${theme}.css`, 'utf8');
-    const tint = css.match(/--window-tint-rgb: (\d+) (\d+) (\d+);/);
-    if (!tint) throw new Error(`Missing tint in ${theme}`);
-    const pure = theme === 'cristal-puro';
-    const base = hexColor(css, theme === 'cristal-oscuro' ? 'color-surface-container-low' : 'glass-base');
-    const originalTint = tint.slice(1).map(Number);
+    const veil = windowVeil(theme);
+    const fallback = hexColor(css, 'window-fallback');
+    const base = hexColor(css, 'glass-base');
     for (const [style, offset] of [['satin', -0.12], ['translucent', 0], ['arctic', 0.12]] as const) {
       let minimum = Infinity;
-      for (let step = 0; step <= (pure ? 60 : 60); step++) {
+      let darkMinimum = Infinity;
+      for (let step = 0; step <= 60; step++) {
         const effective = clamp(step / 100 + offset);
         for (const block of [0.1, 0.12, 0.15]) {
-          const opacity = layers(effective, block, pure);
-          const tintColor = originalTint;
-          let surface: number[];
-          if (pure) {
-            // Ventana transparente sobre escritorio blanco (panel solo si <60)
-            // y velo blanco del mockup; sin brillo especular.
-            const window = mix(base, [255, 255, 255], opacity.panel);
-            const veil = opacity.veil ?? [255, 255, 255];
-            surface = mix(veil, window, opacity.block);
-          } else {
-            // El panel y el tinte ahora están en la ventana: tinte sobre panel.
-            const panelColor = style === 'arctic' ? mix(base, [255, 255, 255], 0.75) : base;
-            const window = mix(tintColor, mix(panelColor, [153, 153, 153], opacity.panel), opacity.tint);
-            const veil = base;
-            surface = mix([255, 255, 255], mix(veil, window, opacity.block), 0.02);
-          }
-          const backgrounds = block === 0.12 && !pure ? [surface, mix(base, surface, layers(effective, 0.1, pure).block)] : [surface];
-          for (const background of backgrounds) {
+          if (theme === 'cristal-puro') {
+            // Fondo tras el material → velo negro → bloque blanco (blanco 10/15 %,
+            // mezclado con negro hacia transparencia 0). Blanco llega como × 0,6;
+            // el fondo oscuro es #1a1d30 antes del velo.
+            const dense = 0.75 * clamp((0.6 - effective) / 0.6);
+            const alpha = block >= 0.12 ? 0.15 : 0.1;
+            const surfaceOn = (wallpaper: number[]) => {
+              const behind = mix([0, 0, 0], wallpaper, layers(effective, block, veil).panel);
+              return mix([0, 0, 0], mix([255, 255, 255], behind, alpha), dense);
+            };
+            const white = surfaceOn([153, 153, 153]);
+            const dark = surfaceOn([0x1a, 0x1d, 0x30]);
             for (const token of ['color-on-surface', 'color-on-surface-variant']) {
-              minimum = Math.min(minimum, (luminance(hexColor(css, token)) + 0.05) / (luminance(background) + 0.05));
+              const text = luminance(hexColor(css, token)) + 0.05;
+              minimum = Math.min(minimum, text / (luminance(white) + 0.05));
+              darkMinimum = Math.min(darkMinimum, text / (luminance(dark) + 0.05));
             }
+            continue;
+          }
+          // Escritorio blanco → velo de ventana → velo del bloque → brillo.
+          const window = mix(fallback, [255, 255, 255], layers(effective, block, veil).panel);
+          const surface = mix([255, 255, 255], mix(base, window, layers(effective, block, veil).block), 0.02);
+          for (const token of ['color-on-surface', 'color-on-surface-variant']) {
+            minimum = Math.min(minimum, (luminance(hexColor(css, token)) + 0.05) / (luminance(surface) + 0.05));
           }
         }
       }
-      // El halo ayuda visualmente pero no se contabiliza como contraste WCAG.
-      // Cristal oscuro: excepción acotada por orden de Diego (fidelidad al
-      // mockup). Sus tokens para igualar el mockup quedan por debajo de AA en
-      // el modelo conservador; se fijan como suelo los valores medidos hoy
-      // (Satinado 4,3586, Translúcido 3,0233, Ártico 2,1346) para que no
-      // empeoren sin avisar. El resto de temas sigue exigiendo 4,5 (Satinado/
-      // Translúcido) y 2,5 (Ártico); aviso en docs/THEMES.md.
-      if (theme === 'cristal-oscuro') {
-        const floor = { satin: 4.3586, translucent: 3.0233, arctic: 2.1346 }[style];
-        expect(minimum).toBeGreaterThanOrEqual(floor);
-      } else if (!pure && style !== 'arctic') expect(minimum).toBeGreaterThanOrEqual(4.5);
-      else if (!pure) expect(minimum).toBeGreaterThan(2.5);
-      // Cristal puro: la fidelidad al mockup manda. El mockup usa texto blanco
-      // sobre velos blancos (bg-white/10-15) y ventana transparente; sobre un
-      // escritorio blanco el peor caso es 1,00:1 (sin AA). Se registra el valor
-      // medido en vez de exigir 4,5:1; ver aviso en docs/THEMES.md.
-      else if (style === 'translucent' || style === 'arctic') expect(minimum).toBeCloseTo(1, 2);
-      else expect(minimum).toBeGreaterThanOrEqual(1);
+      if (theme === 'cristal-puro') {
+        // Diego acepta que se lea peor con fondos de pantalla muy claros: 4,5:1 con
+        // fondo oscuro; con blanco, el mínimo medido al aceptarlo para no empeorar.
+        expect(darkMinimum, style).toBeGreaterThanOrEqual(4.5);
+        expect(minimum, style).toBeGreaterThanOrEqual({ satin: 4.9, translucent: 3.1, arctic: 2.4 }[style]);
+      } else if (style !== 'arctic') expect(minimum).toBeGreaterThanOrEqual(4.5);
+      else expect(minimum).toBeGreaterThan(2.5);
     }
   }
 });
@@ -247,15 +218,15 @@ test('todos los estilos alcanzan transparencia total de fondo al 100 %', () => {
 
 test('curva del fondo y contraste del menú sobre blanco directo', () => {
   const css = readFileSync('src/styles/desktop-glass.css', 'utf8');
-  expect(css).toContain('55% * (1 - var(--desktop-effective-transparency))');
-  expect(css).toContain('background-color: rgb(10 16 24 / 0.78)');
+  expect(css).toContain('calc(var(--theme-window-veil-o, 82%) * var(--desktop-fade) + (100% - var(--theme-window-veil-o, 82%)) * var(--desktop-dense))');
+  expect(css).toContain('var(--theme-glass-menu-c, var(--window-fallback, #0f1510)) 92%, transparent)');
   expect(css).toContain('backdrop-filter: blur(20px)');
-  for (const [value, expected] of [[0, 0.9], [0.25, 0.69375], [0.6, 0.3], [0.83, 0.10795], [1, 0]] as const) {
-    expect(layers(value, 0.12).panel).toBeCloseTo(expected, 5);
+  for (const [value, expected] of [[0, 1], [0.25, 0.925], [0.6, 0.82], [0.83, 0.3485], [1, 0]] as const) {
+    expect(layers(value, 0.12, 0.82).panel).toBeCloseTo(expected, 5);
   }
-  const background = mix([10, 16, 24], [255, 255, 255], 0.78);
   for (const theme of themes) {
     const themeCss = readFileSync(`src/styles/themes/${theme}.css`, 'utf8');
+    const background = mix(hexColor(themeCss, 'theme-glass-menu-c'), [255, 255, 255], 0.92);
     for (const token of ['color-on-surface', 'color-on-surface-variant']) {
       const contrast = (luminance(hexColor(themeCss, token)) + 0.05) / (luminance(background) + 0.05);
       expect(contrast).toBeGreaterThanOrEqual(4.5);

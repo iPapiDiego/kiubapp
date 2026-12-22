@@ -71,9 +71,7 @@
   >
     <div class="min-w-0">
       <h2 class="font-headline text-headline-md text-on-surface">Información personal</h2>
-      <p class="truncate text-body-sm text-on-surface-variant">
-        Visible para tus contactos según tu configuración de privacidad
-      </p>
+      <p class="text-body-sm text-on-surface-variant">Así te ven tus contactos</p>
     </div>
     <button
       type="button"
@@ -150,7 +148,7 @@
     <section class={CARD}>
       <div class="min-w-0 flex-1">
         <label for="profile-about-input" class="block font-label text-label-md text-primary">
-          Info.
+          Información
         </label>
         {#if editing === 'about'}
           <input
@@ -170,10 +168,16 @@
               Cancelar
             </button>
           </div>
+        {:else if profile.about}
+          <p class="break-words font-title text-title-lg text-on-surface">{profile.about}</p>
         {:else}
-          <p class="break-words font-title text-title-lg text-on-surface">
-            {profile.about || 'Sin información'}
-          </p>
+          <button
+            type="button"
+            onclick={() => onedit('about')}
+            class="inline-flex min-h-9 items-center rounded-lg font-title text-title-lg
+              text-on-surface-variant underline-offset-2 transition-colors hover:text-on-surface
+              hover:underline focus-visible:outline-primary"
+          >Añade tu info</button>
         {/if}
       </div>
       {#if editing !== 'about'}

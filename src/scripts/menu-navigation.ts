@@ -7,3 +7,15 @@ export function nextMenuIndex(key: string, current: number, count: number): numb
   if (key === 'ArrowUp') return current < 0 ? count - 1 : (current - 1 + count) % count;
   return null;
 }
+
+/** Siguiente elemento enfocable al tabular dentro de un diálogo modal (ciclo). */
+export function cycleFocusIndex(
+  current: number,
+  count: number,
+  backwards = false,
+): number | null {
+  if (count <= 0) return null;
+  if (current < 0) return backwards ? count - 1 : 0;
+  if (backwards) return current <= 0 ? count - 1 : current - 1;
+  return current >= count - 1 ? 0 : current + 1;
+}

@@ -25,10 +25,11 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 
 ## 3. Stack Tecnológico
 
-- **Desktop**: Tauri v2 (backend en **Rust**).
-- **Frontend**: **Astro** + **Tailwind CSS** + **TypeScript**.
-- **Integración**: **WhatsApp Web** (gestionado/integrado mediante Tauri v2 y Rust).
+- **Desktop**: Tauri v2 (backend en **Rust**) con sidecar **Go** (`sidecar/`, whatsmeow, SQLite sin CGO, protocolo NDJSON v1) para la sesión de WhatsApp; la ventana no carga WhatsApp Web.
+- **Frontend**: **Astro** + **Tailwind CSS** + **TypeScript/Svelte**.
+- **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; descargas multimedia en caché privada.
 - **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
+- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts`; instaladores `.dmg` (macOS), `.deb` y AppImage (Linux).
 - **Package Manager / Runtime / Tests**: **Bun** (ya instalado en el entorno).
   - Usar `bun` en lugar de `npm`, `yarn` o `pnpm` (`bun install`, `bun run`, `bunx`).
   - Tests simples de frontend/TS: `bun test`.
@@ -57,7 +58,8 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
   - Mantener caché HTTP/recursos de WebView en `app_cache_dir()` para acelerar arranques y recargas.
   - Usar caché ligera en memoria en Rust (con límite de tamaño y TTL) para estado/preferencias/metadatos frecuentes y evitar lecturas repetidas a disco.
   - Precargar configuración crítica antes de mostrar la ventana principal (inicio rápido y sin parpadeos).
-  - Exponer una acción explícita para **limpiar caché** sin borrar la sesión, y otra separada para **cerrar sesión y borrar datos locales**.
+  - Exponer una acción explícita para **borrar la caché** sin borrar la sesión ni los chats, y otra separada para **cerrar sesión y borrar datos locales**. La caché multimedia (`wa-media`) tiene límite LRU de **10 GiB** (100 MiB por archivo, margen de 1 GiB libre y colchón de 200 MiB), se muestra su uso por tipo en Ajustes > Almacenamiento y se puede vaciar sin cerrar sesión.
+  - El historial local (`chats.db`) se guarda sin tope de 2.000 mensajes por chat; el límite de 10 GiB es solo de la caché multimedia.
 - **Una sola instancia**: usar instancia única (`tauri-plugin-single-instance`) para evitar que dos procesos escriban a la vez en el mismo perfil/sesión o caché.
 
 ## 7. Seguridad y Privacidad
@@ -71,7 +73,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
   - Restringir la navegación interna de la WebView de WhatsApp a los dominios oficiales necesarios (`web.whatsapp.com` y subdominios requeridos); abrir cualquier enlace externo en el navegador del sistema y bloquear popups no confiables.
   - Validar y sanear siempre cualquier entrada que cruce la frontera IPC (frontend -> Rust).
   - Usar permisos restrictivos de directorio en Unix (`0700`) para los datos de sesión local.
-- **Opcional recomendado**: bloqueo local de la app al inicio/inactividad (PIN o biometría del SO) y actualización segura firmada cuando se distribuya la app.
+- **Actualizador**: solo HTTPS hacia los hosts permitidos de GitHub (`api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`), redirecciones limitadas a 5 saltos sin reenviar `Authorization` a otro dominio, sin búsqueda ni instalación con la app bloqueada, segunda lectura del manifiesto validada (URL, versión y firma) antes de descargar y firma minisign verificada. El token de GitHub (`github-updater-token`) vive en el llavero, no se expone a la interfaz ni a logs, y solo se cachea en memoria si existe o no.
 
 ## 8. Contratos IPC y Manejo de Errores
 
@@ -99,58 +101,63 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 whatsapp-app/
 ├── CLAUDE.md
 ├── AGENTS.md
+├── README.md                   # Guía en lenguaje sencillo: instalar, actualizar, publicar
 ├── astro.config.mjs
 ├── package.json
 ├── tsconfig.json
 ├── docs/                       # Documentación técnica y decisiones
-│   ├── ARCHITECTURE.md         # Capas, módulos, contratos IPC y flujo de arranque
-│   └── SECURITY_AND_CACHE.md   # Seguridad, privacidad, caché y persistencia
-├── public/                     # Assets estáticos (iconos, favicons)
-├── src/                        # Frontend (Astro + Tailwind + TypeScript)
+│   ├── ARCHITECTURE.md         # Capas, IPC, protocolo del sidecar, actualizador y release
+│   ├── SECURITY_AND_CACHE.md   # Seguridad, llavero, firma, caché de 10 GB e historial
+│   └── THEMES.md               # Temas, tokens, cristal, opacidad y tamaño del texto
+├── .github/workflows/          # ci.yml (pruebas y paquetes Linux) y release.yml (borrador)
+├── public/                     # Assets estáticos (iconos, favicons, theme-init.js)
+├── scripts/                    # build-macos.sh, build-sidecar.sh, check-version.sh
+│   ├── linux/whatsapp.sh       # Instalar/actualizar/desinstalar en Linux
+│   └── release/latest-json.ts  # Genera latest.json del actualizador
+├── src/                        # Frontend (Astro + Tailwind + TypeScript/Svelte)
 │   ├── assets/                 # Imágenes/SVG procesados por Astro
-│   ├── components/             # Componentes reutilizables
-│   │   ├── ui/                 # Botones, modales, inputs, etc.
-│   │   └── whatsapp/           # Componentes específicos de WhatsApp Web / shell
+│   ├── components/
+│   │   ├── ui/                 # Botones, modales, inputs, PinPad, Toggle…
+│   │   └── whatsapp/           # Shell y secciones: chats, canales, communities, calls,
+│   │                           # conversation, gallery, starred, status, profile, settings
 │   ├── layouts/                # Layouts base de Astro
-│   ├── pages/                  # Rutas de Astro (index, settings, etc.)
-│   ├── scripts/                # Lógica cliente TS ligera (eventos, shortcuts)
+│   ├── pages/                  # index.astro
+│   ├── scripts/                # Lógica cliente TS/Svelte (stores, secciones, temas, updater…)
 │   ├── lib/
-│   │   ├── tauri/              # Wrappers tipados sobre `invoke` y `listen`
+│   │   ├── tauri/              # Wrappers tipados de invoke/listen (app, wa, voice, updater…)
 │   │   ├── platform.ts         # Detección y ajustes para Linux / macOS
-│   │   └── logger.ts           # Logging ligero en frontend (sin datos sensibles)
+│   │   └── logger.ts           # Logging ligero sin datos sensibles
 │   ├── styles/
-│   │   ├── global.css          # Entrada de Tailwind, tokens y cristal
-│   │   └── themes/             # Temas por archivo (light.css, dark.css, _template.css)
-│   └── types/                  # Tipos TypeScript compartidos
-├── tests/                      # Tests simples con `bun test`
+│   │   ├── global.css          # Tailwind, tokens, cristal y reglas de diálogos
+│   │   ├── desktop-glass.css   # Cristal de los temas de escritorio
+│   │   ├── app-text-scale.css  # Escala de texto y altura de filas
+│   │   └── themes/             # 7 temas (light, dark, macos, oled…) y _template.css
+│   └── types/                  # Tipos TypeScript compartidos (wa, app, updater, voice…)
+├── tests/                      # Tests con `bun test`
 │   ├── unit/
 │   └── integration/
+├── sidecar/                    # Sidecar Go (whatsmeow + protocolo NDJSON v1)
+│   ├── main.go
+│   └── internal/
+│       ├── protocol/           # Validación/parseo de órdenes y respuestas
+│       ├── waclient/           # Cliente WhatsApp: historial, medios, grupos, voz…
+│       ├── store/              # SQLite privada: chats, mensajes, historial, búsquedas
+│       ├── sync/               # Sincronización de historial, comunidades y progreso
+│       └── media/              # Caché LRU de 10 GiB y miniaturas
 └── src-tauri/                  # Backend Tauri v2 (Rust)
     ├── Cargo.toml
-    ├── tauri.conf.json
+    ├── tauri.conf.json         # Ventana, CSP, assets, bundle y plugins.updater
     ├── capabilities/           # Permisos Tauri v2 (mínimo privilegio)
     ├── icons/                  # Iconos para macOS (.icns) y Linux (.png)
     └── src/
-        ├── main.rs             # Entrypoint binario
-        ├── lib.rs              # Builder de Tauri, plugins, setup y handlers
-        ├── commands/           # Comandos expuestos con #[tauri::command]
-        │   ├── mod.rs
-        │   ├── app.rs          # Info de app, ventana, preferencias, caché
-        │   ├── whatsapp.rs     # Acciones y puente con WhatsApp Web
-        │   └── wa_voice.rs     # IPC autorizado para notas de voz
-        ├── services/           # Lógica de negocio / estado / notificaciones / caché
-        │   ├── mod.rs
-        │   ├── cache.rs        # Caché en memoria y limpieza de caché en disco
-        │   ├── notifications.rs
-        │   └── voice/          # Captura, estados, codificación y temporales privados
-        ├── platform/           # Código específico por SO
-        │   ├── mod.rs
-        │   ├── voice_permission.rs # Permiso nativo de micrófono
-        │   ├── macos.rs        # Ajustes WKWebView, menús, dock, keychain
-        │   └── linux.rs        # Ajustes WebKitGTK, env vars, tray, secret service
-        └── utils/              # Utilidades y manejo de errores
-            ├── mod.rs
-            └── error.rs
+        ├── main.rs
+        ├── lib.rs              # Builder, plugins, setup, UpdaterService y handlers
+        ├── commands/           # #[tauri::command]: app, storage, wa*, voice, lock,
+        │                       # notifications, shell, updater…
+        ├── services/           # cache, wa_bridge*, notifications*, lock/, updater/,
+        │                       # voice/, session, tray, navigation, window
+        ├── platform/           # Código por SO (macos.rs, linux.rs, voice_permission.rs)
+        └── utils/              # Utilidades y errores tipados (error.rs)
 ```
 
 ## 10. Documentación Siempre Actualizada (Obligatorio)

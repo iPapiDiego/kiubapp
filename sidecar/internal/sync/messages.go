@@ -3,6 +3,7 @@ package sync
 import (
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
 	"strings"
 	"time"
 	"whatsapp-app/sidecar/internal/store"
@@ -28,12 +29,18 @@ func (e *Engine) senderName(info types.MessageInfo) string {
 
 // mapMessage convierte protobuf a datos de conversación sin exponer claves multimedia.
 func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Message {
-	out := store.Message{ID: info.ID, ChatJID: info.Chat.ToNonAD().String(), SenderJID: info.Sender.ToNonAD().String(), FromMe: info.IsFromMe, Timestamp: info.Timestamp.Unix(), Kind: "unsupported", Reactions: []store.Reaction{}}
+	return e.mapMessageClassified(info, m, classifyMessage(m), "")
+}
+
+func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, classified classifiedMessage, originalChat string) store.Message {
+	out := store.Message{ID: info.ID, ChatJID: info.Chat.ToNonAD().String(), SenderJID: info.Sender.ToNonAD().String(), FromMe: info.IsFromMe, Timestamp: info.Timestamp.Unix(), Kind: "unsupported", Reactions: []store.Reaction{}, ServerID: int(info.ServerID)}
+	if originalChat != "" && originalChat != out.ChatJID {
+		out.OriginalChatJID = originalChat
+	}
 	out.SenderName = e.senderName(info)
 	if m == nil {
 		return out
 	}
-	classified := classifyMessage(m)
 	if classified.Kind != "" {
 		out.Kind = classified.Kind
 	}
@@ -49,7 +56,25 @@ func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Mess
 			}
 			name = store.FirstValidName(resolved, e.FallbackName(jid))
 		}
-		out.Quoted = &store.Quoted{ID: ctx.GetStanzaID(), SenderName: name, Preview: preview(ctx.GetQuotedMessage())}
+		quoted := ctx.GetQuotedMessage()
+		out.Quoted = &store.Quoted{ID: ctx.GetStanzaID(), SenderName: name}
+		if quoted != nil && proto.Size(quoted) > 0 {
+			parsed := classifyMessage(quoted)
+			out.Quoted.Preview = parsed.Preview
+			out.Quoted.Kind = parsed.Kind
+			available := true
+			out.Quoted.Available = &available
+			hasThumb := parsed.Media != nil && parsed.Media.HasThumb
+			out.Quoted.HasThumb = &hasThumb
+		} else if e.Store != nil {
+			if original, err := e.Store.GetMessage(out.ChatJID, out.Quoted.ID); err == nil {
+				store.ResolveQuote(out.Quoted, &original)
+			} else {
+				store.ResolveQuote(out.Quoted, nil)
+			}
+		} else {
+			store.ResolveQuote(out.Quoted, nil)
+		}
 	}
 	if info.IsFromMe {
 		out.Status = status("sent")
@@ -129,7 +154,19 @@ func (e *Engine) persistLive(info types.MessageInfo, m *waE2E.Message, skipMedia
 	return e.persistWithLive(info, m, true, skipMedia)
 }
 
+func (e *Engine) persistMessageOriginal(info types.MessageInfo, m *waE2E.Message, original string, skipMedia ...bool) bool {
+	return e.persistWithOriginal(info, m, false, original, skipMedia...)
+}
+
+func (e *Engine) persistLiveOriginal(info types.MessageInfo, m *waE2E.Message, original string, skipMedia bool) bool {
+	return e.persistWithOriginal(info, m, true, original, skipMedia)
+}
+
 func (e *Engine) persistWithLive(info types.MessageInfo, m *waE2E.Message, live bool, skipMedia ...bool) bool {
+	return e.persistWithOriginal(info, m, live, "", skipMedia...)
+}
+
+func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, live bool, original string, skipMedia ...bool) bool {
 	if m == nil {
 		return true
 	}
@@ -196,12 +233,13 @@ func (e *Engine) persistWithLive(info types.MessageInfo, m *waE2E.Message, live 
 	if classified.Ignored {
 		return true
 	}
-	out := e.mapMessage(info, core)
+	out := e.mapMessageClassified(info, core, classified, original)
 	if out.ID == "" {
 		return false
 	}
 	if old, err := e.Store.GetMessage(chat, out.ID); err == nil {
 		out.ClientID = old.ClientID
+		out.RetryPayload = old.RetryPayload
 		out.Reactions = old.Reactions
 		if old.Status != nil && *old.Status != "pending" {
 			out.Status = old.Status

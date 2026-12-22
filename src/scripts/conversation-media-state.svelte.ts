@@ -2,16 +2,21 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { waClearDropped } from '../lib/tauri/wa';
 import type { DroppedFile, MediaProgressEvent, MediaSource } from '../types/wa';
 import { progressFromEvent, type MediaProgress } from './conversation-media';
+import { notifyPhoneRequest } from './conversation-media-retry';
 
 export interface ViewerState {
   url: string;
   mime: string;
   alt: string;
+  /** Tamaño mínimo del visor: el de la caja de la imagen en la burbuja. */
+  minWidth?: number;
+  minHeight?: number;
 }
 
 /** Estado multimedia compartido entre burbujas, visor y compositor. */
 export const mediaUi = $state({
   progress: {} as Record<string, MediaProgress>,
+  retrying: {} as Record<string, boolean>,
   viewer: null as ViewerState | null,
   dropped: [] as DroppedFile[],
   dragging: false,
@@ -32,6 +37,7 @@ export function clearMediaProgress(messageId: string): void {
 
 export function clearMediaUi(): void {
   mediaUi.progress = {};
+  mediaUi.retrying = {};
   mediaUi.viewer = null;
   clearDropped();
 }
@@ -43,8 +49,17 @@ export function clearDropped(): void {
   if (batchId) void waClearDropped(undefined, batchId).catch(() => {});
 }
 
-export function openViewer(source: MediaSource, alt: string): void {
-  mediaUi.viewer = { url: source.url, mime: source.mime, alt };
+export function openViewer(
+  source: MediaSource,
+  alt: string,
+  minSize?: { width: number; height: number },
+): void {
+  mediaUi.viewer = {
+    url: source.url,
+    mime: source.mime,
+    alt,
+    ...(minSize ? { minWidth: minSize.width, minHeight: minSize.height } : {}),
+  };
 }
 
 export function closeViewer(): void {
@@ -63,6 +78,12 @@ export function startMediaEvents(native: boolean, canDrop: () => boolean): () =>
   };
   void Promise.all([
     listen<MediaProgressEvent>('wa://media-progress', ({ payload }) => updateMediaProgress(payload)),
+    listen<{ chat_jid: string; message_id: string }>('wa://media-retry', ({ payload }) => {
+      if (typeof payload?.chat_jid === 'string' && typeof payload.message_id === 'string') {
+        mediaUi.retrying = { ...mediaUi.retrying, [`${payload.chat_jid}:${payload.message_id}`]: true };
+        notifyPhoneRequest(`${payload.chat_jid}:${payload.message_id}`);
+      }
+    }),
     listen<boolean>('wa://drag-state', ({ payload }) => {
       mediaUi.dragging = payload === true && canDrop();
     }),

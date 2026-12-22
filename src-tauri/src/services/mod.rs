@@ -10,6 +10,7 @@ pub mod shell;
 pub mod tray;
 #[cfg(test)]
 pub mod unread;
+pub mod updater;
 pub mod voice;
 pub mod wa_bridge;
 mod wa_bridge_state;

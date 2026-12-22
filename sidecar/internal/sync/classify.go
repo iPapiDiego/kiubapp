@@ -197,20 +197,24 @@ func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
 	case core.GetImageMessage() != nil:
 		x := core.GetImageMessage()
 		out.Kind = "image"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), HasThumb: len(x.GetJPEGThumbnail()) > 0}
+		w, h := store.MediaDimensions(x.GetWidth(), x.GetHeight())
+		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), HasThumb: len(x.GetJPEGThumbnail()) > 0, Width: w, Height: h}
 		out.Caption = optional(x.GetCaption())
 		out.Context = x.GetContextInfo()
 		return true
 	case core.GetVideoMessage() != nil:
 		x := core.GetVideoMessage()
 		out.Kind = "video"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds(), HasThumb: len(x.GetJPEGThumbnail()) > 0}
+		w, h := store.MediaDimensions(x.GetWidth(), x.GetHeight())
+		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds(), HasThumb: len(x.GetJPEGThumbnail()) > 0, Width: w, Height: h}
 		out.Caption = optional(x.GetCaption())
 		out.Context = x.GetContextInfo()
 		return true
 	case core.GetPtvMessage() != nil:
 		x := core.GetPtvMessage()
 		out.Kind = "ptv"
+		w, h := store.MediaDimensions(x.GetWidth(), x.GetHeight())
+		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds(), HasThumb: len(x.GetJPEGThumbnail()) > 0, Width: w, Height: h}
 		out.Caption = optional(x.GetCaption())
 		out.Context = x.GetContextInfo()
 		return true
@@ -233,7 +237,8 @@ func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
 	case core.GetStickerMessage() != nil:
 		x := core.GetStickerMessage()
 		out.Kind = "sticker"
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength()}
+		w, h := store.MediaDimensions(x.GetWidth(), x.GetHeight())
+		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Width: w, Height: h}
 		out.Context = x.GetContextInfo()
 		return true
 	case core.GetLocationMessage() != nil:

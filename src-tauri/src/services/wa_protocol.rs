@@ -33,6 +33,8 @@ pub enum ChatFilter {
     Unread,
     Favorites,
     Groups,
+    Channels,
+    Communities,
 }
 
 impl ChatsListParams {

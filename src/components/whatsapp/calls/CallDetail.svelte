@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { initialsFor } from '../../../scripts/chats-logic';
   import {
     callSubtitle,
     callTitle,
@@ -9,6 +8,7 @@
     type CallGroup,
   } from '../../../scripts/calls-logic';
   import Icon from '../../ui/Icon.svelte';
+  import CallAvatar from './CallAvatar.svelte';
 
   interface Props {
     group: CallGroup;
@@ -36,17 +36,10 @@
       border-glass-specular/60 px-gutter-xl py-gutter-lg"
   >
     <div class="flex min-w-0 items-center gap-gutter-md">
-      <span
-        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2
-          border-glass-specular/90 font-title text-title-md shadow-sm
-          {groupChat
-            ? 'bg-primary-container text-on-primary-container'
-            : 'bg-secondary-container text-on-secondary-container'}"
-        aria-hidden="true">{initialsFor(group.name)}</span
-      >
+      <CallAvatar jid={group.chatJid} name={group.name} group={groupChat} />
       <div class="min-w-0">
         <h2 class="truncate font-headline text-headline-md text-on-surface">{group.name}</h2>
-        <p class="truncate text-body-sm text-primary">Se abre en la app oficial de WhatsApp</p>
+        <p class="truncate text-body-sm text-on-surface-variant">Se abre en la app oficial de WhatsApp</p>
       </div>
     </div>
     <div class="flex shrink-0 items-center gap-gutter-xs">

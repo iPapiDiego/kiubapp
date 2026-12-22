@@ -9,9 +9,69 @@ pub enum AppError {
     /// Operación que no ofrece la biblioteca subyacente.
     #[error("unsupported")]
     Unsupported,
+    /// El archivo ya no existe en el teléfono.
+    #[error("media_gone")]
+    MediaGone,
+    /// El teléfono no respondió a la solicitud del archivo.
+    #[error("media_phone_unreachable")]
+    MediaPhoneUnreachable,
     /// Generic lock error; never reveals PIN or platform details.
     #[error("No se pudo completar la operación de bloqueo")]
     LockError,
+    /// Updater: public key is not configured yet.
+    #[error("updater_unconfigured")]
+    UpdaterUnconfigured,
+    /// Updater: no GitHub token is stored in the keyring.
+    #[error("updater_no_token")]
+    UpdaterNoToken,
+    /// Updater: token format or length is invalid.
+    #[error("updater_token_invalid")]
+    UpdaterTokenInvalid,
+    /// Updater: GitHub rejected the token (401 or private repo hidden as 404).
+    #[error("updater_unauthorized")]
+    UpdaterUnauthorized,
+    /// Updater: token lacks permission for the repository (403/429).
+    #[error("updater_forbidden")]
+    UpdaterForbidden,
+    /// Updater: release or asset not found.
+    #[error("updater_not_found")]
+    UpdaterNotFound,
+    /// Updater: network or timeout failure.
+    #[error("updater_offline")]
+    UpdaterOffline,
+    /// Updater: package signature is missing or invalid.
+    #[error("updater_invalid_signature")]
+    UpdaterInvalidSignature,
+    /// Updater: not enough disk space to install the update.
+    #[error("updater_no_space")]
+    UpdaterNoSpace,
+    /// Updater: installation is disabled in development builds.
+    #[error("updater_development")]
+    UpdaterDevelopment,
+    /// Updater: available version is not newer than the current version.
+    #[error("updater_not_newer")]
+    UpdaterNotNewer,
+    /// Updater: .deb installs are updated manually.
+    #[error("updater_deb_manual")]
+    UpdaterDebManual,
+    /// Updater: the app is locked.
+    #[error("updater_locked")]
+    UpdaterLocked,
+    /// Updater: OS keyring unavailable.
+    #[error("updater_keyring")]
+    UpdaterKeyring,
+    /// Updater: malformed manifest or GitHub response.
+    #[error("updater_invalid_data")]
+    UpdaterInvalidData,
+    /// Updater: installation failed.
+    #[error("updater_install_failed")]
+    UpdaterInstallFailed,
+    /// Updater: no verified update is ready.
+    #[error("updater_not_ready")]
+    UpdaterNotReady,
+    /// Updater: another operation or sidecar work is in progress.
+    #[error("updater_busy")]
+    UpdaterBusy,
     /// El proceso de vinculación no está disponible o dejó de responder.
     #[error("sidecar_unavailable")]
     SidecarUnavailable,

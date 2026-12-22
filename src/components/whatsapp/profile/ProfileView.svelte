@@ -101,10 +101,6 @@
     error = '';
   }
 
-  function photoHint(): void {
-    status = 'Cámbiala desde tu teléfono.';
-  }
-
   async function save(): Promise<void> {
     if (!canSave) return;
     saving = true;
@@ -170,8 +166,8 @@
   }
 </script>
 
-<div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
-  <ProfileAside {profile} {demo} onopenqr={openQr} onphoto={photoHint} />
+<div class="grid h-full min-h-0 grid-cols-[clamp(240px,28vw,340px)_minmax(0,1fr)]">
+  <ProfileAside {profile} {demo} onopenqr={openQr} />
   {#if loading}
     <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">Cargando perfil…</p>

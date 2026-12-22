@@ -40,6 +40,10 @@ type Chat struct {
 	Muted       bool   `json:"muted"`
 	Favorite    bool   `json:"favorite"`
 	ContactOnly bool   `json:"contact_only,omitempty"`
+	// Comunidad del grupo: padre enlazado, si es la comunidad y si es su grupo de avisos.
+	CommunityJID   string `json:"community_jid,omitempty"`
+	IsCommunity    bool   `json:"is_community,omitempty"`
+	IsAnnouncement bool   `json:"is_announcement,omitempty"`
 	// LocalActivity marca la última actividad propia (mensaje en vivo o lectura)
 	// para no restaurar estado más viejo desde HistorySync.
 	LocalActivity int64 `json:"local_activity,omitempty"`
@@ -199,6 +203,44 @@ func (s *Store) Update(jid string, fn func(*Chat)) (Chat, error) {
 	}
 	return c, s.put(c)
 }
+
+// DetachCommunityGroups deja como grupos normales a los grupos enlazados a una comunidad.
+func (s *Store) DetachCommunityGroups(parent string) ([]Chat, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.db.Query(`SELECT jid, data FROM chats`)
+	if err != nil {
+		return nil, err
+	}
+	var affected []Chat
+	for rows.Next() {
+		var jid string
+		var b []byte
+		var c Chat
+		if err = rows.Scan(&jid, &b); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if json.Unmarshal(b, &c) != nil || c.CommunityJID != parent {
+			continue
+		}
+		c.CommunityJID = ""
+		c.IsAnnouncement = false
+		affected = append(affected, c)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range affected {
+		if err = s.put(c); err != nil {
+			return nil, err
+		}
+	}
+	return affected, nil
+}
+
 func (s *Store) Delete(jid string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -243,6 +285,27 @@ type cursor struct {
 	C bool   `json:"c,omitempty"`
 }
 
+// ApplyGroupInfo guarda en un chat de grupo su pertenencia a una comunidad.
+func ApplyGroupInfo(c *Chat, parent types.JID, isParent, isDefaultSubGroup bool) {
+	c.IsCommunity = isParent
+	c.IsAnnouncement = isDefaultSubGroup
+	if !isParent && !parent.IsEmpty() {
+		c.CommunityJID = parent.ToNonAD().String()
+	} else {
+		c.CommunityJID = ""
+	}
+}
+
+// IsChannelChat indica si el chat pertenece a Canales.
+func IsChannelChat(c Chat) bool {
+	return c.Kind == "channel"
+}
+
+// IsCommunityChat indica si el chat es una comunidad (grupo padre) o un grupo suyo.
+func IsCommunityChat(c Chat) bool {
+	return c.Kind == "group" && (c.IsCommunity || c.CommunityJID != "")
+}
+
 // IsRealChat indica si el chat tiene último mensaje o metadatos de chat real.
 // Los canales y difusiones solo son reales cuando tienen último mensaje.
 func IsRealChat(c Chat) bool {
@@ -256,6 +319,10 @@ func IsRealChat(c Chat) bool {
 		c.Favorite || c.Unread > 0
 }
 
+func isEmptyNormalGroup(c Chat) bool {
+	return c.Kind == "group" && c.Last == nil && !IsCommunityChat(c)
+}
+
 func stamp(c Chat) int64 {
 	if c.Last != nil {
 		return c.Last.Timestamp
@@ -265,6 +332,10 @@ func stamp(c Chat) int64 {
 func before(a, b Chat) bool {
 	if a.ContactOnly != b.ContactOnly {
 		return !a.ContactOnly
+	}
+	// Los grupos normales sin mensajes quedan al final, incluso tras fijados.
+	if aEmpty, bEmpty := isEmptyNormalGroup(a), isEmptyNormalGroup(b); aEmpty != bEmpty {
+		return !aEmpty
 	}
 	if a.Pinned != b.Pinned {
 		return a.Pinned
@@ -324,21 +395,43 @@ func (s *Store) List(q Query) (Page, error) {
 			}
 		}
 		contactOnly := !IsRealChat(c) && hasMessages == 0
-		if contactOnly && (c.Kind == "channel" || c.Kind == "broadcast") {
-			// Canales y difusiones sin mensajes no son contactos: solo salen al buscar por nombre.
-			if !searching || q.Archived {
+		filter := q.Filter
+		if filter == "" {
+			filter = "all"
+		}
+		switch filter {
+		case "channels":
+			if !IsChannelChat(c) {
+				continue
+			}
+			// Un canal archivado sin mensajes no es real y no sale en Archivados.
+			if contactOnly && q.Archived {
 				continue
 			}
 			contactOnly = false
-		} else if contactOnly {
-			if !searching || q.Archived {
+		case "communities":
+			if !IsCommunityChat(c) {
+				continue
+			}
+			contactOnly = false
+		default:
+			// Chats: canales, comunidades y grupos de comunidad viven en su sección.
+			// Archivados conserva canales y grupos de comunidad archivados.
+			if !q.Archived && (IsChannelChat(c) || IsCommunityChat(c)) {
+				continue
+			}
+			if contactOnly && (c.Kind == "channel" || c.Kind == "broadcast") {
+				// Canales y difusiones sin mensajes nunca son contactos.
+				continue
+			}
+			if contactOnly && (!searching || q.Archived) {
 				continue
 			}
 		}
 		if c.Archived != q.Archived || !strings.Contains(folded(c.Name), folded(q.Query)) {
 			continue
 		}
-		if q.Filter == "unread" && c.Unread == 0 || q.Filter == "favorites" && !c.Favorite || q.Filter == "groups" && c.Kind != "group" {
+		if filter == "unread" && c.Unread == 0 || filter == "favorites" && !c.Favorite || filter == "groups" && c.Kind != "group" {
 			continue
 		}
 		c.ContactOnly = contactOnly

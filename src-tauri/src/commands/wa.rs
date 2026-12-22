@@ -23,12 +23,11 @@ pub(super) async fn request(app: AppHandle, cmd: &'static str, args: Value) -> A
     tauri::async_runtime::spawn_blocking(move || bridge.request(cmd, args))
         .await
         .map_err(|_| error())?
-        .map_err(|e| {
-            if e == BridgeError::Unsupported {
-                AppError::Unsupported
-            } else {
-                error()
-            }
+        .map_err(|e| match e {
+            BridgeError::Unsupported => AppError::Unsupported,
+            BridgeError::MediaGone => AppError::MediaGone,
+            BridgeError::MediaPhoneUnreachable => AppError::MediaPhoneUnreachable,
+            _ => error(),
         })
 }
 fn error() -> AppError {
@@ -47,6 +46,8 @@ pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
         Ok(data) => Ok(data),
         Err(BridgeError::Rejected) => Err(error()),
         Err(BridgeError::Unsupported) => Err(AppError::Unsupported),
+        Err(BridgeError::MediaGone) => Err(AppError::MediaGone),
+        Err(BridgeError::MediaPhoneUnreachable) => Err(AppError::MediaPhoneUnreachable),
         Err(BridgeError::Timeout) => Err(AppError::SidecarUnavailable),
         Err(BridgeError::Unavailable) => Err(AppError::SidecarUnavailable),
     }

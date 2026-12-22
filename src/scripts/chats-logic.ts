@@ -3,6 +3,65 @@ import type { Chat } from '../types/wa';
 /** Filtros disponibles en la cabecera de la lista de chats. */
 export type ChatFilter = 'all' | 'unread' | 'favorites' | 'groups';
 
+/** Sección de la barra lateral a la que pertenece un chat activo. */
+export type ChatSection = 'chats' | 'channels' | 'communities';
+
+/** Cubetas separadas: un chat activo solo puede estar en una sección. */
+export interface ChatBuckets {
+  chats: Chat[];
+  channels: Chat[];
+  communities: Chat[];
+  archived: Chat[];
+}
+
+export function emptyChatBuckets(): ChatBuckets {
+  return { chats: [], channels: [], communities: [], archived: [] };
+}
+
+/** Clasifica un chat activo por tipo y pertenencia a comunidad. */
+export function chatSection(chat: Chat): ChatSection {
+  if (chat.kind === 'channel') return 'channels';
+  if (chat.kind === 'group' && (chat.is_community || Boolean(chat.community_jid))) return 'communities';
+  return 'chats';
+}
+
+/** Sección que debe abrirse para mostrar un chat (Archivados si está archivado). */
+export function chatRouteSection(chat: Chat | null | undefined, jid = ''): 'chats' | 'channels' | 'communities' | 'archived' {
+  if (chat?.archived) return 'archived';
+  if (chat) return chatSection(chat);
+  if (jid.endsWith('@newsletter')) return 'channels';
+  return 'chats';
+}
+
+/** Pone cada chat en su cubeta y lo quita de las demás; nunca se duplica. */
+export function placeChatInBuckets(buckets: ChatBuckets, chat: Chat): ChatBuckets {
+  const rest = removeChatFromBuckets(buckets, chat.jid);
+  if (chat.archived) return { ...rest, archived: sortChats([...rest.archived, chat]) };
+  const section = chatSection(chat);
+  return { ...rest, [section]: sortChats([...rest[section], chat]) };
+}
+
+export function removeChatFromBuckets(buckets: ChatBuckets, jid: string): ChatBuckets {
+  return {
+    chats: removeChat(buckets.chats, jid),
+    channels: removeChat(buckets.channels, jid),
+    communities: removeChat(buckets.communities, jid),
+    archived: removeChat(buckets.archived, jid),
+  };
+}
+
+/** Desarchiva moviendo el chat a la sección que le corresponde; null si no existe. */
+export function unarchiveInBuckets(buckets: ChatBuckets, jid: string): ChatBuckets | null {
+  const chat = buckets.archived.find((item) => item.jid === jid);
+  if (!chat) return null;
+  return placeChatInBuckets(buckets, { ...chat, archived: false });
+}
+
+/** No leídos de una sección: los silenciados no suman. */
+export function unreadTotalFor(chats: readonly Chat[]): number {
+  return chats.reduce((sum, chat) => (chat.muted ? sum : sum + (chat.unread || 0)), 0);
+}
+
 export interface ChatsViewParams {
   filter: ChatFilter;
   query: string;
@@ -31,7 +90,10 @@ export interface VirtualWindowInput {
   overscan?: number;
 }
 
-export const CHAT_ROW_HEIGHT = 78;
+/** Altura base de una fila de la lista (64 px; escala con text-scale.ts). */
+export const CHAT_ROW_HEIGHT = 64;
+/** Valor por defecto histórico de computeVirtualWindow; la lista pasa rowHeight explícito. */
+const DEFAULT_VIRTUAL_ROW_HEIGHT = 78;
 export const CHAT_OVERSCAN = 5;
 export const SEARCH_DEBOUNCE_MS = 150;
 export const CHATS_PAGE_LIMIT = 200;
@@ -95,10 +157,16 @@ function lastTimestamp(chat: Chat): number {
   return chat.last?.timestamp ?? 0;
 }
 
-/** Fijados primero y, dentro de cada grupo, por último mensaje más reciente. */
+function isEmptyGroup(chat: Chat): boolean {
+  return chat.kind === 'group' && !chat.last;
+}
+
+/** Fijados primero y, dentro de cada grupo, por último mensaje más reciente.
+ *  Los grupos sin mensajes quedan al final. */
 export function sortChats(chats: readonly Chat[]): Chat[] {
   return [...chats].sort(
     (a, b) =>
+      Number(isEmptyGroup(a)) - Number(isEmptyGroup(b)) ||
       Number(b.pinned) - Number(a.pinned) ||
       lastTimestamp(b) - lastTimestamp(a) ||
       a.name.localeCompare(b.name, 'es'),
@@ -214,7 +282,7 @@ export function formatUnread(count: number): string {
 
 /** Calcula la ventana visible de la lista virtualizada y sus espaciadores. */
 export function computeVirtualWindow(input: VirtualWindowInput): VirtualWindow {
-  const rowHeight = input.rowHeight ?? CHAT_ROW_HEIGHT;
+  const rowHeight = input.rowHeight ?? DEFAULT_VIRTUAL_ROW_HEIGHT;
   const overscan = input.overscan ?? CHAT_OVERSCAN;
   const count = Math.max(0, input.count);
   const scrollTop = Math.max(0, input.scrollTop);

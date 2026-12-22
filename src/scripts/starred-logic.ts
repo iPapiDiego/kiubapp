@@ -23,8 +23,14 @@ function searchText(message: Message, chats: Record<string, ChatMeta>): string {
   ].join(' ');
 }
 
-function countLabel(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+function countLabel(
+  count: number,
+  singular: string,
+  plural: string,
+  partial = false,
+): string {
+  const word = count === 1 ? singular : plural;
+  return `${count}${partial ? '+' : ''} ${word}`;
 }
 
 export function isStarredMedia(message: Message): boolean {
@@ -65,7 +71,10 @@ export function filterStarred(
 }
 
 /** Filtros de la columna izquierda de Destacados, ordenados por frecuencia. */
-export function buildStarredFilters(messages: readonly Message[]): StarredFolder[] {
+export function buildStarredFilters(
+  messages: readonly Message[],
+  partial = false,
+): StarredFolder[] {
   const total = messages.length;
   const groups = new Map<string, { name: string; count: number }>();
   for (const message of messages) {
@@ -79,7 +88,7 @@ export function buildStarredFilters(messages: readonly Message[]): StarredFolder
       senderJid: null,
       name: 'Todos los destacados',
       count: total,
-      summary: countLabel(total, 'mensaje guardado', 'mensajes guardados'),
+      summary: countLabel(total, 'mensaje guardado', 'mensajes guardados', partial),
     },
   ];
   const rest = [...groups.entries()]
@@ -87,7 +96,12 @@ export function buildStarredFilters(messages: readonly Message[]): StarredFolder
       senderJid,
       name: group.name,
       count: group.count,
-      summary: countLabel(group.count, 'mensaje destacado', 'mensajes destacados'),
+      summary: countLabel(
+        group.count,
+        'mensaje destacado',
+        'mensajes destacados',
+        partial,
+      ),
     }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
   return [...folders, ...rest];

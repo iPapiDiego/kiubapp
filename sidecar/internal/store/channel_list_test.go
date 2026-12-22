@@ -62,8 +62,25 @@ func TestListHidesEmptyChannelsUntilSearchByName(t *testing.T) {
 	if seen[emptyChannel] || seen[emptyBroadcast] {
 		t.Fatalf("empty channels/broadcasts leaked into chats list: %+v", page.Chats)
 	}
-	if !seen[activeChannel] || !seen[messageChannel] || !seen[groupJID] {
-		t.Fatalf("expected active channel, channel with messages and group: %+v", page.Chats)
+	if seen[activeChannel] || seen[messageChannel] || seen[emptyChannel] {
+		t.Fatal("chats section must not include channels")
+	}
+	if !seen[groupJID] {
+		t.Fatal("chats section must include normal group")
+	}
+	channels, err := s.List(Query{Filter: "channels", Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	channelSeen := map[string]bool{}
+	for _, chat := range channels.Chats {
+		channelSeen[chat.JID] = true
+	}
+	if !channelSeen[activeChannel] || !channelSeen[messageChannel] {
+		t.Fatalf("channels filter missing active or message channel: %+v", channels.Chats)
+	}
+	if channelSeen[groupJID] {
+		t.Fatalf("channels filter leaked group: %+v", channels.Chats)
 	}
 
 	for _, tc := range []struct{ query, jid string }{
@@ -80,12 +97,9 @@ func TestListHidesEmptyChannelsUntilSearchByName(t *testing.T) {
 				continue
 			}
 			matches++
-			if chat.ContactOnly {
-				t.Fatalf("channel search result %s must not be contact_only", tc.jid)
-			}
 		}
-		if matches != 1 {
-			t.Fatalf("search %q returned %d matches for %s", tc.query, matches, tc.jid)
+		if matches != 0 {
+			t.Fatalf("chats search %q must not return channel %s", tc.query, tc.jid)
 		}
 	}
 

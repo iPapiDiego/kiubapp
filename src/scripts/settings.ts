@@ -1,9 +1,10 @@
-import { clearAppCache, getAppInfo, logoutAndClearData } from '../lib/tauri/app';
+import { getAppInfo, logoutAndClearData } from '../lib/tauri/app';
 import { changePin, disablePin, enablePin, lockNow, setLockTimeout } from '../lib/tauri/lock';
 import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
 import { setupNotificationSettings } from './notification-settings';
+import { refreshStorageUsage, setupStorageUsage } from './storage-usage';
 import {
   parseGlassStyle,
   setupGlassPreferences,
@@ -18,6 +19,7 @@ import {
 import { sectionLabels } from './sections';
 import { shortcutSection } from './shortcuts';
 import { setupThemeOptions } from './theme-options';
+import { setupTextScalePreference } from './text-scale';
 import {
   parseTheme,
   resolveTheme,
@@ -238,6 +240,7 @@ function setupPreferences(): void {
   }
   applySpecularPreference();
   applyReadReceiptsPreference();
+  setupTextScalePreference();
 }
 
 function categoryButtons(): HTMLButtonElement[] {
@@ -265,6 +268,7 @@ function selectCategory(id: string): void {
   if (subtitle) subtitle.textContent = active.dataset.subtitle ?? '';
   const scroll = document.getElementById('settings-scroll');
   if (scroll) scroll.scrollTop = 0;
+  if (id === 'storage') refreshStorageUsage();
 }
 
 function setupCategories(): void {
@@ -357,12 +361,13 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
   updateSettings(status);
   setupPreferences();
   setupNotificationSettings(native);
+  setupStorageUsage(native);
   setupCategories();
   setupSearch();
   renderShortcuts();
   if (!native) {
     setLockMessage('Disponible en la aplicación de escritorio.');
-    ['pin-toggle', 'pin-change', 'lock-now', 'lock-timeout', 'clear-cache', 'logout'].forEach(
+    ['pin-toggle', 'pin-change', 'lock-now', 'lock-timeout', 'logout'].forEach(
       (id) => {
         get<HTMLButtonElement>(id).disabled = true;
       },
@@ -402,14 +407,6 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
       applyStatus(await lockNow());
     } catch {
       setLockMessage('No se pudo bloquear la aplicación.', true);
-    }
-  });
-  get('clear-cache').addEventListener('click', async () => {
-    try {
-      await clearAppCache();
-      get('data-message').textContent = 'Caché limpiada correctamente.';
-    } catch {
-      get('data-message').textContent = 'No se pudo limpiar la caché.';
     }
   });
   get('logout').addEventListener('click', async () => {

@@ -54,7 +54,7 @@ func KindLabel(kind string) string {
 	case "image":
 		return "📷 Foto"
 	case "video":
-		return "📹 Video"
+		return "📹 Vídeo"
 	case "audio":
 		return "🎵 Audio"
 	case "voice":

@@ -69,6 +69,33 @@ function startOfDay(timestamp: number): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
+function isRtlCode(codePoint: number): boolean {
+  return (codePoint >= 0x0590 && codePoint <= 0x08ff)
+    || (codePoint >= 0xfb1d && codePoint <= 0xfdff)
+    || (codePoint >= 0xfe70 && codePoint <= 0xfeff);
+}
+
+function isLtrLetter(codePoint: number): boolean {
+  if ((codePoint >= 0x41 && codePoint <= 0x5a) || (codePoint >= 0x61 && codePoint <= 0x7a)) {
+    return true;
+  }
+  return (codePoint >= 0x00c0 && codePoint <= 0x02af)
+    || (codePoint >= 0x0370 && codePoint <= 0x058f)
+    || (codePoint >= 0x0900 && codePoint <= 0x1fff)
+    || (codePoint >= 0x2c00 && codePoint <= 0xd7ff);
+}
+
+/** Dirección del primer carácter fuerte del texto (LTR por defecto). */
+export function textDirection(text: string | null | undefined): 'ltr' | 'rtl' {
+  if (!text) return 'ltr';
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (isRtlCode(code)) return 'rtl';
+    if (isLtrLetter(code)) return 'ltr';
+  }
+  return 'ltr';
+}
+
 export function dayLabel(timestamp: number, nowSeconds: number): string {
   const date = new Date(timestamp * 1000);
   const now = new Date(nowSeconds * 1000);
@@ -305,112 +332,12 @@ export class DraftStore {
   }
 }
 
-const ROW_PADDING = 4;
-const BUBBLE_PADDING = 24;
-const BUBBLE_BORDER = 2;
-const CHILD_GAP = 4;
-const META_HEIGHT = 16;
-const LINE_HEIGHT = 20;
-const QUOTE_HEIGHT = 44;
-const CHAR_WIDTH = 7;
-const MEDIA_KINDS: ReadonlySet<Message['kind']> = new Set([
-  'image', 'video', 'audio', 'voice', 'document', 'sticker',
-]);
-
-export interface HeightEstimateOptions {
-  group?: readonly Message[];
-  /** Ancho visible de la lista en px; sin valor usa un escritorio típico. */
-  width?: number;
-}
+export { estimateMessageHeight, type HeightEstimateOptions } from './conversation-height';
 
 export interface ScrollAnchor {
   key: string;
   /** Distancia entre el inicio de la fila y el borde superior del viewport. */
   offset: number;
-}
-
-function estimateTextLines(text: string, charsPerLine: number): number {
-  const limit = Math.max(8, Math.floor(charsPerLine));
-  let lines = 0;
-  for (const paragraph of text.split('\n')) {
-    lines += Math.max(1, Math.ceil(Array.from(paragraph).length / limit));
-  }
-  return lines;
-}
-
-function mediaCaption(message: Message, group: readonly Message[]): string {
-  if (group.length > 1) {
-    for (let i = group.length - 1; i >= 0; i -= 1) {
-      const value = group[i]?.caption?.trim();
-      if (value) return value;
-    }
-    return '';
-  }
-  return message.caption?.trim() ?? '';
-}
-
-function mediaHeight(message: Message, group: readonly Message[], innerWidth: number): number {
-  if (message.media === null && MEDIA_KINDS.has(message.kind)) return 46;
-  if (message.kind === 'image') {
-    if (group.length > 1) {
-      const tileWidth = Math.max(60, (innerWidth - 8) / 2);
-      const rows = Math.ceil(group.length / 2);
-      return rows * ((tileWidth * 10) / 16) + (rows - 1) * 8;
-    }
-    return (Math.min(288, innerWidth) * 3) / 4;
-  }
-  if (message.kind === 'video') return 192;
-  if (message.kind === 'audio' || message.kind === 'voice') return 36;
-  if (message.kind === 'document') return 90;
-  if (message.kind === 'sticker') return 176;
-  return 62;
-}
-
-/** Altura estimada para la virtualización antes de medir el DOM real. */
-export function estimateMessageHeight(
-  message: Message,
-  options: HeightEstimateOptions = {},
-): number {
-  const group = options.group && options.group.length > 1 ? options.group : [];
-  const listWidth = options.width && options.width > 0 ? options.width : 720;
-  const contentWidth = Math.max(200, listWidth - 48);
-  const bubbleMax = contentWidth * 0.72;
-  const padH = message.from_me ? 32 : 24;
-  const quote = message.quoted ? QUOTE_HEIGHT : 0;
-  const reactions = message.reactions.length > 0
-    ? 12 + (Math.ceil(message.reactions.length / 4) - 1) * 24
-    : 0;
-  if (message.kind === 'deleted') return 50 + LINE_HEIGHT + quote + reactions;
-  if (message.kind === 'text') {
-    const body = message.text ?? '';
-    const inner = Math.max(80, bubbleMax - padH - BUBBLE_BORDER - 8);
-    const lines = body.trim() ? estimateTextLines(body, inner / CHAR_WIDTH) : 0;
-    const bodyHeight = lines > 0 ? CHILD_GAP + lines * LINE_HEIGHT : 0;
-    return ROW_PADDING + BUBBLE_PADDING + BUBBLE_BORDER + META_HEIGHT
-      + quote + bodyHeight + reactions;
-  }
-  const isVoice = message.kind === 'voice' || message.kind === 'audio';
-  const isSticker = message.kind === 'sticker';
-  const paddingV = isSticker ? 0 : BUBBLE_PADDING;
-  const border = isSticker ? 0 : BUBBLE_BORDER;
-  const mediaInner = Math.max(120, Math.min(444, bubbleMax) - padH - BUBBLE_BORDER);
-  const mediaH = mediaHeight(message, group, mediaInner);
-  const caption = mediaCaption(message, group);
-  let bubbleWidth = Math.min(288 + padH + BUBBLE_BORDER, bubbleMax);
-  if (isSticker) bubbleWidth = 176;
-  else if (message.kind === 'image' && group.length > 1) {
-    bubbleWidth = Math.min(444, bubbleMax);
-  } else if (isVoice) bubbleWidth = Math.min(300, bubbleMax);
-  const bubblePadH = isSticker ? 0 : padH + BUBBLE_BORDER;
-  const captionInner = Math.max(
-    80,
-    bubbleWidth - bubblePadH - (isVoice ? 0 : 56) - 8,
-  );
-  const captionLines = caption ? estimateTextLines(caption, captionInner / CHAR_WIDTH) : 0;
-  const bottom = captionLines > 0
-    ? CHILD_GAP + captionLines * LINE_HEIGHT
-    : isVoice ? 0 : CHILD_GAP + META_HEIGHT;
-  return ROW_PADDING + paddingV + border + quote + mediaH + bottom + reactions;
 }
 
 function rowAtOffset(offsets: readonly number[], y: number): number {

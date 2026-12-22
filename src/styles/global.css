@@ -8,6 +8,14 @@
 @import "./themes/macos.css";
 @import "./desktop-glass.css";
 
+:root {
+  --color-storage-photos: #0b2e66;
+  --color-storage-videos: #a66a00;
+  --color-storage-audios: #9d2c8b;
+  --color-storage-documents: #0f766e;
+  --color-storage-others: #a11b1b;
+}
+
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 
 @theme static {
@@ -589,4 +597,40 @@ html[data-specular='off'] {
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Diálogos, menús y paneles emergentes sobre contenido: fondo del tema
+   suficientemente opaco (96 %) para que no se lea lo que hay detrás. */
+.glass-menu,
+dialog.glass-float,
+dialog.glass-menu,
+[role='dialog'].glass-menu,
+[role='alertdialog'].glass-menu,
+.glass-float.fixed,
+#lock-screen > .glass-float {
+  background-color: color-mix(
+    in srgb,
+    var(--theme-glass-menu-c, var(--glass-base)) 96%,
+    transparent
+  ) !important;
+}
+
+/* Estados activos directos (reacciones, pestañas de emoji) en temas azules o
+   neutros: mantienen el verde de acento con las variables del tema. */
+[data-theme='macos'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container,
+[data-theme='cristal-puro'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container,
+[data-theme='oled'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container,
+[data-theme='grafito-oscuro'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container {
+  background-color: var(--color-active-container) !important;
+  color: var(--color-on-active-container) !important;
+}
+
+/* Estado vacío de conversación: el icono usa el acento secundario del tema,
+   no un círculo verde en temas azules o neutros. */
+[data-theme='macos'] #empty-conversation .bg-primary,
+[data-theme='cristal-puro'] #empty-conversation .bg-primary,
+[data-theme='oled'] #empty-conversation .bg-primary,
+[data-theme='grafito-oscuro'] #empty-conversation .bg-primary {
+  background-color: var(--color-secondary-container) !important;
+  color: var(--color-on-secondary-container) !important;
 }

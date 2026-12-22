@@ -22,11 +22,11 @@ const appearance = read('src/components/whatsapp/settings/SettingsAppearance.ast
 
 /** Temas nuevos creados a partir de los mockups de `mockup/theme/`. */
 const MOCKUP_THEMES = [
-  { id: 'grafito-oscuro', label: 'Grafito oscuro', fallback: '#191c1f' },
+  { id: 'grafito-oscuro', label: 'Grafito oscuro', fallback: '#1a1c1e' },
   { id: 'oled', label: 'OLED', fallback: '#000000' },
   { id: 'cristal-oscuro', label: 'Cristal oscuro', fallback: '#0f1510' },
-  { id: 'cristal-puro', label: 'Cristal puro', fallback: '#0a1018' },
-  { id: 'macos', label: 'Liquid Glass macOS', fallback: '#0c1626' },
+  { id: 'cristal-puro', label: 'Cristal puro', fallback: '#10161c' },
+  { id: 'macos', label: 'Liquid Glass macOS', fallback: '#0e1624' },
 ] as const;
 
 const CONTRACT_TOKENS = [

@@ -24,11 +24,13 @@
   let root = $state<HTMLDivElement | null>(null);
   let status = $state<'idle' | 'loading' | 'ready' | 'error'>('idle');
   let image = $state<string | null>(null);
+  let cleared = $state(false);
   let disposed = false;
   let retries = 0;
 
   async function download(): Promise<void> {
     if (status === 'loading' || status === 'ready') return;
+    cleared = false;
     status = 'loading';
     const value = await loadStickerImage(native, message);
     if (disposed) return;
@@ -63,8 +65,29 @@
 
   function open(): void {
     if (!image) return;
-    openViewer({ url: image, mime: message.media?.mime ?? 'image/webp' }, alt);
+    openViewer(
+      { url: image, mime: message.media?.mime ?? 'image/webp' },
+      alt,
+      { width: 176, height: 176 },
+    );
   }
+
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    const onCleared = (): void => {
+      image = null;
+      clearStickerImage(message);
+      if (!native) {
+        status = 'idle';
+        void download();
+        return;
+      }
+      status = 'idle';
+      cleared = true;
+    };
+    window.addEventListener('wa-media-cache-cleared', onCleared);
+    return () => window.removeEventListener('wa-media-cache-cleared', onCleared);
+  });
 
   onMount(() => {
     if (!native) {
@@ -156,7 +179,7 @@
         ></span>
       {/if}
     </div>
-  {:else if !canAuto}
+  {:else if !canAuto || cleared}
     <div
       class="flex h-full w-full flex-col items-center justify-center gap-gutter-xs
         rounded-2xl border border-glass-specular/70 glass-tint [--glass-tint-o:35%] text-center"

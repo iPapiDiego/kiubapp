@@ -28,6 +28,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(MemoryCache::new(MEMORY_CACHE_CAPACITY, MEMORY_CACHE_TTL))
         .manage(services::session::ClearState::default())
         .manage(services::shell::PanelState::default())
@@ -69,6 +70,15 @@ pub fn run() {
             }
             let bridge = services::wa_bridge::WaBridge::new();
             app.manage(bridge.clone());
+            let updater = services::updater::UpdaterService::new(
+                data_dir.join("updater.json"),
+                services::updater::configured_pubkey(app.handle()),
+                app.package_info().version.to_string(),
+                tauri_plugin_updater::target().unwrap_or_default(),
+            );
+            app.manage(updater);
+            app.state::<services::updater::UpdaterService>()
+                .schedule_startup_check(app.handle().clone());
             services::window::create_app_menu(app)?;
             services::window::create_main_window(app)?;
             if let Ok(status) = app.state::<services::lock::LockService>().status() {
@@ -118,6 +128,9 @@ pub fn run() {
             commands::wa_voice::wa_voice_send,
             commands::wa_voice::wa_voice_status,
             commands::wa_conversation::wa_messages_list,
+            commands::wa_conversation::wa_messages_search,
+            commands::wa_conversation::wa_messages_around,
+            commands::wa_conversation::wa_messages_older,
             commands::wa_conversation::wa_send_text,
             commands::wa_conversation::wa_react,
             commands::wa_conversation::wa_mark_read,
@@ -143,6 +156,14 @@ pub fn run() {
             commands::app::get_app_info,
             commands::app::clear_app_cache,
             commands::app::logout_and_clear_data,
+            commands::storage::storage_usage,
+            commands::updater::updater_status,
+            commands::updater::updater_save_token,
+            commands::updater::updater_clear_token,
+            commands::updater::updater_check,
+            commands::updater::updater_install,
+            commands::updater::updater_restart,
+            commands::updater::updater_set_check_on_startup,
             commands::whatsapp::get_whatsapp_config,
             commands::whatsapp::is_allowed_whatsapp_url,
         ]);

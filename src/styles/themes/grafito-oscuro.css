@@ -1,18 +1,25 @@
 /*
  * Tema Grafito oscuro. Mockup: chats_principales_cristal_grafito_oscuro.
- * Cristal gris plomo esmerilado: ventana y columnas negras translúcidas,
- * bloques de vidrio blanco y contenedores negros esmerilados. Incluye
- * valores de cristal propios (opcionales) descritos en docs/THEMES.md.
+ * Gris grafito poco saturado; las superficies siguen la escalera de claridad de
+ * dark.css. Valores de cristal propios descritos en docs/THEMES.md.
  */
 html[data-theme="grafito-oscuro"] {
-  --color-primary: #7bda9a;
-  --color-on-primary: #00391c;
-  --color-primary-container: #0f7b45;
-  --color-on-primary-container: #aeffc4;
-  --color-secondary: #aad0b1;
-  --color-on-secondary: #153721;
-  --color-secondary-container: #2c4e36;
-  --color-on-secondary-container: #e9f5eb;
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #7db8ff;
+  --color-storage-videos: #f5d76e;
+  --color-storage-audios: #e08be0;
+  --color-storage-documents: #4fd1b0;
+  --color-storage-others: #ff7f66;
+  --color-primary: #8fcfa6;
+  --color-on-primary: #06381f;
+  --color-primary-container: #2f5c43;
+  --color-on-primary-container: #dcefe3;
+  --color-secondary: #bcc5ca;
+  --color-on-secondary: #262b2e;
+  --color-secondary-container: #363b3f;
+  --color-on-secondary-container: #d5d9dc;
+  --color-active-container: #30493a;
+  --color-on-active-container: #dfeae2;
   --color-tertiary: #ffb2b7;
   --color-on-tertiary: #601120;
   --color-tertiary-container: #ad4c57;
@@ -21,42 +28,43 @@ html[data-theme="grafito-oscuro"] {
   --color-on-error: #690005;
   --color-error-container: #93000a;
   --color-on-error-container: #ffdad6;
-  --color-background: #0f1510;
-  --color-on-background: #dfe4dc;
-  --color-surface: #0f1510;
-  --color-surface-dim: #0f1510;
-  --color-surface-bright: #353b35;
-  --color-surface-container-lowest: #0a0f0b;
-  --color-surface-container-low: #181d18;
-  --color-surface-container: #1c211c;
-  --color-surface-container-high: #262b26;
-  --color-surface-container-highest: #313631;
-  --color-on-surface: #f4f8f3;
-  --color-surface-variant: #3f4940;
-  --color-on-surface-variant: #e9f2e8;
-  --color-outline: #e9f2e8;
-  --color-outline-variant: #3f4940;
-  --color-inverse-surface: #dfe4dc;
-  --color-inverse-on-surface: #2c322d;
-  --color-inverse-primary: #006d3b;
+  --color-background: #1a1c1e;
+  --color-on-background: #e2e4e5;
+  --color-surface: #1a1c1e;
+  --color-surface-dim: #1a1c1e;
+  --color-surface-bright: #404244;
+  --color-surface-container-lowest: #151718;
+  --color-surface-container-low: #232527;
+  --color-surface-container: #27292b;
+  --color-surface-container-high: #303234;
+  --color-surface-container-highest: #3c3d3f;
+  --color-on-surface: #e2e4e5;
+  --color-surface-variant: #42474b;
+  --color-on-surface-variant: #bcc0c3;
+  --color-outline: #8a8f93;
+  --color-outline-variant: #42474b;
+  --color-inverse-surface: #e2e4e5;
+  --color-inverse-on-surface: #2e3133;
+  --color-inverse-primary: #2b6b47;
   --color-shadow: #000000;
   --color-scrim: #000000;
-  --color-read: #caffda;
-  --color-tick: #caffda;
-  --color-glass-specular: rgb(255 255 255 / 0.14);
-  --wa-accent: #25d366;
-  --glass-base: #000000;
+  --color-read: #6cc7ff;
+  --color-tick: #a8b3ad;
+  --color-glass-specular: rgb(255 255 255 / 0.10);
+  --wa-accent: #8fcfa6;
+  --glass-base: #1a1c1e;
   /* Valor por defecto de Transparencia: 60. En el modelo de desktop-glass.css
      es el punto exacto donde --desktop-fade = 1 y --desktop-dense = 0, de modo
      que cada --desktop-block-o reproduce las opacidades del mockup. */
   --theme-glass-transparency-default: 0.6;
-  --theme-desktop-veil: #ffffff;
+  --theme-desktop-veil: var(--color-surface-container-highest);
   --window-backdrop: desktop;
   --window-tint: rgb(0 0 0 / 25%);
   --window-tint-rgb: 0 0 0;
   --window-tint-o: 25%;
   --window-material: hud;
-  --window-fallback: #191c1f;
+  --theme-window-veil-o: 86%;
+  --window-fallback: #1a1c1e;
   --prism-base: transparent;
   --prism-image: none;
 
@@ -67,38 +75,37 @@ html[data-theme="grafito-oscuro"] {
   --gp-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.12);
 
   /* Cristal propio del tema (paneles negros, controles de vidrio blanco) */
-  --theme-glass-window-c: #000000;
+  --theme-glass-window-c: #1a1c1e;
   --theme-glass-window-o: 25%;
-  --theme-glass-rail-c: #000000;
+  --theme-glass-rail-c: #1a1c1e;
   --theme-glass-rail-o: 20%;
-  --theme-glass-panel-c: #000000;
+  --theme-glass-panel-c: #1a1c1e;
   --theme-glass-panel-o: 20%;
-  --theme-glass-main-c: #000000;
+  --theme-glass-main-c: #1a1c1e;
   --theme-glass-main-o: 10%;
-  --theme-glass-float-c: #000000;
-  --theme-glass-float-o: 30%;
-  --theme-glass-field-c: #ffffff;
-  --theme-glass-field-o: 10%;
-  --theme-glass-field-focus-o: 15%;
-  --theme-glass-menu-c: #000000;
-  --theme-glass-menu-o: 88%;
-  --theme-glass-row-c: #ffffff;
+  --theme-glass-float-c: #232527;
+  --theme-glass-float-o: 90%;
+  --theme-glass-field-c: #303234;
+  --theme-glass-field-o: 90%;
+  --theme-glass-field-focus-o: 100%;
+  --theme-glass-menu-c: #27292b;
+  --theme-glass-menu-o: 96%;
+  --theme-glass-row-c: #30493a;
   --theme-glass-row-o: 15%;
-  --theme-glass-card-c: #ffffff;
-  --theme-glass-card-o: 10%;
-  --theme-glass-bubble-in-c: #000000;
-  --theme-glass-bubble-in-o: 30%;
-  --theme-glass-bubble-out-c: #ffffff;
+  --theme-glass-card-c: #27292b;
+  --theme-glass-card-o: 90%;
+  --theme-glass-bubble-in-c: #292c2f;
+  --theme-glass-bubble-out-c: #30493a;
   --theme-glass-bubble-out-o: 20%;
-  --theme-glass-chip-c: #ffffff;
-  --theme-glass-chip-o: 10%;
-  --theme-glass-chip-active-c: #ffffff;
-  --theme-glass-chip-active-o: 20%;
-  --theme-glass-chip-active-text: #ffffff;
-  --theme-glass-button-c: #ffffff;
-  --theme-glass-button-o: 10%;
-  --theme-glass-button-hover-o: 15%;
-  --theme-glass-specular-top: rgb(255 255 255 / 0.32);
+  --theme-glass-chip-c: #303234;
+  --theme-glass-chip-o: 90%;
+  --theme-glass-chip-active-c: #30493a;
+  --theme-glass-chip-active-o: 100%;
+  --theme-glass-chip-active-text: var(--color-on-active-container);
+  --theme-glass-button-c: #303234;
+  --theme-glass-button-o: 90%;
+  --theme-glass-button-hover-o: 100%;
+  --theme-glass-specular-top: rgb(255 255 255 / 0.12);
   --theme-glass-specular-bottom: rgb(255 255 255 / 0.06);
   --theme-glass-reflection: rgb(255 255 255 / 0.09);
   --theme-glass-saturation: 100%;
@@ -111,51 +118,17 @@ html[data-theme="grafito-oscuro"] {
    Grafito oscuro: fidelidad exacta al mockup
    chats_principales_cristal_grafito_oscuro_whatsapp_liquid_glass.html
    Los selectores se limitan a grafito-oscuro; el resto de temas no cambia.
-   Los rellenos de riel/lista/conversación usan html[data-theme] + #app-shell
-   (sin data-window-backdrop) para superar la especificidad con ID de
-   desktop-glass.css sin tocar archivos compartidos.
    ========================================================================== */
-
-/* Modelo de transparencia propio de grafito-oscuro.
-   En el valor por defecto (60) --desktop-fade = 1 y --desktop-dense = 0.
-   El mockup declara ventana negra 25 %, riel/lista 20 %, conversación 10 % y
-   bloques negros 25/30/55 % o blancos 10/15/20 % con backdrop-filter anidados.
-   Chrome recompone el fondo de cada ancestro con filtro (el tinte se aplica dos
-   veces); para reproducir el aspecto renderizado sin filtros anidados
-   (rendimiento WebKit) se usan rellenos equivalentes: riel/lista 40 %,
-   conversación 32,5 %, bloques oscuros 32,5/37/59,5 % y grises equivalentes
-   para los bloques blancos (ver .pipeline/logs/grafito-oscuro-mapa.md).
-   Al subir el deslizador (>60) las capas se desvanecen hasta 0 en 100; al
-   bajarlo (<60) ventana, columnas y bloques se oscurecen hacia negro. */
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root {
-  --desktop-panel-o: clamp(0%, calc(25% * var(--desktop-fade) + 75% * var(--desktop-dense)), 90%);
-}
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-window {
-  background-color: color-mix(in srgb, #000000 var(--desktop-panel-o), transparent); border: 1px solid rgb(255 255 255 / 0.15); border-radius: 28px; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25); overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.12); border-radius: 28px; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25); overflow: hidden;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root:not(.platform-macos) .glass-window {
   -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px);
 }
-/* Columnas: en el mockup riel/lista son negro 20 % y la conversación 10 %
-   sobre una ventana negra 25 %, con backdrop-blur-xl/md anidados. Los filtros
-   se omiten por rendimiento WebKit y se aproximan con relleno + borde: 40 % y
-   32,5 % reproducen el compuesto renderizado (55 % y 49,4 % de oscurecimiento
-   total sobre el escritorio). */
-html[data-theme='grafito-oscuro']:root:root:root:root #app-shell :is(.glass-rail, .glass-panel) {
-  background-color: color-mix(in srgb, #000000 calc(40% * var(--desktop-fade) + 75% * var(--desktop-dense)), transparent); border-color: rgb(255 255 255 / 0.10);
-}
-html[data-theme='grafito-oscuro']:root:root:root:root #app-shell .glass-main {
-  background-color: color-mix(in srgb, #000000 calc(32.5% * var(--desktop-fade) + 80% * var(--desktop-dense)), transparent);
-}
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-bar) {
-  text-shadow: none; font-weight: 400; color: #ffffff;
-}
-
-/* Bloques base: velo claro (o negro en los contenedores oscuros), borde y
-   sombra Tailwind exactos, sin el bisel especular ni el degradado globales. */
+/* Bloques base: superficies del tema, borde y sombra, sin bisel ni degradado. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {
-  --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), #ffffff);
-  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 10%) * var(--desktop-fade)), 90%);
+  --desktop-veil-color: var(--gp-fill, var(--color-surface-container-high));
+  --desktop-veil-o: clamp(0%, calc(90% * var(--desktop-fade) + 10% * var(--desktop-dense)), 100%);
   background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
   background-image: none;
   box-shadow: var(--gp-shadow, var(--gp-shadow-sm));
@@ -166,56 +139,56 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(
   content: none;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-field, .glass-button, .glass-tint, .glass-bar) {
-  --gp-shadow: var(--gp-shadow-sm); --gp-border: transparent; --desktop-block-o: 10%;
+  --gp-shadow: var(--gp-shadow-sm); --gp-border: transparent; --gp-fill: var(--color-surface-container-high);
 }
 
-/* Cabecera flotante y composer: negro 30 % (37 % efectivo), borde blanco 15 %,
-   shadow-lg. */
+/* Cabecera flotante y composer. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-float {
-  --desktop-block-o: 37%; --desktop-veil-color: var(--glass-base); --gp-border: rgb(255 255 255 / 0.15); --gp-shadow: var(--gp-shadow-lg);
+  --gp-fill: var(--color-surface-container-low);
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-lg);
 }
-/* Buscador: blanco 10 % (gris 91 al 28 % equivalente), borde blanco 10 %,
-   shadow-sm; foco 15 % / 25 %. */
+/* Buscador. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-field {
-  --desktop-block-o: 28%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(91 91 91)); --gp-border: rgb(255 255 255 / 0.10); --gp-shadow: var(--gp-shadow-sm);
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside form[role='search']:focus-within {
-  --desktop-block-o: 32%;
-  --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(120 120 120));
-  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
-  border-color: rgb(255 255 255 / 0.25);
+  --gp-fill: var(--color-surface-container-highest);
+      background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  border-color: var(--color-primary);
 }
-/* Botones circulares: blanco 10 % (gris 91 al 28 % equivalente), sin borde,
-   shadow-sm, icono blanco. */
+/* Botones circulares. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-button {
-  --desktop-block-o: 28%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(91 91 91)); --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0; color: #ffffff;
+  --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0; color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-button:hover {
-  --desktop-block-o: 32%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(120 120 120));
+  --gp-fill: var(--color-surface-container-highest);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside > header .glass-button:hover {
-  --desktop-block-o: 36%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(142 142 142));
+  --gp-fill: var(--color-surface-container-highest);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-card {
-  --desktop-block-o: 10%; --gp-border: rgb(255 255 255 / 0.10); --gp-shadow: var(--gp-shadow-sm);
+  --gp-fill: var(--color-surface-container);
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-chip {
-  --desktop-block-o: 28%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(91 91 91)); --gp-border: transparent; --gp-shadow: none; border-width: 0; box-shadow: none; color: rgb(255 255 255 / 0.85);
+  --gp-border: transparent; --gp-shadow: none; border-width: 0; box-shadow: none; color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-chip[aria-pressed='true'] {
-  --desktop-block-o: 36%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(142 142 142)); --gp-shadow: var(--gp-shadow-sm); color: #ffffff; box-shadow: var(--gp-shadow-sm);
+  --gp-fill: var(--color-active-container);
+  --gp-shadow: var(--gp-shadow-sm); box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-row-active {
-  --desktop-block-o: 32%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(120 120 120)); --gp-border: rgb(255 255 255 / 0.10); --gp-shadow: var(--gp-shadow-md);
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-md);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in {
-  --desktop-block-o: 37%; --desktop-veil-color: var(--glass-base); --gp-border: rgb(255 255 255 / 0.10); --gp-shadow: var(--gp-shadow-md); color: #ffffff; font-weight: 400;
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-md); color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out {
-  --desktop-block-o: 28%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(182 182 182)); --gp-border: rgb(255 255 255 / 0.15); --gp-shadow: var(--gp-shadow-md); color: #ffffff; font-weight: 400;
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-md); color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-tint {
-  --desktop-block-o: 10%; --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0;
+  --gp-fill: var(--color-surface-container-highest);
+  --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0;
 }
 
 /* Riel: controles nativos, botones e insignias. */
@@ -223,90 +196,80 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root #nav
   display: block; height: 12px;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
-  background-color: #7bda9a; color: #00391c; border-width: 0; box-shadow: var(--gp-shadow-md);
+  background-color: var(--color-primary); color: var(--color-on-primary); border-width: 0; box-shadow: var(--gp-shadow-md);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root #nav-rail [data-section='profile'] {
-  --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), #ffffff);
-  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 15% * var(--desktop-fade)), 90%);
-  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
-  border: 1px solid rgb(255 255 255 / 0.15);
-  color: #ffffff;
+  background-color: var(--color-surface-container-high);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  color: var(--color-on-surface);
   box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(#rail-unread, #rail-archived-count) {
-  border-color: #000000; padding-inline: 6px; box-shadow: var(--gp-shadow-sm);
+  border-color: var(--color-background); padding-inline: 6px; box-shadow: var(--gp-shadow-sm);
 }
 
 /* Lista: cabecera, buscador, filtros y filas. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside > header h1 {
-  color: #ffffff; font-weight: 400;
+  color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside > header .glass-tint {
-  border-width: 0; padding-block: 2px; color: #7bda9a; box-shadow: var(--gp-shadow-sm);
+  border-width: 0; padding-block: 2px; color: var(--color-primary); box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside form[role='search'] {
-  color: #ffffff;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside form[role='search'] > span {
-  color: rgb(255 255 255 / 0.65);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside form[role='search'] input {
-  color: #ffffff; font-weight: 400;
+  color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside form[role='search'] input::placeholder {
-  color: rgb(255 255 255 / 0.55);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside [role='group'] {
   margin: 0; padding: 0 0 2px; gap: 4px;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside [role='group'] .glass-chip {
-  border-width: 0; box-shadow: none; color: rgb(255 255 255 / 0.85);
+  border-width: 0; box-shadow: none; color: var(--color-on-surface-variant);
 }
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside [role='group'] .glass-chip[aria-pressed='true'] {
-  color: #ffffff; box-shadow: var(--gp-shadow-sm);
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root aside [role='group'] .glass-chip[aria-pressed='true'] { box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row {
-  color: #ffffff; font-weight: 400;
+  color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row > div:first-child > div:first-child {
-  border: 2px solid rgb(255 255 255 / 0.20); box-shadow: var(--gp-shadow-sm);
+  border: 2px solid rgb(255 255 255 / 0.12); box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row:has([aria-label='Silenciado']) > div:first-child > div:first-child {
-  background-color: rgb(255 255 255 / 0.15); color: #ffffff;
+  background-color: var(--color-secondary-container); color: var(--color-on-secondary-container);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row [role='img'][aria-label='En línea'] {
-  border: 2px solid #000000; box-shadow: var(--gp-shadow-sm);
+  border: 2px solid var(--color-background); box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row span.font-title {
-  color: #ffffff;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row .font-body.text-body-sm.text-on-surface {
-  color: rgb(255 255 255 / 0.85);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row .font-body.text-body-sm.text-on-surface-variant {
-  color: rgb(255 255 255 / 0.65);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row > div.flex-1 > div:first-child > span:last-child.text-on-surface-variant {
-  color: rgb(255 255 255 / 0.60);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row span.text-on-surface-variant:has(svg) {
-  color: rgb(255 255 255 / 0.60);
+  color: var(--color-on-surface-variant);
 }
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row[aria-selected='true'] .font-body.text-body-sm,
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row[aria-selected='true'] :is(.text-primary, .text-on-surface, .text-on-surface-variant) {
-  color: #7bda9a;
-}
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row :is(.text-read, .text-tick) {
-  color: #7bda9a;
-}
+
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row span.rounded-full.bg-primary {
-  padding-inline: 6px; color: #00391c; box-shadow: var(--gp-shadow-sm);
+  padding-inline: 6px; color: var(--color-on-primary); box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .chat-row:not(.glass-row-active):hover {
-  --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), rgb(91 91 91));
-  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 28% * var(--desktop-fade)), 90%);
-  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
-  border-color: rgb(255 255 255 / 0.15);
+  --gp-fill: var(--color-surface-container-highest);
+      background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  border-color: rgb(255 255 255 / 0.12);
 }
 
 /* Conversación: cabecera, fijado y stream. */
@@ -317,34 +280,34 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main
   margin-bottom: 16px;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] header .relative.shrink-0 > div:first-child {
-  border: 1px solid rgb(255 255 255 / 0.15); box-shadow: var(--gp-shadow-sm); color: #ffffff;
+  border: 1px solid rgb(255 255 255 / 0.12); box-shadow: var(--gp-shadow-sm); color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] header [role='img'][aria-label='En línea'] {
-  border: 2px solid #000000;
+  border: 2px solid var(--color-background);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] header .glass-button {
-  --desktop-block-o: 15%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), #ffffff); --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0; color: #ffffff;
+  --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0; color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] header .glass-button:hover {
-  --desktop-block-o: 25%;
+  --gp-fill: var(--color-surface-container-highest);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] header h2 {
-  color: #ffffff;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] header h2 + span {
   width: 15px; height: 15px;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] .glass-field {
-  --desktop-block-o: 32.5%; --desktop-veil-color: var(--glass-base); --gp-border: rgb(255 255 255 / 0.10); --gp-shadow: var(--gp-shadow-sm); color: #ffffff;
+  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-sm); color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] .glass-field .text-primary {
-  color: #7bda9a;
+  color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] .glass-field .text-on-surface {
-  color: rgb(255 255 255 / 0.95);
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] .glass-field .text-on-surface-variant {
-  color: rgb(255 255 255 / 0.70);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] {
   padding-block: 12px; font-weight: 400;
@@ -356,54 +319,54 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [rol
   padding-bottom: 8px;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-chip {
-  --desktop-block-o: 37%;
-  --desktop-veil-color: var(--glass-base);
-  --gp-border: rgb(255 255 255 / 0.10);
+  --gp-border: var(--color-outline-variant);
   --gp-shadow: var(--gp-shadow-sm);
   border: 1px solid rgb(255 255 255 / 0.10);
   box-shadow: var(--gp-shadow-sm);
-  color: rgb(255 255 255 / 0.95);
+  color: var(--color-on-surface);
   font-weight: 500;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-chip .text-on-surface {
-  color: rgb(255 255 255 / 0.95);
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-chip .text-on-surface-variant {
-  color: rgb(255 255 255 / 0.85);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-chip span.bg-primary {
-  background-color: #7bda9a;
+  background-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-chip span[class*='bg-primary/70'] {
-  background-color: rgb(123 218 154 / 0.7);
+  background-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-chip span[class*='bg-primary/40'] {
-  background-color: rgb(123 218 154 / 0.4);
+  background-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
 }
 
 /* Burbujas: citas, metadatos, fotos, reacción y nota de voz. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in,
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out {
-  color: #ffffff; font-weight: 400; text-shadow: none;
+  color: var(--color-on-surface); font-weight: 400; text-shadow: none;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-bubble-in, .glass-bubble-out) > span.self-end {
   display: flex; line-height: 0;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in > span.self-end > span {
-  color: rgb(255 255 255 / 0.70); font-weight: 400;
+  color: var(--color-on-surface-variant); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out > span.self-end > span {
-  color: rgb(255 255 255 / 0.75); padding-inline: 0; font-weight: 400;
+  color: var(--color-on-surface-variant); padding-inline: 0; font-weight: 400;
 }
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out > span.self-end > span :is(.text-read, .text-tick, svg, span) {
-  color: #7bda9a;
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out .text-read :is(svg, span), html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out .text-read {
+  color: var(--color-read) !important;
+}
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out .text-tick :is(svg, span), html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out .text-tick {
+  color: var(--color-tick) !important;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-bubble-in, .glass-bubble-out) :is(.text-on-surface, .text-on-surface-variant) {
   color: inherit;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint {
-  --desktop-block-o: 15%;
-  --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), #ffffff);
+  --gp-fill: var(--color-surface-container-highest);
   --gp-border: transparent;
   --gp-shadow: none;
   border: 0;
@@ -412,14 +375,14 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .gla
   background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint > span:first-child {
-  background-color: #7bda9a;
+  background-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint .text-primary {
-  color: #7bda9a;
+  color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint .text-on-surface-variant,
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint .font-body.text-body-sm.text-on-surface-variant {
-  color: rgb(255 255 255 / 0.75);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) {
   --gp-shadow: var(--gp-shadow-lg); width: 460px; max-width: 100%; padding: 8px; gap: 8px; border-radius: 24px 24px 24px 8px;
@@ -431,59 +394,58 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [rol
   align-items: flex-end; gap: 12px; padding: 0 8px 4px;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full > span {
-  color: rgb(255 255 255 / 0.70); padding-inline: 0;
+  color: var(--color-on-surface-variant); padding-inline: 0;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] [class~='-mt-3'] .glass-tint {
-  --desktop-block-o: 59.5%;
-  --desktop-veil-color: var(--glass-base);
-  --gp-border: rgb(255 255 255 / 0.15);
+  --gp-fill: var(--color-surface-container-highest);
+  --gp-border: var(--color-outline-variant);
   --gp-shadow: var(--gp-shadow-sm);
   background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
-  border: 1px solid rgb(255 255 255 / 0.15);
+  border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 9999px;
   box-shadow: var(--gp-shadow-sm);
-  color: #ffffff;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root [role='log'] [class~='-mt-3'] .glass-tint .text-on-surface {
-  color: #ffffff;
+  color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in :is(button[aria-label='Reproducir audio'], button[aria-label='Pausar audio']) {
   box-shadow: var(--gp-shadow-sm);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span {
-  background-color: rgb(255 255 255 / 0.35);
+  background-color: color-mix(in srgb, var(--color-on-surface-variant) 70%, transparent);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span:nth-child(-n + 5) {
-  background-color: #7bda9a;
+  background-color: var(--color-primary);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in button[aria-label^='Velocidad'] {
-  --desktop-veil-color: #ffffff; --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 20% * var(--desktop-fade)), 90%); margin-inline: 0; padding: 2px 8px; border: 0; box-shadow: none; color: #ffffff; font-weight: 500;
+  margin-inline: 0; padding: 2px 8px; border: 0; box-shadow: none; color: var(--color-on-surface); font-weight: 500;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .font-body.text-body-sm.text-on-surface-variant {
-  color: rgb(255 255 255 / 0.70);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .text-mono-sm {
-  color: #ffffff; font-weight: 500;
+  color: var(--color-on-surface); font-weight: 500;
 }
 
 /* Composer. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] footer form .glass-button {
-  --desktop-block-o: 10%; --desktop-veil-color: color-mix(in srgb, var(--glass-base) calc(var(--desktop-dense) * 100%), #ffffff); --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0; color: #ffffff;
+  --gp-border: transparent; --gp-shadow: var(--gp-shadow-sm); border-width: 0; color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] footer form .glass-button:hover {
-  --desktop-block-o: 20%;
+  --gp-fill: var(--color-surface-container-highest);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Enviar foto o vídeo']) {
-  color: rgb(255 255 255 / 0.70);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] footer form textarea {
-  color: #ffffff; font-weight: 400;
+  color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] footer form textarea::placeholder {
-  color: rgb(255 255 255 / 0.55);
+  color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root main[aria-label='Conversación activa'] footer form button[aria-label='Enviar mensaje'] {
-  color: #00391c; --tw-ring-color: rgb(255 255 255 / 0.15); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15), var(--gp-shadow-md);
+  color: var(--color-on-primary); --tw-ring-color: rgb(255 255 255 / 0.12); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), var(--gp-shadow-md);
 }
 
 /* Ajustes: los controles activos recuperan los acentos del tema (el velo
@@ -492,26 +454,33 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root #settings
   background-color: var(--color-secondary-container);
   color: var(--color-primary);
 }
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root #settings-panel .settings-category[aria-current] {
-  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
-  border-color: rgb(255 255 255 / 0.2);
-  color: var(--color-on-surface);
-}
+
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
   background-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root #settings-panel .settings-option[aria-pressed='true'] {
-  background-color: var(--color-primary);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
-}
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) {
   color: var(--color-on-primary);
 }
 
 /* Transparencia reducida: superficies opacas derivadas del respaldo y sin
    filtros, igual que el resto de temas de escritorio. */
+/* Interruptor apagado: carril y contorno >= 3:1, sin cambiar su tamaño. */
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root #settings-panel [role='switch']:not([aria-checked='true']) {
+  background-color: var(--color-surface-container-highest);
+  box-shadow: inset 0 0 0 1px var(--color-outline);
+}
+
+/* Cabeceras y pies de sección: velo mínimo, sin franja más clara (como macos). */
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bar {
+  background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(10% * var(--desktop-fade)), transparent);
+}
+
+/* Menús y diálogos con el tono del tema, y ningún texto lleva halo. */
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-menu, dialog.glass-float) {
+  background-color: color-mix(in srgb, var(--theme-glass-menu-c) 96%, transparent);
+}
+html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root:root * {
+  text-shadow: none;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   html[data-theme='grafito-oscuro']:root:root:root:root:root :is(
     #app-shell, #app-shell .glass-rail, #app-shell .glass-panel, #app-shell .glass-main,
@@ -519,6 +488,6 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root #settings
     #app-shell .glass-button, #app-shell .glass-row-active, #app-shell .glass-bubble-in,
     #app-shell .glass-bubble-out, #app-shell .glass-tint, #app-shell .glass-bar, #app-shell [data-section='profile']
   ) {
-  background-color: color-mix(in srgb, var(--window-fallback, #191c1f) 94%, var(--color-surface-container-high)); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--window-fallback, #1a1c1e) 94%, var(--color-surface-container-high)); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 }

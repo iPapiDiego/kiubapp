@@ -16,10 +16,15 @@
     chats: Record<string, ChatMeta>;
     now: number;
     loading: boolean;
+    hasMore: boolean;
+    loadingMore: boolean;
+    loadError: boolean;
     selectionMode: boolean;
     selectedIds: string[];
     title: string;
     onactivate: (message: Message) => void;
+    onloadmore: () => void;
+    onretry: () => void;
   }
 
   let {
@@ -27,11 +32,21 @@
     chats,
     now,
     loading,
+    hasMore,
+    loadingMore,
+    loadError,
     selectionMode,
     selectedIds,
     title,
     onactivate,
+    onloadmore,
+    onretry,
   }: Props = $props();
+
+  const LOAD_MORE_THRESHOLD_PX = 480;
+  const RETRY_BUTTON = 'glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg '
+    + 'py-gutter-xs font-label text-label-sm text-primary transition-colors '
+    + 'duration-state-change focus-visible:outline-primary';
 
   let scroller = $state<HTMLDivElement | null>(null);
   let width = $state(780);
@@ -40,10 +55,28 @@
   let lastKey = $state('');
 
   const columns = $derived(columnsForWidth(width));
-  const rows = $derived(buildGalleryRows(items, columns));
+  const rows = $derived(
+    buildGalleryRows(items, columns, { partial: hasMore && items.length > 0 }),
+  );
   const win = $derived(computeGalleryWindow(rows, scrollTop, viewportHeight));
   const visibleRows = $derived(rows.slice(win.start, win.end));
   const selectedSet = $derived(new Set(selectedIds));
+
+  $effect(() => {
+    // Al acercarse al final (o si el filtro aún no tiene elementos) pide la página siguiente.
+    void rows.length;
+    void scrollTop;
+    void viewportHeight;
+    if (!hasMore || loadingMore || loadError || loading) return;
+    const el = scroller;
+    if (!el || el.clientHeight === 0 || el.clientWidth === 0) return;
+    if (items.length === 0) {
+      onloadmore();
+      return;
+    }
+    const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - LOAD_MORE_THRESHOLD_PX;
+    if (atEnd) onloadmore();
+  });
 
   $effect(() => {
     const key = `${items.length}:${columns}:${items[0]?.id ?? ''}:${items.at(-1)?.id ?? ''}`;
@@ -83,7 +116,7 @@
       <p class="truncate text-body-sm text-on-surface-variant">
         {loading
           ? 'Cargando archivos multimedia y documentos recientes'
-          : `${items.length} archivos multimedia y documentos recientes`}
+          : `${items.length}${hasMore ? '+' : ''} archivos multimedia y documentos recientes`}
       </p>
     </div>
     <div class="flex shrink-0 items-center gap-gutter-sm">
@@ -121,6 +154,15 @@
       <p class="py-section text-center font-body text-body-sm text-on-surface-variant">
         Cargando multimedia…
       </p>
+    {:else if items.length === 0 && loadError}
+      <div role="alert" class="flex flex-col items-center gap-gutter-sm py-section text-center">
+        <p class="font-body text-body-sm text-error">No se pudieron cargar los archivos</p>
+        <button type="button" onclick={onretry} class={RETRY_BUTTON}>Reintentar</button>
+      </div>
+    {:else if items.length === 0 && (loadingMore || hasMore)}
+      <p role="status" class="py-section text-center font-body text-body-sm text-on-surface-variant">
+        Cargando más…
+      </p>
     {:else if items.length === 0}
       <p class="py-section text-center font-body text-body-sm text-on-surface-variant">
         No hay archivos que coincidan con el filtro
@@ -129,13 +171,18 @@
       <div class="relative w-full" style={`height: ${win.totalHeight}px`}>
         <div class="absolute inset-x-0" style={`transform: translateY(${win.offsetTop}px)`}>
           {#each visibleRows as row (row.key)}
-            <div style={`height: ${row.height}px`}>
+            <div class="gallery-row" style={`height: ${row.height}px`}>
               {#if row.kind === 'month'}
-                <div class="flex items-center justify-between pb-gutter-sm">
-                  <h3 class="font-title text-title-lg text-on-surface">{row.label}</h3>
-                  <span class="font-body text-body-sm tabular-nums text-on-surface-variant">
-                    {row.meta}
-                  </span>
+                <div class="flex min-w-0 items-center justify-between gap-gutter-sm pb-gutter-sm">
+                  <h3
+                    class="min-w-0 max-w-[60%] shrink-0 truncate whitespace-nowrap font-title
+                      text-title-lg text-on-surface">{row.label}</h3
+                  >
+                  <span
+                    class="min-w-0 flex-1 truncate whitespace-nowrap text-right font-body
+                      text-body-sm tabular-nums text-on-surface-variant"
+                    title={row.meta}>{row.meta}</span
+                  >
                 </div>
               {:else if row.kind === 'grid'}
                 <div
@@ -154,8 +201,11 @@
                   {/each}
                 </div>
               {:else if row.kind === 'docs-header'}
-                <div class="pb-gutter-sm">
-                  <h3 class="font-title text-title-lg text-on-surface">{row.label}</h3>
+                <div class="flex min-w-0 items-center pb-gutter-sm">
+                  <h3
+                    class="min-w-0 truncate whitespace-nowrap font-title text-title-lg
+                      text-on-surface">{row.label}</h3
+                  >
                 </div>
               {:else}
                 <div class="grid h-full grid-cols-2 gap-gutter-md pb-gutter-md">
@@ -174,6 +224,30 @@
           {/each}
         </div>
       </div>
+      {#if loadingMore}
+        <p
+          role="status"
+          aria-live="polite"
+          class="py-gutter-lg text-center font-body text-body-sm text-on-surface-variant"
+        >
+          Cargando más…
+        </p>
+      {:else if loadError}
+        <div
+          role="alert"
+          class="flex flex-wrap items-center justify-center gap-gutter-sm py-gutter-lg text-center"
+        >
+          <p class="font-body text-body-sm text-error">No se pudieron cargar más archivos</p>
+          <button type="button" onclick={onretry} class={RETRY_BUTTON}>Reintentar</button>
+        </div>
+      {/if}
     {/if}
   </div>
 </div>
+
+<style>
+  .gallery-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 196px;
+  }
+</style>

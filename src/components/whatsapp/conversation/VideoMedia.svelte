@@ -4,6 +4,9 @@
   import { isTauriRuntime } from '../../../lib/platform';
   import { formatDuration } from '../../../scripts/conversation-logic';
   import { loadThumbnail, openMediaSource } from '../../../scripts/conversation-media';
+  import { mediaBoxStyle } from '../../../scripts/conversation-media-box';
+  import { mediaBoxForMessage, rememberMediaMeasure } from '../../../scripts/conversation-media-size';
+  import { mediaMeasureVersion } from '../../../scripts/conversation-media-size.svelte';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import Icon from '../../ui/Icon.svelte';
 
@@ -13,6 +16,18 @@
   let { message }: Props = $props();
 
   const native = isTauriRuntime();
+  const box = $derived.by(() => {
+    mediaMeasureVersion();
+    return mediaBoxForMessage(message, 'video');
+  });
+  function handleThumbLoad(event: Event): void {
+    const img = event.currentTarget as HTMLImageElement | null;
+    if (img) rememberMediaMeasure(message, img.naturalWidth, img.naturalHeight);
+  }
+  function handleVideoMetadata(event: Event): void {
+    const video = event.currentTarget as HTMLVideoElement | null;
+    if (video) rememberMediaMeasure(message, video.videoWidth, video.videoHeight);
+  }
   const duration = $derived(Math.max(0, message.media?.duration_s ?? 0));
   const progress = $derived(mediaUi.progress[message.id] ?? null);
   const percent = $derived(progress?.percent ?? 0);
@@ -33,6 +48,16 @@
       if (alive && value) thumb = value;
     });
     return () => { alive = false; };
+  });
+
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    const onCleared = (): void => {
+      url = null;
+      error = false;
+    };
+    window.addEventListener('wa-media-cache-cleared', onCleared);
+    return () => window.removeEventListener('wa-media-cache-cleared', onCleared);
   });
 
   function stopDemo(): void {
@@ -74,8 +99,9 @@
 </script>
 
 <div
-  class="relative w-72 max-w-full overflow-hidden rounded-lg border border-glass-specular/80
+  class="relative max-w-full overflow-hidden rounded-lg border border-glass-specular/80
     glass-tint [--glass-tint-o:55%]"
+  style={mediaBoxStyle(box)}
 >
   {#if url && native}
     <video
@@ -85,7 +111,8 @@
       poster={thumb ?? undefined}
       src={url}
       aria-label={message.caption?.trim() || 'Vídeo'}
-      class="h-48 w-full bg-scrim object-contain"
+      onloadedmetadata={handleVideoMetadata}
+      class="h-full w-full bg-scrim object-contain"
     ></video>
   {:else}
     <button
@@ -93,10 +120,16 @@
       aria-label={demoPlaying ? 'Pausar vídeo' : 'Reproducir vídeo'}
       title={demoPlaying ? 'Pausar vídeo' : 'Reproducir vídeo'}
       onclick={play}
-      class="relative block h-48 w-full"
+      class="relative block h-full w-full"
     >
       {#if thumb}
-        <img src={thumb} alt="Vídeo" draggable="false" class="h-full w-full object-cover" />
+        <img
+          src={thumb}
+          alt="Vídeo"
+          draggable="false"
+          onload={handleThumbLoad}
+          class="h-full w-full {box.crop ? 'object-cover' : 'object-contain'}"
+        />
       {:else}
         <span
           class="flex h-full w-full items-center justify-center glass-tint [--glass-tint-color:var(--color-surface-container-low)]

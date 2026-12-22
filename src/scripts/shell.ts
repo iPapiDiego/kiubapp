@@ -11,18 +11,23 @@ import { LOCK_STATUS_TIMEOUT_MS, lockCheckOutcome } from './lock-state';
 import { railSection, sectionView } from './sections';
 import { canShowData } from './data-state';
 import { chatPanelView, onChatPanelViewChange, setChatPanelView } from './conversation-bus';
+import { chatRouteSection } from './chats-logic';
+import { followRailTotal } from './rail-totals';
+import { getChatsStore } from './chats-store.svelte';
 
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
 const panel = document.querySelector<HTMLElement>('#settings-panel')!;
 const content = document.querySelector<HTMLElement>('#shell-content-area');
 const chatsView = document.querySelector<HTMLElement>('#chats-view');
+const chatsPane = document.querySelector<HTMLElement>('#chats-pane');
+const channelsPane = document.querySelector<HTMLElement>('#channels-pane');
+const communitiesPane = document.querySelector<HTMLElement>('#communities-pane');
 const galleryView = document.querySelector<HTMLElement>('#gallery-view');
 const starredView = document.querySelector<HTMLElement>('#starred-view');
 const profileView = document.querySelector<HTMLElement>('#profile-view');
 const callsView = document.querySelector<HTMLElement>('#calls-view');
 const statusView = document.querySelector<HTMLElement>('#status-view');
-const communitiesView = document.querySelector<HTMLElement>('#communities-view');
 const comingSoon = document.querySelector<HTMLElement>('#coming-soon');
 const comingSoonTitle = document.querySelector<HTMLElement>('#coming-soon-title');
 const appShell = document.querySelector<HTMLElement>('#app-shell');
@@ -39,13 +44,47 @@ if (appShell) appShell.inert = true;
 function syncSectionViews(): void {
   const data = document.documentElement.dataset;
   const visible = data.locked === 'false' && canShowData(data.waState);
-  if (chatsView) chatsView.hidden = !visible || currentSection !== 'chats';
+  const messaging = currentSection === 'chats' || currentSection === 'channels' || currentSection === 'communities';
+  if (chatsView) chatsView.hidden = !visible || !messaging;
+  if (chatsPane) chatsPane.hidden = currentSection !== 'chats';
+  if (channelsPane) channelsPane.hidden = currentSection !== 'channels';
+  if (communitiesPane) communitiesPane.hidden = currentSection !== 'communities';
   if (galleryView) galleryView.hidden = !visible || currentSection !== 'media';
   if (starredView) starredView.hidden = !visible || currentSection !== 'starred';
   if (profileView) profileView.hidden = !visible || currentSection !== 'profile';
   if (callsView) callsView.hidden = !visible || currentSection !== 'calls';
   if (statusView) statusView.hidden = !visible || currentSection !== 'status';
-  if (communitiesView) communitiesView.hidden = !visible || currentSection !== 'communities';
+}
+
+function railUsable(): boolean {
+  const data = document.documentElement.dataset;
+  return data.locked === 'false' && canShowData(data.waState);
+}
+
+const railBadgeCounts = new Map<string, number>();
+
+function paintRailBadge(badge: HTMLElement, count: number, usable: boolean): void {
+  if (!usable) {
+    badge.hidden = true;
+    badge.textContent = '';
+    return;
+  }
+  badge.hidden = count === 0;
+  badge.textContent = count > 99 ? '99+' : String(count);
+}
+
+/** Desactiva secciones no usables y oculta contadores sin sesión o bloqueado. */
+function syncRailAvailability(): void {
+  const usable = railUsable();
+  rail.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
+    const disabled = !usable && button.dataset.section !== 'settings';
+    button.disabled = disabled;
+    if (disabled) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+  });
+  rail.querySelectorAll<HTMLElement>('[id^="rail-"]').forEach((badge) => {
+    paintRailBadge(badge, railBadgeCounts.get(badge.id) ?? 0, usable);
+  });
 }
 
 function syncActiveRail(): void {
@@ -53,6 +92,7 @@ function syncActiveRail(): void {
   const showSettings = data.locked === 'false' && visiblePanel === 'settings';
   const archived = currentSection === 'chats' && chatPanelView() === 'archived';
   const activeSection = railSection(currentSection);
+  const usable = railUsable();
   document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
     const section = button.dataset.section;
     const active = showSettings
@@ -60,7 +100,7 @@ function syncActiveRail(): void {
       : archived
         ? section === 'archived'
         : section === activeSection;
-    if (active) button.setAttribute('aria-current', 'page');
+    if (active && (usable || section === 'settings')) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
 }
@@ -81,6 +121,7 @@ function renderPanel(value: string): void {
     comingSoonTitle.textContent = view.label;
   }
   if (comingSoon) comingSoon.hidden = !showComingSoon;
+  syncRailAvailability();
   syncActiveRail();
   window.dispatchEvent(
     new CustomEvent('shell-view-changed', {
@@ -90,12 +131,12 @@ function renderPanel(value: string): void {
 }
 
 function updateRailBadge(event: Event, badgeId: string): void {
-  const badge = document.querySelector<HTMLElement>(`#${badgeId}`);
-  if (!badge) return;
   const raw = Number((event as CustomEvent<number>).detail);
   const count = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-  badge.hidden = count === 0;
-  badge.textContent = count > 99 ? '99+' : String(count);
+  railBadgeCounts.set(badgeId, count);
+  const badge = document.querySelector<HTMLElement>(`#${badgeId}`);
+  if (!badge) return;
+  paintRailBadge(badge, count, railUsable());
 }
 
 
@@ -149,6 +190,7 @@ async function navigate(section: string): Promise<void> {
   const message = document.querySelector<HTMLElement>('#navigation-message');
   if (message) message.textContent = '';
   const targetSection = section === 'archived' ? 'chats' : section;
+  if (!railUsable() && targetSection !== 'settings') return;
   const view = sectionView(targetSection);
   const target: 'whatsapp' | 'settings' = view.kind === 'settings' ? 'settings' : 'whatsapp';
   if (native && visiblePanel !== target) {
@@ -169,6 +211,17 @@ async function navigate(section: string): Promise<void> {
   }
 }
 
+async function openChatFromAnywhere(jid: string): Promise<void> {
+  if (!jid || locked || !railUsable()) return;
+  const store = getChatsStore(native);
+  await store.whenReady();
+  if (locked) return;
+  const chat = store.findChat(jid);
+  const section = chatRouteSection(chat, jid);
+  await navigate(section);
+  window.dispatchEvent(new CustomEvent('shell-open-chat', { detail: { chatJid: jid, section } }));
+}
+
 setupPinPads();
 setupSettings(native, applyLockStatus);
 setupLockScreen(native, applyLockStatus);
@@ -176,8 +229,14 @@ if (native && detectPlatform() === 'macos') {
   document.documentElement.classList.add('platform-macos');
   document.querySelector('.mac-title-space')?.classList.remove('hidden');
 }
-window.addEventListener('chats-unread-total', (event) => updateRailBadge(event, 'rail-unread'));
-window.addEventListener('chats-archived-total', (event) =>
+followRailTotal('chats-unread-total', (event) => updateRailBadge(event, 'rail-unread'));
+followRailTotal('channels-unread-total', (event) =>
+  updateRailBadge(event, 'rail-channels-count'),
+);
+followRailTotal('communities-unread-total', (event) =>
+  updateRailBadge(event, 'rail-communities-count'),
+);
+followRailTotal('chats-archived-total', (event) =>
   updateRailBadge(event, 'rail-archived-count'),
 );
 onChatPanelViewChange(syncActiveRail);
@@ -187,13 +246,17 @@ window.addEventListener('shell-navigate', (event) => {
   const section = (event as CustomEvent<{ section?: string }>).detail?.section;
   if (typeof section === 'string') void navigate(section);
 });
+window.addEventListener('wa-chat-open', (event) => {
+  const detail = (event as CustomEvent<{ chatJid?: string }>).detail;
+  if (typeof detail?.chatJid === 'string') void openChatFromAnywhere(detail.chatJid);
+});
 rail.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-section]');
   if (button?.dataset.section) void navigate(button.dataset.section);
 });
 rail.addEventListener('keydown', (event) => {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  const buttons = [...rail.querySelectorAll<HTMLButtonElement>('[data-section]')];
+  const buttons = [...rail.querySelectorAll<HTMLButtonElement>('[data-section]:not(:disabled)')];
   const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
   if (index < 0) return;
   event.preventDefault();

@@ -8,7 +8,7 @@
     missedCallCount,
     type CallFilter,
   } from '../../../scripts/calls-logic';
-  import { SEARCH_DEBOUNCE_MS, initialsFor } from '../../../scripts/chats-logic';
+  import { SEARCH_DEBOUNCE_MS } from '../../../scripts/chats-logic';
   import { selectConversation } from '../../../scripts/conversation-bus';
   import {
     loadCalls,
@@ -24,6 +24,7 @@
   import { retryUntil } from '../../../scripts/retry';
   import CallsListPane from './CallsListPane.svelte';
   import CallDetail from './CallDetail.svelte';
+  import CallAvatar from './CallAvatar.svelte';
 
   type Incoming = WaIncomingCall & { callId: string | null };
 
@@ -257,11 +258,12 @@
       justify-between gap-gutter-md rounded-2xl p-gutter-lg"
   >
     <div class="flex min-w-0 items-center gap-gutter-md">
-      <span
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary-container
-          font-title text-title-md text-on-secondary-container"
-        aria-hidden="true">{initialsFor(incoming.name)}</span
-      >
+      <CallAvatar
+        jid={incoming.chat_jid}
+        name={incoming.name}
+        group={incoming.chat_jid.endsWith('@g.us')}
+        size="sm"
+      />
       <div class="min-w-0">
         <p id="incoming-call-title" class="truncate font-title text-title-md text-on-surface">
           {incoming.name}

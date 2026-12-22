@@ -53,6 +53,11 @@ func (c *Client) resetAccountMemory() {
 	c.historyRequested = false
 	c.newslettersRequested = false
 	c.mu.Unlock()
+	c.historyMu.Lock()
+	c.historyPending = nil
+	c.historyAutoDone = nil
+	c.historyAutoCount = 0
+	c.historyMu.Unlock()
 }
 
 // replaceConnection advances the epoch while account work is blocked.

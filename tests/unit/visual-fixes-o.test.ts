@@ -6,18 +6,20 @@ const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 describe('TAREA O: ajustes visuales de listas, menús, destacados, estados y galería', () => {
-  test('el menú «…» de chats alinea Canales y Comunidades con iconos de 18px', () => {
+  test('el menú «…» de chats deja Archivados y ya no duplica Canales ni Comunidades', () => {
     const pane = read('src/components/whatsapp/ChatListPane.svelte');
     const start = pane.indexOf('aria-label="Más opciones"');
     const end = pane.indexOf('store.archivedChats.length', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const block = pane.slice(start, end);
-    for (const icon of ['campaign', 'groups', 'archive']) {
+    for (const icon of ['archive']) {
       expect(block).toContain(`name="${icon}"`);
     }
-    expect((block.match(/h-\[18px\] w-\[18px\]/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect((block.match(/flex items-center gap-gutter-sm/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(block).not.toContain('campaign');
+    expect(block).not.toContain('groups');
+    expect((block.match(/h-\[18px\] w-\[18px\]/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect((block.match(/flex items-center gap-gutter-sm/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 
   test('el menú «+» muestra iconos por tipo y conserva el portal a body', () => {

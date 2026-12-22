@@ -121,7 +121,10 @@ jobs:
             libayatana-appindicator3-dev \
             libwebkit2gtk-4.1-dev \
             libdbus-1-dev \
-            libasound2-dev
+            libasound2-dev \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav
 
       - uses: oven-sh/setup-bun@v2
         with:

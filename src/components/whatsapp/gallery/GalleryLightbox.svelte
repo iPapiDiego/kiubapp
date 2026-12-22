@@ -112,6 +112,15 @@
     };
   });
 
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    const onCleared = (): void => {
+      source = null;
+    };
+    window.addEventListener('wa-media-cache-cleared', onCleared);
+    return () => window.removeEventListener('wa-media-cache-cleared', onCleared);
+  });
+
   function step(delta: number): void {
     if (index === null || total <= 1) return;
     onindex((index + delta + total) % total);

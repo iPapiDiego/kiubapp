@@ -45,7 +45,8 @@
   onclick={(event) => {
     if (event.target === dialogEl) onclose();
   }}
-  class="glass-float m-auto w-full max-w-sm rounded-2xl p-0 text-on-surface backdrop:bg-scrim/60"
+  class="glass-float m-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl
+    p-0 text-on-surface backdrop:bg-scrim/60"
 >
   {#if open}
     <div class="flex flex-col gap-gutter-md p-gutter-lg">
@@ -55,7 +56,8 @@
           type="button"
           aria-label="Cerrar código QR"
           onclick={onclose}
-          class="glass-button inline-flex h-9 w-9 items-center justify-center rounded-full text-on-surface"
+          class="glass-button inline-flex h-11 w-11 shrink-0 items-center justify-center
+            rounded-full text-on-surface transition-colors duration-state-change"
         >
           <Icon name="close" class="h-5 w-5" />
         </button>
@@ -63,45 +65,55 @@
       <p class="text-body-sm text-on-surface-variant">
         Comparte este código para que tus contactos te añadan en WhatsApp.
       </p>
-      <div
-        class="glass-field flex aspect-square w-full items-center justify-center rounded-xl p-gutter-md"
-      >
-        {#if error}
-          <p role="alert" class="px-gutter-md text-center text-body-sm text-error">{error}</p>
-        {:else if busy && !png}
-          <p class="text-center text-body-sm text-on-surface-variant">Generando código…</p>
-        {:else if png}
-          <img
-            src={png}
-            width="256"
-            height="256"
-            alt="Código QR de contacto de WhatsApp"
-            class="h-full w-full rounded-lg bg-white object-contain"
-          />
-        {:else}
-          <span class="text-primary" aria-hidden="true">
-            <Icon name="qr_code" class="h-12 w-12" />
-          </span>
-        {/if}
+      <div class="flex w-full justify-center">
+        <div
+          class="flex aspect-square w-full max-w-[266px] items-center justify-center rounded-xl
+            border border-black/10 bg-white p-3 shadow-sm"
+        >
+          {#if png && !error}
+            <img
+              src={png}
+              width="240"
+              height="240"
+              alt="Código QR de contacto de WhatsApp"
+              class="block aspect-square h-auto w-full max-w-60 bg-white object-contain
+                [image-rendering:pixelated]"
+            />
+          {:else if busy && !png}
+            <p class="px-gutter-sm text-center text-body-sm text-[#3f4940]">
+              Generando código…
+            </p>
+          {:else}
+            <span class="text-[#3f4940]" aria-hidden="true">
+              <Icon name="qr_code" class="h-12 w-12" />
+            </span>
+          {/if}
+        </div>
       </div>
+      {#if error}
+        <p role="alert" class="text-body-sm text-error">{error}</p>
+      {/if}
       {#if feedback}
         <p role="status" aria-live="polite" class="text-body-sm text-primary">{feedback}</p>
       {/if}
       <div class="flex flex-wrap justify-end gap-gutter-sm">
         <button
+          id="profile-qr-revoke"
           type="button"
           onclick={onrevoke}
           disabled={busy}
-          class="glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg py-gutter-xs
-            font-label text-label-lg text-on-surface disabled:opacity-50"
+          class="glass-button inline-flex min-h-11 items-center rounded-full px-gutter-lg
+            py-gutter-xs font-label text-label-lg text-on-surface transition-colors
+            duration-state-change"
         >
           {busy ? 'Generando…' : 'Revocar y generar otro'}
         </button>
         <button
           type="button"
           onclick={onclose}
-          class="inline-flex min-h-9 items-center rounded-full bg-primary px-gutter-lg
-            py-gutter-xs font-label text-label-lg text-on-primary shadow-sm hover:opacity-95"
+          class="inline-flex min-h-11 items-center rounded-full bg-primary px-gutter-lg
+            py-gutter-xs font-label text-label-lg text-on-primary shadow-sm transition-opacity
+            hover:opacity-95"
         >
           Cerrar
         </button>
@@ -109,3 +121,13 @@
     </div>
   {/if}
 </dialog>
+
+<style>
+  #profile-qr-revoke:disabled {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--color-outline) 55%, transparent) !important;
+    background-color: var(--color-surface-container-high) !important;
+    color: var(--color-on-surface-variant) !important;
+    box-shadow: none;
+  }
+</style>

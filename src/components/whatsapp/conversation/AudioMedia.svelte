@@ -135,10 +135,24 @@
       audio = null;
     }
   });
+
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    const onCleared = (): void => {
+      stop();
+      if (audio) {
+        audio.src = '';
+        audio = null;
+      }
+      error = false;
+    };
+    window.addEventListener('wa-media-cache-cleared', onCleared);
+    return () => window.removeEventListener('wa-media-cache-cleared', onCleared);
+  });
 </script>
 
-<div class="flex flex-col gap-gutter-xs">
-  <div class="flex items-center gap-gutter-md">
+<div class="audio-card flex min-w-0 max-w-full flex-col gap-gutter-xs">
+  <div class="flex min-w-0 max-w-full items-center gap-gutter-sm">
     <button
       type="button"
       aria-label={playing ? 'Pausar audio' : 'Reproducir audio'}
@@ -149,7 +163,7 @@
     >
       <Icon name={playing ? 'pause' : 'play_arrow_fill'} class="h-5 w-5" />
     </button>
-    <span class="flex h-6 items-center gap-1" aria-hidden="true">
+    <span class="flex h-6 min-w-0 shrink items-center gap-1 overflow-hidden" aria-hidden="true">
       {#each WAVE as level, index (index)}
         <span
           class="w-1 rounded-full {currentTime > 0 && index / WAVE.length <= currentTime / duration
@@ -164,13 +178,13 @@
       aria-label={`Velocidad ${speedLabel(speed)}`}
       title="Cambiar velocidad"
       onclick={cycleSpeed}
-      class="mx-gutter-sm shrink-0 rounded-full border border-white/90 glass-tint [--glass-tint-o:90%] dark:[--glass-tint-o:80%]
-        px-gutter-md py-0.5 text-mono-sm text-on-surface tabular-nums shadow-sm
+      class="audio-speed inline-flex min-h-9 shrink-0 items-center rounded-full border border-white/90 glass-tint [--glass-tint-o:90%] dark:[--glass-tint-o:80%]
+        px-gutter-sm text-mono-sm text-on-surface tabular-nums shadow-sm
         hover:bg-white dark:border-glass-specular/80
         dark:hover:bg-surface-container-high"
     >{speedLabel(speed)}</button>
-    <div class="flex shrink-0 flex-col items-end">
-      <span class="text-mono-sm text-on-surface tabular-nums">
+    <div class="audio-meta flex min-w-0 shrink-0 flex-col items-end">
+      <span class="audio-time text-mono-sm text-on-surface tabular-nums">
         {loading ? `${progress?.percent ?? 0}%` : formatDuration(playing ? currentTime : duration)}
       </span>
       <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums
@@ -179,7 +193,7 @@
         {#if statusKind}
           <Icon
             name={statusKind}
-            class="h-[15px] w-[15px] {statusClass}"
+            class="h-[15px] w-[15px] shrink-0 {statusClass}"
             label={STATUS_LABEL[visibleStatus ?? ''] ?? ''}
           />
         {/if}
@@ -198,3 +212,11 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .audio-time,
+  .audio-meta {
+    font-size: calc(12px * var(--app-text-scale, 1));
+    line-height: calc(16px * var(--app-text-scale, 1));
+  }
+</style>

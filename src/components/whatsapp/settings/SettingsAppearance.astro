@@ -4,14 +4,14 @@ import GlassExtremeToggle from './GlassExtremeToggle.astro';
 import SettingsCard from './SettingsCard.astro';
 import { listThemes } from '../../../scripts/themes';
 import { GLASS_MATERIALS } from '../../../scripts/glass-preferences';
+import { TEXT_SCALE_OPTIONS } from '../../../scripts/text-scale';
 
 const themes = listThemes();
 const lightPreview = themes.find((theme) => theme.scheme === 'light')?.swatches[0] ?? '#f6fbf3';
 const darkPreview = themes.find((theme) => theme.scheme === 'dark')?.swatches[0] ?? '#0f1510';
-const systemSwatch = `linear-gradient(135deg, ${lightPreview} 50%, ${darkPreview} 50%)`;
 const glasses = [
-  { value: 'satin', label: 'Satinado', note: 'Blur suave' },
-  { value: 'translucent', label: 'Translúcido', note: 'Blur medio' },
+  { value: 'satin', label: 'Satinado', note: 'Desenfoque suave' },
+  { value: 'translucent', label: 'Translúcido', note: 'Desenfoque medio' },
   { value: 'arctic', label: 'Ártico', note: 'Alta claridad' },
 ];
 ---
@@ -24,7 +24,7 @@ const glasses = [
 >
   <SettingsCard
     title="Estilo de ventana"
-    description="Nivel de refracción y transparencia Liquid Glass"
+    description="Elige cuánto deja ver el fondo"
     badge="Cristal Translúcido"
     badgeId="glass-badge"
   >
@@ -59,7 +59,7 @@ const glasses = [
     </div>
   </SettingsCard>
   <div id="desktop-glass-controls" hidden>
-    <SettingsCard title="Transparencia" description="Ajusta la transparencia del cristal">
+    <SettingsCard title="Transparencia" description="Cuánto se ve el fondo a través de la ventana">
       <div class="flex flex-col gap-gutter-md">
         <div class="flex items-center justify-between gap-gutter-md">
           <label for="glass-transparency" class="text-body-md text-on-surface">Transparencia</label>
@@ -69,15 +69,37 @@ const glasses = [
         <div aria-hidden="true" class="flex justify-between text-body-sm text-on-surface-variant"><span>Más sólido</span><span>Más transparente</span></div>
         <p class="text-body-sm text-on-surface-variant">A valores altos el texto puede costar de leer según tu fondo</p>
         <GlassExtremeToggle />
-        <label for="glass-material" class="text-body-md text-on-surface">Material del cristal</label>
-        <select id="glass-material" class="glass-field rounded-md p-gutter-sm text-on-surface">
-          <option value="auto">Predeterminado del tema</option>
-          {GLASS_MATERIALS.map(([value, label]) => <option value={value}>{label}</option>)}
-        </select>
+        <label for="glass-material" class="text-body-md text-on-surface">Efecto de fondo</label>
+        <span class="glass-select-wrap w-full">
+          <select id="glass-material" class="glass-field glass-select w-full rounded-lg p-gutter-sm text-on-surface">
+            <option value="auto">Predeterminado del tema</option>
+            {GLASS_MATERIALS.map(([value, label]) => <option value={value}>{label}</option>)}
+          </select>
+        </span>
       </div>
     </SettingsCard>
   </div>
-  <SettingsCard title="Tema" description="Elige cómo se ve la aplicación">
+  <SettingsCard
+    title="Tamaño del texto"
+    description="Cambia el tamaño de los mensajes, la lista de chats y el cuadro de texto"
+  >
+    <div class="flex flex-wrap gap-gutter-xs" role="group" aria-label="Tamaño del texto">
+      {
+        TEXT_SCALE_OPTIONS.map((option) => (
+          <button
+            type="button"
+            data-text-scale-option={option.id}
+            aria-pressed={option.id === 'normal' ? 'true' : 'false'}
+            class="settings-choice inline-flex min-h-9 flex-1 items-center justify-center rounded-lg
+              whitespace-nowrap px-gutter-sm py-gutter-xs font-label text-label-lg"
+          >
+            {option.label}
+          </button>
+        ))
+      }
+    </div>
+  </SettingsCard>
+  <SettingsCard title="Tema" description="Elige el aspecto de la aplicación">
     <div class="flex flex-col gap-gutter-md" data-theme-options role="group" aria-label="Tema">
       <div class="grid grid-cols-2 gap-gutter-md">
         {
@@ -90,10 +112,13 @@ const glasses = [
             >
               <span class="mb-gutter-sm flex gap-gutter-xs" aria-hidden="true">
                 {theme.swatches.map((color) => (
-                  <span
-                    class="h-4 flex-1 rounded-sm border border-glass-specular/60"
-                    style={`background-color: ${color}`}
-                  />
+                  <svg
+                    data-theme-swatch
+                    class="h-4 min-w-0 flex-1 overflow-hidden rounded-sm border border-glass-specular/60"
+                    focusable="false"
+                  >
+                    <rect width="100%" height="100%" fill={color} />
+                  </svg>
                 ))}
               </span>
               <span class="settings-option-title block font-title text-title-md">
@@ -114,11 +139,17 @@ const glasses = [
           <span class="settings-option-title block font-title text-title-md">Sistema</span>
           <span class="settings-option-note block text-body-sm">Sigue al sistema</span>
         </span>
-        <span
-          class="h-6 w-6 shrink-0 rounded-full border border-glass-specular/60"
-          style={`background: ${systemSwatch}`}
+        {/* Colores con atributos SVG: la CSP de Tauri bloquea el atributo style. */}
+        <svg
+          data-theme-swatch
+          class="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-glass-specular/60"
+          viewBox="0 0 2 2"
+          focusable="false"
           aria-hidden="true"
-        ></span>
+        >
+          <rect width="2" height="2" fill={lightPreview} />
+          <polygon points="2,0 2,2 0,2" fill={darkPreview} />
+        </svg>
       </button>
     </div>
   </SettingsCard>
@@ -126,25 +157,25 @@ const glasses = [
     <div class="settings-rows">
       <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
         <div class="min-w-0">
-          <p class="font-title text-title-md text-on-surface">Reflejos especulares en bordes</p>
+          <p class="font-title text-title-md text-on-surface">Brillo en los bordes</p>
           <p class="text-body-sm text-on-surface-variant">
-            Realza los paneles flotantes con brillo estilo macOS
+            Añade un brillo suave a los paneles y bordes
           </p>
         </div>
-        <Toggle id="specular-toggle" label="Reflejos especulares en bordes" checked />
+        <Toggle id="specular-toggle" label="Brillo en los bordes" checked />
       </div>
       <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
         <div class="min-w-0">
           <p class="font-title text-title-md text-on-surface">
-            Enviar fotos en calidad HD por defecto
+            Enviar fotos en alta calidad
           </p>
           <p class="text-body-sm text-on-surface-variant">
-            Conserva la resolución original en tus envíos
+            Mantiene la calidad original de tus fotos
           </p>
         </div>
         <Toggle
           id="hd-toggle"
-          label="Enviar fotos en calidad HD por defecto"
+          label="Enviar fotos en alta calidad"
           disabled
           soon
         />

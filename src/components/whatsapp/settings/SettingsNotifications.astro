@@ -9,13 +9,13 @@ import SettingsCard from './SettingsCard.astro';
   aria-labelledby="settings-section-title"
   hidden
 >
-  <SettingsCard title="Avisos" description="Notificaciones nativas de la aplicación">
+  <SettingsCard title="Avisos" description="Avisos del sistema">
     <div class="settings-rows">
       <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
         <div class="min-w-0">
           <p class="font-title text-title-md text-on-surface">Mostrar notificaciones</p>
           <p class="text-body-sm text-on-surface-variant">
-            Avisos de mensajes nuevos, también con la ventana oculta
+            Avisa de mensajes nuevos aunque la ventana esté oculta
           </p>
         </div>
         <Toggle id="notifications-toggle" label="Mostrar notificaciones" />
@@ -24,8 +24,7 @@ import SettingsCard from './SettingsCard.astro';
         <div class="min-w-0">
           <p class="font-title text-title-md text-on-surface">Mostrar nombre y texto</p>
           <p class="text-body-sm text-on-surface-variant">
-            Incluye el nombre del chat y el texto del mensaje; con la aplicación bloqueada
-            siempre se muestran avisos genéricos
+            Muestra el chat y el mensaje; con la app bloqueada se ocultan
           </p>
         </div>
         <Toggle id="notifications-content" label="Mostrar nombre y texto" />
@@ -34,7 +33,7 @@ import SettingsCard from './SettingsCard.astro';
         <div class="min-w-0">
           <p class="font-title text-title-md text-on-surface">Sonido</p>
           <p class="text-body-sm text-on-surface-variant">
-            Reproduce un sonido al mostrar una notificación
+            Suena al llegar un aviso
           </p>
         </div>
         <Toggle id="notifications-sound" label="Sonido" checked />

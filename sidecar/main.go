@@ -68,7 +68,7 @@ func main() {
 					_ = w.Success(c.ID, empty)
 				}
 			})
-		case "messages_list", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
+		case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
 			c := command
 			client.BeginConversation(c.Cmd, c.Conversation, func(data any, err error) {
 				if err != nil {
@@ -80,7 +80,11 @@ func main() {
 		case "message_thumb", "media_download", "send_media", "send_voice", "gallery_list", "star", "starred_list":
 			c := command
 			client.BeginMedia(c.Cmd, c.Media, func(data any, err error) {
-				if err != nil {
+				if errors.Is(err, waclient.ErrMediaGone) {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "media_gone", Message: "Media unavailable on phone"})
+				} else if errors.Is(err, waclient.ErrMediaPhoneUnreachable) {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "media_phone_unreachable", Message: "Phone unavailable"})
+				} else if err != nil {
 					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
 				} else {
 					_ = w.Success(c.ID, data)
@@ -102,6 +106,12 @@ func main() {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "cache_failed", Message: "Cache unavailable"})
 			} else {
 				_ = w.Success(command.ID, empty)
+			}
+		case "storage_usage":
+			if usage, err := client.StorageUsage(); err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "storage_unavailable", Message: "Storage unavailable"})
+			} else {
+				_ = w.Success(command.ID, usage)
 			}
 		case "logout":
 			err := client.BeginLogout(func(err error) {

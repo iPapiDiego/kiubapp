@@ -52,7 +52,7 @@
     aria-hidden="true"
   >
     <span
-      class="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2
+      class="status-avatar flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2
         border-surface-container-lowest bg-primary-container font-title text-title-md
         text-on-primary-container">
       {#if avatar}

@@ -40,6 +40,7 @@ import groups from '../assets/icons/groups.svg?raw';
 import image from '../assets/icons/image.svg?raw';
 import info from '../assets/icons/info.svg?raw';
 import keyboard from '../assets/icons/keyboard.svg?raw';
+import lightbulb from '../assets/icons/lightbulb.svg?raw';
 import link from '../assets/icons/link.svg?raw';
 import location_on from '../assets/icons/location_on.svg?raw';
 import lock from '../assets/icons/lock.svg?raw';
@@ -73,6 +74,7 @@ import sort from '../assets/icons/sort.svg?raw';
 import star from '../assets/icons/star.svg?raw';
 import star_fill from '../assets/icons/star_fill.svg?raw';
 import storage from '../assets/icons/storage.svg?raw';
+import thumb_up from '../assets/icons/thumb_up.svg?raw';
 import unarchive from '../assets/icons/unarchive.svg?raw';
 import verified_user from '../assets/icons/verified_user.svg?raw';
 import videocam from '../assets/icons/videocam.svg?raw';
@@ -124,6 +126,7 @@ export const ICONS = {
   image,
   info,
   keyboard,
+  lightbulb,
   link,
   location_on,
   lock,
@@ -157,6 +160,7 @@ export const ICONS = {
   star,
   star_fill,
   storage,
+  thumb_up,
   unarchive,
   verified_user,
   videocam,

@@ -32,11 +32,18 @@ export interface Chat {
   muted: boolean;
   favorite: boolean;
   contact_only?: boolean;
+  /** Grupo dentro de una comunidad: JID de la comunidad padre. */
+  community_jid?: string;
+  /** El chat es el grupo padre de una comunidad. */
+  is_community?: boolean;
+  /** Grupo de avisos de una comunidad. */
+  is_announcement?: boolean;
 }
 
 /** Filters and opaque pagination cursor for the chat list. */
+export type ChatsListFilter = 'all' | 'unread' | 'favorites' | 'groups' | 'channels' | 'communities';
 export interface ChatsListParams {
-  filter: 'all' | 'unread' | 'favorites' | 'groups';
+  filter: ChatsListFilter;
   archived: boolean;
   query: string;
   limit: number;
@@ -44,7 +51,11 @@ export interface ChatsListParams {
 }
 export interface ChatsListResult { chats: Chat[]; next_cursor: string | null }
 export interface PresenceEvent { jid: string; typing: boolean; online: boolean | null }
-export interface SyncProgressEvent { percent: number }
+export interface SyncProgressEvent {
+  percent: number;
+  phase?: 'syncing' | 'stalled' | 'complete';
+  chats?: number;
+}
 
 /** Mensaje de conversación; el multimedia solo incluye metadatos. */
 export interface Message {
@@ -52,8 +63,8 @@ export interface Message {
   from_me: boolean; timestamp: number;
   kind: MessageKind;
   text: string | null; caption: string | null;
-  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean } | null;
-  quoted: { id: string; sender_name: string; preview: string } | null;
+  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number } | null;
+  quoted: { id: string; sender_name: string; preview: string; kind?: MessageKind; has_thumb?: boolean; available?: boolean } | null;
   reactions: Reaction[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
   edited: boolean; starred: boolean;
 }
@@ -62,6 +73,12 @@ export interface Reaction { emoji: string; count: number; from_me: boolean }
 export interface PinnedMessage { id: string; preview: string }
 export interface MessagesListParams { chat_jid: string; limit: number; before: string | null }
 export interface MessagesListResult { messages: Message[]; next_before: string | null; pinned: PinnedMessage | null }
+export type OlderStatus = 'ok' | 'empty' | 'timeout' | 'offline' | 'no_anchor' | 'busy';
+export interface MessagesOlderResult { status: OlderStatus; messages: Message[]; next_before: string | null }
+export interface MessagesSearchParams { chat_jid: string; text: string; limit: number; before: string | null }
+export interface MessageSearchResult { id: string; sender_jid: string; sender_name: string; timestamp: number; from_me: boolean; kind: MessageKind; snippet: string }
+export interface MessagesSearchResult { results: MessageSearchResult[]; next_cursor: string | null }
+export interface MessagesAroundParams { chat_jid: string; message_id: string; limit: number }
 export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
 export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string }
 export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }

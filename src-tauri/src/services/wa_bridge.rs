@@ -189,6 +189,11 @@ impl WaBridge {
         }
     }
 
+    /// Peticiones en curso; el actualizador espera a que terminen antes de cerrar el sidecar.
+    pub fn pending_requests(&self) -> usize {
+        self.state.pending_count()
+    }
+
     /// Sends a command and waits for its matching response with a deadline.
     pub fn request(&self, cmd: &str, args: Value) -> Result<Value, BridgeError> {
         let id = uuid::Uuid::new_v4().to_string();
@@ -201,7 +206,15 @@ impl WaBridge {
         .map_err(|_| BridgeError::Unavailable)?;
         bytes.push(b'\n');
         let slot = self.stdin.lock().map_err(|_| BridgeError::Unavailable)?;
-        let mut slot = if matches!(cmd, "status" | "chats_list" | "messages_list") {
+        let mut slot = if matches!(
+            cmd,
+            "status"
+                | "chats_list"
+                | "messages_list"
+                | "messages_search"
+                | "messages_around"
+                | "messages_older"
+        ) {
             self.stdin_ready
                 .wait_timeout_while(slot, Duration::from_millis(500), |slot| {
                     slot.is_none() && !self.stopping.load(Ordering::Acquire)
@@ -221,7 +234,12 @@ impl WaBridge {
                 recv,
                 if matches!(cmd, "media_download" | "send_media" | "send_voice") {
                     Duration::from_secs(180)
-                } else if matches!(cmd, "status" | "chats_list" | "messages_list") {
+                } else if cmd == "messages_older" {
+                    Duration::from_secs(40)
+                } else if matches!(
+                    cmd,
+                    "status" | "chats_list" | "messages_list" | "messages_around"
+                ) {
                     Duration::from_secs(1)
                 } else {
                     TIMEOUT

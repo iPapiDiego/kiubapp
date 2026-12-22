@@ -19,7 +19,7 @@ describe('subtítulos de categorías de Ajustes', () => {
     const storage = read('src/components/whatsapp/settings/SettingsStorage.astro');
     expect(list).toContain("hint: 'Caché y datos locales'");
     expect(list).not.toContain('Descarga automática HD');
-    expect(storage).toContain('Limpiar caché');
+    expect(storage).toContain('Caché');
     expect(storage).toContain('Cerrar sesión y borrar datos');
   });
 });

@@ -201,7 +201,7 @@
     <div class="flex items-center justify-between gap-gutter-md">
       <div class="flex min-w-0 items-center gap-gutter-md">
         <span
-          class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full
+          class="status-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full
             border-2 border-glass-specular bg-primary-container font-title text-title-md
             text-on-primary-container shadow-sm"
           aria-hidden="true"

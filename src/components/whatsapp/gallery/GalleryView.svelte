@@ -5,19 +5,28 @@
   import { buildGalleryFolders, filterGallery } from '../../../scripts/media-logic';
   import { SEARCH_DEBOUNCE_MS } from '../../../scripts/chats-logic';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
+  import { onGalleryChatTarget } from '../../../scripts/conversation-media-link';
   import {
     clearMediaCaches,
     isShellReady,
     loadChatMeta,
-    loadGallery,
+    loadGalleryPage,
   } from '../../../scripts/media-data';
+  import {
+    EMPTY_MEDIA_PAGE,
+    MediaPager,
+    type MediaPageSnapshot,
+  } from '../../../scripts/media-pagination';
   import GalleryFolders from './GalleryFolders.svelte';
   import GalleryMediaPanel from './GalleryMediaPanel.svelte';
   import GalleryLightbox from './GalleryLightbox.svelte';
 
-  let messages = $state<Message[]>([]);
+  let feed = $state<MediaPageSnapshot>(EMPTY_MEDIA_PAGE);
+  const pager = new MediaPager(loadGalleryPage, (next) => {
+    feed = next;
+  });
+  const messages = $derived(feed.messages);
   let chats = $state<Record<string, ChatMeta>>({});
-  let loading = $state(true);
   let filter = $state<MediaFilter>('all');
   let chatJid = $state<string | null>(null);
   let inputQuery = $state('');
@@ -27,10 +36,28 @@
   let lightboxIndex = $state<number | null>(null);
   let now = $state(Math.floor(Date.now() / 1000));
 
-  const folders = $derived(buildGalleryFolders(messages, chats));
+  const loading = $derived(feed.loading && messages.length === 0);
+  const folders = $derived(
+    buildGalleryFolders(messages, chats, { partial: feed.hasMore && messages.length > 0 }),
+  );
   const visible = $derived(filterGallery(messages, { filter, chatJid, query }, chats));
   const activeFolder = $derived(folders.find((folder) => folder.chatJid === chatJid) ?? folders[0]);
   const title = $derived(activeFolder?.name ?? 'Todos los chats');
+
+  let lastScope: string | null = null;
+  $effect(() => {
+    const next = `${filter}|${chatJid ?? ''}|${query}`;
+    if (lastScope === null) {
+      lastScope = next;
+      return;
+    }
+    if (next === lastScope) return;
+    lastScope = next;
+    pager.setQuery(next);
+    if (isShellReady() && !pager.snapshot.loadedOnce && !pager.snapshot.loading && !pager.snapshot.error) {
+      void pager.loadFirst();
+    }
+  });
 
   $effect(() => {
     const next = inputQuery.trim();
@@ -51,9 +78,8 @@
 
     function clearView(): void {
       loadSeq += 1;
-      messages = [];
+      pager.reset();
       chats = {};
-      loading = true;
       filter = 'all';
       chatJid = null;
       inputQuery = '';
@@ -67,16 +93,12 @@
       if (!active) return;
       const generation = accountGeneration();
       const seq = ++loadSeq;
-      if (messages.length === 0) loading = true;
       void loadChatMeta(force).then((meta) => {
         if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
+        if (!isShellReady()) return;
         chats = meta;
       });
-      void loadGallery(force).then((list) => {
-        if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
-        messages = list;
-        loading = false;
-      });
+      void pager.loadFirst();
     }
 
     const stopAccount = onAccountChange((change) => {
@@ -88,14 +110,33 @@
       }
       if (isShellReady()) loadData(true);
     });
+    const onLock = (event: Event): void => {
+      if (!active) return;
+      const locked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
+      if (!locked) return;
+      pager.reset();
+      selectionMode = false;
+      selectedIds = [];
+      lightboxIndex = null;
+    };
+    const stopGalleryTarget = onGalleryChatTarget((jid) => {
+      chatJid = jid;
+      filter = 'all';
+      inputQuery = '';
+      query = '';
+    });
+    window.addEventListener('shell-lock-changed', onLock);
     if (isShellReady()) loadData(false);
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
     return () => {
       active = false;
+      stopGalleryTarget();
+      window.removeEventListener('shell-lock-changed', onLock);
       stopAccount();
       clearInterval(clock);
+      pager.dispose();
     };
   });
 
@@ -123,6 +164,14 @@
     if (index >= 0) lightboxIndex = index;
   }
 
+  function loadMore(): void {
+    void pager.loadMore();
+  }
+
+  function retryLoad(): void {
+    void pager.retry();
+  }
+
   function handleKey(event: KeyboardEvent): void {
     if (event.key === 'Escape' && selectionMode && lightboxIndex === null) toggleSelectionMode();
   }
@@ -134,6 +183,8 @@
   <GalleryFolders
     {folders}
     totalCount={folders[0]?.count ?? 0}
+    partial={feed.hasMore && messages.length > 0}
+    {loading}
     activeJid={chatJid}
     {filter}
     {inputQuery}
@@ -151,10 +202,15 @@
     {chats}
     {now}
     {loading}
+    hasMore={feed.hasMore}
+    loadingMore={feed.loadingMore}
+    loadError={feed.error}
     {selectionMode}
     {selectedIds}
     {title}
     onactivate={activate}
+    onloadmore={loadMore}
+    onretry={retryLoad}
   />
 </div>
 

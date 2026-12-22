@@ -1,15 +1,19 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
   import { loadChatAvatar } from '../../../scripts/chat-avatar';
-  import { requestUnarchive } from '../../../scripts/conversation-bus';
+  import { requestMessageJump, requestUnarchive } from '../../../scripts/conversation-bus';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
+  import { conversationHeaderActions } from '../../../scripts/conversation-header';
   import { conversationStatusText, isReadOnlyKind } from '../../../scripts/conversation-logic';
+  import { openChatMedia } from '../../../scripts/conversation-media-link';
   import { clearDropped, mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import { openOfficialCall } from '../../../scripts/f5-data';
   import { initialsFor, supportsOnlinePresence } from '../../../scripts/chats-logic';
   import { createVoiceRecorder } from '../../../scripts/voice-recorder.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Composer from './Composer.svelte';
+  import ConversationSearch from './ConversationSearch.svelte';
   import MediaViewer from './MediaViewer.svelte';
   import MessageList from './MessageList.svelte';
 
@@ -29,9 +33,36 @@
   });
   let avatar = $state<string | null>(null);
   let lastVoiceJid: string | null = null;
+  let searchOpen = $state(false);
+  let searchButton = $state<HTMLButtonElement>();
+  let callError = $state('');
+  let calling = $state(false);
+  async function startCall(): Promise<void> {
+    if (calling) return;
+    calling = true;
+    callError = '';
+    try {
+      await openOfficialCall();
+    } catch {
+      callError = 'No se pudo abrir WhatsApp oficial.';
+    } finally {
+      calling = false;
+    }
+  }
+  function openSearch(): void { searchOpen = true; void tick().then(() => document.querySelector<HTMLInputElement>('#chat-search')?.focus()); }
+  function closeSearch(): void { searchOpen = false; void tick().then(() => searchButton?.focus()); }
+  function searchShortcut(event: KeyboardEvent): void {
+    const modifier = detectPlatform() === 'macos' ? event.metaKey : event.ctrlKey;
+    const view = document.querySelector<HTMLElement>('#chats-view');
+    const area = document.querySelector<HTMLElement>('#shell-content-area');
+    if (chat && !view?.hidden && !area?.hidden && modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault(); openSearch();
+    }
+  }
 
   const chat = $derived(store.chat);
   const readOnly = $derived(chat !== null && isReadOnlyKind(chat.kind));
+  const actions = $derived(chat ? conversationHeaderActions(chat) : null);
   const statusText = $derived(
     chat ? conversationStatusText(chat.kind, store.presence) : '',
   );
@@ -56,13 +87,16 @@
     const jid = chat?.jid ?? null;
     if (jid === lastVoiceJid) return;
     lastVoiceJid = jid;
+    searchOpen = false;
     voice.onChatChange(jid);
   });
 
   onMount(() => {
+    window.addEventListener('keydown', searchShortcut);
     const stopVoice = voice.attach();
     const stopStore = store.start();
     return () => {
+      window.removeEventListener('keydown', searchShortcut);
       stopVoice();
       stopStore();
     };
@@ -122,7 +156,7 @@
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-gutter-xs">
-          {#if chat.archived}
+          {#if actions?.unarchive}
             <button
               type="button"
               onclick={() => requestUnarchive(chat.jid)}
@@ -135,28 +169,44 @@
               <span>Desarchivar</span>
             </button>
           {:else}
-            {#if !readOnly}
-              <button type="button" disabled title="Próximamente" aria-label="Iniciar videollamada"
-                class={ACTION_BUTTON}>
+            {#if actions?.videoCall}
+              <button type="button" title="Videollamada" aria-label="Iniciar videollamada"
+                onclick={() => void startCall()} class={ACTION_BUTTON}>
                 <Icon name="videocam" class="h-[19px] w-[19px]" />
               </button>
-              <button type="button" disabled title="Próximamente" aria-label="Llamar por voz"
-                class={ACTION_BUTTON}>
+              <button type="button" title="Llamada de voz" aria-label="Llamar por voz"
+                onclick={() => void startCall()} class={ACTION_BUTTON}>
                 <Icon name="call" class="h-[19px] w-[19px]" />
               </button>
             {/if}
-            <button type="button" disabled title="Próximamente" aria-label="Buscar en este chat"
+            <button bind:this={searchButton} type="button" title="Buscar en este chat" aria-label="Buscar en este chat" aria-expanded={searchOpen} onclick={openSearch}
               class={ACTION_BUTTON}>
               <Icon name="search" class="h-[19px] w-[19px]" />
             </button>
-            <button type="button" disabled title="Próximamente"
-              aria-label="Archivos multimedia compartidos" class={ACTION_BUTTON}>
-              <Icon name="photo_library" class="h-[19px] w-[19px]" />
-            </button>
+            {#if actions?.media}
+              <button type="button" title="Archivos multimedia compartidos"
+                aria-label="Archivos multimedia compartidos"
+                onclick={() => openChatMedia(chat.jid)} class={ACTION_BUTTON}>
+                <Icon name="photo_library" class="h-[19px] w-[19px]" />
+              </button>
+            {/if}
           {/if}
         </div>
       </header>
 
+      {#if callError}
+        <p role="alert" class="glass-field mx-gutter-xs flex items-center justify-between gap-gutter-sm rounded-full px-gutter-md py-1 font-body text-body-sm text-error">
+          <span class="min-w-0 truncate">{callError}</span>
+          <button type="button" aria-label="Descartar aviso" onclick={() => (callError = '')}
+            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-error hover:bg-error/15">
+            <Icon name="close" class="h-4 w-4" />
+          </button>
+        </p>
+      {/if}
+
+      {#if searchOpen}
+        {#key chat.jid}<ConversationSearch jid={chat.jid} onclose={closeSearch} onjump={requestMessageJump} />{/key}
+      {/if}
       {#if store.pinned}
         <div
           class="glass-field mx-gutter-md flex items-center justify-between gap-gutter-md
@@ -181,8 +231,15 @@
         loadError={store.loadError}
         loadingOlder={store.loadingOlder}
         hasMore={store.nextBefore !== null}
+        historical={store.historical}
+        onrecent={() => void store.recent()}
+        onaround={(id) => store.around(id)}
+        onretrymessage={(message) => store.retryMessage(message)}
+        isRetrying={(message) => store.isRetrying(message)}
         onretry={() => store.retryFirstPage()}
         onloadolder={() => void store.loadOlder()}
+        onretryolder={() => store.retryOlder()}
+        olderPhase={store.olderPhase}
         onreact={(message, emoji) => store.react(message, emoji)}
         onreply={(message) => store.setReply(message)}
         onstar={(message) => store.toggleStar(message)}

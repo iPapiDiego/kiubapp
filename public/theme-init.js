@@ -56,6 +56,21 @@
     return DEFAULT_THEME;
   }
 
+  // Tamaño del texto (duplicado de src/scripts/text-scale.ts para aplicarlo
+  // antes del primer pintado y sin parpadeo).
+  var TEXT_SCALE_KEY = 'text-scale';
+  var TEXT_SCALES = { "small": true, "normal": true, "large": true, "xlarge": true };
+  function validTextScale(value) {
+    return typeof value === 'string' && Object.prototype.hasOwnProperty.call(TEXT_SCALES, value)
+      ? value
+      : 'normal';
+  }
+  function applyTextScale(value) {
+    if (root && typeof root.setAttribute === 'function') {
+      root.setAttribute('data-text-scale', validTextScale(value));
+    }
+  }
+
   // Preferencias de cristal por tema (duplicado de glass-preferences.ts para
   // aplicarlas antes del primer pintado sin importar módulos).
   var GLASS_THEMES_KEY = 'glass-themes';
@@ -242,6 +257,7 @@
   }
   var stored = readStored();
   var initialPrefersDark = Boolean(darkQuery && darkQuery.matches);
+  applyTextScale(readStored(TEXT_SCALE_KEY));
   currentTheme = resolve(stored, initialPrefersDark);
   migrateLegacy(currentTheme);
   applyAttributes(stored, initialPrefersDark);
@@ -263,6 +279,9 @@
       applyMaterial();
     });
     window.addEventListener('wa-glass-change', scheduleMaterial);
+    window.addEventListener('wa-text-scale-change', function (event) {
+      applyTextScale(event && event.detail);
+    });
     window.addEventListener('wa-window-material', function (event) {
       materialPreference = validMaterial(event.detail);
       applyMaterial();

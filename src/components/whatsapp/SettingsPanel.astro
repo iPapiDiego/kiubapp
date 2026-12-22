@@ -12,7 +12,7 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
 <div
   id="settings-panel"
   hidden
-  class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)] overflow-hidden text-on-surface"
+  class="grid h-full min-h-0 grid-cols-[clamp(240px,28vw,340px)_minmax(0,1fr)] overflow-hidden text-on-surface"
 >
   <aside
     aria-label="Categorías de ajustes"
@@ -27,10 +27,10 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     >
       <div class="min-w-0">
         <h2 id="settings-section-title" class="font-headline text-headline-md text-on-surface">
-          Apariencia y Cristal
+          Apariencia
         </h2>
         <p id="settings-section-subtitle" class="text-body-sm text-on-surface-variant">
-          Personaliza la transparencia, el fondo y el tamaño del texto
+          Cambia el tema, el fondo y el tamaño del texto
         </p>
       </div>
     </header>
@@ -52,7 +52,7 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
 
 <style is:global>
   #settings-panel .settings-category[aria-current] {
-    background-color: color-mix(in srgb, var(--glass-base) var(--glass-row-o), transparent);
+    background-color: color-mix(in srgb, var(--theme-glass-row-c, var(--glass-base)) var(--glass-row-o), transparent);
     border-color: var(--glass-border);
     box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
   }
@@ -99,6 +99,21 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     color: var(--color-on-primary);
     opacity: 0.9;
   }
+  #settings-panel [data-theme-swatch] {
+    border-color: color-mix(in srgb, var(--color-outline) 80%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--color-on-surface) 18%, transparent);
+    outline-offset: -2px;
+  }
+  #settings-panel .settings-option[aria-pressed='true'] [data-theme-swatch] {
+    border-color: var(--color-on-primary);
+    outline: 1px solid color-mix(in srgb, var(--color-on-primary) 65%, transparent);
+    outline-offset: -2px;
+  }
+  html[data-window-backdrop='desktop'] #settings-panel .settings-option[aria-pressed='true'] [data-theme-swatch] {
+    border-color: color-mix(in srgb, var(--color-outline) 90%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--color-on-surface) 24%, transparent);
+    outline-offset: -2px;
+  }
   #settings-panel .settings-switch {
     justify-content: flex-start;
     background-color: var(--color-surface-container-highest);
@@ -118,5 +133,59 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
   }
   #settings-panel #shortcut-list kbd {
     border-color: var(--glass-border);
+  }
+  #settings-panel .settings-choice {
+    border: 1px solid var(--glass-border);
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-o), transparent);
+    color: var(--color-on-surface);
+    transition:
+      background-color var(--transition-duration-state-change) var(--ease-state-change),
+      border-color var(--transition-duration-state-change) var(--ease-state-change);
+  }
+  #settings-panel .settings-choice:hover {
+    border-color: color-mix(in srgb, var(--color-glass-specular) 70%, transparent);
+  }
+  #settings-panel .settings-choice[aria-pressed='true'] {
+    background-color: var(--color-secondary-container);
+    border-color: var(--glass-border);
+    color: var(--color-on-surface);
+    box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+  }
+  #settings-panel .glass-select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+  #settings-panel .glass-select-wrap::after {
+    content: '';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--color-on-surface-variant);
+    border-bottom: 2px solid var(--color-on-surface-variant);
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
+  #settings-panel .glass-select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 36px;
+    padding-right: 2.25rem;
+    cursor: pointer;
+    color: var(--color-on-surface);
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-o), transparent);
+  }
+  #settings-panel .glass-select:hover {
+    border-color: color-mix(in srgb, var(--color-glass-specular) 75%, transparent);
+  }
+  #settings-panel .glass-select:disabled {
+    cursor: default;
+  }
+  #settings-panel .glass-select:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
   }
 </style>

@@ -26,6 +26,14 @@ type Engine struct {
 	historyMu        stdsync.Mutex
 	historyFailed    bool
 	historyStarted   bool
+	FetchGroup       func(types.JID) (*types.GroupInfo, error)
+	onDemandMu       stdsync.Mutex
+	onDemand         map[string]chan struct{}
+	progressMu       stdsync.Mutex
+	progress         historyProgress
+	stallTimer       *time.Timer
+	stallGen         int
+	historyStall     time.Duration
 }
 
 func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
@@ -58,6 +66,10 @@ func (e *Engine) ResetAccount() {
 	e.historyFailed = false
 	e.historyStarted = false
 	e.historyMu.Unlock()
+	e.stopHistoryProgress()
+	e.onDemandMu.Lock()
+	e.onDemand = nil
+	e.onDemandMu.Unlock()
 }
 
 func (e *Engine) Handle(event any) {
@@ -151,6 +163,7 @@ func (e *Engine) Handle(event any) {
 				e.update(v.JID, func(c *store.Chat) { c.Name = name })
 			}
 		}
+		e.groupInfo(v)
 	case *events.ChatPresence:
 		jid := e.Canonical(v.Chat)
 		if jid.Server == types.NewsletterServer || jid.Server == types.BroadcastServer {
@@ -176,6 +189,7 @@ func (e *Engine) message(v *events.Message) {
 		v.Info.Sender = v.Info.Chat
 		v.Info.IsGroup = false
 	}
+	rawChat := v.Info.Chat.ToNonAD().String()
 	jid := e.Canonical(v.Info.Chat)
 	v.Info.Chat = jid
 	if jid.IsEmpty() {
@@ -183,7 +197,7 @@ func (e *Engine) message(v *events.Message) {
 	}
 	classified := classifyMessage(v.Message)
 	if classified.Ignored {
-		e.persistMessage(v.Info, v.Message, v.IsViewOnce)
+		e.persistMessageOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
 		return
 	}
 	// El contador se actualiza antes de emitir el mensaje para que la UI pueda
@@ -226,10 +240,10 @@ func (e *Engine) message(v *events.Message) {
 			c.Last = last
 		}
 	})
-	e.persistLive(v.Info, v.Message, v.IsViewOnce)
+	e.persistLiveOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
 }
 
-func (e *Engine) history(v *events.HistorySync) {
+func (e *Engine) historyLegacy(v *events.HistorySync) {
 	if v.Data == nil {
 		return
 	}
@@ -349,46 +363,6 @@ func (e *Engine) history(v *events.HistorySync) {
 		p = 100
 	}
 	e.Emit("sync_progress", map[string]any{"percent": p})
-}
-
-// historyNewest devuelve la marca de tiempo más reciente del bloque de historial.
-func historyNewest(h *waHistorySync.Conversation) int64 {
-	var newest int64
-	for _, hm := range h.GetMessages() {
-		if web := hm.GetMessage(); web != nil {
-			if ts := int64(web.GetMessageTimestamp()); ts > newest {
-				newest = ts
-			}
-		}
-	}
-	return newest
-}
-
-// historyLast elige el último mensaje real del historial más reciente que el actual.
-func historyLast(h *waHistorySync.Conversation, current *store.Last) *store.Last {
-	var candidate *store.Last
-	latest := current
-	for _, hm := range h.GetMessages() {
-		m := hm.GetMessage()
-		if m == nil || m.GetMessage() == nil || isControlMessage(m.GetMessage()) {
-			continue
-		}
-		key := m.GetKey()
-		if key.GetID() == "" {
-			continue
-		}
-		t := int64(m.GetMessageTimestamp())
-		if latest != nil && latest.Timestamp >= t {
-			continue
-		}
-		last := &store.Last{Preview: preview(m.GetMessage()), Timestamp: t, FromMe: key.GetFromMe(), ID: key.GetID()}
-		if last.FromMe {
-			last.Status = status("sent")
-		}
-		candidate = last
-		latest = last
-	}
-	return candidate
 }
 
 // favorites aplica la lista completa publicada por app state.

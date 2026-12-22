@@ -64,7 +64,10 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
       sender_name: peer,
       timestamp: todayAt(14, 30),
       kind: 'image',
-      media: { mime: 'image/svg+xml', size: 148_000, duration_s: 0, file_name: 'cala.svg', has_thumb: true },
+      media: {
+        mime: 'image/svg+xml', size: 148_000, duration_s: 0, file_name: 'cala.svg',
+        has_thumb: true, width: 600, height: 840,
+      },
     }),
     baseMessage({
       id: 'demo-3b',
@@ -73,7 +76,10 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
       timestamp: todayAt(14, 30),
       kind: 'image',
       caption: 'Mira estas fotos de la cala y del desayuno de esta mañana.',
-      media: { mime: 'image/svg+xml', size: 132_000, duration_s: 0, file_name: 'desayuno.svg', has_thumb: true },
+      media: {
+        mime: 'image/svg+xml', size: 132_000, duration_s: 0, file_name: 'desayuno.svg',
+        has_thumb: true, width: 1100, height: 720,
+      },
       reactions: [{ emoji: '❤️', count: 2, from_me: false }],
     }),
     baseMessage({
@@ -85,12 +91,31 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
       media: { mime: 'audio/ogg', size: 42_000, duration_s: 24, file_name: '', has_thumb: false },
     }),
     baseMessage({
+      id: 'demo-4b',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 31),
+      kind: 'image',
+      media: {
+        mime: 'image/svg+xml', size: 128_000, duration_s: 0, file_name: 'cala-vertical.svg',
+        has_thumb: true, width: 720, height: 960,
+      },
+    }),
+    baseMessage({
       id: 'demo-5',
       chat_jid: chat.jid,
       sender_name: mine,
       from_me: true,
       timestamp: todayAt(14, 32),
       text: '¡Brutales! Guardamos ese sitio para el finde que viene.',
+      quoted: {
+        id: 'demo-4b',
+        sender_name: peer,
+        preview: '📷 Foto',
+        kind: 'image',
+        has_thumb: true,
+        available: true,
+      },
       status: 'read',
     }),
   ];

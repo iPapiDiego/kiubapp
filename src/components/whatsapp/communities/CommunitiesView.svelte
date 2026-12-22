@@ -1,57 +1,101 @@
 <script lang="ts">
+  import { publishRailTotal } from '../../../scripts/rail-totals';
   import { onMount } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
-  import type { IconName } from '../../../lib/icons';
-  import type { WaCommunity, WaCommunityGroup } from '../../../types/wa';
-  import { initialsFor } from '../../../scripts/chats-logic';
+  import type { Chat, WaCommunity } from '../../../types/wa';
   import {
-    announcementPreview,
-    announcementTime,
-    communityMeta,
-    findAnnouncement,
-    groupPreview,
-    groupTime,
-    regularGroups,
-    sortCommunities,
+    communityGroupChat, mergeCommunityTree, orderedGroups, sortCommunities,
   } from '../../../scripts/communities-logic';
+  import { getChatsStore } from '../../../scripts/chats-store.svelte';
   import { selectConversation } from '../../../scripts/conversation-bus';
   import { loadCommunities } from '../../../scripts/f5-data';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
-  import {
-    clearMediaCaches,
-    isShellReady,
-  } from '../../../scripts/media-data';
+  import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
-  import Icon from '../../ui/Icon.svelte';
   import CommunitiesList from './CommunitiesList.svelte';
 
-  const demo = !isTauriRuntime();
-  const GROUP_ICONS: IconName[] = ['beach_access', 'restaurant', 'directions_car', 'groups'];
-  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
-    + 'rounded-full text-on-surface transition-colors duration-state-change disabled:opacity-50';
-
+  const native = isTauriRuntime();
+  const store = getChatsStore(native);
   let communities = $state<WaCommunity[]>([]);
   let loading = $state(true);
   let error = $state('');
-  let selectedJid = $state<string | null>(null);
+  let selectedGroupJid = $state<string | null>(null);
   let now = $state(Math.floor(Date.now() / 1000));
+  let sectionActive = $state(false);
 
-  const ordered = $derived(sortCommunities(communities));
-  const selected = $derived(ordered.find((entry) => entry.jid === selectedJid) ?? ordered[0] ?? null);
-  const announcement = $derived(selected ? findAnnouncement(selected) : null);
-  const groups = $derived(selected ? regularGroups(selected) : []);
+  const knownChats = $derived<Chat[]>([
+    ...store.activeChats,
+    ...store.channelChats,
+    ...store.communityChats,
+    ...store.archivedChats,
+  ]);
+  const merged = $derived(
+    sortCommunities(mergeCommunityTree(communities, store.communityChats, knownChats)),
+  );
 
+  function findGroup(jid: string): Chat | null {
+    for (const community of merged) {
+      const group = orderedGroups(community).find((item) => item.jid === jid);
+      if (!group) continue;
+      const live = knownChats.find((chat) => chat.jid === jid);
+      return communityGroupChat(community.jid, group, live);
+    }
+    return null;
+  }
 
+  function selectGroup(chat: Chat): void {
+    selectedGroupJid = chat.jid;
+    selectConversation({ jid: chat.jid, name: chat.name, kind: 'group' });
+  }
 
-  $effect(() => {
-    if (ordered.length === 0) {
-      if (selectedJid !== null) selectedJid = null;
+  function firstGroupChat(): Chat | null {
+    const community = merged[0];
+    const group = community ? orderedGroups(community)[0] : null;
+    if (!community || !group) return null;
+    const live = knownChats.find((chat) => chat.jid === group.jid);
+    return communityGroupChat(community.jid, group, live);
+  }
+
+  function syncSectionConversation(): void {
+    if (!sectionActive) return;
+    const current = selectedGroupJid ? findGroup(selectedGroupJid) : null;
+    if (current) {
+      selectConversation({ jid: current.jid, name: current.name, kind: 'group' });
       return;
     }
-    if (!ordered.some((entry) => entry.jid === selectedJid)) selectedJid = ordered[0]!.jid;
+    if (selectedGroupJid) selectedGroupJid = null;
+    const first = !native ? firstGroupChat() : null;
+    if (first) {
+      selectGroup(first);
+      return;
+    }
+    selectConversation(null);
+  }
+
+  $effect(() => {
+    if (selectedGroupJid && !findGroup(selectedGroupJid)) selectedGroupJid = null;
+  });
+
+  $effect(() => {
+    sectionActive;
+    merged;
+    knownChats;
+    if (!sectionActive) return;
+    const current = selectedGroupJid ? findGroup(selectedGroupJid) : null;
+    if (current) {
+      selectConversation({ jid: current.jid, name: current.name, kind: 'group' });
+    } else if (!native && !selectedGroupJid) {
+      const first = firstGroupChat();
+      if (first) selectGroup(first);
+    }
+  });
+
+  $effect(() => {
+    publishRailTotal('communities-unread-total', store.communitiesUnreadTotal);
   });
 
   onMount(() => {
+    const stopStore = store.start();
     let active = true;
     let loadSeq = 0;
 
@@ -60,7 +104,7 @@
       communities = [];
       loading = true;
       error = '';
-      selectedJid = null;
+      selectedGroupJid = null;
     }
 
     function loadData(force: boolean): void {
@@ -82,9 +126,7 @@
           // Cancelado por bloqueo o cambio de cuenta: se recargará al volver.
         })
         .finally(() => {
-          if (
-            active && seq === loadSeq && generation === accountGeneration() && isShellReady()
-          ) {
+          if (active && seq === loadSeq && generation === accountGeneration() && isShellReady()) {
             loading = false;
           }
         });
@@ -100,162 +142,55 @@
       if (isShellReady()) loadData(true);
     });
     if (isShellReady()) loadData(false);
-    const clock = setInterval(() => {
-      now = Math.floor(Date.now() / 1000);
-    }, 60_000);
+    const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const onView = (event: Event): void => {
+      const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
+      sectionActive = detail?.section === 'communities' && detail?.panel === 'whatsapp';
+      syncSectionConversation();
+    };
+    const onOpen = (event: Event): void => {
+      const jid = (event as CustomEvent<{ chatJid?: string }>).detail?.chatJid;
+      if (!jid) return;
+      const chat = findGroup(jid) ?? store.communityChats.find((item) => item.jid === jid) ?? null;
+      if (chat) selectGroup(chat);
+    };
+    const onLock = (event: Event): void => {
+      const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
+      if (!nextLocked) return;
+      selectedGroupJid = null;
+    };
+    const pane = document.querySelector<HTMLElement>('#communities-pane');
+    sectionActive = Boolean(pane && !pane.hidden);
+    window.addEventListener('shell-view-changed', onView);
+    window.addEventListener('shell-open-chat', onOpen);
+    window.addEventListener('shell-lock-changed', onLock);
     return () => {
       active = false;
+      stopStore();
       stopAccount();
       clearInterval(clock);
+      window.removeEventListener('shell-view-changed', onView);
+      window.removeEventListener('shell-open-chat', onOpen);
+      window.removeEventListener('shell-lock-changed', onLock);
     };
   });
-
-
-
-  function openGroup(group: WaCommunityGroup): void {
-    window.dispatchEvent(new CustomEvent('shell-navigate', { detail: { section: 'chats' } }));
-    selectConversation({ jid: group.jid, name: group.name, kind: 'group' });
-  }
 </script>
 
-<div class="grid h-full min-h-0 grid-cols-[340px_minmax(0,1fr)]">
-  <CommunitiesList
-    {ordered}
-    {selected}
-    {loading}
-    {error}
-    {now}
-    onselect={(jid) => {
-      selectedJid = jid;
-    }}
-  />
-
-  <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
-    {#if selected}
-      <header
-        class="glass-bar flex items-center justify-between gap-gutter-md border-b
-          border-glass-specular/60 px-gutter-xl py-gutter-lg"
-      >
-        <div class="flex min-w-0 items-center gap-gutter-md">
-          <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2
-              border-glass-specular/90 bg-primary-container font-title text-title-md
-              text-on-primary-container shadow-sm"
-            aria-hidden="true">{initialsFor(selected.name)}</span
-          >
-          <div class="min-w-0">
-            <h2 class="truncate font-headline text-headline-md text-on-surface">{selected.name}</h2>
-            <p class="truncate text-body-sm text-on-surface-variant">{communityMeta(selected)}</p>
-          </div>
-        </div>
-        <div class="flex shrink-0 items-center gap-gutter-xs">
-          <button
-            type="button"
-            aria-label="Añadir grupo (próximamente)"
-            title="Próximamente"
-            disabled
-            class={ICON_BUTTON}
-          >
-            <Icon name="add" class="h-[18px] w-[18px]" />
-          </button>
-          <button
-            type="button"
-            aria-label="Información de comunidad (próximamente)"
-            title="Próximamente"
-            disabled
-            class={ICON_BUTTON}
-          >
-            <Icon name="info" class="h-[18px] w-[18px]" />
-          </button>
-        </div>
-      </header>
-
-      <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-lg overflow-y-auto p-gutter-xl">
-        <button
-          type="button"
-          onclick={() => {
-            if (announcement) openGroup(announcement);
-          }}
-          disabled={!announcement}
-          aria-label={`Avisos de la comunidad: ${announcementPreview(selected)}`}
-          class="glass-card flex w-full items-center justify-between gap-gutter-md rounded-2xl
-            p-gutter-lg text-left disabled:cursor-default"
-        >
-          <span class="flex min-w-0 items-center gap-gutter-md">
-            <span
-              class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl
-                bg-primary text-on-primary shadow-sm"
-              aria-hidden="true"
-            >
-              <Icon name="campaign" class="h-6 w-6" />
-            </span>
-            <span class="flex min-w-0 flex-col gap-0.5">
-              <span class="flex items-center gap-gutter-sm">
-                <span class="font-title text-title-lg text-on-surface">Avisos de la comunidad</span>
-                {#if demo}
-                  <span
-                    class="shrink-0 rounded-full bg-secondary-container px-gutter-sm py-gutter-xs
-                      font-label text-label-sm text-primary"
-                    >Fijado</span
-                  >
-                {/if}
-              </span>
-              <span class="truncate text-body-md text-on-surface-variant">
-                {announcementPreview(selected)}
-              </span>
-            </span>
-          </span>
-          <span class="shrink-0 font-body text-body-sm tabular-nums text-primary">
-            {announcementTime(selected, now)}
-          </span>
-        </button>
-
-        <section class="flex flex-col gap-gutter-md">
-          <h3 class="font-title text-title-lg text-on-surface">Grupos en esta comunidad</h3>
-          {#if groups.length === 0}
-            <p class="text-body-sm text-on-surface-variant">Esta comunidad no tiene grupos.</p>
-          {:else}
-            <div
-              class="glass-card flex flex-col divide-y divide-glass-specular/60 rounded-2xl
-                px-gutter-lg"
-            >
-              {#each groups as group, index (group.jid)}
-                <button
-                  type="button"
-                  onclick={() => openGroup(group)}
-                  class="flex w-full items-center justify-between gap-gutter-md py-gutter-md
-                    text-left transition-colors duration-state-change"
-                >
-                  <span class="flex min-w-0 items-center gap-gutter-md">
-                    <span
-                      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full
-                        bg-secondary-container text-primary"
-                      aria-hidden="true"
-                    >
-                      <Icon name={GROUP_ICONS[index % GROUP_ICONS.length]} class="h-5 w-5" />
-                    </span>
-                    <span class="flex min-w-0 flex-col">
-                      <span class="truncate font-title text-title-md text-on-surface">
-                        {group.name}
-                      </span>
-                      <span class="truncate text-body-sm text-on-surface-variant">
-                        {groupPreview(group)}
-                      </span>
-                    </span>
-                  </span>
-                  <span class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
-                    {groupTime(group, now)}
-                  </span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </section>
-      </div>
-    {:else if !loading}
-      <div class="flex h-full items-center justify-center">
-        <p class="text-body-sm text-on-surface-variant">Selecciona una comunidad</p>
-      </div>
-    {/if}
-  </main>
+<div class="h-full min-h-0">
+  {#if error}
+    <p role="alert" class="glass-bar mx-gutter-md my-gutter-sm rounded-xl p-gutter-sm text-center text-body-sm text-error">
+      {error}
+    </p>
+  {/if}
+  <div class="h-full min-h-0">
+    <CommunitiesList
+      communities={merged}
+      {knownChats}
+      activeGroupJid={selectedGroupJid}
+      {loading}
+      {error}
+      {now}
+      onselectgroup={(_community, _group, chat) => selectGroup(chat)}
+    />
+  </div>
 </div>

@@ -292,7 +292,7 @@ describe('controles y aplicación al cambiar de tema', () => {
       expect(root.dataset.glassExtreme).toBe('off');
       expect(rootProps.has('--glass-transparency')).toBe(false);
       expect(styleButtons.map((button) => button.attrs.get('aria-pressed'))).toEqual(['false', 'true', 'false']);
-      expect(styleButtons.map((button) => button.caption.textContent)).toEqual(['Blur suave', 'Activo', 'Alta claridad']);
+      expect(styleButtons.map((button) => button.caption.textContent)).toEqual(['Desenfoque suave', 'Activo', 'Alta claridad']);
 
       handlers.get('style:satin:click')?.();
       expect(root.dataset.glass).toBe('satin');

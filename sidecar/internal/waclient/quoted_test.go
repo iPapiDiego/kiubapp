@@ -146,7 +146,7 @@ func TestBuildQuotedContextDegradesWithoutMediaData(t *testing.T) {
 		{"imagen sin media", "image", nil, nil, "📷 Foto"},
 		{"imagen sin mime", "image", &store.Media{}, nil, "📷 Foto"},
 		{"imagen sin media con caption", "image", nil, strPtr("Solo texto"), "Solo texto"},
-		{"vídeo sin mime", "video", &store.Media{Size: 10}, nil, "📹 Video"},
+		{"vídeo sin mime", "video", &store.Media{Size: 10}, nil, "📹 Vídeo"},
 		{"voz sin media", "voice", nil, nil, "🎤 Nota de voz"},
 		{"documento sin nombre", "document", &store.Media{MIME: "application/pdf"}, nil, "📄 Documento"},
 		{"sticker sin mime", "sticker", &store.Media{}, nil, "Sticker"},

@@ -38,19 +38,24 @@
     oncancelreply,
   }: Props = $props();
 
-  const DISABLED = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
-    + 'text-on-surface-variant transition-colors duration-state-change hover:text-on-surface '
-    + 'disabled:cursor-default';
   const EMOJI_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
     + 'text-on-surface-variant transition-colors duration-state-change '
-    + 'hover:bg-surface-container-lowest/70 hover:text-on-surface';
+    + 'hover:bg-surface-container-lowest/70 hover:text-on-surface '
+    + 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary '
+    + 'disabled:cursor-default disabled:opacity-50';
+  const RIGHT_BUTTON = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full '
+    + 'transition-colors duration-state-change focus-visible:outline-2 '
+    + 'focus-visible:outline-offset-2 focus-visible:outline-primary '
+    + 'disabled:cursor-default disabled:opacity-60';
   const ATTACH_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
-    + 'rounded-full text-on-surface';
+    + 'rounded-full text-on-surface focus-visible:outline-2 '
+    + 'focus-visible:outline-offset-2 focus-visible:outline-primary';
 
   let text = $state(initialDraft);
   let emojiOpen = $state(false);
   let mediaOpen = $state(false);
   let mediaBusy = $state(false);
+  let attachButton = $state<HTMLButtonElement | null>(null);
   let textarea = $state<HTMLTextAreaElement | null>(null);
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
@@ -59,6 +64,8 @@
   let lastReplyId: string | null = null;
 
   const hasText = $derived(text.trim().length > 0);
+  const hasAttachments = $derived(droppedFiles.length > 0);
+  const showSend = $derived(hasText || hasAttachments);
 
   // Al responder, lleva el foco al editor sin tocar el borrador y con el cursor al final.
   $effect(() => {
@@ -148,7 +155,10 @@
 
   function submit(): void {
     const value = text;
-    if (!value.trim()) return;
+    if (!value.trim()) {
+      if (droppedFiles.length > 0) void pickKind('document', true);
+      return;
+    }
     endTyping();
     onsend(value);
     text = '';
@@ -162,6 +172,14 @@
     emojiOpen = false;
     mediaOpen = false;
     textarea?.focus();
+  }
+
+  function closeMediaMenu(restoreFocus = false): void {
+    mediaOpen = false;
+    if (!restoreFocus) return;
+    void tick().then(() => {
+      if (!mediaOpen) attachButton?.focus({ preventScroll: true });
+    });
   }
 
   function handleEscapeKey(event: KeyboardEvent): void {
@@ -246,7 +264,7 @@
         aria-label="Cancelar respuesta"
         title="Cancelar respuesta"
         onclick={cancelReply}
-        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full
+        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full
           text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
@@ -282,8 +300,8 @@
     <form
       onsubmit={(event) => { event.preventDefault(); submit(); }}
       onkeydown={handleEscapeKey}
-      class="glass-float relative flex items-center gap-gutter-sm rounded-full
-        px-gutter-md py-gutter-sm"
+      class="composer-form glass-float relative flex items-center gap-gutter-sm rounded-full
+        px-gutter-md py-gutter-sm max-[860px]:gap-gutter-xs max-[860px]:px-gutter-sm"
     >
     {#if emojiOpen}
       <EmojiPicker onpick={insertEmoji} onclose={() => (emojiOpen = false)} />
@@ -292,10 +310,11 @@
       <ComposerMenu
         busy={mediaBusy}
         onpick={(kind) => void pickKind(kind)}
-        onclose={() => (mediaOpen = false)}
+        onclose={closeMediaMenu}
       />
     {/if}
     <button
+      bind:this={attachButton}
       type="button"
       aria-label="Adjuntar archivo"
       title="Adjuntar archivo"
@@ -318,27 +337,54 @@
       onkeydown={handleKey}
       rows="1"
       aria-label="Escribe un mensaje"
-      placeholder="Escribe un mensaje..."
-      class="max-h-28 min-h-6 flex-1 resize-none border-none bg-transparent px-gutter-xs py-1
-        font-body text-body-md text-on-surface placeholder:text-on-surface-variant
-        focus-visible:outline-none"
+      placeholder="Escribe un mensaje…"
+      class="composer-input max-h-28 min-h-6 flex-1 resize-none border-none bg-transparent
+        px-gutter-xs py-1 font-body text-on-surface placeholder:text-on-surface-variant
+        focus:outline-none focus-visible:outline-none"
     ></textarea>
-    <button type="button" disabled title="Próximamente" aria-label="Enviar foto o vídeo"
-      class={DISABLED}>
-      <Icon name="photo_camera" class="h-5 w-5" />
+    <button type="button" aria-label="Enviar foto" title="Enviar foto" disabled={mediaBusy}
+      onclick={() => void pickKind('image')} class={EMOJI_BUTTON}>
+      <Icon name="image" class="h-5 w-5" />
     </button>
-    <button type="button" aria-label="Grabar nota de voz" title="Grabar nota de voz"
-      onclick={() => void voice.start()} class={EMOJI_BUTTON}>
-      <Icon name="mic" class="h-5 w-5" />
-    </button>
-    <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje"
-      aria-disabled={!hasText}
-      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary
-        text-on-primary shadow-md ring-1 ring-glass-specular/60 transition-transform
-        duration-state-change active:scale-95 aria-disabled:cursor-default
-        aria-disabled:active:scale-100">
-      <Icon name="arrow_upward" class="h-5 w-5" />
-    </button>
+    {#if showSend}
+      <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje" disabled={mediaBusy}
+        class="{RIGHT_BUTTON} bg-primary text-on-primary shadow-md ring-1 ring-glass-specular/60
+          transition-transform active:scale-95 disabled:active:scale-100">
+        <Icon name="arrow_upward" class="h-5 w-5" />
+      </button>
+    {:else}
+      <button type="button" aria-label="Grabar nota de voz" title="Grabar nota de voz"
+        onclick={() => void voice.start()}
+        class="{RIGHT_BUTTON} text-on-surface-variant hover:bg-surface-container-lowest/70 hover:text-on-surface">
+        <Icon name="mic" class="h-5 w-5" />
+      </button>
+    {/if}
   </form>
   {/if}
 </footer>
+
+<style>
+  .composer-form:focus-within {
+    box-shadow:
+      0 0 0 2px var(--color-primary),
+      var(--glass-shadow-float),
+      var(--glass-ring),
+      var(--glass-highlight) !important;
+  }
+
+  .composer-form textarea:focus,
+  .composer-form textarea:focus-visible {
+    outline: none !important;
+  }
+
+  .composer-input {
+    font-size: calc(14px * var(--app-text-scale, 1));
+    line-height: calc(20px * var(--app-text-scale, 1));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .composer-form :global(button) {
+      transition: none;
+    }
+  }
+</style>

@@ -29,6 +29,9 @@ func (c *Client) startRecovery() {
 		if cli == nil {
 			return
 		}
+		if c.HistoryState() != "complete" {
+			c.startAutoHistory()
+		}
 		ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 		defer cancel()
 		c.reconcileLIDs(ctx)
@@ -36,15 +39,6 @@ func (c *Client) startRecovery() {
 		c.reconcileGroups(groupsCtx, cli)
 		stop()
 		c.reconcileContacts(ctx, cli)
-		if c.HistoryState() != "complete" {
-			c.mu.Lock()
-			request := !c.historyRequested
-			c.historyRequested = true
-			c.mu.Unlock()
-			if request {
-				c.requestHistory(ctx, cli)
-			}
-		}
 		c.mu.Lock()
 		newsletters := !c.newslettersRequested
 		if newsletters {
@@ -140,10 +134,16 @@ func (c *Client) reconcileGroups(ctx context.Context, cli *whatsmeow.Client) {
 			continue
 		}
 		settings, _ := cli.Store.ChatSettings.GetChatSettings(ctx, jid)
-		c.reconcile(jid, group.Name, settings)
+		c.reconcileWith(jid, group.Name, settings, func(chat *store.Chat) {
+			parent := group.LinkedParentJID.ToNonAD()
+			store.ApplyGroupInfo(chat, parent, group.IsParent, group.IsDefaultSubGroup)
+		})
 	}
 }
 func (c *Client) reconcile(jid types.JID, name string, settings types.LocalChatSettings) {
+	c.reconcileWith(jid, name, settings, nil)
+}
+func (c *Client) reconcileWith(jid types.JID, name string, settings types.LocalChatSettings, apply func(*store.Chat)) {
 	name = store.CleanName(name)
 	chat, err := c.chats.Update(jid.String(), func(chat *store.Chat) {
 		current := store.CleanName(chat.Name)
@@ -159,38 +159,15 @@ func (c *Client) reconcile(jid types.JID, name string, settings types.LocalChatS
 			chat.Archived = settings.Archived
 			chat.Muted = settings.MutedUntil.After(time.Now())
 		}
+		if apply != nil {
+			apply(chat)
+		}
 	})
 	if err == nil && store.IsRealChat(chat) {
 		c.emit("chat_upsert", map[string]any{"chat": chat})
 	}
 }
 
-// Una petición recupera hasta 50 mensajes anteriores a una ancla existente.
-func (c *Client) requestHistory(ctx context.Context, cli *whatsmeow.Client) {
-	anchors, err := c.chats.HistoryAnchors(10)
-	if err != nil {
-		return
-	}
-	for _, anchor := range anchors {
-		if ctx.Err() != nil {
-			return
-		}
-		jid, err := types.ParseJID(anchor.ChatJID)
-		if err != nil {
-			continue
-		}
-		sender, _ := types.ParseJID(anchor.SenderJID)
-		info := types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: anchor.FromMe, IsGroup: jid.Server == types.GroupServer}, ID: anchor.ID, Timestamp: time.Unix(anchor.Timestamp, 0)}
-		_, _ = cli.SendPeerMessage(ctx, cli.BuildHistorySyncRequest(&info, 50))
-		timer := time.NewTimer(250 * time.Millisecond)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		}
-	}
-}
 func (c *Client) contactName(ctx context.Context, cli *whatsmeow.Client, jid types.JID) string {
 	ids := []types.JID{jid}
 	if jid.Server == types.HiddenUserServer {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/google/uuid"
 	"go.mau.fi/whatsmeow/types"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -60,6 +61,17 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	switch cmd {
 	case "messages_list":
 		return v, read && len(fields) == 3 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && (v.Before == nil || len(*v.Before) <= 2048)
+	case "messages_search":
+		if v.Text == nil {
+			return v, false
+		}
+		trimmed := strings.TrimSpace(*v.Text)
+		v.Text = &trimmed
+		return v, read && len(fields) == 4 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && utf8.RuneCountInString(trimmed) >= 2 && utf8.RuneCountInString(trimmed) <= 100 && (v.Before == nil || len(*v.Before) <= 2048)
+	case "messages_around":
+		return v, read && len(fields) == 3 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && v.MessageID != nil && validID(*v.MessageID)
+	case "messages_older":
+		return v, read && len(fields) == 1
 	case "mark_read":
 		return v, read && len(fields) == 1
 	case "send_text":

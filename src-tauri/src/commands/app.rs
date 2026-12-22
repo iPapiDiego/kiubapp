@@ -4,7 +4,7 @@ use crate::platform;
 use crate::services::cache::{clear_disk_cache, MemoryCache};
 use crate::utils::error::{AppError, AppResult};
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Información básica de la aplicación expuesta al frontend.
 #[derive(Debug, Clone, Serialize)]
@@ -69,8 +69,11 @@ pub async fn clear_app_cache(
         return Err(AppError::Internal("No se pudo limpiar la caché".into()));
     }
     let memory_entries_cleared = cache.clear();
+    // El sidecar ya vació índice, reservas y generación con clear_media_cache;
+    // borrar la carpeta después es seguro porque recrea su raíz al operar.
     let disk_entries_cleared = clear_disk_cache(&cache_dir)
         .map_err(|_| AppError::Internal("No se pudo limpiar la caché".into()))?;
+    let _ = app.emit_to("shell", "wa://media-cache-cleared", serde_json::json!({}));
 
     if app.get_webview("whatsapp").is_some() {
         crate::services::session::clear_webview(&app, false).await?;

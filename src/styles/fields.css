@@ -1,0 +1,5 @@
+/* Contorno de los campos de texto: al menos 3:1 contra su tarjeta en los 7
+   temas (WCAG 1.4.11). El !important vence los bordes de cristal de cada tema. */
+.field-outline {
+  border: 1px solid color-mix(in srgb, var(--color-on-surface) 48%, transparent) !important;
+}

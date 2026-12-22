@@ -96,7 +96,7 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 		}
 		return map[string]any{}, err
 	case "media_download":
-		if m.Media == nil || m.Media.Size > uint64(media.MaxBytes-64) {
+		if m.Media == nil || m.Media.Size > uint64(media.MaxItemBytes) {
 			return nil, errors.New("invalid media")
 		}
 		if path, ok := c.media.Get(chat, m.ID, m.Media.MIME); ok {
@@ -131,7 +131,48 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 			last = n
 			c.emit("media_progress", map[string]any{"chat_jid": chat, "message_id": m.ID, "received": n, "total": m.Media.Size})
 		}
-		path, size, err := c.media.Download(chat, m.ID, m.Media.MIME, int64(m.Media.Size), func(f *media.LimitedFile) error { return conn.DownloadToFile(ctx, file, f) }, progress)
+		path, size, err := c.media.Download(chat, m.ID, m.Media.MIME, int64(m.Media.Size), func(f *media.LimitedFile) error {
+			err := conn.DownloadToFile(ctx, file, f)
+			if channelMediaGone(jid, err) {
+				return ErrMediaGone
+			}
+			if !mediaExpired(err) || jid.Server == types.NewsletterServer || len(file.GetMediaKey()) == 0 {
+				return err
+			}
+			sender, parseErr := types.ParseJID(m.SenderJID)
+			if parseErr != nil {
+				return parseErr
+			}
+			info := retryMessageInfo(jid, sender, m.FromMe, m.ID)
+			if original, parseErr := types.ParseJID(m.OriginalChatJID); m.OriginalChatJID == "" || parseErr == nil {
+				var resolveLID func(types.JID) types.JID
+				if m.OriginalChatJID == "" && m.FromMe && jid.Server == types.DefaultUserServer && conn != nil && conn.Store != nil {
+					resolveLID = func(id types.JID) types.JID {
+						if lid, lidErr := conn.Store.LIDs.GetLIDForPN(ctx, id); lidErr == nil {
+							return lid
+						}
+						return types.JID{}
+					}
+				}
+				info = retryMessageInfoStored(jid, original, sender, m.FromMe, m.ID, resolveLID)
+			}
+			c.emit("media_retry", map[string]any{"chat_jid": chat, "message_id": m.ID})
+			if err = retryMedia(ctx, conn, info, source, func(updated *waE2E.Message) error {
+				if len(statusSource) > 0 {
+					return nil
+				}
+				return c.chats.SaveMedia(chat, m.ID, updated)
+			}); err != nil {
+				return err
+			}
+			if err = f.Truncate(0); err != nil {
+				return err
+			}
+			if _, err = f.Seek(0, 0); err != nil {
+				return err
+			}
+			return conn.DownloadToFile(ctx, downloadable(source), f)
+		}, progress)
 		if err != nil {
 			return nil, err
 		}
