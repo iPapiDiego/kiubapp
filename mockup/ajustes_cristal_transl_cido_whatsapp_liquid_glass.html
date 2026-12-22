@@ -1,0 +1,355 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ajustes (Cristal Translúcido) — WhatsApp Liquid Glass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'whatsapp-accent': '#25D366',
+        'glass-specular': '#FFFFFF',
+        'light-primary': '#006033',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F7B45',
+        'light-on-primary-container': '#AEFFC4',
+        'light-secondary': '#44664D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C5ECCC',
+        'light-on-secondary-container': '#496C53',
+        'light-tertiary': '#8E3440',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#AD4C57',
+        'light-on-tertiary-container': '#FFE8E8',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6FBF3',
+        'light-on-background': '#181D18',
+        'light-surface': '#F6FBF3',
+        'light-surface-dim': '#D6DBD4',
+        'light-surface-bright': '#F6FBF3',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F5ED',
+        'light-surface-container': '#EAEFE8',
+        'light-surface-container-high': '#E5EAE2',
+        'light-surface-container-highest': '#DFE4DC',
+        'light-on-surface': '#181D18',
+        'light-surface-variant': '#DAE6D9',
+        'light-on-surface-variant': '#3F4940',
+        'light-outline': '#6F7A6F',
+        'light-outline-variant': '#BECABD',
+        'light-inverse-surface': '#2C322D',
+        'light-inverse-on-surface': '#EDF2EA',
+        'light-inverse-primary': '#7BDA9A',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#7BDA9A',
+        'dark-on-primary': '#00391C',
+        'dark-primary-container': '#0F7B45',
+        'dark-on-primary-container': '#AEFFC4',
+        'dark-secondary': '#AAD0B1',
+        'dark-on-secondary': '#153721',
+        'dark-secondary-container': '#2C4E36',
+        'dark-on-secondary-container': '#99BEA0',
+        'dark-tertiary': '#FFB2B7',
+        'dark-on-tertiary': '#601120',
+        'dark-tertiary-container': '#AD4C57',
+        'dark-on-tertiary-container': '#FFE8E8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F1510',
+        'dark-on-background': '#DFE4DC',
+        'dark-surface': '#0F1510',
+        'dark-surface-dim': '#0F1510',
+        'dark-surface-bright': '#353B35',
+        'dark-surface-container-lowest': '#0A0F0B',
+        'dark-surface-container-low': '#181D18',
+        'dark-surface-container': '#1C211C',
+        'dark-surface-container-high': '#262B26',
+        'dark-surface-container-highest': '#313631',
+        'dark-on-surface': '#DFE4DC',
+        'dark-surface-variant': '#3F4940',
+        'dark-on-surface-variant': '#BECABD',
+        'dark-outline': '#889489',
+        'dark-outline-variant': '#3F4940',
+        'dark-inverse-surface': '#DFE4DC',
+        'dark-inverse-on-surface': '#2C322D',
+        'dark-inverse-primary': '#006D3B',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-secondary-container selection:text-light-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <div class="relative min-h-[1024px] w-full p-page-margin flex items-stretch justify-center overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrAUWghFrfL5mNcs4nryCjsRqgMKrbkz2PsEzZLI9FTgmFv2RV-V7qOc37ZUdYld5ah_sDaPg8wxmKuNswTdUP1rKovBBWSrThOdW29mErVcDJrpaU78mVaC5cKlSc-bQUFFiF5-wEUNQpfGPsEZlKDY_wOozWaQaqa4Fa_OZgwHJzdChtO_m8D2yJm1BMAjvGfnkrVvCh6fLUrVhMU7HaKpHpzsi8J18K1smbSzu958HbLK7DdmjUGoyxHMVGHEtbk" alt aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-105 pointer-events-none select-none">
+
+    <div class="relative z-10 w-full max-w-[1240px] min-h-[760px] rounded-2xl bg-light-surface-container-lowest/30 backdrop-blur-2xl border border-glass-specular/90 ring-1 ring-glass-specular/50 shadow-2xl grid grid-cols-1 lg:grid-cols-[72px_340px_1fr] overflow-hidden">
+
+      <!-- Left Navigation Rail -->
+      <nav aria-label="Navegación principal" class="hidden lg:flex flex-col items-center justify-between py-gutter-xl px-gutter-sm bg-light-surface-container-lowest/25 backdrop-blur-xl border-r border-glass-specular/60">
+        <div class="flex flex-col items-center gap-gutter-xl w-full">
+          <div class="flex items-center gap-1.5" aria-hidden="true">
+            <span class="w-3 h-3 rounded-full bg-light-tertiary/85 border border-glass-specular/70 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-light-secondary/65 border border-glass-specular/70 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-whatsapp-accent/95 border border-glass-specular/70 shadow-sm"></span>
+          </div>
+
+          <div class="flex flex-col items-center gap-gutter-md w-full">
+            <button type="button" aria-label="Chats" class="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">chat_bubble</span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm tabular-nums border-2 border-light-surface-container-lowest shadow-sm">
+                <span data-design-text-token="label-sm">4</span>
+              </span>
+            </button>
+            <button type="button" aria-label="Llamadas" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">call</span>
+            </button>
+            <button type="button" aria-label="Estados" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">donut_large</span>
+            </button>
+            <button type="button" aria-label="Galería multimedia" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">photo_library</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center gap-gutter-md">
+          <button type="button" aria-label="Mensajes destacados" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">star</span>
+          </button>
+          <button type="button" aria-label="Ajustes" aria-current="page" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-primary text-light-on-primary shadow-md ring-2 ring-glass-specular/70 transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">settings</span>
+          </button>
+          <button type="button" data-component-id="avatar-editable" data-component-type="avatar" data-component-variant="editable" aria-label="Tu perfil" class="relative w-10 h-10 rounded-full bg-light-secondary-container/90 text-light-on-secondary-container border-2 border-glass-specular shadow-sm flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change">
+            <span data-design-text-token="label-md" class="font-label text-label-md">YO</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Middle Pane: Settings Categories -->
+      <aside aria-label="Categorías de ajustes" class="flex flex-col bg-light-surface-container-lowest/30 backdrop-blur-xl border-r border-glass-specular/60 p-gutter-lg gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Ajustes</h1>
+        </header>
+
+        <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" onsubmit="return false;" class="flex items-center gap-gutter-sm w-full px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/55 backdrop-blur-xl border border-glass-specular/90 shadow-sm">
+          <button type="submit" aria-label="Buscar en ajustes" class="inline-flex items-center justify-center text-light-on-surface-variant shrink-0">
+            <span class="material-symbols-outlined text-[18px]">search</span>
+          </button>
+          <input type="search" aria-label="Buscar en ajustes" placeholder="Buscar en ajustes" class="w-full bg-transparent border-none p-0 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+        </form>
+
+        <div class="flex flex-col gap-gutter-xs flex-1 overflow-y-auto pr-0.5">
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg bg-light-surface-container-lowest/70 backdrop-blur-xl border border-glass-specular ring-1 ring-glass-specular/50 shadow-md text-left">
+            <span class="w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">palette</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Apariencia y Cristal</p>
+              <p class="font-body text-body-sm text-light-primary truncate" data-design-text-token="body-sm">Tema Liquid Glass</p>
+            </div>
+          </button>
+
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left">
+            <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">lock</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Privacidad</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Bloqueo, última vez</p>
+            </div>
+          </button>
+
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left">
+            <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">notifications</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Notificaciones</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Sonidos y avisos</p>
+            </div>
+          </button>
+
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left">
+            <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">storage</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Almacenamiento y datos</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Descarga automática HD</p>
+            </div>
+          </button>
+
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left">
+            <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">keyboard</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Atajos de teclado</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Navegación rápida</p>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Pane: Appearance & Liquid Glass Controls -->
+      <main class="flex flex-col min-w-0 bg-light-surface-container-lowest/20 backdrop-blur-md">
+        <header class="flex items-center justify-between gap-gutter-md px-gutter-xl py-gutter-lg bg-light-surface-container-lowest/45 backdrop-blur-xl border-b border-glass-specular/60">
+          <div>
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Apariencia y Cristal</h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Personaliza la transparencia, el fondo y el tamaño del texto</p>
+          </div>
+        </header>
+
+        <div class="flex-1 flex flex-col gap-gutter-xl p-gutter-xl overflow-y-auto">
+          <!-- Glass Intensity -->
+          <section class="p-gutter-lg rounded-2xl bg-light-surface-container-lowest/65 backdrop-blur-xl border border-glass-specular/90 shadow-sm flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Estilo de ventana</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Nivel de refracción y transparencia Liquid Glass</p>
+              </div>
+              <span class="px-gutter-md py-1 rounded-full bg-light-secondary-container text-light-primary font-label text-label-sm" data-design-text-token="label-sm">Cristal Translúcido</span>
+            </div>
+            <div class="grid grid-cols-3 gap-gutter-md">
+              <button type="button" class="p-gutter-md rounded-xl bg-light-surface-container-lowest/75 border border-glass-specular text-left">
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Satinado</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Blur suave</p>
+              </button>
+              <button type="button" class="p-gutter-md rounded-xl bg-light-primary text-light-on-primary border-2 border-glass-specular shadow-md text-left">
+                <p class="font-title text-title-md" data-design-text-token="title-md">Translúcido</p>
+                <p class="font-body text-body-sm text-light-on-primary/90" data-design-text-token="body-sm">Activo</p>
+              </button>
+              <button type="button" class="p-gutter-md rounded-xl bg-light-surface-container-lowest/75 border border-glass-specular text-left">
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Ártico</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Alta claridad</p>
+              </button>
+            </div>
+          </section>
+
+          <!-- Toggles -->
+          <section class="rounded-2xl bg-light-surface-container-lowest/65 backdrop-blur-xl border border-glass-specular/90 shadow-sm divide-y divide-glass-specular/50">
+            <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+              <div>
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Reflejos especulares en bordes</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Realza los paneles flotantes con brillo estilo macOS</p>
+              </div>
+              <span class="inline-flex items-center w-11 h-6 p-0.5 rounded-full bg-light-primary justify-end shadow-sm">
+                <span class="w-5 h-5 rounded-full bg-light-on-primary shadow-sm"></span>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+              <div>
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Enviar fotos en calidad HD por defecto</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Conserva la resolución original en tus envíos</p>
+              </div>
+              <span class="inline-flex items-center w-11 h-6 p-0.5 rounded-full bg-light-primary justify-end shadow-sm">
+                <span class="w-5 h-5 rounded-full bg-light-on-primary shadow-sm"></span>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+              <div>
+                <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Confirmaciones de lectura</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Muestra el doble check verde al leer mensajes</p>
+              </div>
+              <span class="inline-flex items-center w-11 h-6 p-0.5 rounded-full bg-light-primary justify-end shadow-sm">
+                <span class="w-5 h-5 rounded-full bg-light-on-primary shadow-sm"></span>
+              </span>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

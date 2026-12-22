@@ -1,0 +1,379 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estados (Cristal Translúcido) — WhatsApp Liquid Glass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'whatsapp-accent': '#25D366',
+        'glass-specular': '#FFFFFF',
+        'light-primary': '#006033',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F7B45',
+        'light-on-primary-container': '#AEFFC4',
+        'light-secondary': '#44664D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C5ECCC',
+        'light-on-secondary-container': '#496C53',
+        'light-tertiary': '#8E3440',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#AD4C57',
+        'light-on-tertiary-container': '#FFE8E8',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6FBF3',
+        'light-on-background': '#181D18',
+        'light-surface': '#F6FBF3',
+        'light-surface-dim': '#D6DBD4',
+        'light-surface-bright': '#F6FBF3',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F5ED',
+        'light-surface-container': '#EAEFE8',
+        'light-surface-container-high': '#E5EAE2',
+        'light-surface-container-highest': '#DFE4DC',
+        'light-on-surface': '#181D18',
+        'light-surface-variant': '#DAE6D9',
+        'light-on-surface-variant': '#3F4940',
+        'light-outline': '#6F7A6F',
+        'light-outline-variant': '#BECABD',
+        'light-inverse-surface': '#2C322D',
+        'light-inverse-on-surface': '#EDF2EA',
+        'light-inverse-primary': '#7BDA9A',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#7BDA9A',
+        'dark-on-primary': '#00391C',
+        'dark-primary-container': '#0F7B45',
+        'dark-on-primary-container': '#AEFFC4',
+        'dark-secondary': '#AAD0B1',
+        'dark-on-secondary': '#153721',
+        'dark-secondary-container': '#2C4E36',
+        'dark-on-secondary-container': '#99BEA0',
+        'dark-tertiary': '#FFB2B7',
+        'dark-on-tertiary': '#601120',
+        'dark-tertiary-container': '#AD4C57',
+        'dark-on-tertiary-container': '#FFE8E8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F1510',
+        'dark-on-background': '#DFE4DC',
+        'dark-surface': '#0F1510',
+        'dark-surface-dim': '#0F1510',
+        'dark-surface-bright': '#353B35',
+        'dark-surface-container-lowest': '#0A0F0B',
+        'dark-surface-container-low': '#181D18',
+        'dark-surface-container': '#1C211C',
+        'dark-surface-container-high': '#262B26',
+        'dark-surface-container-highest': '#313631',
+        'dark-on-surface': '#DFE4DC',
+        'dark-surface-variant': '#3F4940',
+        'dark-on-surface-variant': '#BECABD',
+        'dark-outline': '#889489',
+        'dark-outline-variant': '#3F4940',
+        'dark-inverse-surface': '#DFE4DC',
+        'dark-inverse-on-surface': '#2C322D',
+        'dark-inverse-primary': '#006D3B',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-secondary-container selection:text-light-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Luminous Prism Wallpaper Backdrop -->
+  <div class="relative min-h-[1024px] w-full p-page-margin flex items-stretch justify-center overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrAUWghFrfL5mNcs4nryCjsRqgMKrbkz2PsEzZLI9FTgmFv2RV-V7qOc37ZUdYld5ah_sDaPg8wxmKuNswTdUP1rKovBBWSrThOdW29mErVcDJrpaU78mVaC5cKlSc-bQUFFiF5-wEUNQpfGPsEZlKDY_wOozWaQaqa4Fa_OZgwHJzdChtO_m8D2yJm1BMAjvGfnkrVvCh6fLUrVhMU7HaKpHpzsi8J18K1smbSzu958HbLK7DdmjUGoyxHMVGHEtbk" alt aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-105 pointer-events-none select-none">
+
+    <!-- Main Floating Translucent Liquid Glass Desktop Window -->
+    <div class="relative z-10 w-full max-w-[1240px] min-h-[760px] rounded-2xl bg-light-surface-container-lowest/30 backdrop-blur-2xl border border-glass-specular/90 ring-1 ring-glass-specular/50 shadow-2xl grid grid-cols-1 lg:grid-cols-[72px_340px_1fr] overflow-hidden">
+
+      <!-- Left Navigation Rail -->
+      <nav aria-label="Navegación principal" class="hidden lg:flex flex-col items-center justify-between py-gutter-xl px-gutter-sm bg-light-surface-container-lowest/25 backdrop-blur-xl border-r border-glass-specular/60">
+        <div class="flex flex-col items-center gap-gutter-xl w-full">
+          <div class="flex items-center gap-1.5" aria-hidden="true">
+            <span class="w-3 h-3 rounded-full bg-light-tertiary/85 border border-glass-specular/70 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-light-secondary/65 border border-glass-specular/70 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-whatsapp-accent/95 border border-glass-specular/70 shadow-sm"></span>
+          </div>
+
+          <div class="flex flex-col items-center gap-gutter-md w-full">
+            <button type="button" aria-label="Chats" class="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">chat_bubble</span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm tabular-nums border-2 border-light-surface-container-lowest shadow-sm">
+                <span data-design-text-token="label-sm">4</span>
+              </span>
+            </button>
+
+            <button type="button" aria-label="Llamadas" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">call</span>
+            </button>
+
+            <button type="button" aria-label="Estados" aria-current="page" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-primary text-light-on-primary shadow-md ring-2 ring-glass-specular/70 transition-transform duration-state-change active:scale-95">
+              <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">donut_large</span>
+            </button>
+
+            <button type="button" aria-label="Galería multimedia" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">photo_library</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center gap-gutter-md">
+          <button type="button" aria-label="Mensajes destacados" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">star</span>
+          </button>
+
+          <button type="button" aria-label="Ajustes" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest/45 backdrop-blur-md border border-glass-specular/75 text-light-on-surface hover:bg-light-surface-container-lowest/80 transition-colors duration-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">settings</span>
+          </button>
+
+          <button type="button" data-component-id="avatar-editable" data-component-type="avatar" data-component-variant="editable" aria-label="Tu perfil" class="relative w-10 h-10 rounded-full bg-light-secondary-container/90 text-light-on-secondary-container border-2 border-glass-specular shadow-sm flex items-center justify-center hover:opacity-90 transition-opacity duration-state-change">
+            <span data-design-text-token="label-md" class="font-label text-label-md">YO</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Middle Pane: Status Updates List -->
+      <aside aria-label="Lista de estados" class="flex flex-col bg-light-surface-container-lowest/30 backdrop-blur-xl border-r border-glass-specular/60 p-gutter-lg gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Estados</h1>
+            <span class="px-gutter-sm py-0.5 rounded-full bg-light-surface-container-lowest/60 border border-glass-specular/80 font-label text-label-sm text-light-primary tabular-nums shadow-sm" data-design-text-token="label-sm">3 nuevos</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Nuevo estado" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/60 backdrop-blur-xl border border-glass-specular/90 text-light-on-surface hover:bg-light-surface-container-lowest/90 active:scale-95 transition-all duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">add_a_photo</span>
+            </button>
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Privacidad de estados" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/60 backdrop-blur-xl border border-glass-specular/90 text-light-on-surface hover:bg-light-surface-container-lowest/90 active:scale-95 transition-all duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- My Status Card -->
+        <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-xl bg-light-surface-container-lowest/55 backdrop-blur-xl border border-glass-specular/85 shadow-sm hover:bg-light-surface-container-lowest/75 text-left transition-colors duration-state-change">
+          <div class="relative shrink-0">
+            <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container border-2 border-glass-specular shadow-sm flex items-center justify-center">
+              <span class="font-title text-title-md" data-design-text-token="title-md">YO</span>
+            </div>
+            <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-light-primary text-light-on-primary border-2 border-light-surface-container-lowest flex items-center justify-center shadow-sm">
+              <span class="material-symbols-outlined text-[13px]">add</span>
+            </span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Mi estado</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Añadir una foto o texto</p>
+          </div>
+        </button>
+
+        <!-- Recent Updates -->
+        <div class="flex flex-col gap-gutter-xs flex-1 overflow-y-auto pr-0.5">
+          <p class="font-label text-label-md text-light-on-surface-variant px-gutter-xs pt-gutter-xs" data-design-text-token="label-md">Recientes</p>
+
+          <!-- Sofía (Active) -->
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg bg-light-surface-container-lowest/70 backdrop-blur-xl border border-glass-specular ring-1 ring-glass-specular/50 shadow-md text-left transition-all duration-state-change">
+            <span class="p-0.5 rounded-full bg-whatsapp-accent shrink-0 shadow-sm">
+              <span data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="block w-12 h-12 rounded-full border-2 border-light-surface-container-lowest overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCu7ldpbSlRiwUFsXquq2p031rjSYaR9XbCHYzz76eFPJoBxfxXEPu10GIEaUmKLEWSe4hSVkpQWd1R4kAdrxiT_dwms1kbfRLV952neInAJ445RgwsQccOxxhEE1e4gIf7fi8fRdFSzKw1nSmJ3XFBXLRi8Ze9AaCzAfaRW1ZMVBBvk9Su9GbN1jbqY1FcW5jv_wJ8FSQ8lC1mhU7oV7hO2vXd_MTJPLjP_JERSgrsg4gd9BEqnQ" alt="Sofía Martínez" class="w-full h-full object-cover">
+              </span>
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Sofía Martínez</p>
+              <p class="font-body text-body-sm text-light-primary" data-design-text-token="body-sm">Hace 18 min · 2 fotos</p>
+            </div>
+          </button>
+
+          <!-- Mateo -->
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left transition-all duration-state-change">
+            <span class="p-0.5 rounded-full bg-whatsapp-accent shrink-0 shadow-sm">
+              <span data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="block w-12 h-12 rounded-full border-2 border-light-surface-container-lowest overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDtjbHD4wxyl8flXckdPYfxrcMvezxFyt3IcCWZVRutJc4yvDwKc3tnDWSDm86DX0XD2YCIDExYuiYZ2_2aDoRxMAoruTC60XYKV3EC6p6aUcj4bp7llRYBwWmrTFRYkRU3-XFQD--RlHHQM0Yk4Vzoc22KGZcAYdpp6PNKgZJAlLEv8c_6KtZ9cEpJcP2-eRsIvJx7oLeFuJU2OlWWlcd3hcEHoTHDWjq9ioGunRrzIe8NVDVeKQ" alt="Mateo Rivera" class="w-full h-full object-cover">
+              </span>
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Mateo Rivera</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Hace 45 min</p>
+            </div>
+          </button>
+
+          <!-- Valeria -->
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left transition-all duration-state-change">
+            <span class="p-0.5 rounded-full bg-whatsapp-accent shrink-0 shadow-sm">
+              <span data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="block w-12 h-12 rounded-full border-2 border-light-surface-container-lowest overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAv-TydW_erNPNv9qBZlRfbxJsjsjERkF6wZB7080_q8oIdvhL4IHaJCuA_3Lg6MeKd5ILT6RyPUsRcN5xzDRW3U-qE8ZmBJh5J7mUGc7YW0zW_fSjx2TxHE0lpsAbqSrkoXJcN6LYkDgBkMGNg4uD9JSztUaC6ylXCtoLGPWS6pKaR2YZHub2x4B0kjxBo2GPDUAky1JPg94pUhMTwwmt5qV9x05Zu82vy-83Q9POMskK0tZOw0JLpEA" alt="Valeria Gómez" class="w-full h-full object-cover">
+              </span>
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Valeria Gómez</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Hoy, 10:20</p>
+            </div>
+          </button>
+
+          <p class="font-label text-label-md text-light-on-surface-variant px-gutter-xs pt-gutter-md" data-design-text-token="label-md">Vistos</p>
+
+          <!-- Diego -->
+          <button type="button" class="flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-light-surface-container-lowest/50 border border-transparent hover:border-glass-specular/70 text-left transition-all duration-state-change">
+            <span class="p-0.5 rounded-full bg-light-outline-variant shrink-0 shadow-sm">
+              <span data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="block w-12 h-12 rounded-full border-2 border-light-surface-container-lowest overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCAKZ51P1Iby7H1jEjwDoFIz3edMhJ-Ut_vITxclNlcAIZ27Fz1Jcx_JczOG6GopprC6xMcYuTcSLmACx_lx_FsK8zmvEwpz5geb9K3l-RLQjuHPgd3z8oQ_BrPHLzi-Li8P7lh4pTMTre0J2IvCP2kvzjl-JIzPaX_mvqlcWG_BC3Au-x8iWO7SiCyuZSd1jfOmJhGP8-Wt07sWQi4mb82F5E37BQEUuHidJVwPUxyUojMrjBGAA" alt="Diego Navarro" class="w-full h-full object-cover">
+              </span>
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Diego Navarro</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Ayer, 21:05</p>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Pane: Liquid Glass Story Viewer -->
+      <main class="flex flex-col min-w-0 bg-light-surface-container-lowest/20 backdrop-blur-md">
+        <!-- Story Progress & Author Header -->
+        <header class="flex flex-col gap-gutter-md px-gutter-xl py-gutter-lg bg-light-surface-container-lowest/45 backdrop-blur-xl border-b border-glass-specular/60">
+          <!-- Progress Bars -->
+          <div class="grid grid-cols-2 gap-gutter-sm" aria-hidden="true">
+            <div class="h-1.5 rounded-full bg-light-primary shadow-sm"></div>
+            <div class="h-1.5 rounded-full bg-light-surface-container-lowest/70 border border-glass-specular/60"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="w-12 h-12 rounded-full border-2 border-glass-specular shadow-sm overflow-hidden shrink-0">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCu7ldpbSlRiwUFsXquq2p031rjSYaR9XbCHYzz76eFPJoBxfxXEPu10GIEaUmKLEWSe4hSVkpQWd1R4kAdrxiT_dwms1kbfRLV952neInAJ445RgwsQccOxxhEE1e4gIf7fi8fRdFSzKw1nSmJ3XFBXLRi8Ze9AaCzAfaRW1ZMVBBvk9Su9GbN1jbqY1FcW5jv_wJ8FSQ8lC1mhU7oV7hO2vXd_MTJPLjP_JERSgrsg4gd9BEqnQ" alt="Sofía Martínez" class="w-full h-full object-cover">
+              </div>
+              <div class="min-w-0">
+                <h2 class="font-headline text-headline-md text-light-on-surface truncate" data-design-text-token="headline-md">Sofía Martínez</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Hoy, 14:14 · 1 de 2</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pausar estado" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/70 backdrop-blur-xl border border-glass-specular/90 text-light-on-surface hover:bg-light-surface-container-lowest active:scale-95 transition-all duration-state-change shadow-sm">
+                <span class="material-symbols-outlined text-[18px]">pause</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Silenciar sonido" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/70 backdrop-blur-xl border border-glass-specular/90 text-light-on-surface hover:bg-light-surface-container-lowest active:scale-95 transition-all duration-state-change shadow-sm">
+                <span class="material-symbols-outlined text-[18px]">volume_up</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Centered Luminous Media Showcase -->
+        <div class="flex-1 flex flex-col items-center justify-center p-gutter-xl gap-gutter-lg">
+          <div class="w-full max-w-[640px] p-gutter-md rounded-2xl bg-light-surface-container-lowest/70 backdrop-blur-xl border border-glass-specular shadow-xl">
+            <div class="relative rounded-xl overflow-hidden border border-glass-specular/80">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQCOHJtjQiLytHBaTZWJWiUpskmtLp5NV3NS4S6jmugpSaOAlRORRwQDvnhiqqPCMafnQxk8VSeuSABXYF-eIOaFiYVTvVDO6JeLoFRBuwtuBUUwWCmsuiiZpBaqoIhTNgPc4myt4KEg4dOBAjhhwu8_Q6CDKMxkGIyVvd5zkTQX9eXioWboYqBlwVBppq7z368FYQT-pkmAwWDRLSGNCCnYXCpsbBSPjvVTWDtYgoQX4LCbsJ1Nt7FmuWag" alt="Atardecer en la cala" class="w-full h-[380px] object-cover">
+              <span class="absolute top-3 left-3 px-gutter-md py-1 rounded-full bg-light-surface-container-lowest/85 backdrop-blur-md border border-glass-specular font-label text-label-sm text-light-on-surface shadow-sm" data-design-text-token="label-sm">Cala Sa Tuna</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-md px-gutter-sm pt-gutter-md pb-gutter-xs">
+              <p class="font-body text-body-lg text-light-on-surface" data-design-text-token="body-lg">Atardecer en la cala antes de cenar</p>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0" data-design-text-token="mono-sm">14:14</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Reply Bar -->
+        <footer class="px-gutter-xl py-gutter-md bg-light-surface-container-lowest/45 backdrop-blur-xl border-t border-glass-specular/60">
+          <form onsubmit="return false;" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/80 backdrop-blur-xl border border-glass-specular shadow-sm">
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Reaccionar con corazón" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-tertiary hover:bg-light-surface-container-low/80 transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+            </button>
+            <input type="text" aria-label="Responder al estado de Sofía" placeholder="Responder a Sofía..." class="flex-1 bg-transparent border-none p-0 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+            <button type="submit" aria-label="Enviar respuesta" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-primary text-light-on-primary shadow-sm hover:opacity-95 active:scale-95 transition-all duration-state-change">
+              <span class="material-symbols-outlined text-[18px]">arrow_upward</span>
+            </button>
+          </form>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
