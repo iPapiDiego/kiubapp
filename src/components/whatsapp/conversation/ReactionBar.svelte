@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Reaction } from '../../../types/wa';
-  import { placeNearAnchor } from '../../../scripts/floating-placement';
+  import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
   import { nextMenuIndex } from '../../../scripts/menu-navigation';
   import QuickReactions from './QuickReactions.svelte';
 
@@ -38,17 +38,21 @@
     return { destroy: () => node.remove() };
   }
 
-  /** Coloca el selector junto a la burbuja con posición fija y sin salirse del viewport. */
+  /** Coloca el selector junto a la burbuja dentro del área visible de mensajes o, si no cabe, de la ventana. */
   function popover(node: HTMLElement, currentAnchor: HTMLElement | null) {
     let target = currentAnchor;
     document.body.appendChild(node);
     function place(): void {
       if (!target) return;
       const rect = target.getBoundingClientRect();
-      const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const log = target.closest<HTMLElement>('[role="log"]');
+      const preferred = log ? log.getBoundingClientRect() : viewport;
+      const size = { width: node.offsetWidth, height: node.offsetHeight };
+      const bounds = resolveLayerBounds(size, preferred, viewport);
       const pos = placeNearAnchor(
         rect,
-        { width: node.offsetWidth, height: node.offsetHeight },
+        size,
         bounds,
         { align: align === 'right' ? 'end' : 'start', gap: 8 },
       );

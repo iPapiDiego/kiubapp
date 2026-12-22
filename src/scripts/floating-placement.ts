@@ -34,6 +34,22 @@ export function placeAtPoint(
   };
 }
 
+/** Indica si una capa de tamaño `size` cabe entera dentro de `bounds` con el margen dado. */
+export function fitsInsideBounds(size: Size, bounds: Box, margin = 8): boolean {
+  return size.width <= bounds.right - bounds.left - margin * 2
+    && size.height <= bounds.bottom - bounds.top - margin * 2;
+}
+
+/** Usa los límites preferidos si la capa cabe entera; si no, los de respaldo. */
+export function resolveLayerBounds(
+  size: Size,
+  preferred: Box,
+  fallback: Box,
+  margin = 8,
+): Box {
+  return fitsInsideBounds(size, preferred, margin) ? preferred : fallback;
+}
+
 export interface NearAnchorOptions {
   align?: 'start' | 'end';
   gap?: number;

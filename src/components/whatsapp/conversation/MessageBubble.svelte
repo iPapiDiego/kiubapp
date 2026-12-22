@@ -4,7 +4,7 @@
   import { isTauriRuntime } from '../../../lib/platform';
   import { formatClock } from '../../../scripts/conversation-logic';
   import { saveMediaAs } from '../../../scripts/conversation-media';
-  import { placeFloatingBar } from '../../../scripts/floating-placement';
+  import { placeFloatingBar, resolveLayerBounds } from '../../../scripts/floating-placement';
   import { messageActionBar, type MenuAnchor } from '../../../scripts/message-menu';
   import {
     readReadReceipts,
@@ -120,13 +120,14 @@
     if (!inner || !capsule) return;
     const bubble = inner.getBoundingClientRect();
     const log = inner.closest<HTMLElement>('[role="log"]');
-    const bounds = log
-      ? log.getBoundingClientRect()
-      : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const preferred = log ? log.getBoundingClientRect() : viewport;
+    const size = { width: capsule.offsetWidth, height: capsule.offsetHeight };
+    const bounds = resolveLayerBounds(size, preferred, viewport);
     const pos = placeFloatingBar({
       bubble,
       bounds,
-      size: { width: capsule.offsetWidth, height: capsule.offsetHeight },
+      size,
       side: fromMe ? 'left' : 'right',
       gap: 6,
       margin: 8,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { placeNearAnchor } from '../../../scripts/floating-placement';
+  import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
 
   interface Props {
     onpick: (emoji: string) => void;
@@ -48,22 +48,26 @@
     return { destroy: () => node.remove() };
   }
 
-  /** Coloca el panel junto al ancla: debajo si cabe, encima si no, siempre dentro del viewport. */
+  /** Coloca el panel junto al ancla dentro del área de mensajes o, si no cabe, del viewport. */
   function portal(node: HTMLElement) {
     const anchor = node.parentElement;
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     function place(): void {
       const rect = anchor?.getBoundingClientRect();
-      const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
       const fallback = {
-        left: bounds.right - 8,
-        top: bounds.bottom - 8,
-        right: bounds.right - 8,
-        bottom: bounds.bottom - 8,
+        left: viewport.right - 8,
+        top: viewport.bottom - 8,
+        right: viewport.right - 8,
+        bottom: viewport.bottom - 8,
       };
+      const log = anchor?.closest<HTMLElement>('[role="log"]');
+      const preferred = log ? log.getBoundingClientRect() : viewport;
+      const size = { width: node.offsetWidth, height: node.offsetHeight };
+      const bounds = resolveLayerBounds(size, preferred, viewport);
       const pos = placeNearAnchor(
         rect ?? fallback,
-        { width: node.offsetWidth, height: node.offsetHeight },
+        size,
         bounds,
         { gap: 8, align: 'start' },
       );

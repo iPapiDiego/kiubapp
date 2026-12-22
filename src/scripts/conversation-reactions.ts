@@ -81,14 +81,14 @@ export class ReactionTracker {
   private confirmedTokens = new Map<string, number>();
   private pending = new Map<string, Set<number>>();
 
-  /** Abre una intención y fija el estado confirmado inicial si aún no existe. */
+  /** Abre una intención y refresca el confirmado con `current` si no hay envíos pendientes. */
   begin(messageId: string, current?: readonly Reaction[]): number {
     const token = (this.tokens.get(messageId) ?? 0) + 1;
     this.tokens.set(messageId, token);
-    if (!this.confirmed.has(messageId) && current) {
+    const pending = this.pending.get(messageId) ?? new Set<number>();
+    if (pending.size === 0 && current) {
       this.confirmed.set(messageId, cloneReactions(current));
     }
-    const pending = this.pending.get(messageId) ?? new Set<number>();
     pending.add(token);
     this.pending.set(messageId, pending);
     return token;
