@@ -151,7 +151,6 @@ func TestBuildQuotedContextDegradesWithoutMediaData(t *testing.T) {
 		{"documento sin nombre", "document", &store.Media{MIME: "application/pdf"}, nil, "📄 Documento"},
 		{"sticker sin mime", "sticker", &store.Media{}, nil, "Sticker"},
 		{"tipo desconocido", "unsupported", nil, nil, "Mensaje no compatible"},
-		{"eliminado", "deleted", nil, nil, "Mensaje eliminado"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -229,7 +228,7 @@ func TestAttachQuotedContext(t *testing.T) {
 	}
 }
 
-func TestLoadQuotedContextWithoutStoredOriginal(t *testing.T) {
+func TestLoadQuotedContextSkipsMissingAndDeleted(t *testing.T) {
 	s, err := store.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -243,15 +242,21 @@ func TestLoadQuotedContextWithoutStoredOriginal(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.PutMessage(store.Message{
+		ID: "del-1", ChatJID: "chat@s.whatsapp.net", SenderJID: "peer@s.whatsapp.net",
+		SenderName: "Sofía", Kind: "deleted", Text: strPtr("Mensaje eliminado"),
+		Reactions: []store.Reaction{},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	ctx, local := c.loadQuotedContext("chat@s.whatsapp.net", "img-1")
 	if ctx.GetQuotedMessage().GetImageMessage() == nil || local.Preview != "Foto bonita" {
 		t.Fatalf("cita guardada inesperada: %+v %+v", ctx.GetQuotedMessage(), local)
 	}
-	ctx, local = c.loadQuotedContext("chat@s.whatsapp.net", "missing-id")
-	if ctx.GetStanzaID() != "missing-id" || ctx.GetQuotedMessage().GetConversation() == "" {
-		t.Fatalf("cita degradada inesperada: %+v", ctx)
-	}
-	if local == nil || local.ID != "missing-id" || local.Preview == "" {
-		t.Fatalf("cita local degradada inesperada: %+v", local)
+	for _, id := range []string{"missing-id", "del-1"} {
+		ctx, local = c.loadQuotedContext("chat@s.whatsapp.net", id)
+		if ctx != nil || local != nil {
+			t.Fatalf("%s debía enviar sin cita: %+v %+v", id, ctx, local)
+		}
 	}
 }

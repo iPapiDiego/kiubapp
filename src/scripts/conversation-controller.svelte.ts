@@ -427,8 +427,9 @@ export function createConversationController(native: boolean) {
         if (pinned?.id === id) pinned = null;
         setMessages(removeMessage(messages, id));
       },
-      applyReaction: (id, reactions) => {
-        setMessages(applyReactionEvent(messages, id, reactions));
+      applyReaction: (id, next) => {
+        reactions.applyEvent(id, next);
+        setMessages(applyReactionEvent(messages, id, next));
       },
       applyPinned: (next) => { pinned = next; },
       applyPresence: (event: PresenceEvent) => {

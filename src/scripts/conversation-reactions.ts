@@ -77,15 +77,59 @@ export function resolveReactionFailure(
 
 export class ReactionTracker {
   private tokens = new Map<string, number>();
+  private confirmed = new Map<string, Reaction[]>();
+  private confirmedTokens = new Map<string, number>();
+  private pending = new Map<string, Set<number>>();
 
-  begin(messageId: string): number {
+  /** Abre una intención y fija el estado confirmado inicial si aún no existe. */
+  begin(messageId: string, current?: readonly Reaction[]): number {
     const token = (this.tokens.get(messageId) ?? 0) + 1;
     this.tokens.set(messageId, token);
+    if (!this.confirmed.has(messageId) && current) {
+      this.confirmed.set(messageId, cloneReactions(current));
+    }
+    const pending = this.pending.get(messageId) ?? new Set<number>();
+    pending.add(token);
+    this.pending.set(messageId, pending);
     return token;
   }
 
   latest(messageId: string): number | undefined {
     return this.tokens.get(messageId);
+  }
+
+  finish(messageId: string, token: number): void {
+    this.pending.get(messageId)?.delete(token);
+  }
+
+  hasNewerPending(messageId: string, token: number): boolean {
+    const pending = this.pending.get(messageId);
+    if (!pending) return false;
+    for (const item of pending) {
+      if (item > token) return true;
+    }
+    return false;
+  }
+
+  /** Confirma el estado dejado por un envío exitoso; ignora respuestas de intentos viejos. */
+  confirmSuccess(messageId: string, token: number, reactions: readonly Reaction[]): boolean {
+    const confirmedToken = this.confirmedTokens.get(messageId) ?? 0;
+    if (token <= confirmedToken) return false;
+    this.confirmedTokens.set(messageId, token);
+    this.confirmed.set(messageId, cloneReactions(reactions));
+    return true;
+  }
+
+  /** Confirma el estado autoritativo de un evento «reaction» del sidecar. */
+  confirmEvent(messageId: string, reactions: readonly Reaction[]): void {
+    this.confirmed.set(messageId, cloneReactions(reactions));
+    const latest = this.tokens.get(messageId) ?? 0;
+    const confirmedToken = this.confirmedTokens.get(messageId) ?? 0;
+    this.confirmedTokens.set(messageId, Math.max(confirmedToken, latest));
+  }
+
+  confirmedState(messageId: string): Reaction[] {
+    return cloneReactions(this.confirmed.get(messageId) ?? []);
   }
 }
 
@@ -124,12 +168,25 @@ export function reactToMessage(
   const previous = cloneReactions(current.reactions);
   const wireEmoji = reactionWireEmoji(previous, emoji);
   const applied = toggleMyReaction(previous, emoji);
-  const token = tracker.begin(current.id);
+  const token = tracker.begin(current.id, previous);
   host.setMessages(host.getMessages().map((item) =>
     item.id === current.id ? { ...item, reactions: applied } : item,
   ));
-  if (!host.native) return;
-  void send({ chat_jid: jid, message_id: current.id, emoji: wireEmoji }).catch(() => {
+  if (!host.native) {
+    tracker.finish(current.id, token);
+    return;
+  }
+  void send({ chat_jid: jid, message_id: current.id, emoji: wireEmoji }).then(() => {
+    tracker.finish(current.id, token);
+    const confirmed = tracker.confirmSuccess(current.id, token, applied);
+    if (!confirmed || tracker.hasNewerPending(current.id, token)) return;
+    const latest = host.getMessages().find((item) => item.id === current.id);
+    if (!latest || sameReactions(latest.reactions, applied)) return;
+    host.setMessages(host.getMessages().map((item) =>
+      item.id === current.id ? { ...item, reactions: cloneReactions(applied) } : item,
+    ));
+  }).catch(() => {
+    tracker.finish(current.id, token);
     const latest = host.getMessages().find((item) => item.id === current.id);
     const outcome = resolveReactionFailure(
       {
@@ -137,7 +194,7 @@ export function reactToMessage(
         messageId: current.id,
         token,
         applied,
-        previous,
+        previous: tracker.confirmedState(current.id),
       },
       tracker.latest(current.id),
       { chatMatches: host.isCurrent(jid), reactions: latest?.reactions ?? null },
@@ -155,9 +212,13 @@ export function reactToMessage(
 export function createReactions(
   host: ReactionHost,
   send: ReactionSender = waReact,
-): { react: (message: Message, emoji: string) => void } {
+): {
+  react: (message: Message, emoji: string) => void;
+  applyEvent: (messageId: string, reactions: readonly Reaction[]) => void;
+} {
   const tracker = new ReactionTracker();
   return {
     react: (message, emoji) => reactToMessage(host, tracker, message, emoji, send),
+    applyEvent: (messageId, reactions) => tracker.confirmEvent(messageId, reactions),
   };
 }

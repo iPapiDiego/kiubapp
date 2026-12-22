@@ -91,14 +91,14 @@ func (c *Client) sendText(ctx context.Context, cli *whatsmeow.Client, jid types.
 	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: "text", Text: a.Text, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
 	pending := "pending"
 	m.Status = &pending
-	var body *waE2E.Message
+	body := &waE2E.Message{Conversation: proto.String(*a.Text)}
 	if a.ReplyTo != nil {
 		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
-		body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*a.Text)}}
-		attachQuotedContext(body, ctxInfo)
-		m.Quoted = local
-	} else {
-		body = &waE2E.Message{Conversation: proto.String(*a.Text)}
+		if ctxInfo != nil && local != nil {
+			body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*a.Text)}}
+			attachQuotedContext(body, ctxInfo)
+			m.Quoted = local
+		}
 	}
 	if err := c.chats.PutMessage(m); err != nil {
 		return nil, err

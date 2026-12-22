@@ -98,23 +98,14 @@ func buildQuotedContext(q store.Message) (*waE2E.ContextInfo, *store.Quoted) {
 	return ctx, &store.Quoted{ID: q.ID, SenderName: q.SenderName, Preview: preview}
 }
 
-// missingQuotedContext degrada una cita cuyo original no está en el store
-// para no bloquear nunca el envío.
-func missingQuotedContext(id string) (*waE2E.ContextInfo, *store.Quoted) {
-	preview := store.StalePreview
-	ctx := &waE2E.ContextInfo{
-		StanzaID:      proto.String(id),
-		QuotedMessage: &waE2E.Message{Conversation: proto.String(preview)},
-	}
-	return ctx, &store.Quoted{ID: id, SenderName: "Contacto sin nombre", Preview: preview}
-}
-
-// loadQuotedContext busca el mensaje citado y degrada sin error si ya no está.
+// loadQuotedContext lee el mensaje citado; si no está en el almacén o fue
+// eliminado devuelve nil para enviar sin cita, sin exponer textos internos.
 func (c *Client) loadQuotedContext(chat, id string) (*waE2E.ContextInfo, *store.Quoted) {
-	if q, err := c.chats.GetMessage(chat, id); err == nil {
-		return buildQuotedContext(q)
+	q, err := c.chats.GetMessage(chat, id)
+	if err != nil || q.Kind == "deleted" {
+		return nil, nil
 	}
-	return missingQuotedContext(id)
+	return buildQuotedContext(q)
 }
 
 // attachQuotedContext coloca el ContextInfo en el cuerpo saliente correspondiente.

@@ -71,8 +71,10 @@ func (c *Client) sendMedia(parent context.Context, jid types.JID, a protocol.Med
 	}
 	if a.ReplyTo != nil {
 		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
-		attachQuotedContext(body, ctxInfo)
-		m.Quoted = local
+		if ctxInfo != nil && local != nil {
+			attachQuotedContext(body, ctxInfo)
+			m.Quoted = local
+		}
 	}
 	if err = c.chats.PutMessage(m); err != nil {
 		return nil, err
