@@ -27,6 +27,7 @@ type Command struct {
 	Conversation Conversation    `json:"-"`
 	Media        MediaArgs       `json:"-"`
 	F5           F5Args          `json:"-"`
+	Chat         ChatArgs        `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -88,7 +89,13 @@ func Parse(line []byte) (Command, *Error) {
 		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil || !validJID(c.JID) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence":
+	case "chat_action", "chat_info", "chat_avatar_full":
+		var ok bool
+		c.Chat, ok = parseChat(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence", "discard_failed":
 		var ok bool
 		c.Conversation, ok = parseConversation(c.Cmd, c.Args)
 		if !ok {

@@ -6,6 +6,7 @@ use crate::services::notifications_rules::{
     notification_text, parse_unread_event, should_notify, summary_text, unread_display, Delivery,
     Grouping, Notice, NotificationText, NotifyContext, TextInput,
 };
+use crate::services::notifications_system::{self, PendingClick, SystemNotification};
 use crate::services::tray::TRAY_ID;
 use crate::services::window::MAIN_WINDOW_LABEL;
 use crate::utils::error::{AppError, AppResult};
@@ -23,7 +24,6 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
-use tauri_plugin_notification::NotificationExt;
 
 /// Preferencias no sensibles de notificaciones, validadas en la frontera IPC.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,9 +187,7 @@ impl NotificationService {
     ) -> AppResult<NotificationPreferences> {
         let previous = self.preferences();
         if !previous.enabled && next.enabled {
-            app.notification().request_permission().map_err(|_| {
-                AppError::Internal("No se pudieron activar las notificaciones".into())
-            })?;
+            notifications_system::request_permission(app);
         }
         save_preferences(&self.path, &next)?;
         if let Ok(mut prefs) = self.shared.prefs.lock() {
@@ -244,6 +242,9 @@ fn handle_signal(
                 }
             } else if state == "unpaired" || state == "logged_out" {
                 grouping.reset();
+                if let Some(pending) = app.try_state::<PendingClick>() {
+                    pending.clear();
+                }
                 if let Ok(mut active) = shared.active_chat.lock() {
                     *active = None;
                 }
@@ -284,34 +285,37 @@ fn deliver(app: &AppHandle, shared: &Shared, delivery: Delivery) {
         .and_then(|service| service.status().ok())
         .map(|status| status.locked)
         .unwrap_or(true);
-    let text = match delivery {
-        Delivery::Chat { notice, count } => notification_text(&TextInput {
-            show_content: prefs.show_content,
-            locked,
-            chat_name: &notice.chat_name,
-            chat_kind: &notice.chat_kind,
-            sender_name: &notice.sender_name,
-            content: &notice.content,
-            count,
-        }),
-        Delivery::Burst { count } => summary_text(count),
+    let (text, chat_jid) = match delivery {
+        Delivery::Chat { notice, count } => (
+            notification_text(&TextInput {
+                show_content: prefs.show_content,
+                locked,
+                chat_name: &notice.chat_name,
+                chat_kind: &notice.chat_kind,
+                sender_name: &notice.sender_name,
+                content: &notice.content,
+                count,
+            }),
+            Some(notice.chat_jid.clone()),
+        ),
+        Delivery::Burst { count } => (summary_text(count), None),
     };
-    show_notification(app, &prefs, text);
+    show_notification(app, &prefs, text, chat_jid);
 }
 
-fn show_notification(app: &AppHandle, prefs: &NotificationPreferences, text: NotificationText) {
-    if !prefs.enabled {
-        return;
-    }
-    let mut builder = app
-        .notification()
-        .builder()
-        .title(text.title)
-        .body(text.body);
-    if prefs.sound {
-        builder = builder.sound("default");
-    }
-    if builder.show().is_err() {
+fn show_notification(
+    app: &AppHandle,
+    prefs: &NotificationPreferences,
+    text: NotificationText,
+    chat_jid: Option<String>,
+) {
+    let notification = SystemNotification {
+        title: text.title,
+        body: text.body,
+        sound: prefs.sound,
+        chat_jid,
+    };
+    if notifications_system::show(app, &notification).is_err() {
         eprintln!("No se pudo mostrar la notificación");
     }
 }

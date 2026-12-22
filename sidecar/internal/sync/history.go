@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"math"
 	"sort"
 	"strconv"
 	"time"
@@ -204,7 +205,8 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 					c.Pinned = h.GetPinned() > 0
 				}
 				if h.MuteEndTime != nil {
-					c.Muted = h.GetMuteEndTime() > uint64(time.Now().Unix())
+					end := int64(min(h.GetMuteEndTime(), math.MaxInt64))
+					c.SetMute(end > time.Now().Unix(), end)
 				}
 			}
 			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {

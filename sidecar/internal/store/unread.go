@@ -1,6 +1,8 @@
 package store
 
 import (
+	"time"
+
 	"go.mau.fi/whatsmeow/types"
 )
 
@@ -15,9 +17,10 @@ FROM chats
 WHERE jid <> ?
   AND COALESCE(json_extract(data,'$.kind'),'') <> 'channel'
   AND jid NOT LIKE '%@newsletter'
-  AND COALESCE(json_extract(data,'$.muted'),0) = 0
+  AND (COALESCE(json_extract(data,'$.muted'),0) = 0
+    OR COALESCE(json_extract(data,'$.muted_until'),0) BETWEEN 1 AND ?)
   AND COALESCE(json_extract(data,'$.archived'),0) = 0
-  AND COALESCE(json_extract(data,'$.unread'),0) > 0`, types.StatusBroadcastJID.String()).Scan(&total)
+  AND COALESCE(json_extract(data,'$.unread'),0) > 0`, types.StatusBroadcastJID.String(), time.Now().Unix()).Scan(&total)
 	if err != nil {
 		return 0, err
 	}

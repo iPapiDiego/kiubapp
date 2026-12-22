@@ -1,6 +1,7 @@
 //! Comandos IPC de notificaciones nativas y chat activo para el puente.
 use crate::services::lock::LockService;
 use crate::services::notifications::{NotificationPreferences, NotificationService};
+use crate::services::notifications_system::{self, NotificationStatus};
 use crate::services::wa_protocol::valid_chat_jid;
 use crate::utils::error::{AppError, AppResult};
 use tauri::{AppHandle, Manager, Webview};
@@ -60,4 +61,44 @@ pub fn wa_set_active_chat(
     }
     app.state::<NotificationService>().set_active_chat(jid);
     Ok(())
+}
+
+fn worker_error() -> AppError {
+    AppError::Internal("No se pudieron consultar las notificaciones".into())
+}
+
+/// Permiso del sistema y último error de entrega.
+#[tauri::command]
+pub async fn get_notification_status(
+    window: Webview,
+    app: AppHandle,
+) -> AppResult<NotificationStatus> {
+    super::wa::authorize(&window, &app)?;
+    tauri::async_runtime::spawn_blocking(notifications_system::status)
+        .await
+        .map_err(|_| worker_error())
+}
+
+/// Envía un aviso neutro respetando la preferencia de sonido.
+#[tauri::command]
+pub async fn send_test_notification(window: Webview, app: AppHandle) -> AppResult<()> {
+    super::wa::authorize(&window, &app)?;
+    let sound = app.state::<NotificationService>().preferences().sound;
+    tauri::async_runtime::spawn_blocking(move || notifications_system::send_test(&app, sound))
+        .await
+        .map_err(|_| worker_error())?
+}
+
+/// Abre Ajustes del Sistema en el panel de Notificaciones (macOS).
+#[tauri::command]
+pub fn open_notification_settings(window: Webview, app: AppHandle) -> AppResult<()> {
+    super::wa::authorize(&window, &app)?;
+    notifications_system::open_system_settings(&app)
+}
+
+/// Entrega una vez el chat del aviso pulsado; con la app bloqueada no devuelve nada.
+#[tauri::command]
+pub fn take_notification_chat(window: Webview, app: AppHandle) -> AppResult<Option<String>> {
+    super::lock::authorize(&window)?;
+    notifications_system::take_click(&app)
 }

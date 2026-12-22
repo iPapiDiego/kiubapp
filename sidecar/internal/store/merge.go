@@ -43,7 +43,7 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		}
 		target.Pinned = target.Pinned || source.Pinned
 		target.Archived = target.Archived || source.Archived
-		target.Muted = target.Muted || source.Muted
+		mergeMute(&target, source)
 		target.Favorite = target.Favorite || source.Favorite
 	}
 	target.Name = CleanName(target.Name)

@@ -10,8 +10,7 @@ pub mod utils;
 
 use services::cache::MemoryCache;
 use std::time::Duration;
-use tauri::{Emitter, Manager};
-use tauri_plugin_notification::NotificationExt;
+use tauri::{Emitter, Listener, Manager};
 
 /// Capacidad máxima de entradas en la caché en memoria.
 const MEMORY_CACHE_CAPACITY: usize = 256;
@@ -45,6 +44,19 @@ pub fn run() {
                     eprintln!("No se pudo preparar un directorio privado de la aplicación");
                 }
             }
+            // Antes de arrancar el sidecar: borra copias de adjuntos anteriores.
+            if let Ok(cache_dir) = app.path().app_cache_dir() {
+                app.state::<commands::wa_media::DroppedFiles>()
+                    .init(&cache_dir);
+            }
+            let lock_app = app.handle().clone();
+            app.listen_any("app-lock-changed", move |event| {
+                if serde_json::from_str::<serde_json::Value>(event.payload())
+                    .is_ok_and(|status| status["locked"] == true)
+                {
+                    lock_app.state::<commands::wa_media::DroppedFiles>().purge();
+                }
+            });
             let data_dir = app.path().app_data_dir()?;
             services::voice::temporary::cleanup(&data_dir)?;
             app.manage(services::voice::VoiceService::new(app.handle().clone()));
@@ -55,19 +67,9 @@ pub fn run() {
                 app.handle().clone(),
                 data_dir.join("notifications.json"),
             );
+            let notify_enabled = notifications.preferences().enabled;
             app.manage(notifications);
-            let click_app = app.handle().clone();
-            if app
-                .notification()
-                .on_action(move |performed| {
-                    if performed.action_id() == "tap" {
-                        services::window::show_main_window(&click_app);
-                    }
-                })
-                .is_err()
-            {
-                eprintln!("No se pudo registrar la acción de notificaciones");
-            }
+            services::notifications_system::setup(app.handle(), notify_enabled);
             let bridge = services::wa_bridge::WaBridge::new();
             app.manage(bridge.clone());
             let updater = services::updater::UpdaterService::new(
@@ -97,6 +99,9 @@ pub fn run() {
             commands::wa::wa_logout,
             commands::wa::wa_chats_list,
             commands::wa::wa_chat_avatar,
+            commands::wa_chat::wa_chat_action,
+            commands::wa_chat::wa_chat_info,
+            commands::wa_chat::wa_chat_avatar_full,
             commands::wa_f5::wa_profile_get,
             commands::wa_f5::wa_profile_set_name,
             commands::wa_f5::wa_profile_set_about,
@@ -115,9 +120,13 @@ pub fn run() {
             commands::wa_media::wa_gallery_list,
             commands::wa_media::wa_starred_list,
             commands::wa_media::wa_star,
-            commands::wa_media::wa_pick_and_send,
+            commands::wa_media::drop_files::wa_enqueue_dropped,
             commands::wa_media::drop_files::wa_send_dropped,
             commands::wa_media::drop_files::wa_clear_dropped,
+            commands::wa_media::drop_files::wa_pick_attachments,
+            commands::wa_media::drop_files::wa_remove_attachment,
+            commands::wa_media::drop_files::wa_retry_attachment,
+            commands::wa_media::drop_files::wa_discard_attachment,
             commands::wa_media::wa_media_open,
             commands::wa_media::wa_media_save_as,
             commands::wa_media::wa_open_document,
@@ -153,6 +162,10 @@ pub fn run() {
             commands::notifications::get_notification_preferences,
             commands::notifications::set_notification_preferences,
             commands::notifications::wa_set_active_chat,
+            commands::notifications::get_notification_status,
+            commands::notifications::send_test_notification,
+            commands::notifications::open_notification_settings,
+            commands::notifications::take_notification_chat,
             commands::app::get_app_info,
             commands::app::clear_app_cache,
             commands::app::logout_and_clear_data,
@@ -172,6 +185,9 @@ pub fn run() {
         Ok(app) => app.run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 app_handle.state::<services::voice::VoiceService>().cancel();
+                app_handle
+                    .state::<commands::wa_media::DroppedFiles>()
+                    .purge();
                 app_handle
                     .state::<std::sync::Arc<services::wa_bridge::WaBridge>>()
                     .shutdown();

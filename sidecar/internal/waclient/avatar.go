@@ -88,7 +88,17 @@ func downloadAvatarImage(ctx context.Context, rawURL string) ([]byte, error) {
 	return readAvatarBody(resp.Body)
 }
 
+const (
+	thumbAvatarSide = 128
+	// fullAvatarSide mantiene la foto grande, ya en base64, bajo el límite de línea de 1 MiB.
+	fullAvatarSide = 480
+)
+
 func encodeAvatarPNG(data []byte) ([]byte, error) {
+	return encodeAvatarPNGSide(data, thumbAvatarSide)
+}
+
+func encodeAvatarPNGSide(data []byte, side int) ([]byte, error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 4096 || cfg.Height > 4096 {
 		return nil, errors.New("invalid avatar")
@@ -98,13 +108,13 @@ func encodeAvatarPNG(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	w, h := cfg.Width, cfg.Height
-	if w > 128 || h > 128 {
+	if w > side || h > side {
 		if w > h {
-			h = h * 128 / w
-			w = 128
+			h = h * side / w
+			w = side
 		} else {
-			w = w * 128 / h
-			h = 128
+			w = w * side / h
+			h = side
 		}
 		if w < 1 {
 			w = 1
@@ -143,6 +153,24 @@ func (c *Client) Avatar(raw string) (*string, error) {
 		return nil, errors.New("operation unavailable")
 	}
 	defer finish()
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	defer cancel()
+	return c.picture(ctx, raw, true)
+}
+
+// avatarFull devuelve la foto grande, o nil si no existe o no llega a tiempo.
+func (c *Client) avatarFull(parent context.Context, raw string) *string {
+	ctx, cancel := context.WithTimeout(parent, infoTimeout)
+	defer cancel()
+	png, err := c.picture(ctx, raw, false)
+	if err != nil {
+		return nil
+	}
+	return png
+}
+
+// picture descarga y guarda en la caché privada la miniatura o la foto grande.
+func (c *Client) picture(ctx context.Context, raw string, preview bool) (*string, error) {
 	sum := sha256.Sum256([]byte(raw))
 	dir := filepath.Join(c.dataDir, "avatars")
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -151,7 +179,11 @@ func (c *Client) Avatar(raw string) (*string, error) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(dir, hex.EncodeToString(sum[:])+".png")
+	name, side := hex.EncodeToString(sum[:])+".png", thumbAvatarSide
+	if !preview {
+		name, side = hex.EncodeToString(sum[:])+"-full.png", fullAvatarSide
+	}
+	path := filepath.Join(dir, name)
 	if info, err := os.Stat(path); err == nil && time.Since(info.ModTime()) < 24*time.Hour && info.Size() < 2<<20 {
 		if b, err := os.ReadFile(path); err == nil {
 			s := "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
@@ -166,8 +198,6 @@ func (c *Client) Avatar(raw string) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
-	defer cancel()
 	var pictureURL string
 	if jid.Server == types.NewsletterServer {
 		meta, metaErr := conn.client.GetNewsletterInfo(ctx, jid)
@@ -179,7 +209,7 @@ func (c *Client) Avatar(raw string) (*string, error) {
 		}
 		pictureURL = newsletterPictureURL(meta)
 	} else {
-		info, infoErr := conn.client.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{Preview: true})
+		info, infoErr := conn.client.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{Preview: preview})
 		if infoErr != nil {
 			return nil, infoErr
 		}
@@ -194,7 +224,7 @@ func (c *Client) Avatar(raw string) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := encodeAvatarPNG(body)
+	out, err := encodeAvatarPNGSide(body, side)
 	if err != nil {
 		return nil, err
 	}

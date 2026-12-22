@@ -3,8 +3,8 @@
   import { onMount, tick } from 'svelte';
   import { isTauriRuntime } from '../../lib/platform';
   import type { Chat } from '../../types/wa';
-  import { applyChatsView, CHAT_OVERSCAN, computeVirtualWindow, formatUnread, initialsFor,
-    normalizeSearch, SEARCH_DEBOUNCE_MS, supportsOnlinePresence, type ChatFilter, type ChatsViewParams,
+  import { applyChatsView, CHAT_OVERSCAN, computeVirtualWindow, formatUnread, SEARCH_DEBOUNCE_MS,
+    supportsOnlinePresence, unreadTotalFor, type ChatFilter, type ChatsViewParams,
   } from '../../scripts/chats-logic';
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../scripts/text-scale';
   import { getChatsStore } from '../../scripts/chats-store.svelte';
@@ -15,6 +15,10 @@
   } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
+  import ChatMenuHost from './ChatMenuHost.svelte';
+  import ContactResults from './ContactResults.svelte';
+  import { splitArchived } from '../../scripts/chat-actions';
+  import { matchContacts } from '../../scripts/contact-matches';
   import HistoryBanner from './HistoryBanner.svelte';
   import SyncBanner from './SyncBanner.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -45,8 +49,10 @@
   let textScale = $state<TextScale>(currentTextScale());
   let sectionActive = $state(true);
 
+  const lists = $derived(splitArchived(store.activeChats, store.archivedChats));
+  const unreadTotal = $derived(unreadTotalFor(lists.active));
   const viewParams = $derived<ChatsViewParams>({ filter, query, archived: false });
-  const visible = $derived(applyChatsView(store.activeChats, viewParams));
+  const visible = $derived(applyChatsView(lists.active, viewParams));
   const rowHeight = $derived(chatRowHeight(textScale));
   const win = $derived(computeVirtualWindow({
     scrollTop, viewportHeight, count: visible.length, rowHeight, overscan: CHAT_OVERSCAN,
@@ -54,23 +60,12 @@
   const visibleSlice = $derived(visible.slice(win.start, win.end));
   const focusedIndex = $derived(focusedJid ? visible.findIndex((chat) => chat.jid === focusedJid) : -1);
   const activeChat = $derived(
-    activeJid ? (store.activeChats.find((chat) => chat.jid === activeJid)
-      ?? store.archivedChats.find((chat) => chat.jid === activeJid) ?? null) : null,
+    activeJid ? (lists.active.find((chat) => chat.jid === activeJid)
+      ?? lists.archived.find((chat) => chat.jid === activeJid) ?? null) : null,
   );
-  const contactMatches = $derived.by((): Chat[] => {
-    if (panelView !== 'list' || filter !== 'all' || !query.trim()) return [];
-    const needle = normalizeSearch(query);
-    const seen = new Set<string>();
-    const out: Chat[] = [];
-    for (const chat of store.contactResults) {
-      if (!chat.contact_only || seen.has(chat.jid)) continue;
-      if (!normalizeSearch(chat.name).includes(needle)) continue;
-      seen.add(chat.jid);
-      out.push(chat);
-      if (out.length >= 50) break;
-    }
-    return out;
-  });
+  const contactMatches = $derived(
+    panelView === 'list' && filter === 'all' ? matchContacts(store.contactResults, query) : [],
+  );
   const selectedContact = $derived(
     selectedContactJid
       ? contactMatches.find((chat) => chat.jid === selectedContactJid) ?? null
@@ -105,14 +100,14 @@
     menuOpen = false;
     panelView = view;
     if (view !== 'archived') {
-      if (activeJid && !store.activeChats.some((chat) => chat.jid === activeJid)) activeJid = null;
+      if (activeJid && !lists.active.some((chat) => chat.jid === activeJid)) activeJid = null;
       return;
     }
     selectedContactJid = null;
     focusedJid = null;
     activeJid = resolveArchivedSelection(
       null,
-      store.archivedChats.map((chat) => chat.jid),
+      lists.archived.map((chat) => chat.jid),
     );
   }
 
@@ -211,7 +206,7 @@
     if (panelView !== 'archived') return;
     const next = resolveArchivedSelection(
       activeJid,
-      store.archivedChats.map((chat) => chat.jid),
+      lists.archived.map((chat) => chat.jid),
     );
     if (next !== activeJid) activeJid = next;
     if (focusedJid !== null) focusedJid = null;
@@ -222,8 +217,8 @@
       activeJid,
       focusedJid,
       existingJids: [
-        ...store.activeChats.map((chat) => chat.jid),
-        ...store.archivedChats.map((chat) => chat.jid),
+        ...lists.active.map((chat) => chat.jid),
+        ...lists.archived.map((chat) => chat.jid),
       ],
       visibleJids: visible.map((chat) => chat.jid),
       allowAutoSelect: !native,
@@ -281,7 +276,7 @@
       if (panelView === 'archived' && activeJid === jid) {
         activeJid = resolveArchivedSelection(
           null,
-          store.archivedChats.map((chat) => chat.jid),
+          lists.archived.map((chat) => chat.jid),
         );
       }
     });
@@ -302,8 +297,8 @@
     const onOpen = (event: Event): void => {
       const jid = (event as CustomEvent<{ chatJid?: string }>).detail?.chatJid;
       if (!jid) return;
-      const archived = store.archivedChats.find((chat) => chat.jid === jid);
-      const active = store.activeChats.find((chat) => chat.jid === jid);
+      const archived = lists.archived.find((chat) => chat.jid === jid);
+      const active = lists.active.find((chat) => chat.jid === jid);
       if (!archived && !active) return;
       if (menuOpen) closeMenu(false);
       selectedContactJid = null;
@@ -325,8 +320,8 @@
     };
   });
   $effect(() => {
-    publishRailTotal('chats-unread-total', store.unreadTotal);
-    publishRailTotal('chats-archived-total', store.archivedChats.length);
+    publishRailTotal('chats-unread-total', unreadTotal);
+    publishRailTotal('chats-archived-total', lists.archived.length);
   });
 </script>
 
@@ -340,7 +335,7 @@
   {/if}
   {#if panelView === 'archived'}
     <ArchivedPane
-      chats={store.archivedChats}
+      chats={lists.archived}
       loaded={store.archivedLoaded}
       {now}
       openJid={activeJid}
@@ -367,12 +362,12 @@
             <span>Conectando…</span>
           </span>
         {/if}
-        {#if store.unreadTotal > 0 && !store.connecting}
+        {#if unreadTotal > 0 && !store.connecting}
           <span
             class="shrink-0 rounded-full border border-glass-specular/80
               glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label
               text-label-sm tabular-nums text-primary shadow-sm"
-            >{formatUnread(store.unreadTotal)} nuevos</span
+            >{formatUnread(unreadTotal)} nuevos</span
           >
         {/if}
       </div>
@@ -394,7 +389,7 @@
             <span class="flex items-center gap-gutter-sm">
               <Icon name="archive" class="h-[18px] w-[18px] text-primary" /><span>Archivados</span>
             </span>
-            <span class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums text-on-surface-variant">{store.archivedChats.length}</span>
+            <span class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums text-on-surface-variant">{lists.archived.length}</span>
           </button>
         </div>
       {/if}
@@ -428,7 +423,7 @@
       aria-activedescendant={focusedIndex >= 0 ? `chat-option-${focusedIndex}` : undefined}
       onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
       onkeydown={handleListKey}
-      class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary">
+      class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 outline-none">
       {#if !store.loaded && visible.length === 0}
         <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
           Cargando chats…
@@ -457,36 +452,7 @@
       {/if}
     </div>
 
-    {#if contactMatches.length > 0}
-      <section
-        aria-label="Contactos"
-        class="flex max-h-56 shrink-0 flex-col gap-gutter-xs overflow-hidden border-t
-          border-glass-specular/60 pt-gutter-sm"
-      >
-        <h2 class="px-gutter-xs font-label text-label-sm text-on-surface-variant">Contactos</h2>
-        <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col overflow-y-auto pr-0.5">
-          {#each contactMatches as contact (contact.jid)}
-            <button
-              type="button"
-              onclick={() => selectContact(contact.jid)}
-              class="flex w-full items-center gap-gutter-md rounded-lg border p-gutter-sm text-left
-                transition-colors duration-state-change
-                {selectedContactJid === contact.jid
-                  ? 'glass-row-active'
-                  : 'border-transparent hover:border-glass-specular/70 hover:bg-surface-container-lowest/50'}"
-            >
-              <span
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2
-                  border-glass-specular/90 bg-secondary-container font-title text-title-md
-                  text-on-secondary-container shadow-sm"
-              >{initialsFor(contact.name)}</span>
-              <span class="min-w-0 flex-1 truncate font-title text-title-md text-on-surface">
-                {contact.name}
-              </span>
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/if}
+    <ContactResults contacts={contactMatches} selectedJid={selectedContactJid} onselect={selectContact} />
   {/if}
 </aside>
+<ChatMenuHost />

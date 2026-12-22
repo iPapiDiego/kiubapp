@@ -1,5 +1,5 @@
 import { clearPhotoAttempts, onPhoneRequest } from './conversation-media-retry';
-import type { Message, MediaSource } from '../types/wa';
+import type { Attachment, Message, MediaSource } from '../types/wa';
 import { waMessageThumb, waMediaOpen, waMediaSaveAs, waOpenDocument } from '../lib/tauri/wa';
 import { messageIdForClient, messagePreview } from './conversation-logic';
 
@@ -190,12 +190,7 @@ export function speedLabel(speed: number): string {
   return `${String(speed).replace('.', ',')}x`;
 }
 
-export function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '';
-  if (bytes < 1024) return `${Math.floor(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
-}
+export { formatFileSize } from './attachment-send';
 
 export function copyTextFor(message: Message): string {
   if (message.kind === 'deleted') return '';
@@ -262,10 +257,36 @@ interface PendingMediaInput {
   replyTo: Message | null;
   clientId: string;
   timestamp: number;
+  /** Adjunto real de la bandeja; sin él se usan metadatos de ejemplo. */
+  file?: Attachment;
+}
+
+function attachmentMedia(file: Attachment): NonNullable<Message['media']> {
+  const photo = file.kind === 'image';
+  return {
+    mime: file.preview?.mime ?? demoMediaForKind(file.kind).mime,
+    // La foto local nunca supera el tope de autodescarga: ya está en pantalla.
+    size: photo && file.preview ? Math.min(file.size, IMAGE_MAX_BYTES) : file.size,
+    duration_s: 0,
+    file_name: file.name,
+    has_thumb: photo && file.preview !== null,
+  };
+}
+
+/** Muestra la copia local de una foto mientras se envía. */
+export function seedLocalPreview(message: Message, url: string): void {
+  thumbCache.set(message.id, Promise.resolve(url));
+  imageCache.set(`${message.chat_jid}:${message.id}`, Promise.resolve(url));
+}
+
+/** Olvida la copia local: a partir de aquí se descarga el archivo enviado. */
+export function forgetLocalPreview(message: Message): void {
+  thumbCache.delete(message.id);
+  clearPhotoImage(message);
 }
 
 export function createPendingMediaMessage(input: PendingMediaInput): Message {
-  const media = demoMediaForKind(input.kind);
+  const media = input.file ? attachmentMedia(input.file) : demoMediaForKind(input.kind);
   return {
     id: messageIdForClient(input.clientId),
     chat_jid: input.chatJid,

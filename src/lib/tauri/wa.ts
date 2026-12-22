@@ -38,7 +38,9 @@ export const waStar = (chatJid: string, messageId: string, starred: boolean): Pr
 export const waMediaOpen = (chatJid: string, messageId: string): Promise<import('../../types/wa').MediaSource> => invoke('wa_media_open', { chatJid, messageId });
 export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boolean> => invoke('wa_media_save_as', { chatJid, messageId });
 export const waOpenDocument = (chatJid: string, messageId: string): Promise<void> => invoke('wa_open_document', { chatJid, messageId });
-export const waPickAndSend = (chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string): Promise<{ message: import('../../types/wa').Message } | null> => invoke('wa_pick_and_send', { chatJid, kind, caption, replyTo, clientId });
+/** Separa todo el lote a la cola de salida de Rust; después se sube archivo a archivo. */
+export const waEnqueueDropped = (batchId: string, items: import('../../types/wa').AttachmentOrder[]): Promise<void> => invoke('wa_enqueue_dropped', { batchId, items });
+/** Sube un archivo ya encolado; Rust solo necesita clientId, el resto lo guardó al encolar. */
 export const waSendDropped = (index: number, chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string, batchId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId, batchId });
 
 /** Perfil, estados, comunidades y llamadas del dispositivo vinculado. */
@@ -57,5 +59,20 @@ export const waCallsList = (params: import('../../types/wa').WaCallsParams): Pro
 export const waCallReject = (callId: string): Promise<Record<string, never>> => invoke('wa_call_reject', { callId });
 export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_official_call');
 
-/** Descarta las rutas del último arrastre nativo. */
-export const waClearDropped = (active?: boolean, batchId?: string): Promise<void> => invoke('wa_clear_dropped', { active, batchId });
+/** Descarta el lote de adjuntos; no toca los que esperan reintento. */
+export const waClearDropped = (active?: boolean, batchId?: string, chatJid?: string | null): Promise<void> => invoke('wa_clear_dropped', { active, batchId, chatJid });
+/** Selector múltiple: añade al lote (o crea uno) y devuelve el lote completo; [] si se cancela sin lote. */
+export const waPickAttachments = (kind: import('../../types/wa').Attachment['kind'], batchId: string | null): Promise<import('../../types/wa').Attachment[]> => invoke('wa_pick_attachments', { kind, batchId });
+/** Quita un adjunto; los índices de los demás no cambian. */
+export const waRemoveAttachment = (batchId: string, index: number): Promise<void> => invoke('wa_remove_attachment', { batchId, index });
+/** Reenvía un adjunto que falló, identificado por su clientId. */
+export const waRetryAttachment = (clientId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_retry_attachment', { clientId });
+/** Olvida un adjunto que falló sin reenviarlo. */
+export const waDiscardAttachment = (clientId: string, chatJid: string): Promise<void> => invoke('wa_discard_attachment', { clientId, chatJid });
+
+/** Cambia un chat en WhatsApp; durationS solo con mute (28800, 604800 o null = siempre). Después llega chat_upsert. */
+export const waChatAction = (chatJid: string, action: import('../../types/wa').ChatActionKind, durationS: number | null): Promise<Record<string, never>> => invoke('wa_chat_action', { chatJid, action, durationS });
+/** Datos del panel de un chat; about y member_count son null sin conexión. */
+export const waChatInfo = (chatJid: string): Promise<import('../../types/wa').ChatInfo> => invoke('wa_chat_info', { chatJid });
+/** Foto de perfil grande en caché privada; png es null si no hay o falla. */
+export const waChatAvatarFull = (jid: string): Promise<{ png: string | null }> => invoke('wa_chat_avatar_full', { jid });

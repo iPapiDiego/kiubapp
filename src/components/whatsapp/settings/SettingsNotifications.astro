@@ -1,6 +1,9 @@
 ---
 import Toggle from '../../ui/Toggle.astro';
 import SettingsCard from './SettingsCard.astro';
+
+const BUTTON =
+  'min-h-11 rounded-lg border border-outline-variant px-4 py-2 text-label-lg text-on-surface hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
 ---
 
 <section
@@ -37,6 +40,22 @@ import SettingsCard from './SettingsCard.astro';
           </p>
         </div>
         <Toggle id="notifications-sound" label="Sonido" checked />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Permiso del sistema</p>
+          <p id="notifications-permission" role="status" class="text-body-sm text-on-surface-variant">
+            Comprobando…
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <button id="notifications-system-settings" type="button" class={BUTTON} hidden>
+            Abrir Ajustes del Sistema
+          </button>
+          <button id="notifications-test" type="button" class={BUTTON} disabled>
+            Enviar aviso de prueba
+          </button>
+        </div>
       </div>
     </div>
     <p

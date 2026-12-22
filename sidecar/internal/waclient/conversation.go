@@ -45,6 +45,9 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	if cmd == "mark_read" {
 		return c.markReadChat(parent, jid)
 	}
+	if cmd == "discard_failed" {
+		return c.discardFailed(chat, *a.ClientID)
+	}
 	c.mu.Lock()
 	current := c.client
 	c.mu.Unlock()

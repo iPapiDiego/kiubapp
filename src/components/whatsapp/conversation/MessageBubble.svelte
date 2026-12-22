@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { chatMediaViewer } from '../../../scripts/chat-media-viewer';
+  import { onMount, untrack } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
   import { clientIdFromMessageId } from '../../../scripts/conversation-outbox';
@@ -12,7 +13,9 @@
     subscribeReadReceipts,
     visibleReceiptStatus,
   } from '../../../scripts/receipts-preference';
+  import { freshReactions } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
+  import AttachmentStatus from './AttachmentStatus.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import MessageMedia from './MessageMedia.svelte';
   import MessageMenu from './MessageMenu.svelte';
@@ -59,11 +62,25 @@
   let focused = $state(false);
   let readReceipts = $state(readReadReceipts());
   let opener: HTMLElement | null = null;
+  // Foto de un grupo sobre la que se abrió el menú; null = la del mensaje.
+  let viewId: string | null = null;
   let placeFrame: number | null = null;
 
   onMount(() => subscribeReadReceipts((enabled) => {
     readReceipts = enabled;
   }));
+
+  // Solo rebotan las reacciones que cambian con la fila montada, no al reciclarla.
+  let popped = $state<string[]>([]);
+  let knownReactions = untrack(() => message.reactions);
+  $effect.pre(() => {
+    const next = message.reactions;
+    untrack(() => {
+      const fresh = freshReactions(knownReactions, next);
+      knownReactions = next;
+      if (fresh.length > 0) popped = fresh;
+    });
+  });
 
   const fromMe = $derived(message.from_me);
   const isText = $derived(message.kind === 'text');
@@ -236,7 +253,15 @@
     menuAnchor = { kind: 'rect', rect: button.getBoundingClientRect() };
     reactionOpen = false;
     pickerOpen = false;
+    viewId = null;
     contextOpen = true;
+  }
+
+  /** Id de la foto pulsada dentro de la cuadrícula de un grupo. */
+  function tileId(target: EventTarget | null): string | null {
+    const tile = target instanceof Element ? target.closest('.grid-cols-2 > *') : null;
+    if (!group || !tile?.parentElement || !innerEl?.contains(tile)) return null;
+    return group[Array.from(tile.parentElement.children).indexOf(tile)]?.id ?? null;
   }
 
   function openContext(event: MouseEvent): void {
@@ -248,6 +273,7 @@
     } else {
       menuAnchor = { kind: 'point', x: event.clientX, y: event.clientY };
     }
+    viewId = tileId(event.target);
     reactionOpen = false;
     pickerOpen = false;
     contextOpen = true;
@@ -372,10 +398,13 @@
       {/if}
     </div>
   {/if}
+  <AttachmentStatus {message} {onretry} />
   {#if message.reactions.length > 0 || reactionsOpen}
     <div class="-mt-3 z-10 {fromMe ? 'mr-gutter-md' : 'ml-gutter-md'}">
       <ReactionBar
         reactions={message.reactions}
+        {popped}
+        onpopped={() => (popped = [])}
         align={fromMe ? 'right' : 'left'}
         open={reactionsOpen}
         interactive={canReact}
@@ -392,6 +421,7 @@
     align={fromMe ? 'end' : 'start'}
     {message}
     onclose={closeMenu}
+    onview={() => void chatMediaViewer.openMedia(message.chat_jid, viewId ?? message.id)}
     onreply={onreply}
     onreact={(emoji) => onreact(emoji)}
     onstar={onstar}

@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+const stagedDir = "staged"
+
 // mediaKind clasifica el contenido cacheado para el desglose de uso.
 type mediaKind uint8
 
@@ -99,6 +101,10 @@ func (c *Cache) ensureIndexLocked() error {
 	for _, de := range entries {
 		name := de.Name()
 		p := filepath.Join(c.dir, name)
+		// Copias temporales de adjuntos (las gestiona Tauri): ni cuentan ni se expulsan.
+		if name == stagedDir && de.IsDir() {
+			continue
+		}
 		if strings.HasPrefix(name, ".incoming-") {
 			if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
 				return err

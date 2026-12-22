@@ -49,6 +49,23 @@ impl ChatsListParams {
     }
 }
 
+/// Arguments of `discard_failed`: removes the row of an own message in `failed` state.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiscardFailedParams {
+    pub chat_jid: String,
+    pub client_id: String,
+}
+
+impl DiscardFailedParams {
+    /// Bounds untrusted IPC input before it is sent to the sidecar.
+    pub fn valid(&self) -> bool {
+        valid_writable_chat_jid(&self.chat_jid)
+            && uuid::Uuid::parse_str(&self.client_id)
+                .is_ok_and(|id| id.to_string() == self.client_id)
+    }
+}
+
 fn valid_chat_jid_with(jid: &str, writable: bool) -> bool {
     let Some((user, domain)) = jid.split_once('@') else {
         return false;
@@ -185,6 +202,18 @@ mod tests {
         for jid in ["123@s.whatsapp.net", "123@lid", "123@g.us", "123-456@g.us"] {
             assert!(valid_writable_chat_jid(jid));
         }
+    }
+
+    #[test]
+    fn validates_discard_failed() {
+        let id = "a4d278af-4338-4c13-9861-8902f7d0f40e";
+        let params = |jid: &str, id: &str| DiscardFailedParams {
+            chat_jid: jid.into(),
+            client_id: id.into(),
+        };
+        assert!(params("123@s.whatsapp.net", id).valid());
+        assert!(!params("123@newsletter", id).valid());
+        assert!(!params("123@s.whatsapp.net", "no").valid());
     }
 
     #[test]

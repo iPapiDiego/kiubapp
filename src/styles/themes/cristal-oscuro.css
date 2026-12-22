@@ -332,7 +332,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .cha
 }
 
 /* Conversación: cabecera, fijado y stream. */
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] > div:first-child {
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] .conversation-top {
   margin-top: 16px;
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer {
@@ -486,7 +486,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .gla
 }
 
 /* Composer. */
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Enviar foto o vídeo']) {
+html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Añadir foto']) {
   color: var(--color-on-surface-variant);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root main[aria-label="Conversación activa"] footer form .glass-button {

@@ -30,6 +30,8 @@ type Client struct {
 	mu                   sync.Mutex
 	presenceMu           sync.Mutex
 	textFlightsMu        sync.Mutex
+	appStateMu           sync.Mutex
+	mutes                muteTimer
 	textFlights          map[string]*textFlight
 	chats                *store.Store
 	syncer               *chatsync.Engine
@@ -189,6 +191,9 @@ func (c *Client) emit(event string, data any) {
 	if c.emitRaw != nil {
 		c.emitRaw(event, data)
 	}
+	if event == "chat_upsert" {
+		c.noteMute(data)
+	}
 	switch event {
 	case "state", "chat_upsert", "chat_remove", "message_upsert":
 		c.scheduleUnread()
@@ -225,6 +230,7 @@ func (c *Client) Start() {
 	}
 	c.setState("starting")
 	c.startLocalLIDRecovery()
+	c.refreshMutes()
 	if !c.client.hasDevice() {
 		c.setState("unpaired")
 		finish()
@@ -283,6 +289,7 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 	switch event.(type) {
 	case *events.Connected:
 		c.setState("connected")
+		c.refreshMutes()
 		c.startRecovery()
 	case *events.HistorySync:
 		c.setState(c.State())
@@ -428,6 +435,7 @@ func (c *Client) Close() {
 	c.mu.Unlock()
 	c.operations.block()
 	c.cancel()
+	c.resetMuteTimer(true)
 	c.stopAutoHistory()
 	<-c.operations.block()
 	if c.syncer != nil {

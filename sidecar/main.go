@@ -58,6 +58,15 @@ func main() {
 					_ = w.Success(c.ID, map[string]any{"png": avatar})
 				}
 			})
+		case "chat_action", "chat_info", "chat_avatar_full":
+			c := command
+			client.BeginChat(c.Cmd, c.Chat, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
 		case "set_presence":
 			c := command
 			available := c.Conversation.Available != nil && *c.Conversation.Available
@@ -68,7 +77,7 @@ func main() {
 					_ = w.Success(c.ID, empty)
 				}
 			})
-		case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence":
+		case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "discard_failed":
 			c := command
 			client.BeginConversation(c.Cmd, c.Conversation, func(data any, err error) {
 				if err != nil {

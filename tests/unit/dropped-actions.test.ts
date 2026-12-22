@@ -5,9 +5,9 @@ import type { DroppedFile, Message } from '../../src/types/wa';
 describe('dropped attachments', () => {
   test('sends mixed kinds independently and retains failed files for retry', async () => {
     let files: DroppedFile[] = [
-      { batchId: 'batch', index: 0, name: 'photo.png', kind: 'image' },
-      { batchId: 'batch', index: 1, name: 'video.mp4', kind: 'video' },
-      { batchId: 'batch', index: 2, name: 'report.pdf', kind: 'document' },
+      { batchId: 'batch', index: 0, name: 'photo.png', kind: 'image', size: 1024, preview: null },
+      { batchId: 'batch', index: 1, name: 'video.mp4', kind: 'video', size: 1024, preview: null },
+      { batchId: 'batch', index: 2, name: 'report.pdf', kind: 'document', size: 1024, preview: null },
     ];
     let messages: Message[] = [];
     const calls: { kind: string; caption: string | null }[] = [];

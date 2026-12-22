@@ -48,6 +48,8 @@ pub struct GalleryParams {
 pub struct StarredParams {
     before: Option<String>,
     limit: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat_jid: Option<String>,
 }
 fn valid_page(before: &Option<String>, limit: u16) -> bool {
     (1..=100).contains(&limit) && before.as_ref().is_none_or(|v| v.len() <= 2048)
@@ -115,7 +117,8 @@ pub async fn wa_starred_list(
     app: AppHandle,
     params: StarredParams,
 ) -> AppResult<Value> {
-    if !valid_page(&params.before, params.limit) {
+    let valid_chat = params.chat_jid.as_deref().is_none_or(valid_chat_jid);
+    if !valid_page(&params.before, params.limit) || !valid_chat {
         return Err(invalid());
     };
     execute(&window, &app, "starred_list", json!(params)).await
@@ -230,36 +233,6 @@ fn valid_send(
         && caption.as_ref().is_none_or(|v| v.chars().count() <= 65536)
         && reply.as_ref().is_none_or(|v| valid_id(v))
         && uuid::Uuid::parse_str(client_id).is_ok_and(|u| u.to_string() == client_id)
-}
-#[tauri::command]
-pub async fn wa_pick_and_send(
-    window: Webview,
-    app: AppHandle,
-    chat_jid: String,
-    kind: String,
-    caption: Option<String>,
-    reply_to: Option<String>,
-    client_id: String,
-) -> AppResult<Option<Value>> {
-    authorize(&window, &app)?;
-    if !valid_send(&chat_jid, &kind, &caption, &reply_to, &client_id) {
-        return Err(invalid());
-    };
-    let handle = app.clone();
-    let selected =
-        tauri::async_runtime::spawn_blocking(move || handle.dialog().file().blocking_pick_file())
-            .await
-            .map_err(|_| invalid())?;
-    let Some(path) = selected else {
-        return Ok(None);
-    };
-    let path = path.into_path().map_err(|_| invalid())?;
-    if !valid_attachment(&path, &kind) {
-        return Err(invalid());
-    };
-    let path = path.to_str().ok_or_else(invalid)?;
-    let value=execute(&window,&app,"send_media",json!({"chat_jid":chat_jid,"path":path,"kind":kind,"caption":caption,"reply_to":reply_to,"client_id":client_id})).await?;
-    Ok(Some(value))
 }
 pub(super) fn checked_cache_file(path: &Path, root: &Path) -> AppResult<PathBuf> {
     if path.components().any(|c| c == Component::ParentDir) {
@@ -438,16 +411,9 @@ pub async fn wa_open_document(
         .map_err(|_| invalid())
 }
 
-/// Rutas recibidas del evento nativo, nunca proporcionadas por la UI.
-#[derive(Default)]
-pub struct DroppedFiles(std::sync::Mutex<DropState>);
-#[derive(Default)]
-struct DropState {
-    files: Vec<Option<PathBuf>>,
-    expires: Option<std::time::Instant>,
-    active: bool,
-    batch_id: Option<String>,
-}
+#[path = "wa_staging.rs"]
+mod staging;
+pub use staging::DroppedFiles;
 #[path = "wa_drop.rs"]
 pub mod drop_files;
 pub use drop_files::capture_drop;

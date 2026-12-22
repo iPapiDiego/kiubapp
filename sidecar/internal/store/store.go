@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"go.mau.fi/whatsmeow/types"
@@ -30,16 +31,18 @@ type Last struct {
 	SenderName string  `json:"sender_name,omitempty"`
 }
 type Chat struct {
-	JID         string `json:"jid"`
-	Name        string `json:"name"`
-	Kind        string `json:"kind"`
-	Last        *Last  `json:"last"`
-	Unread      int    `json:"unread"`
-	Pinned      bool   `json:"pinned"`
-	Archived    bool   `json:"archived"`
-	Muted       bool   `json:"muted"`
-	Favorite    bool   `json:"favorite"`
-	ContactOnly bool   `json:"contact_only,omitempty"`
+	JID      string `json:"jid"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Last     *Last  `json:"last"`
+	Unread   int    `json:"unread"`
+	Pinned   bool   `json:"pinned"`
+	Archived bool   `json:"archived"`
+	Muted    bool   `json:"muted"`
+	// MutedUntil es el fin del silencio en segundos Unix; 0 es siempre o sin silencio.
+	MutedUntil  int64 `json:"muted_until,omitempty"`
+	Favorite    bool  `json:"favorite"`
+	ContactOnly bool  `json:"contact_only,omitempty"`
 	// Comunidad del grupo: padre enlazado, si es la comunidad y si es su grupo de avisos.
 	CommunityJID   string `json:"community_jid,omitempty"`
 	IsCommunity    bool   `json:"is_community,omitempty"`
@@ -141,6 +144,7 @@ func (s *Store) get(jid string) (Chat, error) {
 		return c, e
 	}
 	e = json.Unmarshal(b, &c)
+	c.expireMute(time.Now())
 	if e == nil && c.Last != nil {
 		e = s.db.QueryRow("SELECT id FROM last_message WHERE jid=?", jid).Scan(&c.Last.ID)
 		if e == nil && s.repairLast(&c) {
@@ -379,6 +383,7 @@ func (s *Store) List(q Query) (Page, error) {
 		if c.Last != nil {
 			c.Last.ID = lastID
 		}
+		c.expireMute(time.Now())
 		c.ContactOnly = false
 		c.Name = CleanName(c.Name)
 		if jid, err := types.ParseJID(c.JID); err == nil {

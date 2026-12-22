@@ -9,7 +9,7 @@ describe('TAREA O: ajustes visuales de listas, menús, destacados, estados y gal
   test('el menú «…» de chats deja Archivados y ya no duplica Canales ni Comunidades', () => {
     const pane = read('src/components/whatsapp/ChatListPane.svelte');
     const start = pane.indexOf('aria-label="Más opciones"');
-    const end = pane.indexOf('store.archivedChats.length', start);
+    const end = pane.indexOf('lists.archived.length', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const block = pane.slice(start, end);

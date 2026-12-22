@@ -1,5 +1,6 @@
 <script lang="ts">
   import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
+  import { setMotionOriginFromRect } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -74,6 +75,7 @@
       );
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
+      setMotionOriginFromRect(node, rect ?? fallback, pos);
     }
     document.body.appendChild(node);
     place();
@@ -122,7 +124,7 @@
 <div
   use:portal
   class="glass-menu fixed z-[70] flex w-80 flex-col
-    gap-gutter-sm rounded-2xl p-gutter-md"
+    gap-gutter-sm rounded-2xl p-gutter-md motion-popup"
   role="dialog"
   aria-label="Elegir emoji"
 >

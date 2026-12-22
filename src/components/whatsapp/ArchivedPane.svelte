@@ -135,7 +135,7 @@
     aria-activedescendant={paintedFocused !== null ? `archived-option-${paintedFocused}` : undefined}
     onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
     onkeydown={handleKey}
-    class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary"
+    class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 outline-none"
   >
     {#if !loaded && chats.length === 0}
       <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">

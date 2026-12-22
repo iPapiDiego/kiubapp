@@ -1,11 +1,15 @@
 <script lang="ts">
   import type { Reaction } from '../../../types/wa';
   import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
+  import { setMotionOriginFromRect } from '../../../scripts/message-motion';
   import { nextMenuIndex } from '../../../scripts/menu-navigation';
   import QuickReactions from './QuickReactions.svelte';
 
   interface Props {
     reactions: Reaction[];
+    /** Emojis que acaban de sumarse y deben rebotar. */
+    popped?: string[];
+    onpopped?: () => void;
     align?: 'left' | 'right';
     open: boolean;
     interactive?: boolean;
@@ -16,6 +20,8 @@
   }
   let {
     reactions,
+    popped = [],
+    onpopped,
     align = 'left',
     open,
     interactive = true,
@@ -58,6 +64,7 @@
       );
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
+      setMotionOriginFromRect(node, rect, pos, align === 'right' ? 'end' : 'start');
     }
     place();
     const observer = new ResizeObserver(place);
@@ -127,14 +134,18 @@
         aria-label={`${reaction.from_me ? 'Quitar mi reacción' : 'Reaccionar con'} ${reaction.emoji} (${reaction.count})`}
         title={reaction.from_me ? 'Quitar mi reacción' : `Reaccionar con ${reaction.emoji}`}
         onclick={() => onpick(reaction.emoji)}
+        onanimationend={onpopped}
         class="{PILL_BUTTON} {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
+        class:reaction-pop={popped.includes(reaction.emoji)}
       >
         <span class="font-label text-label-sm" aria-hidden="true">{reaction.emoji}</span>
         <span class="font-label text-label-sm tabular-nums text-on-surface">{reaction.count}</span>
       </button>
     {:else}
       <span
+        onanimationend={onpopped}
         class="{PILL} {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
+        class:reaction-pop={popped.includes(reaction.emoji)}
       >
         <span class="font-label text-label-sm">{reaction.emoji}</span>
         <span class="font-label text-label-sm tabular-nums text-on-surface">{reaction.count}</span>
@@ -156,7 +167,7 @@
       role="dialog"
       aria-label="Elegir reacción"
       onkeydown={onPanelKey}
-      class="glass-menu fixed z-40 flex items-center gap-1 rounded-full p-gutter-xs"
+      class="glass-menu fixed z-40 flex items-center gap-1 rounded-full p-gutter-xs motion-popup"
     >
       <QuickReactions reactions={reactions} onpick={pickQuick} onmore={onmore} />
     </div>

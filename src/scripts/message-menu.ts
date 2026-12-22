@@ -10,7 +10,7 @@ export type MenuAnchor =
 
 export type MessageMenuGroup = 'reply' | 'organize' | 'save';
 
-export type MessageMenuActionId = 'reply' | 'react' | 'star' | 'copy' | 'save';
+export type MessageMenuActionId = 'view' | 'reply' | 'react' | 'star' | 'copy' | 'save';
 
 export interface MessageMenuAction {
   id: MessageMenuActionId;
@@ -35,6 +35,14 @@ export interface MessageMenuDefinition {
 }
 
 export const MESSAGE_MENU_DEFINITIONS: readonly MessageMenuDefinition[] = [
+  {
+    id: 'view',
+    group: 'reply',
+    label: () => 'Ver',
+    icon: (message) => (message.kind === 'video' ? 'play_circle' : 'image'),
+    available: (message) => (message.kind === 'image' || message.kind === 'video')
+      && message.media !== null && isMessageActionable(message),
+  },
   {
     id: 'reply',
     group: 'reply',

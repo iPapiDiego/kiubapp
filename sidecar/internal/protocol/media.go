@@ -40,7 +40,7 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 		"star":         {"chat_jid", "message_id", "starred"},
 		"send_media":   {"chat_jid", "path", "kind", "caption", "reply_to", "client_id"},
 		"send_voice":   {"chat_jid", "path", "reply_to", "client_id", "seconds", "waveform"},
-		"starred_list": {"limit", "before"}, "gallery_list": {"kinds", "chat_jid", "limit", "before"},
+		"starred_list": {"limit", "before", "chat_jid"}, "gallery_list": {"kinds", "chat_jid", "limit", "before"},
 	}
 	for key := range fields {
 		found := false
@@ -103,7 +103,8 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 			return a, false
 		}
 		if cmd == "starred_list" {
-			return a, len(fields) == 2
+			_, scoped := fields["chat_jid"]
+			return a, (len(fields) == 2 && !scoped) || (len(fields) == 3 && scoped && (a.ChatJID == nil || readChat))
 		}
 		if len(fields) != 4 || a.Kinds == nil || len(a.Kinds) == 0 || len(a.Kinds) > 6 || a.ChatJID != nil && !readChat {
 			return a, false

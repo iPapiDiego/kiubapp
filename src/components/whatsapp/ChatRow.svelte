@@ -3,6 +3,7 @@
   import type { Chat } from '../../types/wa';
   import { isTauriRuntime } from '../../lib/platform';
   import { loadChatAvatar } from '../../scripts/chat-avatar';
+  import { openChatMenuFromRow } from '../../scripts/chat-menu.svelte';
   import { chatPreview } from '../../scripts/chat-preview';
   import { formatChatTime, formatUnread, initialsFor, supportsOnlinePresence } from '../../scripts/chats-logic';
   import {
@@ -108,7 +109,7 @@
       : 'bg-secondary-container text-on-secondary-container',
   );
   const rowClass = $derived.by(() => {
-    const base = 'chat-row flex h-full w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm '
+    const base = 'chat-row select-none flex h-full w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm '
       + 'rounded-lg text-left transition-colors duration-state-change border ';
     if (active) {
       const ring = focused ? 'ring-2 ring-inset ring-primary/60' : 'ring-1 ring-inset ring-glass-specular/50';
@@ -132,9 +133,11 @@
   tabindex="-1"
   class={rowClass}
   onclick={() => onselect?.(chat.jid)}
+  oncontextmenu={(event) => openChatMenuFromRow(event, chat, () => onselect?.(chat.jid))}
 >
   <div class="relative shrink-0">
     <div
+      data-avatar={avatar || !isTauriRuntime() ? 'photo' : 'none'}
       class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full
         border-2 border-glass-specular/90 shadow-sm {avatarClass}"
     >

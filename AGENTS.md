@@ -28,6 +28,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 - **Desktop**: Tauri v2 (backend en **Rust**) con sidecar **Go** (`sidecar/`, whatsmeow, SQLite sin CGO, protocolo NDJSON v1) para la sesión de WhatsApp; la ventana no carga WhatsApp Web.
 - **Frontend**: **Astro** + **Tailwind CSS** + **TypeScript/Svelte**.
 - **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; descargas multimedia en caché privada.
+- **Avisos en macOS**: `UNUserNotificationCenter` (`objc2-user-notifications`), solo dentro de un `.app`; en desarrollo lo monta `src-tauri/scripts/macos-dev-run.sh`. Linux usa `tauri-plugin-notification`.
 - **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
 - **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts`; instaladores `.dmg` (macOS), `.deb` y AppImage (Linux).
 - **Package Manager / Runtime / Tests**: **Bun** (ya instalado en el entorno).
@@ -119,7 +120,7 @@ whatsapp-app/
 │   ├── components/
 │   │   ├── ui/                 # Botones, modales, inputs, PinPad, Toggle…
 │   │   └── whatsapp/           # Shell y secciones: chats, canales, communities, calls,
-│   │                           # conversation, gallery, starred, status, profile, settings
+│   │                           # conversation, info, gallery, starred, status, profile, settings
 │   ├── layouts/                # Layouts base de Astro
 │   ├── pages/                  # index.astro
 │   ├── scripts/                # Lógica cliente TS/Svelte (stores, secciones, temas, updater…)
@@ -131,11 +132,13 @@ whatsapp-app/
 │   │   ├── global.css          # Tailwind, tokens, cristal y reglas de diálogos
 │   │   ├── desktop-glass.css   # Cristal de los temas de escritorio
 │   │   ├── app-text-scale.css  # Escala de texto y altura de filas
+│   │   ├── motion.css          # Animaciones del chat
 │   │   └── themes/             # 7 temas (light, dark, macos, oled…) y _template.css
 │   └── types/                  # Tipos TypeScript compartidos (wa, app, updater, voice…)
 ├── tests/                      # Tests con `bun test`
 │   ├── unit/
-│   └── integration/
+│   ├── integration/
+│   └── fixtures/           # Datos sintéticos compartidos por las pruebas
 ├── sidecar/                    # Sidecar Go (whatsmeow + protocolo NDJSON v1)
 │   ├── main.go
 │   └── internal/

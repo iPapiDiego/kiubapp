@@ -14,6 +14,7 @@ import { chatPanelView, onChatPanelViewChange, setChatPanelView } from './conver
 import { chatRouteSection } from './chats-logic';
 import { followRailTotal } from './rail-totals';
 import { getChatsStore } from './chats-store.svelte';
+import { installNativeMenuGuard } from './context-menu';
 
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
@@ -222,6 +223,7 @@ async function openChatFromAnywhere(jid: string): Promise<void> {
   window.dispatchEvent(new CustomEvent('shell-open-chat', { detail: { chatJid: jid, section } }));
 }
 
+installNativeMenuGuard();
 setupPinPads();
 setupSettings(native, applyLockStatus);
 setupLockScreen(native, applyLockStatus);

@@ -1,9 +1,15 @@
-import { waPickAndSend, waSendDropped, waStar } from '../lib/tauri/wa';
-import type { DroppedFile, Message } from '../types/wa';
 import {
-  applyStatusEvent, reconcileSent, removeMessage, upsertMessage,
-} from './conversation-logic';
-import { createPendingMediaMessage, type SendKind } from './conversation-media';
+  waDiscardAttachment, waPickAttachments, waRemoveAttachment, waRetryAttachment,
+  waSendDropped, waStar, waClearDropped,
+} from '../lib/tauri/wa';
+import { createSendQueue } from './conversation-send-queue';
+import type { Attachment, AttachmentOrder, ChatKind, Message } from '../types/wa';
+import { ATTACHMENT_MAX, planAttachmentSend } from './attachment-send';
+import { isReadOnlyKind, reconcileSent, removeMessage, upsertMessage } from './conversation-logic';
+import {
+  createPendingMediaMessage, demoThumb, forgetLocalPreview, seedLocalPreview, type SendKind,
+} from './conversation-media';
+import { clientIdFromMessageId } from './conversation-outbox';
 
 export interface MediaActionHost {
   native: boolean;
@@ -15,84 +21,306 @@ export interface MediaActionHost {
   clearReply: () => void;
   getCaption: (jid: string) => string;
   clearDraft: (jid: string) => void;
-  dropped: () => DroppedFile[];
-  setDropped: (files: DroppedFile[]) => void;
+  dropped: () => Attachment[];
+  setDropped: (files: Attachment[]) => void;
   scheduleDemo: (id: string, jid: string) => void;
+  /** Los fallos se reintentan desde su burbuja: la bandeja se vacía al pulsar enviar. */
+  retriesInBubble?: boolean;
+  setDraft?: (jid: string, text: string) => void;
+  setReply?: (message: Message) => void;
+  /** Crea ya la burbuja del texto y devuelve cómo enviarlo cuando le toque. */
+  prepareText?: (jid: string, text: string) => () => unknown;
+  /** Entrega el lote entero a la cola de salida de Rust. */
+  enqueue?: (batchId: string, items: AttachmentOrder[]) => Promise<void>;
+  /** Turno de envío del chat: conserva el orden con textos y otros lotes. */
+  inTurn?: <T>(jid: string, task: () => Promise<T> | T) => Promise<T>;
+  setError?: (message: string) => void;
+  /** Un envío terminó en un chat que ya no está a la vista. */
+  forgetChat?: (jid: string) => void;
 }
 
-export async function sendMediaAction(
-  host: MediaActionHost,
-  kind: SendKind,
-): Promise<boolean> {
-  const jid = host.chatJid;
-  const caption = host.getCaption(jid).trim() || null;
-  const reply = host.getReply();
-  const replyId = reply?.id ?? null;
-  const clientId = crypto.randomUUID();
-  const pending = createPendingMediaMessage({
-    chatJid: jid,
-    kind,
-    caption,
-    replyTo: reply,
-    clientId,
-    timestamp: Math.floor(Date.now() / 1000),
-  });
-  host.setMessages(upsertMessage(host.getMessages(), pending));
-  if (!host.native) {
-    host.scheduleDemo(pending.id, jid);
-    host.clearDraft(jid);
-    if (host.isCurrent(jid)) host.clearReply();
-    return true;
+/** Burbujas de adjuntos sin confirmar; el historial local aún no las guarda. */
+function place(messages: Message[], next: Message): Message[] {
+  const current = messages.find((message) => message.id === next.id);
+  if (!current) return upsertMessage(messages, next);
+  if (current.status !== 'pending' && current.status !== 'failed') return messages;
+  // Reintentar vuelve de fallido a pendiente: aquí el estado local manda.
+  return messages.map((message) => (message.id === next.id ? next : message));
+}
+
+export class AttachmentUploads {
+  private items = new Map<string, Message>();
+  private retrying = new Set<string>();
+  /** Cambia al vaciar (bloqueo o cuenta): corta las colas pendientes. */
+  epoch = 0;
+
+  has(id: string): boolean { return this.items.has(id); }
+  isRetrying(id: string): boolean { return this.retrying.has(id); }
+  setRetrying(id: string, value: boolean): void {
+    if (value) this.retrying.add(id);
+    else this.retrying.delete(id);
   }
-  try {
-    const result = await waPickAndSend(jid, kind, caption, replyId, clientId);
-    if (!result) {
-      if (host.isCurrent(jid)) host.setMessages(removeMessage(host.getMessages(), pending.id));
-      return false;
+  put(message: Message): void { this.items.set(message.id, message); }
+  remove(id: string): void { this.items.delete(id); this.retrying.delete(id); }
+  clear(): void { this.epoch += 1; this.items.clear(); this.retrying.clear(); }
+  merge(jid: string, messages: Message[]): Message[] {
+    let result = messages;
+    for (const item of this.items.values()) {
+      if (item.chat_jid !== jid) continue;
+      const remote = messages.find((message) => message.id === item.id);
+      if (remote && remote.status !== 'pending' && remote.status !== 'failed') this.remove(item.id);
+      else result = place(result, item);
     }
-    if (!host.isCurrent(jid)) return false;
-    host.setMessages(reconcileSent(host.getMessages(), clientId, result.message));
-    host.clearDraft(jid);
-    host.clearReply();
+    return result;
+  }
+}
+
+export const uploads = new AttachmentUploads();
+
+/** Turnos de envío compartidos por textos y lotes. */
+export const sendTurn = createSendQueue();
+
+const inFlight = new Set<string>();
+const flightKey = (file: Attachment): string => `${file.batchId}:${file.index}`;
+
+/** Rust devuelve el lote completo: quita lo que ya se está enviando. */
+export function withoutSending(files: Attachment[]): Attachment[] {
+  return files.filter((file) => !inFlight.has(flightKey(file)));
+}
+
+interface Job { file: Attachment; caption: string | null; replyTo: string | null; bubble: Message; clientId: string }
+
+function prepareJobs(jid: string, items: { file: Attachment; caption: string | null }[], reply: Message | null): Job[] {
+  return items.map(({ file, caption }, index) => {
+    const clientId = crypto.randomUUID();
+    const quoted = index === 0 ? reply : null;
+    const bubble = createPendingMediaMessage({
+      chatJid: jid, kind: file.kind, caption, replyTo: quoted, clientId, file,
+      // La fracción conserva el orden de la bandeja y el de los textos pulsados después.
+      timestamp: Date.now() / 1000 + index / 10_000,
+    });
+    if (file.kind === 'image' && file.preview) seedLocalPreview(bubble, file.preview.url);
+    return { file, caption, replyTo: quoted?.id ?? null, bubble, clientId };
+  });
+}
+
+function show(host: MediaActionHost, message: Message): void {
+  if (host.isCurrent(message.chat_jid)) host.setMessages(place(host.getMessages(), message));
+}
+
+function confirmSent(host: MediaActionHost, bubble: Message, clientId: string, sent: Message): void {
+  uploads.remove(bubble.id);
+  forgetLocalPreview(bubble);
+  if (!host.isCurrent(bubble.chat_jid)) return host.forgetChat?.(bubble.chat_jid);
+  host.setMessages(reconcileSent(host.getMessages(), clientId, sent));
+}
+
+function markFailed(host: MediaActionHost, bubble: Message): void {
+  const failed: Message = { ...bubble, status: 'failed' };
+  uploads.put(failed);
+  show(host, failed);
+}
+
+async function sendJob(
+  host: MediaActionHost, job: Job, sendFile: typeof waSendDropped, epoch: number,
+): Promise<boolean> {
+  const { file, bubble, clientId } = job;
+  try {
+    const result = await sendFile(file.index, bubble.chat_jid, file.kind, job.caption,
+      job.replyTo, clientId, file.batchId);
+    if (epoch === uploads.epoch) confirmSent(host, bubble, clientId, result.message);
     return true;
   } catch {
+    if (epoch === uploads.epoch) markFailed(host, bubble);
+    return false;
+  } finally {
+    inFlight.delete(flightKey(file));
+  }
+}
+
+/** Traspasa el lote a Rust; si no se puede, devuelve bandeja, texto y respuesta. */
+async function handOff(
+  host: MediaActionHost, jobs: Job[], original: Attachment[], text: string, reply: Message | null,
+): Promise<boolean> {
+  const first = original[0];
+  if (!first || !host.enqueue) return true;
+  try {
+    await host.enqueue(first.batchId, jobs.map(({ file, bubble, caption, replyTo, clientId }) => ({
+      index: file.index, chatJid: bubble.chat_jid, kind: file.kind, caption, replyTo, clientId,
+    })));
+    return true;
+  } catch {
+    const jid = jobs[0]!.bubble.chat_jid;
+    for (const { bubble, file } of jobs) {
+      uploads.remove(bubble.id);
+      forgetLocalPreview(bubble);
+      inFlight.delete(flightKey(file));
+      if (host.isCurrent(jid)) host.setMessages(removeMessage(host.getMessages(), bubble.id));
+    }
+    if (text && !host.getCaption(jid)) host.setDraft?.(jid, text);
     if (host.isCurrent(jid)) {
-      host.setMessages(applyStatusEvent(host.getMessages(), {
-        ids: [pending.id], status: 'failed',
-      }));
+      host.setDropped(original);
+      if (reply) host.setReply?.(reply);
+      host.setError?.('No se pudieron enviar los archivos. Siguen en la bandeja.');
     }
     return false;
   }
 }
 
+/** Sube los archivos uno a uno; bloquear o cambiar de cuenta corta la cola. */
+async function sendJobs(host: MediaActionHost, jobs: Job[], sendFile: typeof waSendDropped, epoch: number) {
+  const failed: Attachment[] = [];
+  for (const job of jobs) {
+    if (epoch !== uploads.epoch) {
+      inFlight.delete(flightKey(job.file));
+    } else if (!(await sendJob(host, job, sendFile, epoch))) {
+      failed.push({ ...job.file, error: 'No se pudo enviar. Inténtalo de nuevo.' });
+    }
+  }
+  return failed;
+}
+
+/** Envía la bandeja en orden: una burbuja por archivo y el texto una sola vez. */
 export async function sendDroppedAction(
   host: MediaActionHost, _kind: SendKind, sendFile = waSendDropped,
 ): Promise<boolean> {
   const jid = host.chatJid;
   const original = host.dropped();
-  const files = original.map((file) => ({ ...file }));
-  if (!host.native || !jid || files.length === 0) return false;
-  const caption = host.getCaption(jid).trim() || null;
-  const replyId = host.getReply()?.id ?? null;
-  let sent = 0;
-  const failed: DroppedFile[] = [];
-  for (const file of files) {
-    if (!host.isCurrent(jid)) break;
-    try {
-      const result = await sendFile(file.index, jid, file.kind,
-        sent === 0 ? caption : null, sent === 0 ? replyId : null, crypto.randomUUID(), file.batchId);
-      if (host.isCurrent(jid)) host.setMessages(upsertMessage(host.getMessages(), result.message));
-      sent += 1;
-    } catch {
-      failed.push({ ...file, error: 'No se pudo enviar. Inténtalo de nuevo.' });
+  if (!jid || original.length === 0) return false;
+  const text = host.getCaption(jid);
+  const reply = host.getReply();
+  const plan = planAttachmentSend(original.map((file) => ({ ...file })), text);
+  const jobs = prepareJobs(jid, plan.items, reply);
+  for (const job of jobs) show(host, job.bubble);
+  const sendText = plan.trailingText ? host.prepareText?.(jid, plan.trailingText) : undefined;
+  host.clearReply();
+  // El texto ya viaja en la burbuja (o sale aparte): no puede quedar también en el borrador.
+  host.clearDraft(jid);
+  if (host.retriesInBubble) host.setDropped([]);
+  if (!host.native) {
+    for (const job of jobs) host.scheduleDemo(job.bubble.id, jid);
+    sendText?.();
+    return true;
+  }
+  const epoch = uploads.epoch;
+  for (const job of jobs) {
+    inFlight.add(flightKey(job.file));
+    uploads.put(job.bubble);
+  }
+  // Se pide ya, antes de esperar turno: a partir de aquí limpiar la bandeja no les afecta.
+  const handedOff = handOff(host, jobs, original, text, reply);
+  const upload = async (): Promise<boolean> => {
+    if (!(await handedOff)) return false;
+    const failed = await sendJobs(host, jobs, sendFile, epoch);
+    if (!host.retriesInBubble && host.isCurrent(jid) && host.dropped() === original) host.setDropped(failed);
+    // Solo audios: el texto es un mensaje aparte con su propio reintento.
+    if (epoch === uploads.epoch) await sendText?.();
+    return failed.length < jobs.length;
+  };
+  return host.inTurn ? host.inTurn(jid, upload) : upload();
+}
+
+export async function retryAttachmentAction(host: MediaActionHost, message: Message): Promise<void> {
+  const clientId = clientIdFromMessageId(message.id);
+  if (!clientId || uploads.isRetrying(message.id)) return;
+  uploads.setRetrying(message.id, true);
+  const pending: Message = { ...message, status: 'pending' };
+  uploads.put(pending);
+  show(host, pending);
+  try {
+    const result = await waRetryAttachment(clientId);
+    confirmSent(host, pending, clientId, result.message);
+  } catch {
+    markFailed(host, pending);
+  } finally {
+    uploads.setRetrying(message.id, false);
+  }
+}
+
+/** Ejemplos inventados para probar la bandeja en el navegador. */
+export function demoAttachments(kind: SendKind, files: Attachment[]): Attachment[] {
+  const index = files.reduce((next, file) => Math.max(next, file.index + 1), 0);
+  const names = { image: 'foto-demo.jpg', video: 'video-demo.mp4', audio: 'audio-demo.ogg', document: 'informe-de-ejemplo-con-nombre-largo.pdf' };
+  const visual = kind === 'image' || kind === 'video';
+  const thumb = { id: `demo-${kind}-${index}`, kind: 'image', media: null, caption: null } as Message;
+  const file: Attachment & { duration_s?: number } = {
+    batchId: 'demo', index, name: names[kind], kind, size: 186_000 * (index + 1),
+    preview: visual ? { url: demoThumb(thumb), mime: 'image/svg+xml' } : null,
+    ...(kind === 'video' ? { duration_s: 18 } : {}),
+  };
+  return [...files, file];
+}
+
+export interface MediaCommandContext {
+  chatKind: () => ChatKind | null;
+  offline: () => boolean;
+  setError: (message: string) => void;
+}
+
+const OFFLINE_SEND_ERROR = 'Sin conexión. Conéctate a WhatsApp para enviar.';
+
+/** Órdenes de la conversación sobre adjuntos y destacados. */
+export function createMediaCommands(host: MediaActionHost, context: MediaCommandContext) {
+  const writable = (): boolean => {
+    const kind = context.chatKind();
+    return kind !== null && !isReadOnlyKind(kind);
+  };
+  const connected = (): boolean => {
+    const offline = context.offline();
+    context.setError(offline ? OFFLINE_SEND_ERROR : '');
+    return !offline;
+  };
+
+  /** Abre el selector y llena la bandeja; nunca envía. */
+  async function pick(kind: SendKind): Promise<boolean> {
+    const jid = host.chatJid;
+    const files = host.dropped();
+    if (!writable() || files.length >= ATTACHMENT_MAX) return false;
+    if (!host.native) {
+      host.setDropped(demoAttachments(kind, files));
+      return false;
     }
+    context.setError('');
+    try {
+      const next = await waPickAttachments(kind, files[0]?.batchId ?? null);
+      if (host.isCurrent(jid)) host.setDropped(withoutSending(next));
+      else if (next[0]) await waClearDropped(undefined, next[0].batchId);
+    } catch {
+      if (host.isCurrent(jid)) context.setError('No se pudieron adjuntar los archivos.');
+    }
+    return false;
   }
-  if (host.isCurrent(jid) && host.dropped() === original) host.setDropped(failed);
-  if (sent > 0) {
-    host.clearDraft(jid);
-    if (host.isCurrent(jid)) host.clearReply();
+
+  function remove(file: Attachment): void {
+    host.setDropped(host.dropped().filter((item) => item.index !== file.index));
+    if (host.native) void waRemoveAttachment(file.batchId, file.index).catch(() => {});
   }
-  return sent > 0;
+
+  function send(kind: SendKind): Promise<boolean> {
+    if (!writable() || (host.native && !connected())) return Promise.resolve(false);
+    return sendDroppedAction(host, kind);
+  }
+
+  function retry(message: Message): void {
+    if (!host.native || !connected()) return;
+    void retryAttachmentAction(host, message);
+  }
+
+  function discard(message: Message): void {
+    const clientId = clientIdFromMessageId(message.id);
+    uploads.remove(message.id);
+    forgetLocalPreview(message);
+    if (message.caption && !host.getCaption(message.chat_jid)) host.setDraft?.(message.chat_jid, message.caption);
+    if (host.isCurrent(message.chat_jid)) host.setMessages(removeMessage(host.getMessages(), message.id));
+    if (clientId && host.native) void waDiscardAttachment(clientId, message.chat_jid).catch(() => {});
+  }
+
+  function toggleStar(message: Message): void {
+    if (!writable() || (host.native && !connected())) return;
+    toggleStarAction(host, message);
+  }
+
+  return { pick, remove, send, retry, discard, toggleStar };
 }
 
 export function toggleStarAction(host: MediaActionHost, message: Message): void {

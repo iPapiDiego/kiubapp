@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import type { Message } from '../../../types/wa';
   import { onMessageJump } from '../../../scripts/conversation-bus';
@@ -26,8 +26,13 @@
     OLDER_TEXT, canAskPhoneOlder, canRetryOlder, shouldShowOlderNotice,
     type OlderPhase,
   } from '../../../scripts/conversation-older';
+  import {
+    createMessageMotion, createTypingExit, enterRow, type TypingPhase,
+  } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
+  import TypingRow from './TypingRow.svelte';
+  import MessagesSkeleton from './MessagesSkeleton.svelte';
 
   interface Props {
     messages: Message[];
@@ -88,8 +93,33 @@
   let initialised = false;
   const jumpFeedback = createJumpFeedback();
 
+  const motion = createMessageMotion();
+  let typingPhase = $state<TypingPhase>('off');
+  const typingExit = createTypingExit((phase) => { typingPhase = phase; });
+  let typingChat = '';
+
+  // Antes de pintar: se marcan las llegadas con la posición previa del scroll.
+  $effect.pre(() => {
+    const input = { chat: chatName, messages, loading, historical };
+    untrack(() => motion.observe({ ...input, atBottom, nowSeconds: Math.floor(Date.now() / 1000) }));
+  });
+
+  $effect.pre(() => {
+    const on = typing && !readOnly;
+    const chat = chatName;
+    untrack(() => {
+      const switched = chat !== typingChat;
+      typingChat = chat;
+      const last = messages.at(-1);
+      const answered = !on && last?.from_me === false && Date.now() / 1000 - last.timestamp < 3;
+      const instant = answered || (!on && switched)
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typingExit.update(on, instant) && !switched && atBottom) motion.mark('typing');
+    });
+  });
+
   const rows = $derived(
-    buildConversationRows(messages, now, typing && !readOnly) as ConversationRow[],
+    buildConversationRows(messages, now, typingPhase !== 'off') as ConversationRow[],
   );
 
   const heights = $derived.by(() => {
@@ -277,6 +307,11 @@
     const observer = new ResizeObserver(() => {
       viewportHeight = el.clientHeight;
       viewportWidth = el.clientWidth;
+      // La bandeja o la respuesta encogen el área: quien estaba al final sigue al final.
+      if (initialised && atBottom) {
+        el.scrollTop = el.scrollHeight;
+        scrollTop = el.scrollTop;
+      }
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -285,6 +320,7 @@
   onDestroy(() => {
     if (measureFrame !== null) cancelAnimationFrame(measureFrame);
     jumpFeedback.dispose();
+    typingExit.dispose();
   });
 
   onMount(() => {
@@ -312,25 +348,7 @@
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto px-gutter-xl py-[6px]"
   >
     {#if rows.length === 0 && loading}
-      <div
-        role="status"
-        aria-label="Cargando mensajes"
-        class="flex flex-col gap-gutter-md py-gutter-sm"
-      >
-        {#each ['w-44', 'w-56', 'w-36', 'w-52', 'w-48'] as width, i (i)}
-          <div class="flex {i % 2 === 0 ? 'justify-start' : 'justify-end'}">
-            <div
-              class="flex {width} max-w-[72%] flex-col gap-gutter-xs rounded-xl border
-                border-glass-specular/70 glass-tint [--glass-tint-o:55%] p-gutter-md shadow-sm
-                motion-safe:animate-pulse"
-            >
-              <span class="h-3 w-full rounded-full bg-surface-container-high"></span>
-              <span class="h-3 w-2/3 rounded-full glass-tint [--glass-tint-o:70%] [--glass-tint-color:var(--color-surface-container-high)]"></span>
-              <span class="mt-1 h-2 w-12 self-end rounded-full glass-tint [--glass-tint-o:60%] [--glass-tint-color:var(--color-surface-container-high)]"></span>
-            </div>
-          </div>
-        {/each}
-      </div>
+      <MessagesSkeleton />
     {:else if rows.length === 0 && loadError}
       <div role="alert" class="flex flex-col items-center gap-gutter-sm p-gutter-lg text-center">
         <p class="font-body text-body-sm text-error">No se pudieron cargar los mensajes</p>
@@ -396,32 +414,27 @@
                   >{row.label}</span>
                 </div>
               {:else if row.kind === 'typing'}
-                <div class="flex justify-start">
-                  <div
-                    class="glass-chip inline-flex items-center gap-gutter-sm rounded-full
-                      px-gutter-md py-gutter-xs"
-                  >
-                    <span class="flex items-center gap-1" aria-hidden="true">
-                      <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
-                      <span class="h-1.5 w-1.5 rounded-full bg-primary/70"></span>
-                      <span class="h-1.5 w-1.5 rounded-full bg-primary/40"></span>
-                    </span>
-                    <span class="font-body text-body-sm text-on-surface-variant">
-                      {typingName} está escribiendo…
-                    </span>
-                  </div>
+                <div use:enterRow={{ take: () => motion.take(['typing']), className: 'msg-enter-in' }}>
+                  <TypingRow name={typingName} leaving={typingPhase === 'leaving'} />
                 </div>
               {:else}
-                <MessageBubble
-                  message={row.message}
-                  group={row.group}
-                  onreact={(emoji) => onreact(row.message, emoji)}
-                  onreply={onreply}
-                  {onstar}
-                  onretry={onretrymessage}
-                  retrying={isRetrying(row.message)}
-                  {readOnly}
-                />
+                <div
+                  use:enterRow={{
+                    take: () => motion.take((row.group ?? [row.message]).map((item) => item.id)),
+                    className: row.message.from_me ? 'msg-enter-out' : 'msg-enter-in',
+                  }}
+                >
+                  <MessageBubble
+                    message={row.message}
+                    group={row.group}
+                    onreact={(emoji) => onreact(row.message, emoji)}
+                    onreply={onreply}
+                    {onstar}
+                    onretry={onretrymessage}
+                    retrying={isRetrying(row.message)}
+                    {readOnly}
+                  />
+                </div>
               {/if}
             </div>
           {/each}

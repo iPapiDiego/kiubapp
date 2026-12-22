@@ -2,6 +2,7 @@
 package sync
 
 import (
+	"math"
 	stdsync "sync"
 	"time"
 
@@ -113,7 +114,9 @@ func (e *Engine) Handle(event any) {
 		}
 	case *events.Mute:
 		if v.Action != nil {
-			e.update(v.JID, func(c *store.Chat) { c.Muted = v.Action.GetMuted() })
+			// El fin llega en milisegundos; -1 significa siempre.
+			end := v.Action.GetMuteEndTimestamp()
+			e.update(v.JID, func(c *store.Chat) { c.SetMute(v.Action.GetMuted(), end/1000) })
 		}
 	case *events.MarkChatAsRead:
 		if v.Action != nil {
@@ -339,7 +342,8 @@ func (e *Engine) historyLegacy(v *events.HistorySync) {
 					c.Pinned = h.GetPinned() > 0
 				}
 				if h.MuteEndTime != nil {
-					c.Muted = h.GetMuteEndTime() > uint64(time.Now().Unix())
+					end := int64(min(h.GetMuteEndTime(), math.MaxInt64))
+					c.SetMute(end > time.Now().Unix(), end)
 				}
 			}
 			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {

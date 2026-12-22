@@ -2,6 +2,7 @@
   import type { Message } from '../../../types/wa';
   import { copyTextFor } from '../../../scripts/conversation-media';
   import { placeAtPoint, placeNearAnchor } from '../../../scripts/floating-placement';
+  import { setMotionOrigin, setMotionOriginFromRect } from '../../../scripts/message-motion';
   import { nextMenuIndex } from '../../../scripts/menu-navigation';
   import {
     groupMessageMenuActions,
@@ -18,6 +19,7 @@
     align?: 'start' | 'end';
     message: Message;
     onclose: () => void;
+    onview: () => void;
     onreply: (message: Message) => void;
     onreact: (emoji: string) => void;
     onstar: (message: Message) => void;
@@ -31,6 +33,7 @@
     align = 'start',
     message,
     onclose,
+    onview,
     onreply,
     onreact,
     onstar,
@@ -78,6 +81,11 @@
         : placeNearAnchor(params.anchor.rect, size, bounds, { align: params.align, gap: 6 });
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
+      if (params.anchor.kind === 'point') {
+        setMotionOrigin(node, params.anchor.x, params.anchor.y, pos);
+      } else {
+        setMotionOriginFromRect(node, params.anchor.rect, pos, params.align);
+      }
     }
     document.body.appendChild(node);
     place();
@@ -155,6 +163,10 @@
 
   function run(action: MessageMenuAction): void {
     switch (action.id) {
+      case 'view':
+        onclose();
+        onview();
+        break;
       case 'reply':
         onreply(message);
         onclose();
@@ -198,7 +210,7 @@
     aria-label="Opciones del mensaje"
     tabindex="-1"
     onkeydown={onMenuKey}
-    class="glass-menu fixed z-50 flex w-56 flex-col gap-0.5 rounded-xl p-gutter-xs"
+    class="glass-menu fixed z-50 flex w-56 flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup"
   >
     {#each groups as group, groupIndex (group.group)}
       {#if groupIndex > 0}

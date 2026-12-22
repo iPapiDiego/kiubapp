@@ -93,7 +93,7 @@ func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
 		if name == "" {
 			name = store.FirstValidName(info.FullName, info.FirstName, info.PushName)
 		}
-		settings, _ := cli.Store.ChatSettings.GetChatSettings(ctx, jid)
+		settings := chatSettings(ctx, cli.Store, jid)
 		c.reconcile(jid, name, settings)
 	}
 	for _, archived := range []bool{false, true} {
@@ -110,7 +110,7 @@ func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
 				}
 				jid = c.syncer.Canonical(jid)
 				name := c.contactName(ctx, cli, jid)
-				settings, _ := cli.Store.ChatSettings.GetChatSettings(ctx, jid)
+				settings := chatSettings(ctx, cli.Store, jid)
 				c.reconcile(jid, name, settings)
 			}
 			if page.NextCursor == nil {
@@ -133,7 +133,7 @@ func (c *Client) reconcileGroups(ctx context.Context, cli *whatsmeow.Client) {
 		if jid.Server != types.GroupServer || jid.User == "" {
 			continue
 		}
-		settings, _ := cli.Store.ChatSettings.GetChatSettings(ctx, jid)
+		settings := chatSettings(ctx, cli.Store, jid)
 		c.reconcileWith(jid, group.Name, settings, func(chat *store.Chat) {
 			parent := group.LinkedParentJID.ToNonAD()
 			store.ApplyGroupInfo(chat, parent, group.IsParent, group.IsDefaultSubGroup)
@@ -157,7 +157,7 @@ func (c *Client) reconcileWith(jid types.JID, name string, settings types.LocalC
 		if settings.Found {
 			chat.Pinned = settings.Pinned
 			chat.Archived = settings.Archived
-			chat.Muted = settings.MutedUntil.After(time.Now())
+			chat.SetMute(settings.MutedUntil.After(time.Now()), settings.MutedUntil.Unix())
 		}
 		if apply != nil {
 			apply(chat)

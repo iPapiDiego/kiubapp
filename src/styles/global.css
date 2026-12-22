@@ -7,6 +7,7 @@
 @import "./themes/cristal-puro.css";
 @import "./themes/macos.css";
 @import "./desktop-glass.css";
+@import "./motion.css";
 
 :root {
   --color-storage-photos: #0b2e66;

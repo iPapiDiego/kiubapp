@@ -132,6 +132,9 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
     if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
         voice.cancel();
     }
+    if let Some(files) = app.try_state::<super::wa_media::DroppedFiles>() {
+        files.purge();
+    }
     request(app.clone(), "logout", json!({})).await?;
     crate::services::session::clear_legacy_session(&app).await?;
     Ok(true)

@@ -1,6 +1,6 @@
 import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
-  waClearDropped, waMarkRead, waMessagesList, waMessagesAround, waSetTyping, waSubscribePresence,
+  waClearDropped, waEnqueueDropped, waMarkRead, waMessagesList, waMessagesAround, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
 import type { Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
@@ -13,10 +13,7 @@ import {
 } from './conversation-bus';
 import { demoConversation } from './conversation-demo';
 import { startConversationEvents } from './conversation-events';
-import type { SendKind } from './conversation-media';
-import {
-  sendDroppedAction, sendMediaAction, toggleStarAction, type MediaActionHost,
-} from './conversation-media-actions';
+import { createMediaCommands, sendTurn, uploads, type MediaActionHost } from './conversation-media-actions';
 import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import { createReactions } from './conversation-reactions';
 import { startPresence } from './presence';
@@ -30,7 +27,6 @@ import {
 } from './conversation-older';
 import { readDemoHistory } from './demo-history';
 type Presence = { typing: boolean; online: boolean | null };
-const OFFLINE_SEND_ERROR = 'Sin conexión. Conéctate a WhatsApp para enviar.';
 const FIRST_PAGE_ATTEMPTS = 4;
 /** Estado y efectos de la conversación activa, separado de la vista Svelte. */
 export function createConversationController(native: boolean) {
@@ -55,6 +51,7 @@ export function createConversationController(native: boolean) {
   let historical = $state(false);
   let olderPhase = $state<OlderPhase>('idle');
   const online = $derived(waState === 'connected');
+  const merge = (jid: string, list: Message[]): Message[] => uploads.merge(jid, outbox.merge(jid, list));
   function rememberActive(): void {
     if (!native || locked || !chat || historical) return;
     cache.set(chat.jid, { messages, nextBefore });
@@ -115,7 +112,7 @@ export function createConversationController(native: boolean) {
     }
     if (current !== revision || chat?.jid !== active.jid) return;
     historical = false;
-    messages = outbox.merge(active.jid, result.messages);
+    messages = merge(active.jid, result.messages);
     nextBefore = result.next_before;
     pinned = result.pinned ?? null;
     loadingFirst = false;
@@ -138,7 +135,7 @@ export function createConversationController(native: boolean) {
     const view = document.querySelector<HTMLElement>('#chats-view');
     const open = !locked && chat && !content?.hidden && !view?.hidden ? chat.jid : null;
     void waSetActiveChat(open).catch(() => {});
-    void waClearDropped(Boolean(open && chat && !isReadOnlyKind(chat.kind))).catch(() => {});
+    void waClearDropped(Boolean(open && chat && !isReadOnlyKind(chat.kind)), undefined, open).catch(() => {});
   }
   function openSelection(selection: ChatSelection | null): void {
     if (!selection) { chat = null; clearConversation(); reportActiveChat(); return; }
@@ -152,7 +149,7 @@ export function createConversationController(native: boolean) {
     reportActiveChat();
     if (!native) {
       const demo = demoConversation(selection);
-      messages = outbox.merge(selection.jid, demo.messages);
+      messages = merge(selection.jid, demo.messages);
       nextBefore = demo.nextBefore;
       pinned = demo.pinned;
       presence = demo.presence;
@@ -164,7 +161,7 @@ export function createConversationController(native: boolean) {
     }
     const cached = cache.get(selection.jid);
     if (cached) {
-      messages = outbox.merge(selection.jid, cached.messages);
+      messages = merge(selection.jid, cached.messages);
       nextBefore = cached.nextBefore;
       loadingFirst = false;
     } else {
@@ -230,7 +227,7 @@ export function createConversationController(native: boolean) {
     if (!chat) return;
     const active = chat;
     revision++;
-    if (!native) { historical = false; messages = outbox.merge(active.jid, demoConversation(active).messages); return; }
+    if (!native) { historical = false; messages = merge(active.jid, demoConversation(active).messages); return; }
     loadingFirst = true;
     await loadFirstPage(revision, active);
   }
@@ -246,7 +243,11 @@ export function createConversationController(native: boolean) {
     } catch { return false; }
   }
   function retryMessage(message: Message): void {
-    void outbox.send(message, !native || online, (next, error) => {
+    if (uploads.has(message.id)) return media.retry(message);
+    sendQueued(message);
+  }
+  function sendQueued(message: Message): Promise<void> {
+    return outbox.send(message, !native || online, (next, error) => {
       if (chat?.jid !== next.chat_jid || historical) return;
       messages = sortMessages([...messages.filter((item) => item.id !== message.id && item.id !== next.id), next]);
       actionError = error;
@@ -256,7 +257,7 @@ export function createConversationController(native: boolean) {
     const active = chat;
     if (!active || isReadOnlyKind(active.kind) || !rawText.trim()) return;
     const pending = createPendingMessage({ chatJid: active.jid, text: rawText, replyTo,
-      clientId: crypto.randomUUID(), timestamp: Math.floor(Date.now() / 1000) });
+      clientId: crypto.randomUUID(), timestamp: Date.now() / 1000 });
     outbox.put(pending); const snapshot = outbox.snapshot();
     if (historical) { await recent(); if (!outbox.isCurrent(snapshot)) return; if (historical || chat?.jid !== active.jid || loadError) {
       outbox.put({ ...pending, status: 'failed' });
@@ -267,7 +268,17 @@ export function createConversationController(native: boolean) {
     drafts.clear(active.jid); replyTo = null;
     if (!native) { outbox.put({ ...pending, status: 'sent' }); finishDemo(pending.id, active.jid); return; }
     void waSetTyping(active.jid, false).catch(() => {});
-    retryMessage(pending);
+    void sendTurn(pending.chat_jid, () => (outbox.isCurrent(snapshot) ? sendQueued(pending) : undefined));
+  }
+  /** Texto de una bandeja sin archivo que admita pie: sale aparte, en el mismo chat. */
+  function prepareText(jid: string, text: string): () => Promise<void> | void {
+    const pending = createPendingMessage({ chatJid: jid, text, replyTo: null,
+      clientId: crypto.randomUUID(), timestamp: Date.now() / 1000 });
+    outbox.put(pending);
+    if (chat?.jid === jid) setMessages(upsertMessage(messages, pending));
+    // Ya se ejecuta dentro del turno del lote: no se vuelve a encolar.
+    if (native) return () => sendQueued(pending);
+    return () => { outbox.put({ ...pending, status: 'sent' }); finishDemo(pending.id, jid); };
   }
   const mediaHost: MediaActionHost = {
     native,
@@ -282,36 +293,18 @@ export function createConversationController(native: boolean) {
     dropped: () => mediaUi.dropped,
     setDropped: (files) => { mediaUi.dropped = files; },
     scheduleDemo: (id, jid) => finishDemo(id, jid),
+    retriesInBubble: true,
+    setDraft: (jid, text) => { drafts.set(jid, text); window.dispatchEvent(new Event('wa-draft-restored')); },
+    prepareText, enqueue: waEnqueueDropped, inTurn: sendTurn,
+    setReply: (message) => { replyTo = message; }, setError: (message) => { actionError = message; },
+    forgetChat: (jid) => cache.delete(jid),
   };
-  function sendMedia(kind: SendKind): Promise<boolean> {
-    if (!chat || isReadOnlyKind(chat.kind)) return Promise.resolve(false);
-    if (native && !online) {
-      actionError = OFFLINE_SEND_ERROR;
-      return Promise.resolve(false);
-    }
-    actionError = '';
-    void waSetTyping(chat.jid, false).catch(() => {});
-    return sendMediaAction(mediaHost, kind);
-  }
-  function sendDropped(kind: SendKind): Promise<boolean> {
-    if (!chat || isReadOnlyKind(chat.kind)) return Promise.resolve(false);
-    if (native && !online) {
-      actionError = OFFLINE_SEND_ERROR;
-      return Promise.resolve(false);
-    }
-    actionError = '';
-    return sendDroppedAction(mediaHost, kind);
-  }
+  const media = createMediaCommands(mediaHost, {
+    chatKind: () => chat?.kind ?? null,
+    offline: () => native && !online,
+    setError: (message) => { actionError = message; },
+  });
   function scheduleDemoVoice(id: string, jid: string): void { finishDemo(id, jid); }
-  function toggleStar(message: Message): void {
-    if (!chat || isReadOnlyKind(chat.kind)) return;
-    if (native && !online) {
-      actionError = OFFLINE_SEND_ERROR;
-      return;
-    }
-    actionError = '';
-    toggleStarAction(mediaHost, message);
-  }
   const reactions = createReactions({
     native,
     isOnline: () => online,
@@ -351,7 +344,7 @@ export function createConversationController(native: boolean) {
       const area = document.querySelector<HTMLElement>('#shell-content-area');
       const view = document.querySelector<HTMLElement>('#chats-view');
       return !!chat && !locked && !isReadOnlyKind(chat.kind) && !area?.hidden && !view?.hidden;
-    });
+    }, () => chat?.jid ?? null);
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
       if (nextLocked === locked) return;
@@ -366,10 +359,12 @@ export function createConversationController(native: boolean) {
         drafts.clearAll();
         cache.clear();
         outbox.clear();
+        uploads.clear();
         selectConversation(null);
       }
       reportActiveChat();
     };
+    const onDiscard = (event: Event): void => media.discard((event as CustomEvent<Message>).detail);
     const onFocus = (): void => {
       if (pendingRead) markReadIfVisible();
     };
@@ -397,6 +392,7 @@ export function createConversationController(native: boolean) {
       if (change.type !== 'reset') return;
       cache.clear();
       outbox.clear();
+      uploads.clear();
       clearStickerCache();
       drafts.clearAll();
       const active = chat;
@@ -412,13 +408,14 @@ export function createConversationController(native: boolean) {
     window.addEventListener('shell-view-changed', onViewChange);
     window.addEventListener('wa-state-change', onState);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('wa-attachment-discard', onDiscard);
     document.addEventListener('visibilitychange', onFocus);
     document.addEventListener('scroll', onScroll, true);
     const stopEvents = startConversationEvents(native, {
       activeChat: () => (locked ? null : chat),
       upsertIncoming: (message) => {
         outbox.put(message);
-        if (!historical) setMessages(outbox.merge(message.chat_jid, receiveInWindow(messages, message, historical)));
+        if (!historical) setMessages(merge(message.chat_jid, receiveInWindow(messages, message, historical)));
         if (!message.from_me) {
           presence = { ...presence, typing: false };
           pendingRead = true;
@@ -427,7 +424,7 @@ export function createConversationController(native: boolean) {
       },
       applyStatus: (event) => { const next = applyStatusEvent(messages, event); next.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); setMessages(next); },
       removeMessage: (jid, id) => {
-        outbox.remove(jid, id); cache.delete(jid);
+        outbox.remove(jid, id); uploads.remove(id); cache.delete(jid);
         if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; setMessages(removeMessage(messages, id)); }
       },
       applyReaction: (id, next) => {
@@ -452,6 +449,7 @@ export function createConversationController(native: boolean) {
       stopAccount();
       if (native) void waSetActiveChat(null).catch(() => {});
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('wa-attachment-discard', onDiscard);
       document.removeEventListener('visibilitychange', onFocus);
       document.removeEventListener('scroll', onScroll, true);
       stopPresence();
@@ -467,7 +465,7 @@ export function createConversationController(native: boolean) {
   }
   return {
     get historical() { return historical; },
-    recent, around, retryMessage, isRetrying: (message: Message) => outbox.isRetrying(message.chat_jid, message.id),
+    recent, around, retryMessage, isRetrying: (message: Message) => uploads.isRetrying(message.id) || outbox.isRetrying(message.chat_jid, message.id),
     get chat() { return chat; },
     get messages() { return messages; },
     get nextBefore() { return nextBefore; },
@@ -484,11 +482,12 @@ export function createConversationController(native: boolean) {
     retryOlder,
     retryFirstPage,
     send,
-    sendMedia,
-    sendDropped,
+    sendMedia: media.pick,
+    sendDropped: media.send,
+    removeAttachment: media.remove,
     setMessages,
     scheduleDemoVoice,
-    toggleStar,
+    toggleStar: media.toggleStar,
     react,
     setReply,
     setTyping,

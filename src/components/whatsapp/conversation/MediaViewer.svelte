@@ -4,6 +4,7 @@
   import { portalToShell } from '../../../scripts/portal';
   import { viewerImageSize } from '../../../scripts/conversation-viewer';
   import { cycleFocusIndex } from '../../../scripts/menu-navigation';
+  import ViewerNav from '../info/ViewerNav.svelte';
   import Icon from '../../ui/Icon.svelte';
 
   let dialogEl = $state<HTMLDivElement | null>(null);
@@ -92,7 +93,7 @@
     if (!dialogEl) return [];
     return [
       ...dialogEl.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        'button:not(:disabled), video[controls], [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
       ),
     ].filter((element) => element.getClientRects().length > 0);
   }
@@ -169,8 +170,12 @@
               rounded-xl border border-glass-specular/80 glass-tint [--glass-tint-o:60%]
               p-gutter-md text-center"
           >
-            <span class="font-body text-body-sm text-error">No se pudo mostrar la imagen</span>
+            <span class="font-body text-body-sm text-error">No se pudo mostrar {mediaUi.viewer.mime.startsWith('video/') ? 'el vídeo' : 'la imagen'}</span>
           </div>
+        {:else if mediaUi.viewer.mime.startsWith('video/')}
+          <!-- svelte-ignore a11y_media_has_caption -->
+          <video src={mediaUi.viewer.url} controls autoplay playsinline aria-label={mediaUi.viewer.alt}
+            onerror={imageFailed} class="max-h-[75vh] max-w-full rounded-xl bg-scrim"></video>
         {:else}
           <img
             bind:this={imageEl}
@@ -185,6 +190,7 @@
         <p class="max-w-md truncate font-body text-body-sm text-on-surface-variant">
           {mediaUi.viewer.alt}
         </p>
+        <ViewerNav />
       </div>
     </div>
   {/if}

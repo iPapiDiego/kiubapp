@@ -175,6 +175,11 @@ impl WaBridge {
                         {
                             voice.cancel();
                         }
+                        if let Some(files) =
+                            app.try_state::<crate::commands::wa_media::DroppedFiles>()
+                        {
+                            files.purge();
+                        }
                     }
                     if let Some(notifications) =
                         app.try_state::<crate::services::notifications::NotificationService>()

@@ -25,8 +25,8 @@ describe('menú tipado del mensaje', () => {
   test('solo lectura oculta responder, reaccionar y destacar; conserva copiar y guardar', () => {
     const media = message({ kind: 'image', caption: 'foto', media: { mime: 'image/jpeg', size: 1, duration_s: 0, file_name: 'a.jpg', has_thumb: true } });
     const actions = messageMenuActions(media, { readOnly: true });
-    expect(actions.map((action) => action.id)).toEqual(['copy', 'save']);
-    expect(groupMessageMenuActions(actions).map((group) => group.group)).toEqual(['organize', 'save']);
+    expect(actions.map((action) => action.id)).toEqual(['view', 'copy', 'save']);
+    expect(groupMessageMenuActions(actions).map((group) => group.group)).toEqual(['reply', 'organize', 'save']);
   });
 
   test('eliminados no tienen acciones y fallidos solo copiar texto', () => {

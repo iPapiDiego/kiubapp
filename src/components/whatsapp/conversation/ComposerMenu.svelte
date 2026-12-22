@@ -108,7 +108,7 @@
   aria-label="Enviar multimedia"
   tabindex="-1"
   use:portal={4}
-  class="glass-menu fixed z-30 flex w-44 flex-col gap-0.5 rounded-xl p-gutter-xs"
+  class="glass-menu fixed z-30 flex w-44 flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup origin-bottom-left"
 >
   {#each SEND_KINDS as item (item.kind)}
     <button

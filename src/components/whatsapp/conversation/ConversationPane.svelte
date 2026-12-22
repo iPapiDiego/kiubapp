@@ -9,11 +9,14 @@
   import { openChatMedia } from '../../../scripts/conversation-media-link';
   import { clearDropped, mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { openOfficialCall } from '../../../scripts/f5-data';
-  import { initialsFor, supportsOnlinePresence } from '../../../scripts/chats-logic';
+  import { supportsOnlinePresence } from '../../../scripts/chats-logic';
   import { createVoiceRecorder } from '../../../scripts/voice-recorder.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import ConversationInfo from '../info/ConversationInfo.svelte';
+  import HeaderIdentity from '../info/HeaderIdentity.svelte';
   import Composer from './Composer.svelte';
   import ConversationSearch from './ConversationSearch.svelte';
+  import DropOverlay from './DropOverlay.svelte';
   import MediaViewer from './MediaViewer.svelte';
   import MessageList from './MessageList.svelte';
 
@@ -106,55 +109,20 @@
 <main
   aria-label="Conversación activa"
   hidden={!chat}
-  class="glass-main absolute inset-0 z-10 flex h-full min-h-0 min-w-0 flex-col justify-between
-    text-on-surface"
+  class="glass-main absolute inset-0 z-10 flex h-full min-h-0 min-w-0 text-on-surface"
 >
+  <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col justify-between">
   {#if mediaUi.dragging && chat && !readOnly}
-    <div aria-live="polite" class="pointer-events-none absolute inset-4 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary glass-tint [--glass-tint-o:90%] [--glass-tint-color:var(--color-surface-container)] text-on-surface">Suelta los archivos para adjuntarlos</div>
+    <DropOverlay name={chat.name} />
   {/if}
   {#if chat}
-    <div class="z-20 mx-gutter-lg mt-gutter-sm flex flex-col gap-gutter-xs">
+    <div class="conversation-top z-20 mx-gutter-lg mt-gutter-sm flex flex-col gap-gutter-xs">
       <header
         class="glass-float flex items-center justify-between gap-gutter-md rounded-full
           px-gutter-lg py-gutter-sm"
       >
-        <div class="flex min-w-0 items-center gap-gutter-md">
-          <div class="relative shrink-0">
-            <div
-              class="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full
-                border-2 border-glass-specular shadow-sm
-                {chat.kind === 'group'
-                  ? 'bg-primary-container text-on-primary-container'
-                  : 'bg-secondary-container text-on-secondary-container'}"
-            >
-              {#if avatar}
-                <img src={avatar} alt="" class="h-full w-full object-cover" />
-              {:else}
-                <span class="font-title text-title-md">{initialsFor(chat.name)}</span>
-              {/if}
-            </div>
-            {#if store.presence.online && supportsOnlinePresence(chat.kind)}
-              <span
-                class="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-whatsapp-accent
-                  border-2 border-surface-container-lowest"
-                role="img"
-                aria-label="En línea"
-              ></span>
-            {/if}
-          </div>
-          <div class="flex min-w-0 flex-col">
-            <div class="flex items-center gap-gutter-xs">
-              <h2 class="truncate font-title text-title-lg text-on-surface">{chat.name}</h2>
-              {#if chat.kind !== 'channel'}
-                <Icon name="verified_user" class="h-4 w-4 text-primary"
-                  label="Cifrado de extremo a extremo" />
-              {/if}
-            </div>
-            {#if statusText}
-              <p class="truncate font-body text-body-sm text-primary">{statusText}</p>
-            {/if}
-          </div>
-        </div>
+        <HeaderIdentity {chat} {avatar} status={statusText}
+          online={store.presence.online === true && supportsOnlinePresence(chat.kind)} />
         <div class="flex shrink-0 items-center gap-gutter-xs">
           {#if actions?.unarchive}
             <button
@@ -280,17 +248,23 @@
           initialDraft={store.getDraft(chat.jid)}
           reply={store.replyTo}
           droppedFiles={mediaUi.dropped}
+          getDraft={() => store.getDraft(store.chat?.jid ?? '')}
           {voice}
           onchange={(value) => store.setDraft(chat.jid, value)}
           onsend={(text) => void store.send(text)}
           onsendmedia={(kind) => store.sendMedia(kind)}
           onsenddropped={(kind) => store.sendDropped(kind)}
           ondismissdropped={clearDropped}
+          onremoveattachment={(file) => store.removeAttachment(file)}
           ontyping={(typing) => store.setTyping(typing)}
           oncancelreply={() => store.setReply(null)}
         />
       {/if}
     {/key}
     <MediaViewer />
+  {/if}
+  </div>
+  {#if chat}
+    <ConversationInfo selection={chat} />
   {/if}
 </main>

@@ -89,7 +89,7 @@ export interface ReactionEvent { chat_jid: string; message_id: string; reactions
 /** Filtros y resultados de galería y mensajes destacados. */
 export type MediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker';
 export interface GalleryParams { kinds: MediaKind[]; chat_jid: string | null; before: string | null; limit: number }
-export interface StarredParams { before: string | null; limit: number }
+export interface StarredParams { before: string | null; limit: number; chat_jid?: string | null }
 export interface GalleryResult { items: { message: Message }[]; next_before: string | null }
 export interface MediaProgressEvent { chat_jid: string; message_id: string; received: number; total: number }
 export interface MediaSource { url: string; mime: string }
@@ -106,11 +106,39 @@ export interface WaCall { id: string; chat_jid: string; name: string; direction:
 export interface WaCallsParams { before: string | null; limit: number }
 export interface WaIncomingCall { chat_jid: string; name: string; kind: 'voice' | 'video' }
 
-/** Metadatos públicos de un archivo soltado; la ruta permanece en Rust. */
-export interface DroppedFile {
+/** Adjunto en espera de envío; la ruta permanece en Rust. */
+export interface Attachment {
   batchId: string;
   index: number;
   name: string;
   kind: 'image' | 'video' | 'audio' | 'document';
+  size: number;
+  /** Solo foto y video: copia temporal servida por el protocolo asset. */
+  preview: MediaSource | null;
   error?: string;
+}
+/** Datos de envío de un archivo del lote (wa_enqueue_dropped). */
+export interface AttachmentOrder {
+  index: number;
+  chatJid: string;
+  kind: Attachment['kind'];
+  caption: string | null;
+  replyTo: string | null;
+  clientId: string;
+}
+/** Alias conservado para el arrastre. */
+export type DroppedFile = Attachment;
+
+/** Acciones sobre un chat; se confirman con WhatsApp antes de guardarse. */
+export type ChatActionKind = 'mute' | 'unmute' | 'pin' | 'unpin' | 'archive' | 'unarchive' | 'mark_read' | 'mark_unread';
+/** Datos del panel de información; los campos null no están disponibles. */
+export interface ChatInfo {
+  jid: string;
+  name: string;
+  kind: ChatKind;
+  phone_formatted: string | null;
+  about: string | null;
+  member_count: number | null;
+  media_count: number;
+  starred_count: number;
 }

@@ -98,7 +98,7 @@ describe('Canales y Comunidades aparte en la interfaz', () => {
   test('el menú «…» de Chats ya no contiene Canales ni Comunidades', () => {
     const pane = read('src/components/whatsapp/ChatListPane.svelte');
     const start = pane.indexOf('aria-label="Más opciones"');
-    const end = pane.indexOf('store.archivedChats.length', start);
+    const end = pane.indexOf('lists.archived.length', start);
     const block = pane.slice(start, end);
     expect(block).toContain('openArchived');
     expect(block).not.toContain('campaign');

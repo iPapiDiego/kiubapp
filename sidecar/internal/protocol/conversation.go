@@ -61,6 +61,12 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	switch cmd {
 	case "messages_list":
 		return v, read && len(fields) == 3 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && (v.Before == nil || len(*v.Before) <= 2048)
+	case "discard_failed":
+		if !write || len(fields) != 2 || v.ClientID == nil {
+			return v, false
+		}
+		id, err := uuid.Parse(*v.ClientID)
+		return v, err == nil && id.String() == *v.ClientID
 	case "messages_search":
 		if v.Text == nil {
 			return v, false

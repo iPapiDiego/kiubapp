@@ -7,6 +7,7 @@ pub mod shell;
 pub mod storage;
 pub mod updater;
 pub mod wa;
+pub mod wa_chat;
 pub mod whatsapp;
 
 pub mod wa_conversation;

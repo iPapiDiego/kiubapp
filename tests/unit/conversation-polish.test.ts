@@ -228,8 +228,9 @@ describe('hora junto al texto y escala del texto en alturas', () => {
 describe('caja de escribir', () => {
   test('un solo botón a la derecha alterna micrófono y enviar, y la cámara elige foto', () => {
     const composer = read('src/components/whatsapp/conversation/Composer.svelte');
-    expect(composer).toContain('placeholder="Escribe un mensaje…"');
-    expect(composer).toContain('aria-label="Enviar foto"');
+    expect(composer).toContain('Escribe un mensaje…');
+    expect(composer).toContain('Añade un comentario…');
+    expect(composer).toContain('aria-label="Añadir foto"');
     expect(composer).toContain('name="image"');
     expect(composer).toContain('pickKind(\'image\')');
     expect(composer).not.toContain('photo_camera');
