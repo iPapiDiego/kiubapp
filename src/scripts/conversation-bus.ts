@@ -62,6 +62,21 @@ export function onUnarchiveRequest(listener: UnarchiveListener): () => void {
   };
 }
 
+type MessageJumpListener = (messageId: string) => void;
+const messageJumpListeners = new Set<MessageJumpListener>();
+
+/** Pide a la conversación activa saltar al mensaje citado. */
+export function requestMessageJump(messageId: string): void {
+  messageJumpListeners.forEach((listener) => listener(messageId));
+}
+
+export function onMessageJump(listener: MessageJumpListener): () => void {
+  messageJumpListeners.add(listener);
+  return () => {
+    messageJumpListeners.delete(listener);
+  };
+}
+
 /** Vista actual de la columna de chats (compartida entre la barra lateral y la lista). */
 export function chatPanelView(): ChatPanelView {
   return panelView;

@@ -2,6 +2,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import type { Message } from '../../../types/wa';
+  import { onMessageJump } from '../../../scripts/conversation-bus';
+  import { centeredScrollTop, findMessageRow } from '../../../scripts/conversation-jump';
+  import { createJumpFeedback } from '../../../scripts/conversation-jump-feedback.svelte';
   import {
     estimateMessageHeight,
     groupMessagesByDay,
@@ -66,6 +69,7 @@
   let scrollAnchor: ScrollAnchor | null = null;
   let olderPending = false;
   let initialised = false;
+  const jumpFeedback = createJumpFeedback();
 
   const rows = $derived.by((): Row[] => {
     const out: Row[] = [];
@@ -163,6 +167,31 @@
     return rows.map((row) => row.key);
   }
 
+  async function jumpToMessage(id: string): Promise<void> {
+    const el = scroller;
+    const index = findMessageRow(rows, id);
+    jumpFeedback.clearHighlight();
+    if (index < 0 || !el) {
+      jumpFeedback.showNotice();
+      return;
+    }
+    const row = rows[index];
+    if (!row) {
+      jumpFeedback.showNotice();
+      return;
+    }
+    const height = heights[index] ?? 0;
+    const offset = layout.out[index] ?? 0;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const target = centeredScrollTop(offset, height, el.clientHeight, maxScroll);
+    el.scrollTop = target;
+    const actual = el.scrollTop;
+    scrollTop = actual;
+    atBottom = el.scrollHeight - actual - el.clientHeight < 64;
+    scrollAnchor = { key: row.key, offset: offset - actual };
+    await jumpFeedback.highlight(row.key, el);
+  }
+
   function scrollToBottom(): void {
     const el = scroller;
     if (!el) return;
@@ -253,13 +282,18 @@
 
   onDestroy(() => {
     if (measureFrame !== null) cancelAnimationFrame(measureFrame);
+    jumpFeedback.dispose();
   });
 
   onMount(() => {
+    const offJump = onMessageJump((id) => void jumpToMessage(id));
     const clock = setInterval(() => {
       now = Math.floor(Date.now() / 1000);
     }, 60_000);
-    return () => clearInterval(clock);
+    return () => {
+      offJump();
+      clearInterval(clock);
+    };
   });
 </script>
 
@@ -314,7 +348,11 @@
           style={`transform: translateY(${baseY}px)`}
         >
           {#each visibleRows as row (row.key)}
-            <div use:measure={row.key} class="shrink-0 pb-[4px]">
+            <div
+              use:measure={row.key}
+              data-jump-target={jumpFeedback.highlightKey === row.key ? 'true' : undefined}
+              class="shrink-0 pb-[4px]"
+            >
               {#if row.kind === 'day'}
                 <div class="flex justify-center">
                   <span
@@ -365,6 +403,18 @@
       >Cargando mensajes anteriores…</span>
     </p>
   {/if}
+  {#if jumpFeedback.notice}
+    <p
+      role="status"
+      class="pointer-events-none absolute inset-x-0 bottom-gutter-xl z-30 flex justify-center
+        px-gutter-lg"
+    >
+      <span
+        class="glass-chip rounded-full px-gutter-md py-gutter-xs font-body text-body-sm
+          text-on-surface shadow-sm"
+      >{jumpFeedback.notice}</span>
+    </p>
+  {/if}
   {#if !atBottom && rows.length > 0}
     <button
       type="button"
@@ -379,3 +429,27 @@
     </button>
   {/if}
 </div>
+
+<style>
+  :global(.quote-jump-highlight) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    animation: quote-jump-pulse 1.5s ease-out;
+  }
+
+  @keyframes quote-jump-pulse {
+    0%,
+    75% {
+      outline-color: var(--color-primary);
+    }
+    100% {
+      outline-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.quote-jump-highlight) {
+      animation: none;
+    }
+  }
+</style>

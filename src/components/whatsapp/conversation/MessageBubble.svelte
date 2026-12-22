@@ -279,6 +279,7 @@
         <QuotedPreview
           senderName={message.quoted.sender_name}
           preview={message.quoted.preview}
+          quotedId={message.quoted.id}
         />
       {/if}
       {#if isMedia}

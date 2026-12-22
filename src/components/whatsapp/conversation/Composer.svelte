@@ -56,8 +56,25 @@
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
   let typingSent = false;
   let wasVoiceActive = false;
+  let lastReplyId: string | null = null;
 
   const hasText = $derived(text.trim().length > 0);
+
+  // Al responder, lleva el foco al editor sin tocar el borrador y con el cursor al final.
+  $effect(() => {
+    const id = reply?.id ?? null;
+    if (id === lastReplyId) return;
+    lastReplyId = id;
+    if (!id) return;
+    void tick().then(() => {
+      const area = textarea;
+      if (!area || voice.active) return;
+      area.focus();
+      const end = area.value.length;
+      area.setSelectionRange(end, end);
+      area.scrollTop = area.scrollHeight;
+    });
+  });
 
   $effect(() => {
     const active = voice.active;
@@ -140,12 +157,27 @@
     if (textarea) textarea.style.height = 'auto';
   }
 
-  function handleKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+  function cancelReply(): void {
+    oncancelreply();
+    emojiOpen = false;
+    mediaOpen = false;
+    textarea?.focus();
+  }
+
+  function handleEscapeKey(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    if (emojiOpen || mediaOpen) {
       emojiOpen = false;
       mediaOpen = false;
       return;
     }
+    if (reply) {
+      event.preventDefault();
+      cancelReply();
+    }
+  }
+
+  function handleKey(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       submit();
@@ -206,15 +238,17 @@
         <QuotedPreview
           senderName={reply.from_me ? 'Tú' : reply.sender_name}
           preview={messagePreview(reply)}
+          message={reply}
         />
       </div>
       <button
         type="button"
         aria-label="Cancelar respuesta"
         title="Cancelar respuesta"
-        onclick={() => { oncancelreply(); emojiOpen = false; mediaOpen = false; }}
+        onclick={cancelReply}
         class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full
-          text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+          text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <Icon name="close" class="h-4 w-4" />
       </button>
@@ -247,6 +281,7 @@
   {:else}
     <form
       onsubmit={(event) => { event.preventDefault(); submit(); }}
+      onkeydown={handleEscapeKey}
       class="glass-float relative flex items-center gap-gutter-sm rounded-full
         px-gutter-md py-gutter-sm"
     >
