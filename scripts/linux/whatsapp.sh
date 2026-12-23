@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Instala, actualiza y desinstala WhatsApp en Linux x86_64. Es un solo archivo:
-#   bash whatsapp.sh install
-#   bash whatsapp.sh update [--forzar]
+#   bash whatsapp.sh install ./WhatsApp_X.Y.Z_amd64.AppImage   (o .deb) ya descargado
+#   bash whatsapp.sh update ./archivo
 #   bash whatsapp.sh uninstall [--borrar-datos]
+# Avanzado: sin archivo, «install» y «update [--forzar]» descargan con GitHub CLI (gh).
 # Antes de cambiar nada dice qué va a hacer y pide confirmación.
 set -euo pipefail
 
@@ -27,7 +28,9 @@ has_apt() { command -v apt-get >/dev/null && command -v dpkg-query >/dev/null; }
 require_gh() {
   if ! command -v gh >/dev/null; then
     cat >&2 <<'AYUDA'
-Falta GitHub CLI («gh»); hace falta porque el repositorio es privado.
+Falta GitHub CLI («gh»). No hace falta si descargas el instalador con el navegador:
+  bash whatsapp.sh install ./WhatsApp_X.Y.Z_amd64.AppImage   (o el .deb)
+Para descargar desde este script (avanzado, el repositorio es privado):
   Instalación: https://github.com/cli/cli/blob/trunk/docs/install_linux.md
   Después: gh auth login
 AYUDA
@@ -72,9 +75,41 @@ download_verified() {
   DOWNLOADED="$file"
 }
 
+# Copia a $WORK un instalador ya descargado y comprueba lo que se pueda de él.
+use_local_file() {
+  local source="$1" name
+  [[ -f "$source" && -r "$source" ]] || die "no se puede leer el archivo: $source"
+  name="$(basename "$source")"
+  case "$name" in
+    *.deb) has_apt || die 'este sistema no usa apt; descarga el AppImage.' ;;
+    *.AppImage) ;;
+    *) die 'el archivo debe ser un .deb o un .AppImage.' ;;
+  esac
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  DOWNLOADED="$WORK/$name"
+  cp "$source" "$DOWNLOADED"
+  verify_local "$(dirname "$source")/SHA256SUMS" "$name"
+  if [[ "$name" == *.deb ]] && command -v dpkg-deb >/dev/null; then
+    [[ "$(dpkg-deb -f "$DOWNLOADED" Package)" == whats-app ]] || die 'ese .deb no es el paquete de esta app.'
+    [[ "$(dpkg-deb -f "$DOWNLOADED" Architecture)" == amd64 ]] || die 'ese .deb no es para x86_64 (amd64).'
+  fi
+}
+
+# Comprueba el SHA-256 solo si junto al archivo está el SHA256SUMS de la versión.
+verify_local() {
+  local sums="$1" name="$2"
+  if [[ -f "$sums" ]]; then
+    awk -v n="$name" '$2 == n || $2 == "*" n' "$sums" >"$WORK/suma"
+    if [[ -s "$WORK/suma" ]]; then
+      (cd "$WORK" && sha256sum -c suma) || die 'la suma SHA-256 no coincide; no se instala nada.'
+      return 0
+    fi
+  fi
+  echo "Aviso: sin SHA256SUMS para $name junto al archivo; no se comprueba su SHA-256."
+}
+
 install_deb() {
-  local tag="$1"
-  download_verified "$tag" '*_amd64.deb'
   chmod 755 "$WORK"
   chmod 644 "$DOWNLOADED"
   echo "Voy a instalar el paquete y sus dependencias con: sudo apt-get install --reinstall $(basename "$DOWNLOADED")"
@@ -84,8 +119,7 @@ install_deb() {
 }
 
 install_appimage() {
-  local tag="$1" icon
-  download_verified "$tag" '*_amd64.AppImage'
+  local version="$1" icon
   echo "Voy a instalar en $APPIMAGE, con entrada de escritorio e icono en $DATA_HOME (sin root)."
   mkdir -p "$(dirname "$APPIMAGE")" "$(dirname "$DESKTOP_FILE")" "$(dirname "$ICON_FILE")" "$(dirname "$VERSION_FILE")"
   chmod 755 "$DOWNLOADED"
@@ -105,16 +139,46 @@ Terminal=false
 Categories=Network;InstantMessaging;
 StartupWMClass=whatsapp-app
 ENTRADA
-  printf '%s\n' "${tag#v}" >"$VERSION_FILE"
+  printf '%s\n' "$version" >"$VERSION_FILE"
   command -v update-desktop-database >/dev/null && update-desktop-database "$(dirname "$DESKTOP_FILE")" || true
   if ! { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q 'libfuse\.so\.2'; then
     echo 'Aviso: no se encontró FUSE 2 (libfuse.so.2). Si la app no abre, instala el paquete fuse2 o libfuse2.'
   fi
 }
 
+done_message() {
+  echo "WhatsApp${1:+ $1} instalado: búscalo en el menú de aplicaciones."
+  echo 'Si estaba abierto, ciérralo del todo y vuelve a abrirlo.'
+}
+
 install_tag() {
-  if has_apt; then install_deb "$1"; else install_appimage "$1"; fi
-  echo "WhatsApp ${1#v} instalado. Si estaba abierto, ciérralo del todo y vuelve a abrirlo."
+  if has_apt; then
+    download_verified "$1" '*_amd64.deb'
+    install_deb
+  else
+    download_verified "$1" '*_amd64.AppImage'
+    install_appimage "${1#v}"
+  fi
+  done_message "${1#v}"
+}
+
+# Instala un .deb o un AppImage que ya está en el equipo, sin gh ni conexión.
+install_file() {
+  local name version=''
+  use_local_file "$1"
+  name="$(basename "$DOWNLOADED")"
+  [[ "$name" =~ _([0-9]+\.[0-9]+\.[0-9]+)_ ]] && version="${BASH_REMATCH[1]}"
+  if [[ "$name" == *.deb ]]; then
+    echo "Voy a instalar $name con apt."
+    confirm
+    install_deb
+  else
+    echo "Voy a instalar $name sin root: se copia a $APPIMAGE, se ejecuta solo para"
+    echo "extraer el icono y se añade al menú de aplicaciones."
+    confirm
+    install_appimage "${version:-desconocida}"
+  fi
+  done_message "$version"
 }
 
 confirm() {
@@ -137,6 +201,10 @@ plan_install() {
 
 cmd_install() {
   local tag
+  if [[ -n "${1:-}" ]]; then
+    install_file "$1"
+    return 0
+  fi
   require_gh
   tag="$(latest_tag)"
   plan_install "$tag"
@@ -145,6 +213,11 @@ cmd_install() {
 
 cmd_update() {
   local current tag
+  if [[ -n "${1:-}" && "${1:-}" != --forzar ]]; then
+    [[ -n "$(installed_version)" ]] || die 'WhatsApp no está instalado. Usa: bash whatsapp.sh install ./archivo'
+    install_file "$1"
+    return 0
+  fi
   require_gh
   current="$(installed_version)"
   [[ -n "$current" ]] || die 'WhatsApp no está instalado. Usa: bash whatsapp.sh install'
@@ -194,11 +267,19 @@ cmd_uninstall() {
 
 # Todo pasa por main: una descarga cortada no llega a ejecutar nada a medias.
 main() {
-  local usage='uso: bash whatsapp.sh install | update [--forzar] | uninstall [--borrar-datos]'
-  case "${1:-} ${2:-}" in
-    'install ') require_linux; cmd_install ;;
-    'update ' | 'update --forzar') require_linux; cmd_update "${2:-}" ;;
-    'uninstall ' | 'uninstall --borrar-datos') require_linux; cmd_uninstall "${2:-}" ;;
+  local usage='uso: bash whatsapp.sh install [archivo] | update [archivo|--forzar] | uninstall [--borrar-datos]'
+  local command="${1:-}" argument="${2:-}"
+  [[ $# -le 2 ]] || die "$usage"
+  case "$command" in
+    install)
+      [[ "$argument" != -* ]] || die "$usage"
+      require_linux; cmd_install "$argument" ;;
+    update)
+      [[ "$argument" != -* || "$argument" == --forzar ]] || die "$usage"
+      require_linux; cmd_update "$argument" ;;
+    uninstall)
+      [[ -z "$argument" || "$argument" == --borrar-datos ]] || die "$usage"
+      require_linux; cmd_uninstall "$argument" ;;
     *) die "$usage" ;;
   esac
 }

@@ -52,6 +52,10 @@
     "linux": {
       "deb": {
         "section": "net",
+        "desktopTemplate": "./resources/linux/app.desktop",
+        "files": {
+          "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml"
+        },
         "depends": [
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0",
@@ -65,7 +69,10 @@
         "recommends": ["gnome-keyring | kwalletmanager"]
       },
       "appimage": {
-        "bundleMediaFramework": true
+        "bundleMediaFramework": true,
+        "files": {
+          "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml"
+        }
       }
     },
     "icon": [

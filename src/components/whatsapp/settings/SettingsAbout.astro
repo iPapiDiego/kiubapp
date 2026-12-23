@@ -3,8 +3,6 @@ import Toggle from '../../ui/Toggle.astro';
 import ListRow from '../../ui/ListRow.astro';
 import SettingsCard from './SettingsCard.astro';
 
-const manualUpdateCommand =
-  'gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh update';
 ---
 
 <section
@@ -132,23 +130,19 @@ const manualUpdateCommand =
           [--glass-tint-o:35%] p-gutter-md"
       >
         <p class="text-body-sm text-on-surface">
-          Esta instalación .deb no se puede actualizar desde la app. Ejecuta el comando oficial:
+          La instalación .deb no se actualiza sola. Descarga el archivo .deb desde la página de la
+          versión (con tu sesión de GitHub iniciada en el navegador), ábrelo e instálalo.
         </p>
-        <code
-          id="updater-manual-command"
-          class="block select-all break-words rounded-lg bg-surface-container-lowest/60
-            p-gutter-sm text-mono-sm text-on-surface">{manualUpdateCommand}</code
-        >
         <div class="flex flex-wrap items-center gap-gutter-sm">
           <button
-            id="updater-copy-command"
+            id="updater-open-release"
             type="button"
-            class="updater-action glass-button min-h-9 rounded-full px-gutter-md py-gutter-xs
-              font-label text-label-sm text-on-surface focus-visible:outline-primary"
-            >Copiar</button
+            class="updater-action glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm
+              font-label text-label-lg text-on-surface focus-visible:outline-primary"
+            >Descargar la nueva versión</button
           >
           <span
-            id="updater-copy-status"
+            id="updater-release-status"
             role="status"
             aria-live="polite"
             class="text-body-sm text-on-surface-variant"

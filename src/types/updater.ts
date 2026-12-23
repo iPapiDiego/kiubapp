@@ -44,7 +44,6 @@ export interface UpdaterStatus {
   configured: boolean;
   installKind: UpdaterInstallKind;
   canInstall: boolean;
-  manualCommand: string | null;
   checkOnStartup: boolean;
   lastCheckedAt: number | null;
   phase: UpdaterPhase;

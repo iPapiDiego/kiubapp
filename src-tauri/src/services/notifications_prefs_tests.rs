@@ -3,13 +3,15 @@ use super::*;
 use serde_json::json;
 
 fn ruta() -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     std::env::temp_dir()
         .join(format!(
-            "whatsapp-notifications-test-{}-{unique}",
+            "whatsapp-notifications-test-{}-{unique}-{next}",
             std::process::id()
         ))
         .join("notifications.json")

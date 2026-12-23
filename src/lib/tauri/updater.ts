@@ -27,6 +27,11 @@ export function updaterInstall(): Promise<UpdaterStatus> {
   return invoke<UpdaterStatus>('updater_install');
 }
 
+/** Abre en el navegador la página de la versión; la URL la decide Rust. */
+export function updaterOpenReleasePage(): Promise<void> {
+  return invoke<void>('updater_open_release_page');
+}
+
 /** Reinicia la app después de cerrar el sidecar de forma ordenada. */
 export function updaterRestart(): Promise<void> {
   return invoke<void>('updater_restart');

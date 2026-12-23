@@ -9,7 +9,6 @@ import {
   updaterTargetForFile,
 } from '../../scripts/release/latest-json';
 import {
-  DEFAULT_MANUAL_COMMAND,
   formatUpdaterDate,
   isNeutralUpdaterNotice,
   isRetryableUpdaterError,
@@ -39,7 +38,6 @@ function baseStatus(overrides: Partial<UpdaterStatus> = {}): UpdaterStatus {
     configured: true,
     installKind: 'macosApp',
     canInstall: true,
-    manualCommand: null,
     checkOnStartup: true,
     lastCheckedAt: null,
     phase: 'idle',
@@ -255,8 +253,8 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
       'updater-progress-label',
       'updater-dev-notice',
       'updater-deb-notice',
-      'updater-manual-command',
-      'updater-copy-command',
+      'updater-open-release',
+      'updater-release-status',
       'updater-check-startup',
       'updater-token-card',
       'updater-token-form',
@@ -272,7 +270,7 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
     expect(about).toContain('type="password"');
     expect(about).toContain('Buscar actualizaciones');
     expect(about).toContain('Reiniciar para actualizar');
-    expect(about).toContain('Copiar');
+    expect(about).toContain('Descargar la nueva versión');
     expect(about).toContain('for="updater-check-startup"');
     expect(about).toContain('Buscar al iniciar');
     expect(about).toContain('Permiso de GitHub');
@@ -281,7 +279,7 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
     expect(about).toContain('No hace consultas periódicas');
     expect(about).not.toContain('updater-current-version');
     expect(about).toContain('bg-error-container/40');
-    expect(about).toContain(DEFAULT_MANUAL_COMMAND);
+    expect(about).not.toContain('gh release');
     expect(about).toContain('role="progressbar"');
     expect(about).toContain('aria-valuetext');
     expect(about).toContain('aria-live="polite"');

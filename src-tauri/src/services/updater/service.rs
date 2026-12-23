@@ -9,7 +9,7 @@ use super::{
     plugin::{app_is_locked, map_plugin_error, BusyGuard},
     store::{read_preferences, write_preferences, KeyringTokenStore, Preferences, TokenStore},
     version_is_newer, InstallKind, SecretToken, UpdateInfo, UpdateProgress, UpdaterErrorInfo,
-    UpdaterPhase, UpdaterStatus, MANUAL_UPDATE_COMMAND,
+    UpdaterPhase, UpdaterStatus,
 };
 use crate::utils::error::{AppError, AppResult};
 use std::{
@@ -131,8 +131,6 @@ impl UpdaterService {
             configured,
             install_kind: self.install_kind,
             can_install,
-            manual_command: (self.install_kind == InstallKind::LinuxDeb)
-                .then(|| MANUAL_UPDATE_COMMAND.to_string()),
             check_on_startup: inner.prefs.check_on_startup,
             last_checked_at: inner.prefs.last_checked_at,
             phase,
@@ -207,7 +205,6 @@ impl UpdaterService {
             configured: self.configured(),
             install_kind: self.install_kind,
             can_install: false,
-            manual_command: None,
             check_on_startup: true,
             last_checked_at: None,
             phase: UpdaterPhase::Error,
