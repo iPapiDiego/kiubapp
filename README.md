@@ -1,77 +1,148 @@
 <div align="center">
 
-# 💬 WhatsApp
+<img src="docs/capturas/icono.png" alt="Icono de la app" width="112" height="112">
 
-**Cliente de escritorio para WhatsApp en macOS y Linux.**
+# WhatsApp de escritorio
 
-Construido con **Tauri v2**, **Rust**, **Go**, **Astro**, **Tailwind CSS**, **TypeScript** y **Bun**.
+**Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-Backend-000000?style=flat-square&logo=rust&logoColor=white)
-![Go](https://img.shields.io/badge/Go-Sidecar-00ADD8?style=flat-square&logo=go&logoColor=white)
-![Astro](https://img.shields.io/badge/Astro-Frontend-FF5D01?style=flat-square&logo=astro&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Bun](https://img.shields.io/badge/Bun-Runtime_%26_Tests-FBF0DF?style=flat-square&logo=bun&logoColor=black)
-![Platforms](https://img.shields.io/badge/OS-macOS_%7C_Linux-4A5568?style=flat-square)
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.0.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+
+[Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
+
+<img src="docs/capturas/chats.png" alt="Ventana principal en tema oscuro: lista de chats a la izquierda y una conversación con fotos y una nota de voz a la derecha" width="100%">
 
 </div>
 
----
+> [!WARNING]
+> **Este es un cliente personal y NO oficial.** No tiene ninguna relación con WhatsApp ni con Meta; sus nombres y marcas
+> son de sus dueños. Usa una librería no oficial ([whatsmeow](https://github.com/tulir/whatsmeow)): puede dejar de
+> funcionar en cualquier momento y **usarlo puede tener riesgo para tu cuenta**, incluida su suspensión.
 
-## Qué hace
+## Filosofía
 
-La app vincula tu cuenta de WhatsApp en este equipo y guarda los datos en tu ordenador. No usa la página web de WhatsApp: usa un motor propio en Go (`sidecar/`, con la librería no oficial whatsmeow) y una interfaz local en Rust y Astro.
+- **Ligero.** No carga la página web de WhatsApp: tiene un motor propio en Go y una interfaz local en Rust, Astro y Svelte.
+- **Privado.** Tus chats se guardan en tu equipo. El proyecto no tiene servidores propios y en su código no hay telemetría ni analítica. La app se conecta a WhatsApp y, para buscar actualizaciones, a GitHub.
+- **Nativo.** Avisos, llavero, bandeja, micrófono y atajos del sistema.
+- **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
+- **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
-- **Chats, Canales y Comunidades aparte.** Chats muestra personas, grupos normales y difusiones. Los canales y las comunidades tienen su propia sección en la barra lateral, con contador de no leídos. Los canales son de solo lectura.
-- **Conversación completa.** Texto, fotos, vídeos, documentos, notas de voz, stickers, audios, encuestas, ubicaciones y contactos; citas, reacciones, mensajes fijados, búsqueda local en el historial y reintento de envíos fallidos.
-- **Adjuntos con vista previa.** Arrastrar archivos, el botón «+» y el de foto abren la misma bandeja (hasta 20 archivos): se ven las fotos y vídeos, se pueden quitar o añadir más, y nada se envía hasta pulsar enviar o Intro. El texto escrito va como pie del primer archivo que lo admite (con solo audios sale como mensaje aparte). Si un archivo falla, su burbuja ofrece reintentar o descartar. Los fallidos se pierden al bloquear o cerrar la app.
-- **Clic derecho y acciones de chat.** Sobre un chat (o con Shift+F10): abrir, marcar como leído o no leído, fijar, silenciar (8 horas, 1 semana o siempre), archivar y ver información; si se hace sobre la foto de perfil, además «Ver foto». En las fotos y vídeos de una conversación, el menú empieza por «Ver» y abre el visor con anterior y siguiente. Los silencios con plazo terminan solos. En canales y difusiones solo se ofrece abrir y ver información. Sin conexión, las acciones quedan desactivadas.
-- **Panel de información.** Al pulsar el nombre o la foto de la cabecera se abre a la derecha (en ventanas estrechas, encima del chat): foto grande, teléfono o miembros, llamada, silencio, fotos y vídeos, y mensajes destacados. Las fotos abiertas desde el panel permiten pasar a la anterior o siguiente y «Guardar como».
-- **Animaciones suaves** en mensajes nuevos, «escribiendo…», reacciones y menús. Se apagan si el sistema tiene activado «reducir movimiento».
-- **Fotos, galería y destacados.** Galería y Destacados cargan de 100 en 100 sin tope fijo. Las fotos visibles de hasta 5 MiB se descargan solas (tres a la vez) y se reintentan hasta tres veces. Si un archivo caducó, la app se lo pide al teléfono; si ya no existe, lo dice.
-- **Chats anteriores.** Al vincular se pide el historial completo y se muestra el avance. Al llegar arriba en un chat se piden mensajes anteriores al teléfono. El historial se guarda en el equipo sin el antiguo tope de 2.000 mensajes por chat.
-- **Llamadas, Estados, Perfil, Comunidades y Ajustes.** Las llamadas se abren en la app oficial de WhatsApp. Estados, perfil y comunidades se ven dentro de la app; algunas acciones que WhatsApp no permite desde un cliente externo siguen marcadas como «Próximamente».
-- **Notas de voz.** Grabación nativa con pausa, cancelación, límite de 15 minutos y envío Ogg/Opus como nota de voz.
-- **Notificaciones, bloqueo y bandeja.** Notificaciones nativas (genéricas por defecto; en macOS, al pulsarlas se abre el chat), bloqueo opcional por PIN con el llavero del sistema, cierre de ventana que oculta sin cerrar sesión y bandeja del sistema.
-- **Apariencia.** Siete temas (Claro, Oscuro y cinco de escritorio con cristal), tamaño de texto ajustable y ajustes de transparencia y material en macOS.
-- **Caché de 10 GB.** Se ve cuánto ocupa y de qué tipo en Ajustes > Almacenamiento, y se puede borrar sin perder chats ni cerrar sesión.
-- **Actualizador dentro de la app.** Busca versiones firmadas en GitHub, descarga, verifica la firma e instala, con reinicio ordenado. En Linux AppImage y macOS; en `.deb` solo avisa y muestra el comando oficial.
+## Funciones
 
-## Instalar en Mac
+- **Chats, grupos, canales, comunidades y estados**, cada cosa en su sección. Los canales son de solo lectura.
+- **Conversación completa:** texto, fotos, vídeos, documentos, notas de voz, stickers, encuestas, ubicaciones y contactos; citas, reacciones, mensajes fijados y destacados, búsqueda en el historial y reintento de envíos fallidos.
+- **Adjuntos con vista previa:** arrastra o usa «+», hasta 20 archivos; nada se envía hasta que lo confirmas.
+- **Menú con clic derecho** (o Shift+F10): marcar, fijar, silenciar, archivar y ver información.
+- **Galería y destacados**, y un panel de información de cada chat.
+- **En línea, escribiendo y última vez**, solo cuando WhatsApp lo informa.
+- **Notas de voz** con pausa y cancelación, hasta 15 minutos.
+- **Bloqueo por PIN**, avisos del sistema y control del espacio que ocupa.
+- **Ahorro en segundo plano:** a los 3 minutos sin verse, para relojes y descargas de fotos y recorta cachés; los mensajes y avisos siguen llegando. No esperes que baje la memoria.
 
-Requisitos: Mac con Apple Silicon (arm64) y macOS 13 o posterior.
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/capturas/cristal-puro.png"><img src="docs/capturas/cristal-puro.png" alt="Conversación con el tema Cristal puro, con superficies grises y acento verde" width="100%"></a><br><sub>Tema Cristal puro</sub></td>
+<td width="50%" valign="top"><a href="docs/capturas/claro.png"><img src="docs/capturas/claro.png" alt="Conversación con el tema claro" width="100%"></a><br><sub>Tema Claro</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="docs/capturas/oled.png"><img src="docs/capturas/oled.png" alt="Conversación con el tema OLED de fondo negro" width="100%"></a><br><sub>Tema OLED (negro puro)</sub></td>
+<td width="50%" valign="top"><a href="docs/capturas/acento.png"><img src="docs/capturas/acento.png" alt="Ajustes de apariencia con los colores de acento, el estilo de ventana y el tamaño del texto" width="100%"></a><br><sub>Color de acento y apariencia</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="docs/capturas/visor.png"><img src="docs/capturas/visor.png" alt="Visor de una foto abierta sobre la conversación" width="100%"></a><br><sub>Visor de fotos</sub></td>
+<td width="50%" valign="top"><a href="docs/capturas/galeria.png"><img src="docs/capturas/galeria.png" alt="Galería multimedia en cuadrícula con filtros por tipo" width="100%"></a><br><sub>Galería</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="docs/capturas/menu.png"><img src="docs/capturas/menu.png" alt="Menú contextual de un chat con las opciones abrir, marcar como leído, fijar, silenciar, archivar y ver información" width="100%"></a><br><sub>Menú con clic derecho</sub></td>
+<td width="50%" valign="top"><a href="docs/capturas/pin.png"><img src="docs/capturas/pin.png" alt="Pantalla de bloqueo que pide el PIN con un teclado numérico" width="100%"></a><br><sub>Bloqueo por PIN</sub></td>
+</tr>
+</table>
 
-1. Abre el archivo `.dmg` y arrastra **WhatsApp** a la carpeta **Aplicaciones**.
-2. La app no está notarizada con una cuenta de pago de Apple. La primera vez macOS la bloqueará: abre **Ajustes del Sistema > Privacidad y seguridad**, busca el aviso de WhatsApp y pulsa **Abrir igualmente** (también suele funcionar hacer clic derecho en la app > **Abrir**).
-3. Ábrela y vincula tu cuenta escaneando el QR o con el código por número de teléfono.
+> [!NOTE]
+> Las capturas se hicieron en un navegador con **datos de ejemplo inventados**, no con una cuenta real; la pantalla de PIN se
+> mostró a mano para la foto. Por eso no se ven el cristal ni la transparencia nativos de macOS, que solo aparecen en la app.
 
-Si la app está firmada con el certificado local **WhatsApp Dev**, el llavero y el micrófono recordarán el permiso entre versiones. Si se firma de forma ad hoc, macOS puede volver a pedir esos permisos en cada versión. Para generar un `.dmg` en tu Mac, consulta [Publicar una versión](#publicar-una-versión-paso-a-paso).
+## Seguridad y privacidad
 
-## Instalar, actualizar y desinstalar en Linux
+| Tema | Qué hace |
+| :--- | :--- |
+| **PIN** | Opcional. Se guarda como hash Argon2id en el llavero; tras cinco fallos hay que esperar. También bloquea al suspender el equipo o al bloquear la pantalla (en Linux, mediante `logind` y el salvapantallas del escritorio; aún sin probar). |
+| **Llavero** | El PIN y el permiso de GitHub van al llavero del sistema (macOS Keychain o Linux Secret Service), nunca en texto plano. |
+| **Permisos de archivos** | Carpetas `0700` y archivos de datos `0600`. La interfaz tiene permisos Tauri mínimos. |
+| **CSP** | No se cargan scripts ni imágenes remotas. Los enlaces se abren en tu navegador. |
+| **Visto** | Puedes apagar las confirmaciones de lectura: el visto se sincroniza solo con tus dispositivos. |
+| **Cerrar sesión** | Borra sesión, chats, avatares y caché, sobrescribiendo lo borrado. |
+| **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. Sin clave publicada, queda desactivado. |
+| **Avisos y registros** | Por defecto el aviso no muestra nombre ni texto. No se registran mensajes, números, QR ni tokens. |
 
-Requisitos: Linux x86_64 con **GitHub CLI** (`gh`) y sesión iniciada (`gh auth login`), porque el repositorio es privado. No hace falta clonar el repositorio. Cada comando descarga el script `whatsapp.sh` de la última versión publicada, lo muestra para que lo leas (sales con `q`) y lo ejecuta; el script explica qué va a hacer y pide confirmación antes de tocar nada.
+**Límites que conviene saber**
 
-**Instalar** (si hay `apt`, instala el `.deb` y sus dependencias; si no, guarda el AppImage en `~/.local/bin` y crea el acceso en el menú):
+| Límite | Qué significa |
+| :--- | :--- |
+| **`session.db` y `chats.db` sin cifrar** | Quien entre en tu cuenta del equipo puede leerlas. El PIN no cifra el disco. |
+| **Firma ad hoc en Mac** | Sin certificado propio y sin notarizar: macOS la bloquea la primera vez. |
+| **No oficial** | Riesgo para la cuenta, y WhatsApp puede romper la compatibilidad. |
+| **Copias anteriores** | El borrado no alcanza copias de seguridad ni instantáneas del sistema. |
+
+Cómo avisar de un fallo: [`SECURITY.md`](./SECURITY.md). Detalle técnico: [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md).
+
+## Rendimiento
+
+Cifras de un **banco de pruebas** en un Mac con Apple Silicon, no de una cuenta real: una mini app WKWebView con la compilación
+de producción, comunicación simulada, 1.600 chats y 40 fotos inventadas de 12 MP. Memoria de los procesos de la vista web, la GPU y el principal.
+
+| Situación | Pico | 30 s después |
+| :--- | ---: | ---: |
+| En reposo | 150 MB | 140 MB |
+| Recorrer la lista de chats | 443 MB | 155 MB |
+| Recorrer un chat con fotos | 419 MB | 222 MB |
+| Abrir el visor 10 veces | 587 MB | 309 MB |
+
+- Procesador en reposo: entre 0,1 % y 0,3 %.
+- Recorriendo fotos, ningún cuadro tardó más de 33 ms (el peor, 21 ms).
+- Con 100.000 mensajes en SQLite: primera página en 0,14 ms; buscar dentro de ese chat, 182 ms.
+
+No se ha medido en Linux, y estas cifras no son comparables con las de la app instalada con tu cuenta.
+
+## Instalar
+
+### Mac
+
+Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posterior. No hay versión para Intel.
+
+1. Abre el `.dmg` y arrastra **WhatsApp** a **Aplicaciones**.
+2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
+3. Vincula tu cuenta con el QR o con tu número de teléfono.
+
+Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso del llavero y del micrófono en cada versión.
+
+### Linux
+
+> [!IMPORTANT]
+> **Linux todavía no se ha probado en un equipo real.**
+
+Solo x86_64, con [GitHub CLI](https://cli.github.com/) y sesión iniciada (`gh auth login`), porque el repositorio es privado.
+El script se muestra para que lo leas (sales con `q`) y pide confirmación antes de cambiar nada.
+Con `apt` instala el `.deb`; si no, el AppImage en `~/.local/bin`.
+
+- **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` recomienda uno; con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
+- **GitHub CLI reciente:** si `whatsapp.sh` falla al consultar la versión, instala `gh` desde el [repositorio oficial](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); el de algunas distribuciones es antiguo.
+- **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre WhatsApp desde el menú de aplicaciones para recuperar la ventana.
 
 ```bash
 gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh install
 ```
 
-**Actualizar** (añade `--forzar` para reinstalar la misma versión):
+## Actualizar
+
+En Linux, desde la terminal (añade `--forzar` para reinstalar la misma versión):
 
 ```bash
 gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh update
 ```
 
-**Desinstalar** (conserva tus datos; añade `--borrar-datos` si también quieres borrar sesión, mensajes y caché, pide escribir `BORRAR`):
-
-```bash
-gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh uninstall
-```
-
-Las descargas se comprueban con `SHA256SUMS`: sirve para detectar archivos dañados o cambiados por el camino, pero no es una firma criptográfica. El AppImage está configurado para incluir los complementos multimedia necesarios para audio y vídeo.
-
-## Actualizar desde la app
+<details>
+<summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
 
 La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. En la instalación `.deb` no puede instalarse sola: muestra el comando de `whatsapp.sh update` para copiarlo y ejecutarlo en una terminal. En modo de desarrollo se puede buscar, pero no instalar.
 
@@ -82,7 +153,52 @@ La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app 
 
 La app solo acepta versiones firmadas con la clave pública configurada en `plugins.updater.pubkey` y solo descarga desde HTTPS de la API y los servidores de descargas de GitHub. Mientras nadie haya configurado esa clave, la app arranca igual y muestra «Aún no configurada».
 
-## Chats anteriores y volver a vincular
+</details>
+
+## Desinstalar
+
+- **Mac:** si quieres borrar también tus datos, usa antes **Cerrar sesión y borrar datos**; después arrastra la app a la Papelera.
+- **Linux:** conserva tus datos salvo que añadas `--borrar-datos` (pide escribir `BORRAR`).
+
+```bash
+gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh uninstall
+```
+
+Las descargas se comprueban con `SHA256SUMS`, que detecta archivos dañados pero no es una firma.
+
+## Atajos
+
+En Mac usa <kbd>Cmd</kbd>; en Linux, <kbd>Ctrl</kbd>.
+
+| Atajo | Qué hace |
+| :--- | :--- |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>1</kbd> | Chats |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>2</kbd> | Llamadas |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>3</kbd> | Estados |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>4</kbd> | Galería |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>,</kbd> | Ajustes |
+| <kbd>Shift</kbd> + <kbd>F10</kbd> | Menú del chat seleccionado |
+| <kbd>Intro</kbd> | Enviar los adjuntos |
+| <kbd>Esc</kbd> | Cerrar menús |
+
+## Preguntas frecuentes
+
+<details>
+<summary><b>¿Puedo hacer llamadas?</b></summary>
+
+No dentro de la app: se abren en la app oficial de WhatsApp, después de preguntarte.
+
+</details>
+
+<details>
+<summary><b>Cerré la ventana y la app sigue abierta</b></summary>
+
+Es así a propósito: la ventana se oculta y la sesión sigue en la bandeja. Para cerrarla del todo, elige **Salir** en la bandeja. En GNOME sin la extensión AppIndicator no verás el icono: vuelve a abrir la app desde el menú de aplicaciones.
+
+</details>
+
+<details>
+<summary><b>Me faltan chats o mensajes antiguos</b></summary>
 
 Al vincular un dispositivo nuevo, la app pide a WhatsApp el historial completo (hasta 3.650 días y 10 GB como petición; WhatsApp decide qué envía). Mientras llegan los bloques se muestra el avance («Trayendo tus chats anteriores…») y, si el teléfono deja de enviar, un aviso con **Seguir**.
 
@@ -90,16 +206,98 @@ Al abrir un chat y subir hasta el principio, la app pide al teléfono los 50 men
 
 Si faltan chats antiguos o quieres volver a traerlos, pulsa **Volver a vincular** en el aviso de historial. Hay que confirmarlo: se cierra la sesión en este equipo y se vuelve a pedir el QR. En el teléfono no se borra nada y los datos de este equipo no se eliminan al cerrar sesión salvo que elijas borrar los datos locales. El historial se guarda en tu equipo sin el antiguo recorte de 2.000 mensajes por chat; el límite de 10 GB de abajo es solo de la caché de archivos multimedia.
 
-## Caché de 10 GB
+</details>
+
+<details>
+<summary><b>¿Cuánto espacio ocupa?</b></summary>
 
 La caché guarda los archivos multimedia ya descargados (fotos, vídeos, audios, documentos y otros como stickers) para no volver a bajarlos. Vive en la carpeta de caché de la app, separada de los chats y la sesión.
 
 - **Ajustes > Almacenamiento** muestra el uso total de la caché sobre su límite de **10 GB**, el desglose por tipo (fotos, vídeos, audios, documentos y otros) con una barra de colores, y aparte lo que ocupan los chats y la sesión. El desglose se lee también con colores distinguibles para daltonismo y contraste suficiente.
 - La caché se gestiona como LRU: al superar los 10 GB se borra lo más antiguo. También intenta dejar libre al menos 1 GB en el disco y, si hay poco espacio, borra solo lo necesario; si aun así no cabe un archivo, lo rechaza sin dejar temporales. Cada archivo tiene un máximo de 100 MiB.
 - **Borrar caché** (con confirmación) vacía la caché multimedia sin borrar los chats ni cerrar sesión. Las fotos se vuelven a descargar al abrirlas.
-- Cerrar sesión y borrar datos elimina además la sesión, los chats, los avatares y la caché.
+- Cerrar sesión y borrar datos elimina además la sesión, los chats, los avatares y la caché. Funciona aunque no haya conexión: en ese caso la app te pide que quites también este dispositivo desde tu teléfono, en Dispositivos vinculados. Para volver a usarla hay que escanear el QR y sincronizar de nuevo.
 
-## Publicar una versión paso a paso
+</details>
+
+<details>
+<summary><b>¿Qué hace la app cuando no la estoy viendo?</b></summary>
+
+Si lleva **3 minutos sin verse** (minimizada, cerrada a la bandeja, ⌘H, tapada del todo o detrás de un juego a pantalla completa) entra en ahorro: para los relojes, no descarga las fotos de la conversación, recorta las cachés de miniaturas y avatares y suelta los chats que no están abiertos. Los mensajes, avisos y contadores siguen igual. No hay nada que configurar. No es un ahorro de memoria apreciable: en el banco de pruebas pasó de 279 a 265 MB, dentro del margen de ruido.
+
+</details>
+
+<details>
+<summary><b>¿Puedo cambiar mi foto de perfil o crear comunidades?</b></summary>
+
+No. Las comunidades existentes solo se muestran.
+
+</details>
+
+## Lo que no hace y lo que no se ha probado
+
+- **Linux real:** ni la app ni el script de instalación se han usado en un equipo Linux.
+- **Cuenta y teléfono reales:** adjuntos, acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
+- **Publicación y actualización reales:** los flujos de GitHub no se han ejecutado y no se ha instalado una versión firmada desde la app.
+- **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
+- Las bases locales todavía no están cifradas. El historial puede llegar incompleto: lo decide WhatsApp.
+
+Las novedades de cada versión están en [`CHANGELOG.md`](./CHANGELOG.md).
+
+## Desarrollo
+
+Requisitos: [Bun](https://bun.sh/) 1.5 o posterior, Rust estable y CMake, Go según `sidecar/go.mod`, y las dependencias de Tauri v2 de tu sistema. En Linux, para notas de voz, `libasound2-dev` y `pkg-config` al compilar y `libasound2` al ejecutar.
+
+```bash
+# Instalar dependencias
+bun install
+
+# Levantar el servidor de desarrollo de Astro
+bun run dev
+
+# Generar el binario del sidecar para el triple actual
+scripts/build-sidecar.sh
+
+# Ejecutar la app de escritorio
+bun run tauri dev
+
+# Compilar frontend para producción
+bun run build
+```
+
+| Comando | Qué hace |
+| :--- | :--- |
+| `bun test` | Pruebas de TypeScript/frontend. |
+| `bunx tsc --noEmit` | Comprobación de tipos TypeScript. |
+| `bun run check` | Comprobación de componentes Svelte. |
+| `go test -race ./...` / `go vet ./...` | Pruebas y análisis del sidecar (dentro de `sidecar/`). |
+| `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test` | Formato, lint estricto y pruebas de Rust (dentro de `src-tauri/`). |
+| `scripts/check-version.sh vX.Y.Z` | Verifica que las versiones (incluido `Cargo.lock`) coinciden con la etiqueta. |
+| `scripts/build-macos.sh` | Genera y verifica el `.dmg` para Apple Silicon. |
+| `scripts/build-sidecar.sh` | Genera `src-tauri/binaries/wa-sidecar-<triple>`. |
+
+El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) ejecuta en Ubuntu y macOS las pruebas, tipos, build, Go, Rust y el empaquetado Linux sin firmar (`.deb` y AppImage como artefacto `linux-bundles`). El workflow [`.github/workflows/release.yml`](./.github/workflows/release.yml) solo se lanza a mano o al subir una etiqueta `v*`.
+
+## Estructura
+
+| Carpeta | Contenido |
+| :--- | :--- |
+| `src/` | Interfaz (Astro, Svelte, Tailwind, TypeScript) |
+| `src-tauri/` | App de escritorio en Rust (Tauri v2) |
+| `sidecar/` | Motor de WhatsApp en Go (whatsmeow y SQLite) |
+| `tests/` | Pruebas con `bun test` |
+| `scripts/` | Compilar, instalar y publicar |
+| `docs/` | Documentación técnica y capturas |
+
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): capas, contratos y publicación.
+- [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md): seguridad, datos y caché.
+- [`docs/THEMES.md`](./docs/THEMES.md): temas y cómo añadir uno.
+- [`CLAUDE.md`](./CLAUDE.md) y [`AGENTS.md`](./AGENTS.md): reglas de desarrollo.
+
+## Publicar una versión
+
+<details>
+<summary><b>Guía completa: certificado, claves, secretos y publicación</b></summary>
 
 Estos pasos se hacen una vez (certificado, clave y secretos) y después se repiten solo al publicar cada versión. No guardes nunca claves privadas, contraseñas ni tokens dentro del repositorio.
 
@@ -138,82 +336,18 @@ Si faltan los dos secretos de firma o la clave pública está vacía, el workflo
 
 ### 4. Permiso de GitHub de solo lectura en la app
 
-Crea el token fine-grained como se explica en [Actualizar desde la app](#actualizar-desde-la-app) (solo el repositorio `iPapiDiego/whatsapp-app`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones.
+Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el repositorio `iPapiDiego/whatsapp-app`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones.
 
 ### 5. Publicar la versión
 
-1. Iguala la versión en tres sitios: `package.json`, `src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`. Comprueba que coinciden con `scripts/check-version.sh vX.Y.Z` (la etiqueta debe ser `vX.Y.Z`).
+1. Iguala la versión en `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` y `src-tauri/tauri.conf.json`, y anota los cambios en [`CHANGELOG.md`](./CHANGELOG.md). Comprueba que coinciden con `scripts/check-version.sh vX.Y.Z` (la etiqueta debe ser `vX.Y.Z`).
 2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y, si hay firma, `.app.tar.gz` con su `.sig`) y Linux (`.deb`, AppImage y `.AppImage.sig` si hay firma), prueba el `.deb` en Ubuntu 22.04 y 24.04 y crea un **borrador** con los instaladores, `whatsapp.sh`, `SHA256SUMS` y `latest.json` si el actualizador está activado.
 3. Revisa el borrador y **publícalo** a mano. La app solo ve versiones publicadas: los borradores no aparecen como última versión.
 
-## Lo que todavía no se ha probado
+</details>
 
-- **Adjuntos, acciones de chat y panel:** se probaron con pruebas automáticas y datos de ejemplo, no contra una cuenta real de WhatsApp. Falta comprobar en la app nativa el arrastre, el selector de archivos y las vistas previas. El motor Go (sidecar) hay que recompilarlo con `scripts/build-sidecar.sh` para que funcionen.
-- **Linux real:** no se ha usado la app en un equipo Linux real. El script de Linux se probó con un simulacro en macOS; la ruta `.deb` con `apt` y el AppImage con audio/vídeo no se han ejecutado; el workflow de publicación y la prueba de humo en Ubuntu no se han ejecutado en GitHub todavía.
-- **Actualización real:** no se ha instalado una versión firmada desde la app ni se ha reiniciado en macOS o Linux reales; `release.yml` no se ha ejecutado en GitHub, no se ha usado una clave de firma real ni el permiso de GitHub con una cuenta real. Las pruebas del actualizador usan el plugin real con una app simulada y un servidor local.
-- **Teléfono real:** no se ha comprobado con un teléfono vinculado que WhatsApp responda al historial completo, a las peticiones de mensajes anteriores, a la recuperación de fotos caducadas ni a los eventos de comunidad; las capturas y pruebas de interfaz usan datos simulados. Tampoco se ha abierto la app generada desde el `.dmg` ni probado el llavero nativo real en ambos sistemas.
-- Las bases locales todavía no están cifradas (pendiente del resto de la Fase 6).
+## Licencia
 
-## Seguridad y privacidad
-
-- **Datos locales:** `session.db` y `chats.db` viven en la carpeta privada de datos de la app (directorio `0700`, archivos `0600`) y todavía no están cifradas: quien tenga acceso a tu cuenta local puede leerlas. La caché multimedia está en la carpeta de caché de la app, separada de la sesión.
-- **Secretos en el llavero:** el PIN se guarda como hash Argon2id en el llavero del sistema (macOS Keychain o Linux Secret Service) y el permiso de GitHub del actualizador también. La app nunca devuelve el token a la interfaz, no lo escribe en logs y solo cachea en memoria si existe o no.
-- **Firma del actualizador:** la búsqueda valida las URLs de GitHub, exige HTTPS y dominios de GitHub, limita las redirecciones a 5 saltos sin reenviar `Authorization` a otro dominio, valida la segunda lectura del manifiesto antes de descargar y solo instala versiones firmadas con minisign cuya versión coincida con la mostrada. Con la app bloqueada no se busca ni se instala.
-- **Navegación y CSP:** la interfaz no carga scripts remotos ni imágenes remotas; los iconos y el fondo son locales. La política de navegación solo permite `web.whatsapp.com` por HTTPS y los enlaces externos se abren en el navegador del sistema. Las capacidades de Tauri son mínimas.
-- **Notificaciones:** por defecto muestran «WhatsApp» / «Mensaje nuevo», sin nombre ni texto. El ajuste «Mostrar nombre y texto» está apagado de inicio y solo se aplica con la app desbloqueada.
-- **Logs:** no se registran cookies, tokens, contenido de mensajes, números, QR, códigos ni rutas privadas. El texto buscado no se guarda ni se registra.
-
-El detalle técnico está en [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md).
-
-## Límites de whatsmeow
-
-- Es una librería **no oficial**: puede dejar de funcionar con cambios de WhatsApp y su uso tiene riesgo para la cuenta.
-- Las llamadas se abren en WhatsApp oficial tras confirmación, no dentro de la app.
-- No se puede cambiar la foto de perfil desde la app ni crear comunidades (solo se listan las existentes).
-- `gallery_list` no devuelve enlaces de descarga; cada archivo se obtiene a partir de su mensaje.
-- El historial puede llegar parcial o faltante (`missing`, `partial` o `complete`); la app avisa y ofrece volver a vincular.
-
-## Desarrollo
-
-Requisitos: [Bun](https://bun.sh/) 1.5 o posterior, Rust estable y CMake, Go según `sidecar/go.mod`, y las dependencias de Tauri v2 de tu sistema. En Linux, para notas de voz, `libasound2-dev` y `pkg-config` al compilar y `libasound2` al ejecutar.
-
-```bash
-# Instalar dependencias
-bun install
-
-# Levantar el servidor de desarrollo de Astro
-bun run dev
-
-# Generar el binario del sidecar para el triple actual
-scripts/build-sidecar.sh
-
-# Ejecutar la app de escritorio
-bun run tauri dev
-
-# Compilar frontend para producción
-bun run build
-```
-
-| Comando | Qué hace |
-| :--- | :--- |
-| `bun test` | Pruebas de TypeScript/frontend. |
-| `bunx tsc --noEmit` | Comprobación de tipos TypeScript. |
-| `bun run check` | Comprobación de componentes Svelte. |
-| `go test -race ./...` / `go vet ./...` | Pruebas y análisis del sidecar (dentro de `sidecar/`). |
-| `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test` | Formato, lint estricto y pruebas de Rust (dentro de `src-tauri/`). |
-| `scripts/check-version.sh vX.Y.Z` | Verifica que las tres versiones coinciden con la etiqueta. |
-| `scripts/build-macos.sh` | Genera y verifica el `.dmg` para Apple Silicon. |
-| `scripts/build-sidecar.sh` | Genera `src-tauri/binaries/wa-sidecar-<triple>`. |
-
-El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) ejecuta en Ubuntu y macOS las pruebas, tipos, build, Go, Rust y el empaquetado Linux sin firmar (`.deb` y AppImage como artefacto `linux-bundles`). El workflow [`.github/workflows/release.yml`](./.github/workflows/release.yml) solo se lanza a mano o al subir una etiqueta `v*`.
-
-## Documentación
-
-- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — capas, módulos, contratos IPC, protocolo del sidecar, actualizador y publicación.
-- [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md) — persistencia local, caché de 10 GB, llavero, firma, dominios permitidos y pruebas.
-- [`docs/THEMES.md`](./docs/THEMES.md) — temas, tokens, cristal, opacidad de diálogos y cómo añadir un tema.
-- [`CLAUDE.md`](./CLAUDE.md) y [`AGENTS.md`](./AGENTS.md) — reglas de desarrollo, Git, UI, modularidad y verificación.
-
-<div align="center">
-  <sub>Hecho con cuidado para macOS y Linux • Rendimiento y privacidad primero</sub>
-</div>
+Repositorio privado, de uso personal. **Todos los derechos reservados** © 2026 Diego AP, sin garantía: [`LICENSE`](./LICENSE).
+Componentes de terceros y sus condiciones (incluida una parte **GPL-3.0** que importa si la app se reparte):
+[`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

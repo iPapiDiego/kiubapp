@@ -1,0 +1,21 @@
+Copyright (c) 2026 Diego AP. Todos los derechos reservados.
+
+Este repositorio es privado y su código es para uso personal de quien lo ha
+creado. No se concede permiso para copiarlo, modificarlo, distribuirlo,
+publicarlo ni venderlo sin autorización previa y por escrito de Diego AP.
+
+SIN GARANTÍA. El software se entrega "tal cual", sin garantía de ningún tipo,
+expresa o implícita, incluidas las de comerciabilidad, idoneidad para un fin
+concreto y no infracción. En ningún caso el autor responderá de daños,
+reclamaciones o pérdidas (incluida la suspensión de una cuenta de WhatsApp o la
+pérdida de datos) derivados del software o de su uso.
+
+COMPONENTES DE TERCEROS. Cada uno conserva su propia licencia (ver
+THIRD_PARTY_NOTICES.md). Nada de este texto limita los derechos que esas
+licencias conceden. En particular, el binario del sidecar enlaza
+go.mau.fi/libsignal, publicado bajo GPL-3.0: si ese binario se entrega a otra
+persona, se aplican las condiciones de la GPL-3.0.
+
+MARCAS. "WhatsApp" y su logotipo son marcas de sus propietarios. Este proyecto
+no está afiliado, patrocinado ni aprobado por WhatsApp ni por Meta, y este
+texto no concede ningún derecho sobre esas marcas.

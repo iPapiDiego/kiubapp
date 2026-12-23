@@ -76,6 +76,14 @@ Los menús, diálogos y paneles emergentes flotantes usan un fondo del tema al *
 
 **Contraste del modelo conservador:** ver «Contraste del cristal».
 
+### Acrílico y esquinas
+
+«Acrílico» (material `hud`) es la primera opción de «Efecto de fondo» y el material por defecto de los temas de cristal sin preferencia guardada (`--window-material: hud` en `desktop-glass.css`); quien tenía «Panel flotante» queda en Acrílico. Su alfa nativo es siempre 1, así que el fondo se ve desenfocado a cualquier transparencia. El resto de materiales está en «Avanzados» y puede verse nítido; «Sin efecto» es nítido a propósito. En Linux el selector se oculta y se explica que el fondo es sólido. En macOS (`.platform-macos`) los temas de cristal no ponen radio, borde ni sombra en `.glass-window`: la única esquina es la nativa. Donde las tablas de abajo citan otro material por defecto para un tema, manda Acrílico.
+
+### Color de acento y tono del cristal
+
+Ajustes → Apariencia ofrece **Color de acento** (original del tema, verde, azul, turquesa, morado, rosa o naranja) y **Tono del cristal** (neutro, azul noche, verde bosque, violeta o vino). Se guardan en `accent-color` y `glass-tone` y se aplican con `html[data-accent]` / `html[data-glass-tone]` (`styles/accent.css`) antes de pintar. Sin elegir nada no hay atributo y cada tema queda igual. No cambian los colores de error ni los ticks. El tono es un velo del 12 % sobre `.glass-window` y su tarjeta se oculta en Claro y Oscuro. `tests/unit/accent-color.test.ts` comprueba contraste ≥ 4,5:1.
+
 ### Cristal puro
 
 Sigue `mockup/theme/chats_principales_cristal_puro_ultra_transparente_whatsapp_liquid_glass.html`.
