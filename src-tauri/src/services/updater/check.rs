@@ -1,10 +1,7 @@
 //! Búsqueda de versiones y preferencias de la búsqueda y la instalación.
 use super::{
-    error_info,
-    network::{check_release, CheckOutcome},
-    now_ms,
-    store::write_preferences,
-    UpdaterPhase, UpdaterService, UpdaterStatus,
+    error_info, network::CheckOutcome, now_ms, store::write_preferences, UpdaterPhase,
+    UpdaterService, UpdaterStatus,
 };
 use crate::utils::error::{AppError, AppResult};
 use tauri::{AppHandle, Emitter, Runtime};
@@ -40,19 +37,21 @@ impl UpdaterService {
             // Otra operación manda en el estado: no se pisa.
             Err(error) => return self.snapshot().unwrap_or_else(|_| self.fail(error)),
         };
-        let token = match self.token() {
-            Ok(token) => token,
-            Err(error) => return self.fail(error),
-        };
         if let Ok(mut inner) = self.lock_inner() {
             inner.phase = UpdaterPhase::Checking;
             inner.error = None;
             inner.progress = None;
         }
         let started_ms = now_ms();
-        let outcome = check_release(&self.net, &token, &self.current_version, &self.target).await;
+        let access = self.find_release().await;
+        let token_ignored = access.as_ref().is_ok_and(|access| access.token_ignored);
+        let outcome = access.map(|access| access.outcome);
+        if let Err(error) = &outcome {
+            self.note_limit(error);
+        }
         self.record_check(started_ms);
         if let Ok(mut inner) = self.lock_inner() {
+            inner.token_ignored = token_ignored;
             match outcome {
                 Ok(CheckOutcome::Update(found)) => {
                     inner.phase = UpdaterPhase::Available;

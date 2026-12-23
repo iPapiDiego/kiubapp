@@ -41,14 +41,44 @@ describe('botón de actualizaciones según el estado', () => {
     expect(unconfigured('development').phaseText).toContain('desarrollo');
   });
 
-  test('con clave y sin permiso: botón activo «Configurar permiso»', () => {
+  test('con clave y sin permiso: «Buscar actualizaciones» activo y sin apartado de permiso', () => {
     const view = updaterView(status({ hasToken: false }));
+    expect(view.check).toEqual({
+      visible: true, label: 'Buscar actualizaciones', disabled: false, action: 'check',
+    });
+    expect(view.phaseText).toBeNull();
+    expect(view.startupHint).not.toContain('permiso');
+    expect(view.showToken).toBe(false);
+    expect(view.showRecheck).toBe(false);
+  });
+
+  test('sin permiso y con 404: «Configurar permiso», apartado visible y se puede volver a buscar', () => {
+    const view = updaterView(status({
+      hasToken: false, phase: 'error', error: { code: 'updater_no_token', message: 'privado' },
+    }));
     expect(view.check).toEqual({
       visible: true, label: 'Configurar permiso', disabled: false, action: 'configure',
     });
-    expect(view.release.visible).toBe(false);
-    expect(view.phaseText).toContain('Falta el permiso de GitHub');
-    expect(view.startupHint).toContain('cuando guardes el permiso');
+    expect(view.showToken).toBe(true);
+    expect(view.showRecheck).toBe(true);
+  });
+
+  test('el apartado de permiso aparece si ya hay uno o si el permiso es el problema', () => {
+    expect(updaterView(status()).showToken).toBe(true);
+    for (const code of ['updater_unauthorized', 'updater_forbidden', 'updater_keyring']) {
+      const error = { code, message: 'x' };
+      expect(updaterView(status({ hasToken: false, phase: 'error', error })).showToken).toBe(true);
+    }
+    const limited = { code: 'updater_rate_limited', message: 'x' };
+    const view = updaterView(status({ hasToken: false, phase: 'error', error: limited }));
+    expect([view.showToken, view.check.label]).toEqual([false, 'Buscar actualizaciones']);
+  });
+
+  test('permiso rechazado con repositorio público: aviso discreto, sin error', () => {
+    expect(updaterView(status()).tokenNotice).toBeNull();
+    const view = updaterView(status({ tokenIgnored: true, phase: 'upToDate' }));
+    expect(view.tokenNotice).toContain('sin él');
+    expect(view.showToken).toBe(true);
   });
 
   test('con clave y permiso: «Buscar actualizaciones» activo', () => {

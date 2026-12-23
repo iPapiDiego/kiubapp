@@ -3,7 +3,8 @@
 //! Las instalaciones con paquete del sistema (`.deb`, `.rpm` y Arch) no se
 //! actualizan solas: abren la página de la versión.
 //!
-//! El token de GitHub solo vive en el llavero del sistema y nunca se expone a
+//! Con un repositorio público no hace falta permiso de GitHub: las peticiones
+//! van sin `Authorization`. El token (opcional, para repositorios privados) solo vive en el llavero del sistema y nunca se expone a
 //! la interfaz, a errores, a preferencias ni a logs. La descarga y la
 //! instalación las hace `tauri-plugin-updater` en Rust; las URLs que acepta
 //! este módulo son HTTPS de la API de GitHub o redirecciones de sus CDN.
@@ -17,6 +18,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
+mod access;
 mod account;
 mod auto;
 mod check;
@@ -107,6 +109,8 @@ pub struct UpdateProgress {
 pub struct UpdaterStatus {
     pub current_version: String,
     pub has_token: bool,
+    /// GitHub rechazó el permiso guardado y se está consultando sin él.
+    pub token_ignored: bool,
     pub configured: bool,
     pub install_kind: InstallKind,
     pub can_install: bool,
@@ -162,10 +166,21 @@ pub fn valid_token(token: &str) -> bool {
 
 fn error_info(error: &AppError) -> UpdaterErrorInfo {
     let message = match error {
+        AppError::UpdaterRateLimited(secs) => {
+            return UpdaterErrorInfo {
+                code: error.to_string(),
+                message: format!(
+                    "GitHub ha limitado las consultas desde tu red. No es un problema de permiso; vuelve a intentarlo en {} min.",
+                    secs.div_ceil(60)
+                ),
+            }
+        }
         AppError::UpdaterUnconfigured => {
             "Aún no configurada: falta la clave pública de actualizaciones."
         }
-        AppError::UpdaterNoToken => "Añade un permiso de GitHub para buscar actualizaciones.",
+        AppError::UpdaterNoToken => {
+            "El repositorio es privado o todavía no hay ninguna versión publicada. Si es privado, configura el permiso de GitHub."
+        }
         AppError::UpdaterTokenInvalid => "El formato del permiso de GitHub no es válido.",
         AppError::UpdaterUnauthorized => "El permiso de GitHub ha caducado o no es válido.",
         AppError::UpdaterForbidden => {
@@ -313,6 +328,9 @@ mod auto_tests;
 #[cfg(test)]
 #[path = "updater_plugin_tests.rs"]
 mod plugin_tests;
+#[cfg(test)]
+#[path = "updater_public_tests.rs"]
+mod public_tests;
 #[cfg(test)]
 #[path = "updater_state_tests.rs"]
 mod state_tests;

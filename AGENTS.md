@@ -30,7 +30,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 - **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; descargas multimedia en caché privada.
 - **Avisos en macOS**: `UNUserNotificationCenter` (`objc2-user-notifications`), solo dentro de un `.app`; en desarrollo lo monta `src-tauri/scripts/macos-dev-run.sh`. Linux usa `tauri-plugin-notification`.
 - **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
-- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts`; instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux).
+- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura **opcional** (solo si el repositorio es privado) en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts`; instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux).
 - **Package Manager / Runtime / Tests**: **Bun** (ya instalado en el entorno).
   - Usar `bun` en lugar de `npm`, `yarn` o `pnpm` (`bun install`, `bun run`, `bunx`).
   - Tests simples de frontend/TS: `bun test`.

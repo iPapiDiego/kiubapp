@@ -213,8 +213,8 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
     expect(isNeutralUpdaterNotice('updater_offline')).toBe(false);
   });
 
-  test('el botón de buscar se desactiva sin token, sin configurar y en ready/restarting', () => {
-    expect(shouldDisableCheck(baseStatus({ hasToken: false }))).toBe(true);
+  test('el botón de buscar no exige permiso; se desactiva sin configurar y en ready/restarting', () => {
+    expect(shouldDisableCheck(baseStatus({ hasToken: false }))).toBe(false);
     expect(shouldDisableCheck(baseStatus())).toBe(false);
     expect(shouldDisableCheck(baseStatus({ configured: false, hasToken: false }))).toBe(true);
     expect(shouldDisableCheck(baseStatus({ phase: 'ready' }))).toBe(true);

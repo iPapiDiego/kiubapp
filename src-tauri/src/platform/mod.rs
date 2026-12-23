@@ -7,6 +7,9 @@ pub(crate) mod voice_permission;
 mod macos;
 
 #[cfg(target_os = "macos")]
+pub(crate) mod official_app;
+
+#[cfg(target_os = "macos")]
 pub(crate) mod macos_notifications;
 
 #[cfg(target_os = "linux")]

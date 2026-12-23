@@ -188,7 +188,6 @@ impl UpdaterService {
         let wanted = status.auto_update
             && status.check_on_startup
             && status.configured
-            && status.has_token
             && status.can_install
             && status.phase == UpdaterPhase::Available;
         if !wanted {

@@ -36,6 +36,9 @@ pub enum AppError {
     /// Updater: token lacks permission for the repository (403/429).
     #[error("updater_forbidden")]
     UpdaterForbidden,
+    /// Updater: GitHub rate limit; carries the seconds to wait.
+    #[error("updater_rate_limited")]
+    UpdaterRateLimited(u64),
     /// Updater: release or asset not found.
     #[error("updater_not_found")]
     UpdaterNotFound,

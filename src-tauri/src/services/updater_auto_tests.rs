@@ -14,7 +14,7 @@ use tauri::test::MockRuntime;
 const HOUR: u64 = 60 * 60 * 1000;
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
-fn mock_app(locked: bool) -> tauri::App<MockRuntime> {
+pub(super) fn mock_app(locked: bool) -> tauri::App<MockRuntime> {
     let app = tauri::test::mock_builder()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .build(tauri::generate_context!(
@@ -49,21 +49,19 @@ fn serve(version: &'static str, signature: &'static str, payload: &'static [u8])
     }))
 }
 
-struct Fixture {
-    service: UpdaterService,
+pub(super) struct Fixture {
+    pub(super) service: UpdaterService,
     prefs: PathBuf,
     root: PathBuf,
 }
 impl Fixture {
     fn new(base: &str) -> Self {
+        Self::with_store(base, MemoryStore::with(Some(TEST_TOKEN)))
+    }
+    pub(super) fn with_store(base: &str, store: MemoryStore) -> Self {
         let target = tauri_plugin_updater::target().expect("target");
-        let (mut service, prefs) = local_service(
-            base,
-            MemoryStore::with(Some(TEST_TOKEN)),
-            "1.0.0",
-            &target,
-            InstallKind::MacosApp,
-        );
+        let (mut service, prefs) =
+            local_service(base, store, "1.0.0", &target, InstallKind::MacosApp);
         let root = prefs.parent().expect("parent").join("apps");
         let executable = root.join("Fake.app/Contents/MacOS/whatsapp-app");
         fs::create_dir_all(executable.parent().expect("bin")).expect("fake app");
@@ -97,7 +95,7 @@ fn searches(server: &TestServer) -> usize {
 }
 
 #[test]
-fn con_la_clave_publica_del_proyecto_queda_configurada_y_pide_el_permiso() {
+fn con_la_clave_publica_del_proyecto_queda_configurada_sin_permiso() {
     let app = mock_app(false);
     let pubkey = configured_pubkey(app.handle());
     let path = temp_path("real-pubkey");
@@ -322,15 +320,17 @@ fn df_posix_da_los_bytes_libres() {
 // Firma DE PRUEBA de una clave minisign desechable (privada ya borrada). Solo
 // firma `falso.app.tar.gz`, un archivo inventado: no firma nada real y la app
 // publicada no la acepta (este módulo es solo `#[cfg(test)]`).
-const TEST_ONLY_PUBKEY: &str = include_str!("../../tests/fixtures/updater/prueba.pub");
-const TEST_ONLY_SIGNATURE: &str = include_str!("../../tests/fixtures/updater/falso.app.tar.gz.sig");
-const FAKE_ARCHIVE: &[u8] = include_bytes!("../../tests/fixtures/updater/falso.app.tar.gz");
+pub(super) const TEST_ONLY_PUBKEY: &str = include_str!("../../tests/fixtures/updater/prueba.pub");
+pub(super) const TEST_ONLY_SIGNATURE: &str =
+    include_str!("../../tests/fixtures/updater/falso.app.tar.gz.sig");
+pub(super) const FAKE_ARCHIVE: &[u8] =
+    include_bytes!("../../tests/fixtures/updater/falso.app.tar.gz");
 
 fn signed_server() -> TestServer {
     serve("9.9.9", TEST_ONLY_SIGNATURE, FAKE_ARCHIVE)
 }
 
-fn fake_binary(fixture: &Fixture) -> Vec<u8> {
+pub(super) fn fake_binary(fixture: &Fixture) -> Vec<u8> {
     fs::read(fixture.root.join("Fake.app/Contents/MacOS/whatsapp-app")).expect("binary")
 }
 

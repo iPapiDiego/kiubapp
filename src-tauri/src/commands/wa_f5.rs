@@ -260,6 +260,23 @@ async fn open_official(app: &AppHandle) -> AppResult<()> {
         .map_err(|_| invalid())
 }
 
+/// Si el aviso de llamada puede ofrecer la app oficial. En macOS la busca por
+/// identificador sin abrirla; en Linux siempre hay WhatsApp Web.
+#[tauri::command]
+pub async fn wa_official_app_installed(window: Webview) -> AppResult<bool> {
+    crate::commands::lock::authorize(&window)?;
+    #[cfg(target_os = "macos")]
+    {
+        Ok(crate::platform::official_app::app_installed(
+            OFFICIAL_BUNDLE_ID,
+        ))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok(true)
+    }
+}
+
 #[tauri::command]
 pub async fn wa_open_official_call(window: Webview, app: AppHandle) -> AppResult<bool> {
     if !confirm(&window, &app, "¿Abrir WhatsApp oficial para llamar?").await? {

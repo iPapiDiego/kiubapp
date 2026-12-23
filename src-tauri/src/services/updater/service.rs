@@ -2,11 +2,8 @@
 use super::{
     auto::{enough_space, install_target, AutoState},
     detect_install_kind, error_info,
-    network::{
-        check_release, check_url, redirect_policy, verify_plugin_update, CheckOutcome,
-        NetworkConfig,
-    },
-    plugin::{app_is_locked, map_plugin_error, BusyGuard},
+    network::{check_url, redirect_policy, verify_plugin_update, CheckOutcome, NetworkConfig},
+    plugin::{app_is_locked, download_error, map_plugin_error, BusyGuard},
     store::{read_preferences, write_preferences, KeyringTokenStore, Preferences, TokenStore},
     version_is_newer, InstallKind, SecretToken, UpdateInfo, UpdateProgress, UpdaterErrorInfo,
     UpdaterPhase, UpdaterStatus,
@@ -28,6 +25,8 @@ pub(super) struct Inner {
     pub(super) update: Option<UpdateInfo>,
     pub(super) progress: Option<UpdateProgress>,
     pub(super) error: Option<UpdaterErrorInfo>,
+    /// La última consulta funcionó sin el permiso guardado.
+    pub(super) token_ignored: bool,
     pub(super) prefs: Preferences,
 }
 
@@ -66,6 +65,7 @@ impl UpdaterService {
                 update: None,
                 progress: None,
                 error: None,
+                token_ignored: false,
                 prefs,
             }),
         }
@@ -98,6 +98,7 @@ impl UpdaterService {
                 update: None,
                 progress: None,
                 error: None,
+                token_ignored: false,
                 prefs,
             }),
         }
@@ -131,6 +132,7 @@ impl UpdaterService {
         UpdaterStatus {
             current_version: self.current_version.clone(),
             has_token,
+            token_ignored: inner.token_ignored,
             configured,
             install_kind: self.install_kind,
             can_install,
@@ -193,7 +195,16 @@ impl UpdaterService {
         self.cache_token_presence(true);
         SecretToken::parse(&raw).map_err(|_| AppError::UpdaterKeyring)
     }
+    /// Recuerda cuánto pidió GitHub esperar, para el reintento automático.
+    pub(super) fn note_limit(&self, error: &AppError) {
+        if let (AppError::UpdaterRateLimited(secs), Ok(mut schedule)) =
+            (error, self.auto.schedule.lock())
+        {
+            schedule.limited_ms = secs.saturating_mul(1000);
+        }
+    }
     pub(super) fn fail(&self, error: AppError) -> UpdaterStatus {
+        self.note_limit(&error);
         if let Ok(mut inner) = self.lock_inner() {
             let info = error_info(&error);
             inner.phase = if matches!(error, AppError::UpdaterUnconfigured) {
@@ -207,6 +218,7 @@ impl UpdaterService {
         self.snapshot().unwrap_or_else(|_| UpdaterStatus {
             current_version: self.current_version.clone(),
             has_token: false,
+            token_ignored: false,
             configured: self.configured(),
             install_kind: self.install_kind,
             can_install: false,
@@ -267,21 +279,23 @@ impl UpdaterService {
             // Otra operación manda en el estado: no se pisa.
             Err(error) => return self.snapshot().unwrap_or_else(|_| self.fail(error)),
         };
-        let token = match self.token() {
-            Ok(token) => token,
-            Err(error) => return self.fail(error),
-        };
         if let Ok(mut inner) = self.lock_inner() {
             inner.phase = UpdaterPhase::Checking;
             inner.error = None;
             inner.progress = None;
         }
-        let found =
-            match check_release(&self.net, &token, &self.current_version, &self.target).await {
-                Ok(CheckOutcome::Update(found)) => found,
-                Ok(CheckOutcome::UpToDate) => return self.fail(AppError::UpdaterNotNewer),
-                Err(error) => return self.fail(error),
-            };
+        let access = match self.find_release().await {
+            Ok(access) => access,
+            Err(error) => return self.fail(error),
+        };
+        if let Ok(mut inner) = self.lock_inner() {
+            inner.token_ignored = access.token_ignored;
+        }
+        let token = access.token;
+        let found = match access.outcome {
+            CheckOutcome::Update(found) => found,
+            CheckOutcome::UpToDate => return self.fail(AppError::UpdaterNotNewer),
+        };
         if !matches!(
             version_is_newer(&found.info.version, &self.current_version),
             Ok(true)
@@ -303,8 +317,11 @@ impl UpdaterService {
             Ok(url) if check_url(&url, &self.net).is_ok() => url,
             _ => return self.fail(AppError::UpdaterInvalidData),
         };
+        let url_again = found.manifest_url.clone();
         let net = self.net.clone();
-        let auth = format!("Bearer {}", token.expose());
+        let auth = token
+            .as_ref()
+            .map(|token| format!("Bearer {}", token.expose()));
         let updater_result: AppResult<tauri_plugin_updater::Updater> = (|| {
             let mut builder = app.updater_builder();
             if let Some(executable) = &self.auto.executable {
@@ -314,9 +331,12 @@ impl UpdaterService {
                 .pubkey(self.pubkey.clone())
                 .endpoints(vec![url])
                 .map_err(|_| AppError::UpdaterInstallFailed)?;
-            let builder = builder
-                .header("Authorization", auth)
-                .map_err(|_| AppError::UpdaterInstallFailed)?;
+            let builder = match auth {
+                Some(auth) => builder
+                    .header("Authorization", auth)
+                    .map_err(|_| AppError::UpdaterInstallFailed)?,
+                None => builder,
+            };
             let builder = builder
                 .header("Accept", "application/octet-stream")
                 .map_err(|_| AppError::UpdaterInstallFailed)?;
@@ -343,7 +363,9 @@ impl UpdaterService {
         let update = match updater.check().await {
             Ok(Some(update)) => update,
             Ok(None) => return self.fail(AppError::UpdaterNotNewer),
-            Err(error) => return self.fail(map_plugin_error(error)),
+            Err(error) => {
+                return self.fail(self.manifest_error(error, &url_again, token.as_ref()).await)
+            }
         };
         if let Err(error) = verify_plugin_update(
             &found,
@@ -397,7 +419,7 @@ impl UpdaterService {
             .await;
         let bytes = match bytes {
             Ok(bytes) => bytes,
-            Err(error) => return self.fail(map_plugin_error(error)),
+            Err(error) => return self.fail(download_error(error, token.is_some())),
         };
         if app_is_locked(app) {
             return self.fail(AppError::UpdaterLocked);

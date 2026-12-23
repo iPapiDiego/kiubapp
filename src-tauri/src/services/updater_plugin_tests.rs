@@ -168,7 +168,7 @@ fn manifiesto_cambiado_entre_lecturas_rechaza_sin_pedir_token_a_otro_dominio() {
         }));
         let net = local_net(&origin.base());
         let token = SecretToken::parse(TEST_TOKEN).expect("token");
-        let found = match check_release(&net, &token, "0.1.0", &target)
+        let found = match check_release(&net, Some(&token), "0.1.0", &target)
             .await
             .expect("primera lectura")
         {

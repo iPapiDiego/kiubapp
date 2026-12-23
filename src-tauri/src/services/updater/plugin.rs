@@ -1,4 +1,5 @@
 //! Clasificación de errores del plugin y utilidades de bloqueo/ocupación.
+use super::{SecretToken, UpdaterService};
 use crate::utils::error::AppError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, Runtime};
@@ -27,6 +28,40 @@ pub(super) fn is_no_space(error: &std::io::Error) -> bool {
         message.contains("no space left") || message.contains("not enough space")
     }
 }
+/// GitHub cuenta el límite de peticiones por hora.
+const DOWNLOAD_LIMIT_WAIT: u64 = 60 * 60;
+
+/// Como `map_plugin_error`, distinguiendo el límite de peticiones al descargar.
+pub(super) fn download_error(error: tauri_plugin_updater::Error, authorized: bool) -> AppError {
+    let limited = matches!(&error, tauri_plugin_updater::Error::Network(message)
+        if message.contains("status: 429") || (!authorized && message.contains("status: 403")));
+    if limited {
+        AppError::UpdaterRateLimited(DOWNLOAD_LIMIT_WAIT)
+    } else {
+        map_plugin_error(error)
+    }
+}
+
+impl UpdaterService {
+    /// El plugin no dice el estado HTTP de su lectura del manifiesto: si no
+    /// encuentra nada, se repite la petición solo para explicar el motivo.
+    pub(super) async fn manifest_error(
+        &self,
+        error: tauri_plugin_updater::Error,
+        url: &str,
+        token: Option<&SecretToken>,
+    ) -> AppError {
+        if matches!(error, tauri_plugin_updater::Error::ReleaseNotFound) {
+            if let Err(cause) =
+                super::network::github_get(url, token, "application/octet-stream", &self.net).await
+            {
+                return cause;
+            }
+        }
+        map_plugin_error(error)
+    }
+}
+
 pub(super) fn map_plugin_error(error: tauri_plugin_updater::Error) -> AppError {
     use tauri_plugin_updater::Error as PluginError;
     match error {

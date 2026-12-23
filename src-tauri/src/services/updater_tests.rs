@@ -119,25 +119,42 @@ fn version_igual_o_anterior_no_ofrece_actualizacion() {
 }
 
 #[test]
-fn sin_token_no_consulta_la_red() {
+fn sin_token_consulta_la_api_sin_authorization() {
     tauri::async_runtime::block_on(async {
-        let server = TestServer::start(Arc::new(|_, _| TestResponse::status(500)));
-        let (service, path) = local_service(
-            &server.base(),
-            MemoryStore::with(None),
-            "0.1.0",
-            TARGET,
-            InstallKind::MacosApp,
-        );
-        let status = service.check(false).await;
-        assert_eq!(status.phase, UpdaterPhase::Error);
-        assert_eq!(
-            status.error.as_ref().map(|error| error.code.as_str()),
-            Some("updater_no_token")
-        );
-        assert!(!status.has_token);
-        assert!(server.requests().is_empty());
-        let _ = fs::remove_dir_all(path.parent().expect("parent"));
+        let manifest = json!({
+            "version": "0.2.0",
+            "platforms": {
+                (TARGET): {"url": "http://x.invalid/repos/iPapiDiego/whatsapp-app/releases/assets/202", "signature": "c2ln"}
+            }
+        });
+        let public = TestServer::start(github_router(
+            release_json("0.2.0", "Notas", 101),
+            Some(manifest),
+            200,
+        ));
+        let private = TestServer::start(Arc::new(|_, _| TestResponse::status(404)));
+        for (server, phase, code) in [
+            (&public, UpdaterPhase::Available, None),
+            (&private, UpdaterPhase::Error, Some("updater_no_token")),
+        ] {
+            let (service, path) = local_service(
+                &server.base(),
+                MemoryStore::with(None),
+                "0.1.0",
+                TARGET,
+                InstallKind::MacosApp,
+            );
+            let status = service.check(false).await;
+            assert_eq!(status.phase, phase);
+            assert_eq!(status.error.as_ref().map(|error| error.code.as_str()), code);
+            assert!(!status.has_token);
+            let requests = server.requests();
+            assert!(!requests.is_empty());
+            assert!(requests
+                .iter()
+                .all(|request| !request.headers.contains_key("authorization")));
+            let _ = fs::remove_dir_all(path.parent().expect("parent"));
+        }
     });
 }
 
