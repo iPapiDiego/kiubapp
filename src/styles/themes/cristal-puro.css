@@ -1,0 +1,649 @@
+/*
+ * Tema Cristal puro. Mockup: chats_principales_cristal_puro_ultra_transparente.
+ * Cristal blanco translúcido (5-20 %) sobre una ventana con velo negro al 45 %.
+ * Incluye valores de cristal propios (opcionales) descritos en
+ * docs/THEMES.md.
+ */
+html[data-theme="cristal-puro"] {
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #7db8ff;
+  --color-storage-videos: #f5d76e;
+  --color-storage-audios: #e08be0;
+  --color-storage-documents: #4fd1b0;
+  --color-storage-others: #ff7f66;
+  --color-primary: #21c063;
+  --color-on-primary: #0a0a0a;
+  /* Rellenos: el primario es color de texto; las superficies usan estos tonos. */
+  --cp-fill: #21c063;
+  --cp-on-fill: #0a0a0a;
+  --cp-indicator: #21c063;
+  --cp-fill-red: #d92d38;
+  --color-primary-container: #246b5b;
+  --color-on-primary-container: #c6ede2;
+  --color-secondary: #b6c8d4;
+  --color-on-secondary: #20323d;
+  --color-secondary-container: #2e343c;
+  --color-on-secondary-container: #cbd6dd;
+  --color-active-container: #3a3a3a;
+  --color-on-active-container: #ffffff;
+  --color-tertiary: #d92d38;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #ad4c57;
+  --color-on-tertiary-container: #ffe8e8;
+  --color-error: #ff6b74;
+  --color-on-error: #690005;
+  --color-error-container: #482a2e;
+  --color-on-error-container: #ffdad6;
+  --color-background: #10161c;
+  --color-on-background: #e0e6ea;
+  --color-surface: #10161c;
+  --color-surface-dim: #10161c;
+  --color-surface-bright: #363c41;
+  --color-surface-container-lowest: #0b1017;
+  --color-surface-container-low: #191e24;
+  --color-surface-container: #1d2228;
+  --color-surface-container-high: #272c32;
+  --color-surface-container-highest: #32373d;
+  --color-on-surface: #ffffff;
+  --color-surface-variant: #3b464f;
+  --color-on-surface-variant: #cccccc;
+  --color-outline: #84909a;
+  --color-outline-variant: rgb(255 255 255 / 0.10);
+  --color-inverse-surface: #e0e6ea;
+  --color-inverse-on-surface: #2a3238;
+  --color-inverse-primary: #006b59;
+  --color-shadow: #000000;
+  --color-scrim: #000000;
+  --color-read: #21c063;
+  --color-tick: #d9d9d9;
+  --color-glass-specular: rgb(255 255 255 / 0.10);
+  --wa-accent: #25d366;
+  --glass-base: #10161c;
+  /* Valor por defecto de Transparencia: 60. En el modelo de desktop-glass.css
+     es el punto exacto donde --desktop-fade = 1 y --desktop-dense = 0, de modo
+     que cada --desktop-block-o coincide 1:1 con las opacidades del mockup. */
+  --theme-glass-transparency-default: 0.6;
+  --theme-desktop-veil: #32373d;
+  --window-backdrop: desktop;
+  /* Velo negro al 45 % (--window-veil-color, abajo); --window-fallback queda
+     como respaldo opaco de Linux y de prefers-reduced-transparency. */
+  --window-tint: rgb(16 22 28 / 0%);
+  --window-tint-rgb: 16 22 28;
+  --window-tint-o: 0%;
+  --theme-window-veil-o: 45%;
+  --window-material: popover;
+  --window-fallback: #10161c;
+  --prism-base: transparent;
+  --prism-image: none;
+  /* Sombras exactas de Tailwind usadas por el mockup (sm/md/lg/xl). */
+  --cp-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --cp-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --cp-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --cp-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  /* Recetas globales de cristal; el material de escritorio se define abajo. */
+  --theme-glass-window-c: #10161c;
+  --theme-glass-window-o: 0%;
+  --theme-glass-rail-c: #10161c;
+  --theme-glass-rail-o: 55%;
+  --theme-glass-panel-c: #10161c;
+  --theme-glass-panel-o: 55%;
+  --theme-glass-main-c: #10161c;
+  --theme-glass-main-o: 55%;
+  --theme-glass-float-c: #272c32;
+  --theme-glass-float-o: 55%;
+  --theme-glass-field-c: #32373d;
+  --theme-glass-field-o: 55%;
+  --theme-glass-field-focus-o: 65%;
+  --theme-glass-menu-c: #1d2228;
+  --theme-glass-menu-o: 96%;
+  --theme-glass-row-c: #254541;
+  --theme-glass-row-o: 55%;
+  --theme-glass-card-c: #272c32;
+  --theme-glass-card-o: 55%;
+  --theme-glass-chip-c: #32373d;
+  --theme-glass-chip-o: 10%;
+  --theme-glass-chip-active-c: #254541;
+  --theme-glass-chip-active-o: 20%;
+  --theme-glass-chip-active-text: #dceae7;
+  --theme-glass-button-c: #32373d;
+  --theme-glass-button-o: 10%;
+  --theme-glass-button-hover-o: 20%;
+  --theme-glass-saturation: 100%;
+  --theme-glass-dim: 1;
+  --theme-glass-blur-window: 12px;
+  --theme-glass-blur-float: 24px;
+  --theme-glass-blur-menu: 32px;
+}
+
+/* ==========================================================================
+   Cristal puro: fidelidad exacta al mockup
+   chats_principales_cristal_puro_ultra_transparente_whatsapp_liquid_glass.html
+   Los selectores se limitan a html[data-window-backdrop='desktop']
+   [data-theme='cristal-puro']; el resto de temas no cambia.
+   ========================================================================== */
+
+/* La opacidad de la ventana la calcula desktop-glass.css a partir de
+   --theme-window-veil-o. Cada superficie es blanco translúcido con los valores
+   del mockup a transparencia 60 o más; hacia 0 se mezcla con negro. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root {
+  --cp-dense: calc(var(--desktop-dense) * 75%);
+  --cp-05: color-mix(in srgb, #000000 var(--cp-dense), rgb(255 255 255 / 5%));
+  --cp-10: color-mix(in srgb, #000000 var(--cp-dense), rgb(255 255 255 / 10%));
+  --cp-15: color-mix(in srgb, #000000 var(--cp-dense), rgb(255 255 255 / 15%));
+  --cp-20: color-mix(in srgb, #000000 var(--cp-dense), rgb(255 255 255 / 20%));
+  --cp-line-10: rgb(255 255 255 / 10%);
+  --cp-line-15: rgb(255 255 255 / 15%);
+  --cp-mint: #21c063;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro'].platform-macos {
+  --window-veil-color: #000000;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-window {
+  border: 1px solid var(--cp-line-15);
+  overflow: hidden;
+}
+
+/* Barra lateral y lista: blanco 5 %. La conversación queda transparente. */
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell :is(.glass-rail, .glass-panel) {
+    background-color: var(--cp-05);
+  }
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell :is(.glass-rail, .glass-panel) {
+  border-color: var(--cp-line-10);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-bar) {
+  text-shadow: none;
+  font-weight: 400;
+  color: var(--color-on-surface);
+}
+
+/* Bloques: sin bisel especular ni degradado; borde y sombra del mockup. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: none;
+}
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-float:not(dialog):not(.glass-menu), .glass-field, .glass-card, .glass-chip, .glass-button, .glass-tint, .glass-bar) {
+    background-color: var(--cp-bg, var(--cp-10));
+    background-image: none;
+    box-shadow: var(--cp-shadow, var(--cp-shadow-sm));
+    border: 1px solid var(--cp-border, transparent);
+  }
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-field:focus-within {
+    --cp-bg: var(--cp-15);
+  }
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-button:hover {
+    --cp-bg: var(--cp-20);
+  }
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell .settings-category-icon,
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.bg-primary-container, .bg-secondary-container):not(button) {
+    background-color: var(--cp-15);
+  }
+}
+/* Cada bloque declara aquí su propio relleno, borde y sombra: sin el reinicio,
+   un botón dentro de una tarjeta heredaría los de la tarjeta. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-tint, .glass-bar) {
+  --cp-bg: var(--cp-10);
+  --cp-border: transparent;
+  --cp-shadow: var(--cp-shadow-sm);
+}
+/* El radio lo decide cada componente; el tema no impone forma a .glass-float. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-float, .composer-form) {
+  --cp-border: var(--cp-line-15);
+  --cp-shadow: var(--cp-shadow-xl);
+  --color-outline-variant: var(--cp-line-15);
+  --field-focus-border: rgb(255 255 255 / 25%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-field:focus-within, .glass-button:hover) {
+  --cp-bg: var(--cp-15);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-button:hover {
+  --cp-bg: var(--cp-20);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-field {
+  --cp-border: var(--cp-line-10);
+  --field-focus-border: rgb(255 255 255 / 25%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-card {
+  --cp-border: var(--cp-line-10);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-button {
+  --cp-bg: var(--cp-10);
+  border-width: 0;
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-chip {
+  --cp-shadow: none;
+  border-width: 0;
+  color: rgb(255 255 255 / 85%);
+}
+/* Selección y burbuja propia: cristal blanco. desktop-glass.css las pinta con
+   !important a partir de estas variables, redefinidas en cada elemento. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-row-active {
+  --color-active-container: var(--cp-15);
+  border: 1px solid var(--cp-line-10);
+  box-shadow: var(--cp-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-chip[aria-pressed='true'], #settings-panel .settings-category[aria-current], #settings-panel .settings-option[aria-pressed='true'], #nav-rail [data-section='profile'][aria-current='page']) {
+  --color-active-container: var(--cp-20);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in {
+  --theme-glass-bubble-in-c: var(--cp-10);
+  border: 1px solid var(--cp-line-10);
+  box-shadow: var(--cp-shadow-lg);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-out {
+  --color-active-container: var(--cp-15);
+  border: 1px solid var(--cp-line-15);
+  box-shadow: var(--cp-shadow-lg);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) {
+  --color-read: var(--cp-mint);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in > span.self-end {
+  --bubble-meta-color: rgb(255 255 255 / 75%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-out > span.self-end {
+  --color-on-active-container: rgb(255 255 255 / 85%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) .quote-frame {
+  background-color: var(--cp-10);
+  border-color: transparent transparent transparent var(--cp-mint);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) .quote-sender {
+  color: var(--cp-mint);
+}
+
+/* Ventana: controles nativos de macOS y riel. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #nav-rail .mac-title-space {
+  display: block;
+  height: 12px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
+  background-color: var(--cp-fill);
+  color: var(--cp-on-fill);
+  border-width: 0;
+  box-shadow: var(--cp-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #nav-rail [data-section='profile'] {
+  background-color: var(--color-secondary-container);
+  border: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface);
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(#rail-unread, #rail-archived-count) {
+  padding-inline: 6px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #nav-rail span.bg-tertiary {
+  border-color: transparent;
+}
+
+/* Llamadas perdidas: rojo sólido en la píldora y en el icono del detalle. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell span.bg-error-container.text-error {
+  background-color: var(--cp-fill-red);
+  border-color: transparent;
+  color: #ffffff;
+}
+/* El corazón de reacción a un estado conserva su color. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root button[aria-label='Reaccionar con corazón'] {
+  color: #ffb2b7;
+}
+
+/* Estados: avatar opaco para que el disco del anillo solo asome alrededor. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell .status-avatar.bg-primary-container {
+  background-color: #128846;
+  color: #ffffff;
+}
+
+/* Rellenos profundos con letra blanca; desktop-glass.css pinta los botones con
+   el primario y !important, de ahí la especificidad. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root:root:root :is(.bg-primary, [role='switch'][aria-checked='true'], [class*='aria-selected:bg-primary'][aria-selected='true']):not(#empty-conversation *) {
+  background-color: var(--cp-fill) !important;
+  color: var(--cp-on-fill) !important;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
+  background-color: var(--cp-fill) !important;
+  color: var(--cp-on-fill) !important;
+}
+/* Barras, puntos y ondas (elementos vacíos): verde más vivo para distinguirse. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root:root:root :is(span, div).bg-primary:empty:not(#empty-conversation *) {
+  background-color: var(--cp-indicator) !important;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root:root:root button.bg-error {
+  background-color: var(--cp-fill-red);
+  color: #ffffff;
+}
+
+/* Lista: cabecera, buscador, filtros y filas. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside > header h1 {
+  color: var(--color-on-surface);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside > header .glass-tint {
+  border-width: 0;
+  padding-block: 2px;
+  color: var(--color-primary);
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside form[role='search'] {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside form[role='search'] > span {
+  color: rgb(255 255 255 / 65%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside form[role='search'] input {
+  color: var(--color-on-surface);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside form[role='search'] input::placeholder {
+  color: rgb(255 255 255 / 55%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside [role='group'] {
+  margin: 0;
+  padding: 0 0 2px;
+  gap: 4px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside [role='group'] .glass-chip {
+  border-width: 0;
+  box-shadow: none;
+  color: rgb(255 255 255 / 85%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root aside [role='group'] .glass-chip[aria-pressed='true'] {
+  color: var(--color-on-surface);
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row {
+  color: var(--color-on-surface);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row > div:first-child > div:first-child {
+  border: 2px solid rgb(255 255 255 / 20%);
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row [role='img'][aria-label='En línea'] {
+  border: 2px solid #000000;
+  box-shadow: var(--cp-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row span.font-title {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row .font-body.text-body-sm.text-on-surface {
+  color: rgb(255 255 255 / 85%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row .font-body.text-body-sm.text-on-surface-variant {
+  color: rgb(255 255 255 / 65%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row > div.flex-1 > div:first-child > span:last-child.text-on-surface-variant {
+  color: rgb(255 255 255 / 60%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row[aria-selected='true'] .text-primary {
+  color: var(--cp-mint);
+}
+/* Chat activo ya leído: hora y vista previa en blanco/gris, como WhatsApp. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row[aria-selected='true'] > div.flex-1 > div:first-child > span:last-child {
+  color: rgb(255 255 255 / 60%);
+}
+/* Con mensajes sin leer, ambas en verde. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row[aria-selected='true']:has([aria-label$='sin leer']) > div.flex-1 > div > :is(span:last-child.tabular-nums, span.font-body) {
+  color: var(--cp-mint);
+}
+/* «Escribiendo…» siempre en verde; se reconoce por el lápiz (assets/icons/edit.svg). */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row span.font-body:has(> span > svg > path[d^='M200-200h57']),
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row span.font-body:has(> span > svg > path[d^='M200-200h57']) > * {
+  color: var(--cp-mint);
+}
+/* Avatares con iniciales: blanco 15 %; grupos en verde (silenciados, no). */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row .bg-secondary-container:not(button) {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row .bg-primary-container:not(button) {
+  background-color: #128846;
+  color: #ffffff;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row:has([aria-label='Silenciado']) > div:first-child > div:first-child {
+  background-color: var(--cp-15);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row > div:first-child > div:first-child {
+  --color-outline-variant: rgb(255 255 255 / 20%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .chat-row span.rounded-full.bg-primary {
+  padding-inline: 6px;
+  color: var(--color-on-primary);
+}
+
+/* Interruptor apagado: carril y contorno visibles sobre la tarjeta. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='switch'][aria-checked='false'] {
+  background-color: var(--color-secondary-container);
+  box-shadow: inset 0 0 0 1px var(--color-outline);
+}
+
+/* Conversación: cabecera, fijado y stream. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] .conversation-top {
+  margin-top: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] footer {
+  margin-bottom: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] header .relative.shrink-0 > div:first-child {
+  border: 1px solid rgb(255 255 255 / 20%);
+  background-color: var(--cp-15);
+  box-shadow: var(--cp-shadow-sm);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] header [role='img'][aria-label='En línea'] {
+  border: 2px solid #000000;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] header h2 {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] header h2 + span {
+  width: 15px;
+  height: 15px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] .glass-field {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] .glass-field :is(.text-primary, .text-on-surface) {
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] .glass-field .text-primary.font-label {
+  color: var(--cp-mint);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] .glass-field .text-on-surface {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] .glass-field .text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] {
+  padding-block: 12px;
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .absolute.inset-x-0 > div {
+  padding-bottom: 12px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-chip {
+  --cp-border: var(--cp-line-10);
+  border: 1px solid var(--cp-line-10);
+  box-shadow: var(--cp-shadow-sm);
+  color: rgb(255 255 255 / 95%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-chip span.bg-primary {
+  background-color: var(--cp-indicator);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-chip span[class*='bg-primary/70'] {
+  background-color: color-mix(in srgb, var(--cp-indicator) 70%, transparent);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-chip span[class*='bg-primary/40'] {
+  background-color: color-mix(in srgb, var(--cp-indicator) 40%, transparent);
+}
+
+/* Burbujas: citas, metadatos, fotos, reacción y nota de voz. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in,
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-out {
+  color: var(--color-on-surface);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) > span.self-end {
+  display: flex;
+  line-height: 0;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in > span.self-end > span {
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-out > span.self-end > span {
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in > span.self-end > span,
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-out > span.self-end > span {
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) :is(.text-on-surface, .text-on-surface-variant) {
+  color: inherit;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .glass-tint {
+  --cp-shadow: none;
+  border: 0;
+  border-radius: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .glass-tint > span:first-child {
+  background-color: var(--cp-mint);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .glass-tint .text-primary {
+  color: var(--cp-mint);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .glass-tint .text-on-surface-variant {
+  color: rgb(255 255 255 / 90%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) {
+  width: 100%;
+  padding: 8px;
+  gap: 8px;
+  border-radius: 24px 24px 24px 8px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .relative.flex.max-w-\[72\%\]:has(.grid.grid-cols-2) {
+  width: 68%;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .grid.grid-cols-2 > div {
+  aspect-ratio: auto;
+  height: 160px;
+  border: 0;
+  border-radius: 16px;
+  background-color: transparent;
+  box-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full {
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 8px 4px;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full > span {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root [role='log'] [class~='-mt-3'] .glass-tint {
+  --cp-bg: rgb(0 0 0 / 55%);
+  --cp-border: var(--cp-line-15);
+  border-radius: 9999px;
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in button[aria-label^='Velocidad'] {
+  margin-inline: 0;
+  padding: 2px 8px;
+  border: 0;
+  box-shadow: none;
+  background-color: var(--cp-20);
+  color: var(--color-on-surface);
+  font-weight: 500;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span {
+  background-color: rgb(255 255 255 / 40%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span:nth-child(-n + 5) {
+  background-color: var(--cp-indicator);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .font-body.text-body-sm.text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .text-mono-sm {
+  color: var(--color-on-surface);
+  font-weight: 500;
+}
+
+/* Composer. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Añadir foto']) {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] footer form textarea {
+  color: var(--color-on-surface);
+  font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] footer form textarea::placeholder {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] footer form button[aria-label='Enviar mensaje'] {
+  color: var(--color-on-primary);
+  --tw-ring-color: var(--color-outline-variant);
+  box-shadow: var(--cp-shadow-md);
+}
+
+/* Con foco, el compositor no lleva aro verde: conserva su sombra y el borde
+   pasa a blanco 25 % (--field-focus-border). */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root main[aria-label='Conversación activa'] footer .composer-form:focus-within {
+  box-shadow: var(--cp-shadow-xl) !important;
+}
+
+/* Buscadores: el foco lo marca el borde blanco de la cápsula, sin recuadro
+   verde sobre el campo. Los botones conservan su foco visible con Tab. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root #app-shell .glass-field:not(.field-outline) input:focus-visible {
+  outline: none !important;
+}
+
+/* Ajustes: opción activa en blanco 20 % con contorno de acento. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-category-icon {
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-category[aria-current] {
+  border-color: var(--cp-line-10);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
+  background-color: var(--cp-fill);
+  color: var(--cp-on-fill);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel .settings-option[aria-pressed='true'] {
+  border: 1px solid var(--color-primary) !important;
+}
+
+/* Tamaño del texto: mismo cristal que el resto de opciones. */
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel [data-text-scale-option] {
+    background-color: var(--cp-10) !important;
+  }
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel [data-text-scale-option][aria-pressed='true'] {
+    background-color: var(--cp-20) !important;
+  }
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel [data-text-scale-option] {
+  color: var(--color-on-surface) !important;
+  border: 1px solid transparent !important;
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #settings-panel [data-text-scale-option][aria-pressed='true'] {
+  border-color: var(--color-primary) !important;
+}
+
+/* Bloqueo: fondo opaco (desktop-glass.css) con las mismas tarjetas y teclas. */
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #lock-screen .pin-key {
+  background-color: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root #lock-screen .pin-key:hover {
+  background-color: rgb(255 255 255 / 15%);
+}
+
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop'][data-theme='cristal-puro'].platform-macos:root:root #app-shell #gallery-view span.glass-tint.absolute {
+    background-color: rgb(0 0 0 / 55%);
+  }
+}

@@ -1,0 +1,155 @@
+---
+import PinPad from '../ui/PinPad.astro';
+import lock from '../../assets/icons/lock.svg?raw';
+---
+
+<section
+  id="lock-screen"
+  aria-labelledby="lock-title"
+  class="fixed inset-0 z-50 flex justify-center overflow-y-auto p-gutter-md text-on-surface
+    lg:p-page-margin"
+>
+  <div class="prism-backdrop" aria-hidden="true"></div>
+  <form
+    id="unlock-form"
+    class="glass-float relative z-10 my-auto flex w-full max-w-sm flex-col items-center
+      gap-gutter-sm rounded-2xl p-gutter-lg lg:gap-gutter-lg lg:p-section"
+  >
+    <span
+      class="inline-flex h-9 w-9 items-center justify-center text-primary lg:h-10 lg:w-10
+        [&>svg]:h-full [&>svg]:w-full"
+      aria-hidden="true"
+      set:html={lock}
+    />
+    <div class="text-center">
+      <h1 id="lock-title" class="font-headline text-headline-lg">WhatsApp está bloqueado</h1><p
+        class="mt-gutter-sm text-body-md text-on-surface-variant"
+      >
+        Introduce tu PIN para continuar.
+      </p>
+    </div>
+    <div class="w-full">
+      <PinPad id="unlock-pin" label="PIN de desbloqueo" />
+    </div>
+    <p id="unlock-message" aria-live="polite" class="min-h-5 text-center text-body-md text-error"
+    ></p>
+    <button
+      id="unlock-submit"
+      type="submit"
+      class="min-h-11 w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
+        py-gutter-md font-label text-label-lg text-on-primary shadow-sm transition-opacity
+        hover:opacity-95"
+      >Desbloquear</button
+    >
+  </form>
+  <div
+    id="lock-keyring-error"
+    hidden
+    role="alert"
+    aria-labelledby="lock-keyring-title"
+    class="glass-float relative z-10 my-auto flex w-full max-w-sm flex-col items-center
+      gap-gutter-md rounded-2xl p-gutter-lg text-center lg:gap-gutter-lg lg:p-section"
+  >
+    <span
+      class="inline-flex h-9 w-9 items-center justify-center text-error lg:h-10 lg:w-10
+        [&>svg]:h-full [&>svg]:w-full"
+      aria-hidden="true"
+      set:html={lock}
+    />
+    <div>
+      <h1 id="lock-keyring-title" class="font-headline text-headline-lg"
+        >No se pudo acceder al llavero</h1
+      >
+      <p
+        id="lock-keyring-message"
+        class="mt-gutter-sm text-body-md text-on-surface-variant"
+      >
+        El llavero del sistema no responde y la aplicación sigue bloqueada para proteger tus datos.
+        En Linux, comprueba que gnome-keyring o KWallet estén activos y desbloqueados. Después
+        pulsa Reintentar.
+      </p>
+    </div>
+    <button
+      id="lock-retry"
+      type="button"
+      class="min-h-11 w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
+        py-gutter-md font-label text-label-lg text-on-primary shadow-sm transition-opacity
+        hover:opacity-95"
+      >Reintentar</button
+    >
+  </div>
+</section>
+
+<script>
+  // Efectos del bloqueo (styles/motion-panels.css). No decide nada sobre el bloqueo:
+  // observa lo que ya aplicó scripts/lock-screen.ts.
+  const screen = document.getElementById('lock-screen');
+  const form = document.getElementById('unlock-form');
+  const message = document.getElementById('unlock-message');
+  const pad = form?.querySelector<HTMLElement>('.pin-pad');
+  let submitted = false;
+  let fallback: number | undefined;
+
+  const stopLeaving = (): void => {
+    window.clearTimeout(fallback);
+    if (!screen) return;
+    screen.classList.remove('lock-leaving');
+    screen.inert = false;
+  };
+
+  if (screen && form && message && pad) {
+    form.addEventListener('submit', () => {
+      submitted = true;
+    });
+    new MutationObserver(() => {
+      stopLeaving();
+      screen.classList.remove('lock-enter');
+      pad.classList.remove('lock-shake');
+      if (!screen.hidden) {
+        submitted = false;
+        screen.classList.add('lock-enter');
+        return;
+      }
+      // Solo un desbloqueo con PIN validado se anima; la carga inicial no.
+      if (!submitted || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      submitted = false;
+      screen.inert = true;
+      screen.classList.add('lock-leaving');
+      fallback = window.setTimeout(stopLeaving, 240);
+    }).observe(screen, { attributes: true, attributeFilter: ['hidden'] });
+
+    screen.addEventListener('animationend', (event) => {
+      if (event.animationName === 'motion-fade-out') stopLeaving();
+      if (event.animationName === 'motion-shake') pad.classList.remove('lock-shake');
+      if (event.animationName === 'motion-dialog-in') screen.classList.remove('lock-enter');
+    });
+
+    // Sacude ante un error nuevo; la cuenta atrás (solo cambia el número) no repite.
+    let last = '';
+    new MutationObserver((records) => {
+      const text = (message.textContent ?? '').replace(/\d+/g, '');
+      const cleared = records.some((record) => record.addedNodes.length === 0);
+      if (text && !screen.hidden && (cleared || text !== last)) {
+        pad.classList.remove('lock-shake');
+        void pad.offsetWidth;
+        pad.classList.add('lock-shake');
+      }
+      last = text;
+    }).observe(message, { childList: true });
+  }
+</script>
+
+<style>
+  /* La CSP bloquea el atributo style; el id supera a html.platform-macos .prism-backdrop. */
+  #lock-screen .prism-backdrop {
+    opacity: 1;
+  }
+  #unlock-submit:disabled,
+  #lock-retry:disabled {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--color-outline) 55%, transparent) !important;
+    background-color: var(--color-surface-container-high) !important;
+    color: var(--color-on-surface-variant) !important;
+    box-shadow: none;
+  }
+</style>

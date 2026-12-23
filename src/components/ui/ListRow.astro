@@ -1,0 +1,15 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description } = Astro.props;
+---
+
+<div class="flex flex-wrap items-center justify-between gap-gutter-lg py-gutter-lg">
+  <div class="min-w-0">
+    <h3 class="font-title text-title-lg">{title}</h3>{
+      description && <p class="mt-gutter-xs text-body-md text-on-surface-variant">{description}</p>
+    }
+  </div><div><slot /></div>
+</div>

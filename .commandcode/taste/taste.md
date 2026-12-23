@@ -1,0 +1,10 @@
+- Prefers tests to be quick and short by default; exhaustive/thorough test suites should wait until explicitly requested. Confidence: 0.6
+- Prefers commits staged by explicit file paths only — never `git add -A` — keeping unrelated or pre-existing changes out of commits; check the staged set (`git diff --staged --stat`) before committing. Confidence: 0.8
+- Keeps commits local: commit the work but do not `git push` unless explicitly asked. Confidence: 0.6
+- Communicates in Spanish and expects all replies and task reports in Spanish. Confidence: 0.7
+- Prefers new components and scripts kept small — under 300 lines per file, splitting helpers out rather than letting one file grow. Confidence: 0.7
+- Insists the UI never claims or displays data the app cannot actually back up: replace marketing copy (HD quality, encryption, "pinned"/"verified"/"online" badges, member counts) with what really happens (e.g. "opens in the official WhatsApp app", real date/direction), never invent missing values such as call duration, and hide elements whose data the backend doesn't return in real mode instead of falling back to demo fixtures. Confidence: 0.85
+- Wants documentation updates concise and free of personal data. Confidence: 0.65
+- Prefers code and file edits done with the normal file tools (read/edit/write), not via shell scripts, `sed`, or heredocs. Confidence: 0.7
+- Never modify existing tests to make a change fit; if an existing test contradicts the requested behavior, leave it untouched and report the conflict explicitly. Confidence: 0.65
+- In code reviews wants only real, demonstrable defects with severity plus file:line and a concrete scenario — not style opinions — and expects anything that could not actually be proven to be stated plainly as unproven. Confidence: 0.7

@@ -1,0 +1,21 @@
+---
+import Chip from '../ui/Chip.astro';
+---
+
+<section
+  id="coming-soon"
+  hidden
+  aria-labelledby="coming-soon-title"
+  class="flex h-full justify-center overflow-y-auto p-page-margin text-on-surface"
+>
+  <div
+    class="glass-float my-auto flex w-full max-w-md flex-col items-center gap-gutter-md
+      rounded-2xl p-section text-center"
+  >
+    <Chip label="Próximamente" />
+    <h1 id="coming-soon-title" class="font-headline text-headline-lg"></h1>
+    <p class="text-body-md text-on-surface-variant">
+      Esta sección estará disponible en una próxima fase.
+    </p>
+  </div>
+</section>

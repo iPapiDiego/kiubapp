@@ -1,11 +1,60 @@
 ---
-import Welcome from '../components/Welcome.astro';
-import Layout from '../layouts/Layout.astro';
-
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+import AppShell from '../layouts/AppShell.astro';
+import NavRail from '../components/whatsapp/NavRail.astro';
+import SettingsPanel from '../components/whatsapp/SettingsPanel.astro';
+import LockScreen from '../components/whatsapp/LockScreen.astro';
+import LinkDevice from '../components/whatsapp/LinkDevice.astro';
+import ComingSoon from '../components/whatsapp/ComingSoon.astro';
+import ChatListPane from '../components/whatsapp/ChatListPane.svelte';
+import EmptyConversation from '../components/whatsapp/EmptyConversation.astro';
+import ConversationPane from '../components/whatsapp/conversation/ConversationPane.svelte';
+import ChannelsPane from '../components/whatsapp/channels/ChannelsPane.svelte';
+import CommunitiesView from '../components/whatsapp/communities/CommunitiesView.svelte';
+import GalleryView from '../components/whatsapp/gallery/GalleryView.svelte';
+import StarredView from '../components/whatsapp/starred/StarredView.svelte';
+import ProfileView from '../components/whatsapp/profile/ProfileView.svelte';
+import CallsView from '../components/whatsapp/calls/CallsView.svelte';
+import StatusView from '../components/whatsapp/status/StatusView.svelte';
 ---
 
-<Layout>
-	<Welcome />
-</Layout>
+<AppShell>
+  <NavRail slot="rail" />
+  <div id="shell-content-area" class="h-full min-h-0">
+    <LinkDevice />
+    <section id="chats-view" hidden class="h-full min-h-0">
+      <div class="grid h-full min-h-0 grid-cols-[clamp(260px,30vw,340px)_minmax(0,1fr)]">
+        <div id="chats-pane" class="h-full min-h-0 min-w-0">
+          <ChatListPane client:only="svelte" />
+        </div>
+        <div id="channels-pane" hidden class="h-full min-h-0 min-w-0">
+          <ChannelsPane client:only="svelte" />
+        </div>
+        <div id="communities-pane" hidden class="h-full min-h-0 min-w-0">
+          <CommunitiesView client:only="svelte" />
+        </div>
+        <div id="conversation-slot" class="relative h-full min-h-0">
+          <EmptyConversation />
+          <ConversationPane client:only="svelte" />
+        </div>
+      </div>
+    </section>
+    <section id="gallery-view" hidden class="h-full min-h-0">
+      <GalleryView client:only="svelte" />
+    </section>
+    <section id="starred-view" hidden class="h-full min-h-0">
+      <StarredView client:only="svelte" />
+    </section>
+    <section id="profile-view" hidden class="h-full min-h-0">
+      <ProfileView client:only="svelte" />
+    </section>
+    <section id="calls-view" hidden class="h-full min-h-0">
+      <CallsView client:only="svelte" />
+    </section>
+    <section id="status-view" hidden class="h-full min-h-0">
+      <StatusView client:only="svelte" />
+    </section>
+  </div>
+  <ComingSoon />
+  <SettingsPanel />
+  <LockScreen slot="overlay" />
+</AppShell>

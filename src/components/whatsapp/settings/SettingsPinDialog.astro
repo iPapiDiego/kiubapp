@@ -1,0 +1,31 @@
+---
+import PinPad from '../../ui/PinPad.astro';
+---
+
+<dialog
+  id="pin-dialog"
+  aria-labelledby="pin-dialog-title"
+  class="glass-menu m-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl
+    p-gutter-xl text-on-surface backdrop:bg-scrim/60"
+>
+  <form id="pin-form" class="flex flex-col gap-gutter-md">
+    <h2 id="pin-dialog-title" class="font-headline text-headline-md">Configurar PIN</h2>
+    <PinPad id="settings-pin" label="PIN" />
+    <p id="pin-dialog-error" aria-live="polite" class="min-h-5 text-body-md text-error"></p>
+    <div class="flex justify-end gap-gutter-sm">
+      <button
+        type="button"
+        id="pin-cancel"
+        class="glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm font-label
+          text-label-lg text-on-surface"
+        >Cancelar</button
+      >
+      <button
+        type="submit"
+        class="min-h-11 rounded-full bg-primary px-gutter-lg py-gutter-sm font-label
+          text-label-lg text-on-primary shadow-sm transition-opacity hover:opacity-95"
+        >Continuar</button
+      >
+    </div>
+  </form>
+</dialog>

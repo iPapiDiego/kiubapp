@@ -1,0 +1,71 @@
+/* Tema oscuro. Contrato de tokens y guía para añadir temas: docs/THEMES.md. */
+html[data-theme="dark"] {
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #7db8ff;
+  --color-storage-videos: #f5d76e;
+  --color-storage-audios: #e08be0;
+  --color-storage-documents: #4fd1b0;
+  --color-storage-others: #ff7f66;
+  --prism-base: #0d1411;
+  --prism-image:
+    radial-gradient(18% 70% at 1% 58%, rgb(32 116 82 / 0.7) 0%, rgb(32 116 82 / 0.45) 35%, rgb(32 116 82 / 0.18) 62%, transparent 88%),
+    radial-gradient(30% 28% at 10% 5%, rgb(225 240 230 / 0.07) 0%, rgb(225 240 230 / 0.03) 48%, transparent 88%),
+    radial-gradient(26% 26% at 10% 15%, rgb(62 96 58 / 0.32) 0%, rgb(62 96 58 / 0.14) 48%, transparent 90%),
+    radial-gradient(34% 50% at 8% 94%, rgb(24 88 92 / 0.48) 0%, rgb(24 88 92 / 0.24) 42%, transparent 94%),
+    radial-gradient(32% 36% at 24% 86%, rgb(32 96 128 / 0.28) 0%, rgb(32 96 128 / 0.13) 48%, transparent 90%),
+    radial-gradient(30% 30% at 42% 92%, rgb(44 110 130 / 0.25) 0%, rgb(44 110 130 / 0.11) 48%, transparent 90%),
+    radial-gradient(34% 32% at 88% 6%, rgb(40 102 130 / 0.5) 0%, rgb(40 102 130 / 0.22) 48%, transparent 90%),
+    radial-gradient(40% 32% at 55% 5%, rgb(220 238 226 / 0.08) 0%, rgb(220 238 226 / 0.03) 48%, transparent 90%),
+    radial-gradient(26% 24% at 36% 10%, rgb(124 86 58 / 0.22) 0%, rgb(124 86 58 / 0.1) 48%, transparent 90%),
+    radial-gradient(34% 80% at 18% 48%, rgb(30 96 68 / 0.3) 0%, rgb(30 96 68 / 0.18) 40%, rgb(30 96 68 / 0.06) 70%, transparent 95%),
+    radial-gradient(28% 32% at 48% 46%, rgb(42 114 78 / 0.36) 0%, rgb(42 114 78 / 0.16) 48%, transparent 90%),
+    radial-gradient(30% 32% at 54% 72%, rgb(126 88 60 / 0.28) 0%, rgb(126 88 60 / 0.12) 46%, transparent 92%),
+    radial-gradient(36% 46% at 86% 92%, rgb(140 88 58 / 0.4) 0%, rgb(140 88 58 / 0.18) 44%, transparent 90%),
+    radial-gradient(30% 28% at 67% 98%, rgb(232 242 232 / 0.07) 0%, rgb(232 242 232 / 0.03) 50%, transparent 90%),
+    radial-gradient(28% 36% at 73% 40%, rgb(224 240 232 / 0.05) 0%, rgb(224 240 232 / 0.02) 50%, transparent 90%),
+    radial-gradient(24% 44% at 99% 54%, rgb(52 88 64 / 0.32) 0%, rgb(52 88 64 / 0.14) 48%, transparent 90%);
+  --color-primary: #7bda9a;
+  --color-on-primary: #00391c;
+  --color-primary-container: #0f7b45;
+  --color-on-primary-container: #aeffc4;
+  --color-secondary: #aad0b1;
+  --color-on-secondary: #153721;
+  --color-secondary-container: #2c4e36;
+  --color-on-secondary-container: #99bea0;
+  --color-tertiary: #ffb2b7;
+  --color-on-tertiary: #601120;
+  --color-tertiary-container: #ad4c57;
+  --color-on-tertiary-container: #ffe8e8;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+  --color-background: #0f1510;
+  --color-on-background: #dfe4dc;
+  --color-surface: #0f1510;
+  --color-surface-dim: #0f1510;
+  --color-surface-bright: #353b35;
+  --color-surface-container-lowest: #0a0f0b;
+  --color-surface-container-low: #181d18;
+  --color-surface-container: #1c211c;
+  --color-surface-container-high: #262b26;
+  --color-surface-container-highest: #313631;
+  --color-on-surface: #dfe4dc;
+  --color-surface-variant: #3f4940;
+  --color-on-surface-variant: #becabd;
+  --color-outline: #889489;
+  --color-outline-variant: #3f4940;
+  --color-inverse-surface: #dfe4dc;
+  --color-inverse-on-surface: #2c322d;
+  --color-inverse-primary: #006d3b;
+  --color-shadow: #000000;
+  --color-scrim: #000000;
+  --color-tick: #a8b3ad;
+  --color-read: #6cc7ff;
+  --color-glass-specular: rgb(255 255 255 / 0.10);
+  --wa-accent: #25D366;
+  --glass-base: var(--color-surface-container-lowest);
+  --theme-glass-menu-o: 96%;
+  --theme-glass-row-c: var(--color-secondary-container);
+  --theme-glass-row-o: 90%;
+}

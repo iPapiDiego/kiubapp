@@ -1,0 +1,341 @@
+package sync
+
+import (
+	"math"
+	"sort"
+	"strconv"
+	"time"
+
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waHistorySync"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
+	"whatsapp-app/sidecar/internal/store"
+)
+
+const historyBatchSize = 500
+
+// HistoryBlock procesa un bloque de historial: guarda por lotes, actualiza chats y
+// avance. Devuelve false si algo no se pudo guardar y conviene reintentar.
+func (e *Engine) HistoryBlock(v *events.HistorySync) bool {
+	if v.Data == nil {
+		return true
+	}
+	e.historyMu.Lock()
+	defer e.historyMu.Unlock()
+	data := v.Data
+	typ := data.GetSyncType()
+	if typ == waHistorySync.HistorySync_FULL && !e.historyStarted {
+		e.historyStarted = true
+		e.historyFailed = false
+	}
+	conversations := data.GetConversations()
+	initial := isInitialHistory(typ)
+	if initial && len(conversations) > 0 {
+		_ = e.Store.SetHistoryState("partial")
+	}
+	for _, web := range data.GetStatusV3Messages() {
+		sender, err := types.ParseJID(web.GetParticipant())
+		if (err != nil || sender.IsEmpty()) && web.GetKey().GetFromMe() && e.OwnJID != nil {
+			sender = e.OwnJID()
+			err = nil
+		}
+		if err != nil || sender.IsEmpty() {
+			continue
+		}
+		info := types.MessageInfo{MessageSource: types.MessageSource{Chat: types.StatusBroadcastJID, Sender: sender, IsFromMe: web.GetKey().GetFromMe()}, ID: web.GetKey().GetID(), Timestamp: time.Unix(int64(web.GetMessageTimestamp()), 0)}
+		e.statusMessage(info, web.GetMessage(), web.GetStatusAlreadyViewed(), false)
+	}
+	successful := true
+	chatIDs := make([]string, 0, len(conversations))
+	for _, h := range conversations {
+		rawJID, err := types.ParseJID(h.GetID())
+		if err != nil || rawJID.IsEmpty() || rawJID == types.StatusBroadcastJID {
+			continue
+		}
+		rawChat := rawJID.ToNonAD().String()
+		jid := e.Canonical(rawJID)
+		chatIDs = append(chatIDs, jid.String())
+		updateChat := typ != waHistorySync.HistorySync_ON_DEMAND
+		if !e.processHistoryConversation(h, rawChat, jid, updateChat) {
+			successful = false
+		}
+	}
+	if typ == waHistorySync.HistorySync_ON_DEMAND {
+		for _, id := range chatIDs {
+			e.notifyOnDemand(id)
+		}
+		return successful
+	}
+	if !initial {
+		return successful
+	}
+	if typ == waHistorySync.HistorySync_FULL && !successful {
+		e.historyFailed = true
+	}
+	p := int(data.GetProgress())
+	if p < 0 {
+		p = 0
+	}
+	if p > 100 {
+		p = 100
+	}
+	complete := typ == waHistorySync.HistorySync_FULL && p >= 100 && !e.historyFailed
+	if typ == waHistorySync.HistorySync_FULL && p >= 100 && !e.historyFailed {
+		_ = e.Store.SetHistoryState("complete")
+	}
+	if typ == waHistorySync.HistorySync_FULL && p >= 100 {
+		e.historyStarted = false
+	}
+	// El 100 % de una fase intermedia no significa que la carga haya terminado.
+	if !complete && p > 99 {
+		p = 99
+	}
+	_ = e.Store.MarkHistoryBlock(time.Now(), p)
+	e.updateHistoryProgress(p, complete, chatIDs)
+	return successful
+}
+
+func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawChat string, jid types.JID, updateChat bool) bool {
+	chatStr := jid.String()
+	originalChat := ""
+	if rawChat != "" && rawChat != chatStr {
+		originalChat = rawChat
+	}
+	successful := true
+	var batch []store.HistoryItem
+	var latest *store.Message
+	flush := func() bool {
+		if len(batch) == 0 {
+			return true
+		}
+		res, err := e.Store.PutHistoryBatch(batch)
+		batch = batch[:0]
+		if err != nil {
+			return false
+		}
+		if msg, ok := res.Latest[chatStr]; ok {
+			if latest == nil || msg.Timestamp > latest.Timestamp ||
+				(msg.Timestamp == latest.Timestamp && msg.ID > latest.ID) {
+				m := msg
+				latest = &m
+			}
+		}
+		return true
+	}
+	for _, hm := range h.GetMessages() {
+		web := hm.GetMessage()
+		if web == nil || web.GetMessage() == nil {
+			continue
+		}
+		key := web.GetKey()
+		sender := jid
+		if key.GetFromMe() && e.OwnJID != nil {
+			if own := e.OwnJID(); !own.IsEmpty() {
+				sender = own
+			}
+		}
+		if raw := web.GetParticipant(); raw != "" {
+			if parsed, err := types.ParseJID(raw); err == nil {
+				sender = parsed
+			}
+		}
+		info := types.MessageInfo{
+			MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: key.GetFromMe(), IsGroup: jid.Server == types.GroupServer},
+			ID:            key.GetID(),
+			Timestamp:     time.Unix(int64(web.GetMessageTimestamp()), 0),
+			ServerID:      int(web.GetNewsletterServerID()),
+		}
+		classified := classifyMessage(web.GetMessage())
+		if historyRegular(web.GetMessage(), classified) {
+			out := e.mapMessageClassified(info, web.GetMessage(), classified, originalChat)
+			if web.Starred != nil {
+				out.Starred = web.GetStarred()
+			}
+			if out.ID != "" {
+				var source []byte
+				if out.Media != nil && !classified.ViewOnce {
+					source, _ = proto.Marshal(classified.Core)
+				}
+				if len(batch) >= historyBatchSize && !flush() {
+					successful = false
+				}
+				batch = append(batch, store.HistoryItem{Message: out, Source: source})
+			}
+			continue
+		}
+		if !flush() {
+			successful = false
+		}
+		if !e.persistWithOriginal(info, web.GetMessage(), false, originalChat) {
+			successful = false
+		}
+		if web.Starred != nil && key.GetID() != "" {
+			if stored, err := e.Store.GetMessage(chatStr, key.GetID()); err == nil && !stored.Starred && web.GetStarred() {
+				stored.Starred = true
+				_ = e.Store.PutMessage(stored)
+			}
+		}
+	}
+	if !flush() {
+		successful = false
+	}
+	if updateChat {
+		current, _ := e.Store.Get(chatStr)
+		candidate := historyLast(h, current.Last)
+		if candidate != nil {
+			if stored, err := e.Store.GetMessage(chatStr, candidate.ID); err == nil {
+				candidate.Preview = previewStored(stored, candidate.Preview)
+				store.ApplyLastMetadata(candidate, stored, jid.Server == types.GroupServer)
+			}
+		}
+		newest := historyNewest(h)
+		if !e.update(jid, func(c *store.Chat) {
+			var resolved string
+			if e.Name != nil {
+				resolved = e.Name(jid)
+			}
+			name := store.FirstValidName(resolved, h.GetName(), h.GetDisplayName())
+			if name != "" {
+				c.Name = name
+			}
+			localNewer := c.LocalActivity > 0 && c.LocalActivity >= newest
+			if !localNewer {
+				if h.UnreadCount != nil {
+					c.Unread = int(h.GetUnreadCount())
+				}
+				if h.Archived != nil {
+					c.Archived = h.GetArchived()
+				}
+				if h.Pinned != nil {
+					c.Pinned = h.GetPinned() > 0
+				}
+				if h.MuteEndTime != nil {
+					end := int64(min(h.GetMuteEndTime(), math.MaxInt64))
+					c.SetMute(end > time.Now().Unix(), end)
+				}
+			}
+			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {
+				store.KeepStatus(candidate, c.Last)
+				c.Last = candidate
+			}
+		}) {
+			successful = false
+		}
+	}
+	if latest != nil && updateChat {
+		e.emitMessage(*latest, false)
+	}
+	return successful
+}
+
+func historyRegular(m *waE2E.Message, classified classifiedMessage) bool {
+	if m == nil || m.GetEditedMessage() != nil || classified.Core == nil {
+		return false
+	}
+	if classified.Ignored || classified.Core.GetProtocolMessage() != nil || classified.Core.GetReactionMessage() != nil {
+		return false
+	}
+	if pin, _ := extractPin(m, classified.Core); pin != nil {
+		return false
+	}
+	return true
+}
+
+// ImportNewsletterMessages guarda mensajes antiguos traídos de un canal.
+func (e *Engine) ImportNewsletterMessages(chat types.JID, msgs []*types.NewsletterMessage) (int, error) {
+	chat = chat.ToNonAD()
+	chatStr := chat.String()
+	batch := make([]store.HistoryItem, 0, len(msgs))
+	anchorTime := int64(0)
+	if anchor, err := e.Store.HistoryAnchor(chatStr); err == nil {
+		anchorTime = anchor.Timestamp
+	}
+	for _, item := range msgs {
+		if item == nil || item.Message == nil {
+			continue
+		}
+		id := item.MessageID
+		if id == "" {
+			id = strconv.Itoa(item.MessageServerID)
+		}
+		timestamp := item.Timestamp
+		if timestamp.IsZero() {
+			timestamp = time.Now()
+		}
+		if anchorTime > 0 && timestamp.Unix() >= anchorTime {
+			continue
+		}
+		classified := classifyMessage(item.Message)
+		if !historyRegular(item.Message, classified) {
+			continue
+		}
+		info := types.MessageInfo{
+			MessageSource: types.MessageSource{Chat: chat, Sender: chat},
+			ID:            id,
+			Timestamp:     timestamp,
+			ServerID:      item.MessageServerID,
+		}
+		out := e.mapMessageClassified(info, item.Message, classified, "")
+		out.ServerID = item.MessageServerID
+		var source []byte
+		if out.Media != nil && !classified.ViewOnce {
+			source, _ = proto.Marshal(classified.Core)
+		}
+		batch = append(batch, store.HistoryItem{Message: out, Source: source})
+	}
+	if len(batch) == 0 {
+		return 0, nil
+	}
+	sort.Slice(batch, func(i, j int) bool {
+		if batch[i].Message.Timestamp == batch[j].Message.Timestamp {
+			return batch[i].Message.ID < batch[j].Message.ID
+		}
+		return batch[i].Message.Timestamp < batch[j].Message.Timestamp
+	})
+	if _, err := e.Store.PutHistoryBatch(batch); err != nil {
+		return 0, err
+	}
+	return len(batch), nil
+}
+
+// historyNewest devuelve la marca de tiempo más reciente del bloque de historial.
+func historyNewest(h *waHistorySync.Conversation) int64 {
+	var newest int64
+	for _, hm := range h.GetMessages() {
+		if web := hm.GetMessage(); web != nil {
+			if ts := int64(web.GetMessageTimestamp()); ts > newest {
+				newest = ts
+			}
+		}
+	}
+	return newest
+}
+
+// historyLast elige el último mensaje real del historial más reciente que el actual.
+func historyLast(h *waHistorySync.Conversation, current *store.Last) *store.Last {
+	var candidate *store.Last
+	latest := current
+	for _, hm := range h.GetMessages() {
+		m := hm.GetMessage()
+		if m == nil || m.GetMessage() == nil || isControlMessage(m.GetMessage()) {
+			continue
+		}
+		key := m.GetKey()
+		if key.GetID() == "" {
+			continue
+		}
+		t := int64(m.GetMessageTimestamp())
+		if latest != nil && latest.Timestamp >= t {
+			continue
+		}
+		last := &store.Last{Preview: preview(m.GetMessage()), Timestamp: t, FromMe: key.GetFromMe(), ID: key.GetID()}
+		if last.FromMe {
+			last.Status = status("sent")
+		}
+		candidate = last
+		latest = last
+	}
+	return candidate
+}

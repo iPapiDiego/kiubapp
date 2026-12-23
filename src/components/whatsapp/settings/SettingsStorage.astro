@@ -1,0 +1,256 @@
+---
+import ListRow from '../../ui/ListRow.astro';
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-storage"
+  data-settings-section="storage"
+  aria-labelledby="settings-section-title"
+  hidden
+  class="flex flex-col gap-gutter-xl"
+>
+  <SettingsCard
+    title="Caché"
+    description="Fotos, vídeos, audios y documentos descargados; se borra lo más antiguo al llenarse"
+  >
+    <div id="storage-usage" data-storage-state="loading" class="flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-end justify-between gap-gutter-sm">
+        <div class="min-w-0">
+          <p class="font-label text-label-sm uppercase tracking-wide text-on-surface-variant">
+            Uso de la caché
+          </p>
+          <p
+            id="storage-usage-summary"
+            class="font-title text-title-lg tabular-nums text-on-surface"
+          >Calculando…</p>
+        </div>
+      </div>
+      <div
+        id="storage-progress"
+        role="progressbar"
+        aria-label="Uso de la caché multimedia"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        aria-valuetext="Calculando uso de la caché"
+        aria-busy="true"
+        class="h-3 w-full overflow-hidden rounded-full bg-surface-container-high"
+      >
+        <div id="storage-progress-fill" class="flex h-full w-0 overflow-hidden rounded-full">
+          <span data-storage-segment="photos" hidden></span>
+          <span data-storage-segment="videos" hidden></span>
+          <span data-storage-segment="audios" hidden></span>
+          <span data-storage-segment="documents" hidden></span>
+          <span data-storage-segment="others" hidden></span>
+        </div>
+      </div>
+      <p
+        id="storage-empty"
+        hidden
+        class="rounded-xl border border-glass-specular/60 glass-tint [--glass-tint-o:35%]
+          px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant"
+      >La caché está vacía. Aquí se verá el espacio que ocupen las fotos, vídeos, audios y documentos.</p>
+      <div
+        id="storage-error"
+        hidden
+        role="alert"
+        class="flex flex-wrap items-center justify-between gap-gutter-sm rounded-xl border
+          border-error/50 bg-error-container/40 px-gutter-md py-gutter-sm"
+      >
+        <p class="text-body-sm text-error">No se pudo consultar el uso de la caché.</p>
+        <button
+          id="storage-retry"
+          type="button"
+          class="glass-button rounded-full px-gutter-md py-gutter-xs font-label text-label-sm
+            text-on-surface"
+        >Reintentar</button>
+      </div>
+      <ul
+        id="storage-breakdown"
+        aria-label="Desglose de la caché por tipo"
+        class="grid gap-gutter-sm [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))]"
+      >
+        <li
+          data-storage-kind="photos"
+          class="flex min-w-0 items-center justify-between gap-gutter-sm rounded-lg border
+            border-glass-specular/60 glass-tint [--glass-tint-o:35%] px-gutter-sm py-gutter-xs"
+        >
+          <span class="flex min-w-0 items-center gap-gutter-xs">
+            <span class="storage-swatch h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true"></span>
+            <span class="truncate text-body-sm text-on-surface">Fotos</span>
+          </span>
+          <span
+            id="storage-photos"
+            class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
+          >—</span>
+        </li>
+        <li
+          data-storage-kind="videos"
+          class="flex min-w-0 items-center justify-between gap-gutter-sm rounded-lg border
+            border-glass-specular/60 glass-tint [--glass-tint-o:35%] px-gutter-sm py-gutter-xs"
+        >
+          <span class="flex min-w-0 items-center gap-gutter-xs">
+            <span class="storage-swatch h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true"></span>
+            <span class="truncate text-body-sm text-on-surface">Vídeos</span>
+          </span>
+          <span
+            id="storage-videos"
+            class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
+          >—</span>
+        </li>
+        <li
+          data-storage-kind="audios"
+          class="flex min-w-0 items-center justify-between gap-gutter-sm rounded-lg border
+            border-glass-specular/60 glass-tint [--glass-tint-o:35%] px-gutter-sm py-gutter-xs"
+        >
+          <span class="flex min-w-0 items-center gap-gutter-xs">
+            <span class="storage-swatch h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true"></span>
+            <span class="truncate text-body-sm text-on-surface">Audios</span>
+          </span>
+          <span
+            id="storage-audios"
+            class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
+          >—</span>
+        </li>
+        <li
+          data-storage-kind="documents"
+          class="flex min-w-0 items-center justify-between gap-gutter-sm rounded-lg border
+            border-glass-specular/60 glass-tint [--glass-tint-o:35%] px-gutter-sm py-gutter-xs"
+        >
+          <span class="flex min-w-0 items-center gap-gutter-xs">
+            <span class="storage-swatch h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true"></span>
+            <span class="truncate text-body-sm text-on-surface">Documentos</span>
+          </span>
+          <span
+            id="storage-documents"
+            class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
+          >—</span>
+        </li>
+        <li
+          data-storage-kind="others"
+          class="flex min-w-0 items-center justify-between gap-gutter-sm rounded-lg border
+            border-glass-specular/60 glass-tint [--glass-tint-o:35%] px-gutter-sm py-gutter-xs"
+        >
+          <span class="flex min-w-0 items-center gap-gutter-xs">
+            <span class="storage-swatch h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true"></span>
+            <span class="truncate text-body-sm text-on-surface">Otros (stickers)</span>
+          </span>
+          <span
+            id="storage-others"
+            class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
+          >—</span>
+        </li>
+      </ul>
+      <div class="border-t border-glass-specular/60 pt-gutter-sm">
+        <p
+          id="storage-chats"
+          class="font-body text-body-sm tabular-nums text-on-surface-variant"
+        >Chats y sesión: calculando…</p>
+      </div>
+      <p class="text-body-sm text-on-surface-variant">
+        Borrar la caché no elimina tus chats ni cierra la sesión; las fotos se vuelven a descargar
+        al abrirlas.
+      </p>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button
+          id="clear-cache"
+          type="button"
+          disabled
+          class="glass-button rounded-full px-gutter-lg py-gutter-md font-label text-label-lg
+            text-on-surface disabled:opacity-50"
+        >Borrar caché</button>
+      </div>
+      <p
+        id="storage-message"
+        role="status"
+        aria-live="polite"
+        class="text-body-md text-on-surface-variant"
+      ></p>
+    </div>
+  </SettingsCard>
+
+  <SettingsCard title="Sesión y datos locales" description="Datos guardados en este equipo">
+    <div class="settings-rows">
+      <ListRow
+        title="Cerrar sesión y borrar datos"
+        description="Borra la sesión y los datos guardados en este equipo."
+      >
+        <button
+          id="logout"
+          type="button"
+          class="rounded-full border border-error px-gutter-lg py-gutter-md text-label-lg
+            text-error hover:bg-error-container disabled:opacity-50"
+        >Cerrar sesión</button>
+      </ListRow>
+    </div>
+    <p id="data-message" role="status" aria-live="polite" class="text-body-md"></p>
+  </SettingsCard>
+
+  <dialog
+    id="storage-confirm-dialog"
+    aria-labelledby="storage-confirm-title"
+    aria-describedby="storage-confirm-text"
+    class="glass-menu m-auto w-[min(92vw,28rem)] rounded-2xl p-0 text-on-surface shadow-2xl
+      backdrop:bg-scrim/60"
+  >
+    <div class="flex flex-col gap-gutter-md p-gutter-lg">
+      <h3 id="storage-confirm-title" class="font-title text-title-lg text-on-surface">
+        Borrar caché
+      </h3>
+      <p id="storage-confirm-text" class="text-body-md text-on-surface-variant"></p>
+      <div class="flex flex-wrap justify-end gap-gutter-sm">
+        <button
+          id="storage-confirm-cancel"
+          type="button"
+          class="glass-button rounded-full px-gutter-lg py-gutter-sm font-label text-label-md
+            text-on-surface"
+        >Cancelar</button>
+        <button
+          id="storage-confirm-clear"
+          type="button"
+          class="rounded-full bg-error px-gutter-lg py-gutter-sm font-label text-label-md
+            text-on-error shadow-sm hover:opacity-95"
+        >Borrar caché</button>
+      </div>
+    </div>
+  </dialog>
+</section>
+
+<style>
+  #settings-section-storage [data-storage-kind='photos'] .storage-swatch,
+  #settings-section-storage [data-storage-segment='photos'] {
+    background-color: var(--color-storage-photos, var(--color-primary));
+  }
+  #settings-section-storage [data-storage-kind='videos'] .storage-swatch,
+  #settings-section-storage [data-storage-segment='videos'] {
+    background-color: var(--color-storage-videos, var(--color-secondary));
+  }
+  #settings-section-storage [data-storage-kind='audios'] .storage-swatch,
+  #settings-section-storage [data-storage-segment='audios'] {
+    background-color: var(--color-storage-audios, var(--color-tertiary));
+  }
+  #settings-section-storage [data-storage-kind='documents'] .storage-swatch,
+  #settings-section-storage [data-storage-segment='documents'] {
+    background-color: var(--color-storage-documents, var(--color-secondary));
+  }
+  #settings-section-storage [data-storage-kind='others'] .storage-swatch,
+  #settings-section-storage [data-storage-segment='others'] {
+    background-color: var(--color-storage-others, var(--color-tertiary));
+  }
+  #settings-section-storage #storage-progress-fill {
+    gap: 2px;
+  }
+  #settings-section-storage [data-storage-segment] {
+    display: block;
+    flex: 0 1 auto;
+    height: 100%;
+    min-width: 3px;
+  }
+  #settings-section-storage [data-storage-segment][hidden] {
+    display: none;
+  }
+  #settings-section-storage #storage-confirm-dialog::backdrop {
+    background-color: color-mix(in srgb, var(--color-scrim) 60%, transparent);
+  }
+</style>

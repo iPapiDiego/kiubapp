@@ -1,0 +1,44 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  checked?: boolean;
+  disabled?: boolean;
+  soon?: boolean;
+}
+const { id, label, checked = false, disabled = false, soon = false } = Astro.props;
+---
+
+<div class="flex shrink-0 items-center gap-gutter-sm">
+  {
+    soon && (
+      <span
+        id={`${id}-soon`}
+        class="rounded-full bg-surface-container-high px-gutter-sm py-gutter-xs font-label
+          text-label-sm text-on-surface-variant"
+      >
+        Próximamente
+      </span>
+    )
+  }
+  <button
+    type="button"
+    {id}
+    role="switch"
+    aria-label={label}
+    aria-checked={checked ? 'true' : 'false'}
+    aria-describedby={soon ? `${id}-soon` : undefined}
+    disabled={disabled}
+    class="group inline-flex h-6 w-11 shrink-0 cursor-pointer items-center justify-start
+      rounded-full bg-surface-container-highest p-0.5 shadow-sm transition-colors
+      duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2
+      focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50
+      aria-checked:bg-primary"
+  >
+    <span
+      aria-hidden="true"
+      class="pointer-events-none block h-5 w-5 rounded-full bg-on-surface-variant shadow-sm
+        transition-transform duration-state-change group-aria-checked:translate-x-5
+        group-aria-checked:bg-on-primary"></span>
+  </button>
+</div>

@@ -1,0 +1,169 @@
+/** Connection states emitted by the sidecar protocol. */
+export type WaState = 'starting' | 'unpaired' | 'pairing' | 'connecting' | 'connected' | 'disconnected' | 'logged_out';
+export interface WaStateEvent {
+  state: WaState;
+  reconnecting?: boolean;
+  history?: 'complete' | 'partial' | 'missing';
+  /** Ya pasaron 30 minutos conectada sin bloques y el historial no se completó. */
+  history_offer?: boolean;
+  /** El historial aún puede seguir llegando. */
+  history_waiting?: boolean;
+  history_chats?: number;
+  history_percent?: number;
+}
+export interface WaQrEvent { png: string; expires_in: number }
+export interface WaPairCodeEvent { code: string }
+
+export type ChatKind = 'direct' | 'group' | 'channel' | 'broadcast';
+
+/** Tipos de mensaje compartidos por Message y por chat.last.kind. */
+export type MessageKind = 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'live_location' | 'contact' | 'poll' | 'group_invite' | 'ptv' | 'product' | 'order' | 'newsletter_invite' | 'event' | 'deleted' | 'unsupported';
+
+/** Resumen del último mensaje; los metadatos opcionales pueden faltar en filas antiguas sin reparar. */
+export interface ChatLast {
+  preview: string;
+  from_me: boolean;
+  timestamp: number;
+  status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
+  kind?: MessageKind;
+  duration_s?: number;
+  sender_name?: string;
+}
+
+/** Chat data received from the sidecar; timestamps are Unix seconds. */
+export interface Chat {
+  jid: string;
+  name: string;
+  kind: ChatKind;
+  last: ChatLast | null;
+  unread: number;
+  pinned: boolean;
+  archived: boolean;
+  muted: boolean;
+  favorite: boolean;
+  contact_only?: boolean;
+  /** Grupo dentro de una comunidad: JID de la comunidad padre. */
+  community_jid?: string;
+  /** El chat es el grupo padre de una comunidad. */
+  is_community?: boolean;
+  /** Grupo de avisos de una comunidad. */
+  is_announcement?: boolean;
+}
+
+/** Filters and opaque pagination cursor for the chat list. */
+export type ChatsListFilter = 'all' | 'unread' | 'favorites' | 'groups' | 'channels' | 'communities';
+export interface ChatsListParams {
+  filter: ChatsListFilter;
+  archived: boolean;
+  query: string;
+  limit: number;
+  cursor: string | null;
+}
+export interface ChatsListResult { chats: Chat[]; next_cursor: string | null }
+export interface PresenceEvent {
+  jid: string;
+  typing: boolean;
+  online: boolean | null;
+  /** Segundos Unix; ausente con el sidecar anterior o si WhatsApp no lo informa. */
+  last_seen?: number | null;
+}
+/** Preferencia que acompaña a toda orden capaz de enviar un visto. */
+export interface ReadReceiptsArg { readReceipts: boolean }
+/** Estado de presencia de un chat, sin su identificador. */
+export type ChatPresenceState = Omit<PresenceEvent, 'jid'>;
+export interface SyncProgressEvent {
+  percent: number;
+  phase?: 'syncing' | 'stalled' | 'complete';
+  chats?: number;
+}
+
+/** Mensaje de conversación; el multimedia solo incluye metadatos. */
+export interface Message {
+  id: string; chat_jid: string; sender_jid: string; sender_name: string;
+  from_me: boolean; timestamp: number;
+  kind: MessageKind;
+  text: string | null; caption: string | null;
+  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number } | null;
+  quoted: { id: string; sender_name: string; preview: string; kind?: MessageKind; has_thumb?: boolean; available?: boolean } | null;
+  reactions: Reaction[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
+  edited: boolean; starred: boolean;
+}
+export interface Reaction { emoji: string; count: number; from_me: boolean }
+/** Mensaje fijado visible en la conversación. */
+export interface PinnedMessage { id: string; preview: string }
+export interface MessagesListParams { chat_jid: string; limit: number; before: string | null }
+export interface MessagesListResult { messages: Message[]; next_before: string | null; pinned: PinnedMessage | null }
+export type OlderStatus = 'ok' | 'empty' | 'timeout' | 'offline' | 'no_anchor' | 'busy';
+export interface MessagesOlderResult { status: OlderStatus; messages: Message[]; next_before: string | null }
+export interface MessagesSearchParams { chat_jid: string; text: string; limit: number; before: string | null }
+export interface MessageSearchResult { id: string; sender_jid: string; sender_name: string; timestamp: number; from_me: boolean; kind: MessageKind; snippet: string }
+export interface MessagesSearchResult { results: MessageSearchResult[]; next_cursor: string | null }
+export interface MessagesAroundParams { chat_jid: string; message_id: string; limit: number }
+export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
+export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string }
+export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }
+export interface MessageStatusEvent { chat_jid: string; ids: string[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' }
+export interface MessageDeletedEvent { chat_jid: string; id: string }
+export interface ReactionEvent { chat_jid: string; message_id: string; reactions: Reaction[] }
+
+/** Filtros y resultados de galería y mensajes destacados. */
+export type MediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker';
+export interface GalleryParams { kinds: MediaKind[]; chat_jid: string | null; before: string | null; limit: number }
+export interface StarredParams { before: string | null; limit: number; chat_jid?: string | null }
+export interface GalleryResult { items: { message: Message }[]; next_before: string | null }
+export interface MediaProgressEvent { chat_jid: string; message_id: string; received: number; total: number }
+export interface MediaSource {
+  url: string;
+  mime: string;
+  /** Copia reducida para burbujas y galería; el original queda para el visor. */
+  preview_url?: string;
+}
+
+/** Información de perfil y contenidos efímeros de WhatsApp. */
+export interface WaProfile { name: string; about: string; phone_formatted: string; avatar: string | null }
+export interface WaStatusItem { id: string; kind: 'text' | 'image' | 'video'; text: string | null; background: string | null; timestamp: number; viewed: boolean }
+export interface WaStatusGroup { jid: string; name: string; items: WaStatusItem[] }
+export interface WaStatusReply { jid: string; id: string; text: string; client_id: string }
+export interface WaStatusPost { text: string; background: string; client_id: string }
+export interface WaCommunityGroup { jid: string; name: string; last: Chat['last']; is_announcement: boolean }
+export interface WaCommunity { jid: string; name: string; avatar_available: boolean; groups: WaCommunityGroup[]; member_count: number }
+export interface WaCall { id: string; chat_jid: string; name: string; direction: 'in' | 'out' | 'missed'; kind: 'voice' | 'video'; timestamp: number; duration_s: number | null }
+export interface WaCallsParams { before: string | null; limit: number }
+export interface WaIncomingCall { chat_jid: string; name: string; kind: 'voice' | 'video' }
+
+/** Adjunto en espera de envío; la ruta permanece en Rust. */
+export interface Attachment {
+  batchId: string;
+  index: number;
+  name: string;
+  kind: 'image' | 'video' | 'audio' | 'document';
+  size: number;
+  /** Solo foto y video: copia temporal servida por el protocolo asset. */
+  preview: MediaSource | null;
+  error?: string;
+}
+/** Datos de envío de un archivo del lote (wa_enqueue_dropped). */
+export interface AttachmentOrder {
+  index: number;
+  chatJid: string;
+  kind: Attachment['kind'];
+  caption: string | null;
+  replyTo: string | null;
+  clientId: string;
+}
+/** Alias conservado para el arrastre. */
+export type DroppedFile = Attachment;
+
+/** Acciones sobre un chat; se confirman con WhatsApp antes de guardarse. */
+export type ChatActionKind = 'mute' | 'unmute' | 'pin' | 'unpin' | 'archive' | 'unarchive' | 'mark_read' | 'mark_unread';
+/** Datos del panel de información; los campos null no están disponibles. */
+export interface ChatInfo {
+  jid: string;
+  name: string;
+  kind: ChatKind;
+  phone_formatted: string | null;
+  about: string | null;
+  member_count: number | null;
+  media_count: number;
+  starred_count: number;
+}

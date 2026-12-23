@@ -1,0 +1,60 @@
+---
+interface Props {
+  id: string;
+  label: string;
+}
+const { id, label } = Astro.props;
+const keyClass =
+  'pin-key h-11 min-h-11 rounded-xl border text-title-lg text-on-surface ' +
+  'focus-visible:outline-primary';
+---
+
+<div class="pin-pad mx-auto w-full max-w-64" data-pin-pad>
+  <label for={id} class="block text-body-md text-on-surface">{label}</label>
+  <input
+    {id}
+    data-pin-input
+    type="password"
+    inputmode="numeric"
+    autocomplete="off"
+    pattern="[0-9]*"
+    maxlength="8"
+    aria-describedby={`${id}-hint`}
+    class="field-outline my-gutter-sm w-full rounded-xl glass-tint
+      [--glass-tint-color:var(--color-surface-container-lowest)] [--glass-tint-o:70%]
+      px-gutter-md py-gutter-sm text-center text-title-lg tracking-widest text-on-surface
+      shadow-sm focus-visible:outline-primary"
+  />
+  <p id={`${id}-hint`} class="mb-gutter-sm text-body-sm text-on-surface-variant">
+    Entre 4 y 8 dígitos.
+  </p>
+  <div class="grid grid-cols-3 gap-gutter-sm">
+    {
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+        <button type="button" data-digit={n} class={keyClass}>
+          {n}
+        </button>
+      ))
+    }
+    <span></span>
+    <button type="button" data-digit="0" class={keyClass}>0</button>
+    <button type="button" data-delete aria-label="Borrar último dígito" class={keyClass}>
+      ⌫
+    </button>
+  </div>
+</div>
+
+<style>
+  /* Teclas con las superficies propias del tema (sin heredar verdes ajenos). */
+  .pin-key {
+    background-color: var(--color-surface-container-high);
+    border-color: color-mix(in srgb, var(--color-outline) 35%, transparent);
+    box-shadow: var(--glass-shadow-soft);
+    transition:
+      background-color var(--transition-duration-state-change, 160ms) ease,
+      border-color var(--transition-duration-state-change, 160ms) ease;
+  }
+  .pin-key:hover {
+    background-color: var(--color-surface-container-highest);
+  }
+</style>

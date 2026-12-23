@@ -1,0 +1,190 @@
+---
+import Toggle from '../../ui/Toggle.astro';
+import GlassExtremeToggle from './GlassExtremeToggle.astro';
+import SettingsAccent from './SettingsAccent.astro';
+import SettingsCard from './SettingsCard.astro';
+import { listThemes } from '../../../scripts/themes';
+import { ACRYLIC_MATERIAL, GLASS_MATERIALS } from '../../../scripts/glass-preferences';
+import { TEXT_SCALE_OPTIONS } from '../../../scripts/text-scale';
+
+const themes = listThemes();
+const lightPreview = themes.find((theme) => theme.scheme === 'light')?.swatches[0] ?? '#f6fbf3';
+const darkPreview = themes.find((theme) => theme.scheme === 'dark')?.swatches[0] ?? '#0f1510';
+const glasses = [
+  { value: 'satin', label: 'Satinado', note: 'Desenfoque suave' },
+  { value: 'translucent', label: 'Translúcido', note: 'Desenfoque medio' },
+  { value: 'arctic', label: 'Ártico', note: 'Alta claridad' },
+];
+---
+
+<section
+  id="settings-section-appearance"
+  data-settings-section="appearance"
+  aria-labelledby="settings-section-title"
+  class="flex flex-col gap-gutter-xl"
+>
+  <SettingsCard
+    title="Estilo de ventana"
+    description="Elige cuánto deja ver el fondo"
+    badge="Cristal Translúcido"
+    badgeId="glass-badge"
+  >
+    <div class="grid grid-cols-3 gap-gutter-md" role="group" aria-label="Estilo de ventana">
+      {
+        glasses.map((glass) => (
+          <button
+            type="button"
+            data-glass-option={glass.value}
+            aria-pressed={glass.value === 'translucent' ? 'true' : 'false'}
+            class="settings-option rounded-xl p-gutter-md text-left"
+          >
+            <span class="settings-option-title block font-title text-title-md">
+              {glass.label}
+            </span>
+            <span data-glass-caption class="settings-option-note block text-body-sm">
+              {glass.value === 'translucent' ? 'Activo' : glass.note}
+            </span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="flex justify-end">
+      <button
+        id="glass-reset"
+        type="button"
+        class="rounded-md px-gutter-sm py-gutter-xs text-body-sm text-on-surface-variant
+          underline-offset-2 transition-colors hover:text-on-surface hover:underline"
+      >
+        Restablecer este tema
+      </button>
+    </div>
+  </SettingsCard>
+  <SettingsAccent />
+  <div id="desktop-glass-controls" hidden>
+    <SettingsCard title="Transparencia" description="Cuánto se ve el fondo a través de la ventana">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <label for="glass-transparency" class="text-body-md text-on-surface">Transparencia</label>
+          <output id="glass-transparency-value" for="glass-transparency" class="text-body-sm text-on-surface-variant">60 %</output>
+        </div>
+        <input id="glass-transparency" type="range" min="0" max="100" step="1" value="60" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" aria-valuetext="60 %" class="w-full accent-primary" />
+        <div aria-hidden="true" class="flex justify-between text-body-sm text-on-surface-variant"><span>Más sólido</span><span>Más transparente</span></div>
+        <p class="text-body-sm text-on-surface-variant">A valores altos el texto puede costar de leer según tu fondo</p>
+        <GlassExtremeToggle />
+        <p data-glass-solid-note class="text-body-sm text-on-surface-variant">
+          En este sistema el fondo de la ventana es sólido: no hay efecto de desenfoque y el
+          control solo cambia la intensidad del color.
+        </p>
+        <div data-glass-native class="flex flex-col gap-gutter-md">
+          <label for="glass-material" class="text-body-md text-on-surface">Efecto de fondo</label>
+          <span class="glass-select-wrap w-full">
+            <select id="glass-material" aria-describedby="glass-material-note" class="glass-field glass-select w-full rounded-lg p-gutter-sm text-on-surface">
+              <option value={ACRYLIC_MATERIAL}>Acrílico</option>
+              <option value="auto">Predeterminado del tema</option>
+              <optgroup label="Avanzados">
+                {GLASS_MATERIALS.filter(([value]) => value !== ACRYLIC_MATERIAL).map(([value, label]) => <option value={value}>{label}</option>)}
+              </optgroup>
+            </select>
+          </span>
+          <p id="glass-material-note" class="text-body-sm text-on-surface-variant"></p>
+        </div>
+      </div>
+    </SettingsCard>
+  </div>
+  <SettingsCard
+    title="Tamaño del texto"
+    description="Cambia el tamaño de los mensajes, la lista de chats y el cuadro de texto"
+  >
+    <div class="flex flex-wrap gap-gutter-xs" role="group" aria-label="Tamaño del texto">
+      {
+        TEXT_SCALE_OPTIONS.map((option) => (
+          <button
+            type="button"
+            data-text-scale-option={option.id}
+            aria-pressed={option.id === 'normal' ? 'true' : 'false'}
+            class="settings-choice inline-flex min-h-9 flex-1 items-center justify-center rounded-lg
+              whitespace-nowrap px-gutter-sm py-gutter-xs font-label text-label-lg"
+          >
+            {option.label}
+          </button>
+        ))
+      }
+    </div>
+  </SettingsCard>
+  <SettingsCard title="Tema" description="Elige el aspecto de la aplicación">
+    <div class="flex flex-col gap-gutter-md" data-theme-options role="group" aria-label="Tema">
+      <div class="grid grid-cols-2 gap-gutter-md">
+        {
+          themes.map((theme) => (
+            <button
+              type="button"
+              data-theme-option={theme.id}
+              aria-pressed={theme.id === 'light' ? 'true' : 'false'}
+              class="settings-option rounded-xl p-gutter-md text-left"
+            >
+              <span class="mb-gutter-sm flex gap-gutter-xs" aria-hidden="true">
+                {theme.swatches.map((color) => (
+                  <svg
+                    data-theme-swatch
+                    class="h-4 min-w-0 flex-1 overflow-hidden rounded-sm border border-glass-specular/60"
+                    focusable="false"
+                  >
+                    <rect width="100%" height="100%" fill={color} />
+                  </svg>
+                ))}
+              </span>
+              <span class="settings-option-title block font-title text-title-md">
+                {theme.label}
+              </span>
+              <span class="settings-option-note block text-body-sm">{theme.note}</span>
+            </button>
+          ))
+        }
+      </div>
+      <button
+        type="button"
+        data-theme-option="system"
+        aria-pressed="false"
+        class="settings-option flex items-center justify-between gap-gutter-md rounded-xl p-gutter-md text-left"
+      >
+        <span class="min-w-0">
+          <span class="settings-option-title block font-title text-title-md">Sistema</span>
+          <span class="settings-option-note block text-body-sm">Sigue al sistema</span>
+        </span>
+        {/* Colores con atributos SVG: la CSP de Tauri bloquea el atributo style. */}
+        <svg
+          data-theme-swatch
+          class="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-glass-specular/60"
+          viewBox="0 0 2 2"
+          focusable="false"
+          aria-hidden="true"
+        >
+          <rect width="2" height="2" fill={lightPreview} />
+          <polygon points="2,0 2,2 0,2" fill={darkPreview} />
+        </svg>
+      </button>
+    </div>
+  </SettingsCard>
+  <SettingsCard flush>
+    <div class="settings-rows">
+      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Brillo en los bordes</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Añade un brillo suave a los paneles y bordes
+          </p>
+        </div>
+        <Toggle id="specular-toggle" label="Brillo en los bordes" checked />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Confirmaciones de lectura</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Muestra el doble check de color cuando leen tus mensajes. Si la apagas, tampoco ven cuándo lees los suyos
+          </p>
+        </div>
+        <Toggle id="receipts-toggle" label="Confirmaciones de lectura" checked />
+      </div>
+    </div>
+  </SettingsCard>
+</section>

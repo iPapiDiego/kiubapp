@@ -1,0 +1,696 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chats Principales (Cristal Grafito Oscuro) — WhatsApp Liquid Glass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'whatsapp-accent': '#25D366',
+        'glass-specular': '#FFFFFF',
+        'light-primary': '#006033',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F7B45',
+        'light-on-primary-container': '#AEFFC4',
+        'light-secondary': '#44664D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C5ECCC',
+        'light-on-secondary-container': '#496C53',
+        'light-tertiary': '#8E3440',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#AD4C57',
+        'light-on-tertiary-container': '#FFE8E8',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6FBF3',
+        'light-on-background': '#181D18',
+        'light-surface': '#F6FBF3',
+        'light-surface-dim': '#D6DBD4',
+        'light-surface-bright': '#F6FBF3',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F5ED',
+        'light-surface-container': '#EAEFE8',
+        'light-surface-container-high': '#E5EAE2',
+        'light-surface-container-highest': '#DFE4DC',
+        'light-on-surface': '#181D18',
+        'light-surface-variant': '#DAE6D9',
+        'light-on-surface-variant': '#3F4940',
+        'light-outline': '#6F7A6F',
+        'light-outline-variant': '#BECABD',
+        'light-inverse-surface': '#2C322D',
+        'light-inverse-on-surface': '#EDF2EA',
+        'light-inverse-primary': '#7BDA9A',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#7BDA9A',
+        'dark-on-primary': '#00391C',
+        'dark-primary-container': '#0F7B45',
+        'dark-on-primary-container': '#AEFFC4',
+        'dark-secondary': '#AAD0B1',
+        'dark-on-secondary': '#153721',
+        'dark-secondary-container': '#2C4E36',
+        'dark-on-secondary-container': '#99BEA0',
+        'dark-tertiary': '#FFB2B7',
+        'dark-on-tertiary': '#601120',
+        'dark-tertiary-container': '#AD4C57',
+        'dark-on-tertiary-container': '#FFE8E8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F1510',
+        'dark-on-background': '#DFE4DC',
+        'dark-surface': '#0F1510',
+        'dark-surface-dim': '#0F1510',
+        'dark-surface-bright': '#353B35',
+        'dark-surface-container-lowest': '#0A0F0B',
+        'dark-surface-container-low': '#181D18',
+        'dark-surface-container': '#1C211C',
+        'dark-surface-container-high': '#262B26',
+        'dark-surface-container-highest': '#313631',
+        'dark-on-surface': '#DFE4DC',
+        'dark-surface-variant': '#3F4940',
+        'dark-on-surface-variant': '#BECABD',
+        'dark-outline': '#889489',
+        'dark-outline-variant': '#3F4940',
+        'dark-inverse-surface': '#DFE4DC',
+        'dark-inverse-on-surface': '#2C322D',
+        'dark-inverse-primary': '#006D3B',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-shadow text-glass-specular font-body antialiased selection:bg-glass-specular/25 selection:text-glass-specular" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Lead Gray Glass Wallpaper Backdrop for Frosted Plomo Liquid Glass Refraction -->
+  <div class="relative min-h-[1024px] w-full p-page-margin flex items-stretch justify-center overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrB7qYfrEDZLsvhrjxRT50c21eMvurIta3I7tn36rgg45lOiaRAiAkk-PLsMrIjZtCIzpnXd3MPUyb0CKcwz_3QeZ31ZPeU6HIe2ZzPkuX2Ptuf-29jHLKzujef8LbA_9CnzmfaonLmx6SRcPK2odmIivroVo84Z7PBBpIxGQ8AZr9lIZa1TatGUSR8g7oWXEqbPbXr5CC5ethBVUqK2K07QlHdqd7Qknd37EzBcIRIcswcetUi9C_XrIWFHUqLODQ" alt aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-105 pointer-events-none select-none">
+
+    <!-- Main Floating Translucent Liquid Glass Desktop Window -->
+    <div class="relative z-10 w-full max-w-[1240px] min-h-[760px] rounded-2xl bg-light-shadow/25 backdrop-blur-2xl border border-glass-specular/15 shadow-2xl grid grid-cols-1 lg:grid-cols-[72px_340px_1fr] overflow-hidden">
+
+      <!-- Left Navigation Rail (Frosted Lead Gray Glass) -->
+      <nav aria-label="Navegación principal" class="hidden lg:flex flex-col items-center justify-between py-gutter-xl px-gutter-sm bg-light-shadow/20 backdrop-blur-xl border-r border-glass-specular/10">
+        <div class="flex flex-col items-center gap-gutter-xl w-full">
+          <!-- macOS Window Controls -->
+          <div class="flex items-center gap-1.5" aria-hidden="true">
+            <span class="w-3 h-3 rounded-full bg-dark-tertiary/85 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-glass-specular/35 shadow-sm"></span>
+            <span class="w-3 h-3 rounded-full bg-whatsapp-accent/95 shadow-sm"></span>
+          </div>
+
+          <!-- Primary Rail Icons -->
+          <div class="flex flex-col items-center gap-gutter-md w-full">
+            <button type="button" aria-label="Chats" aria-current="page" class="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-dark-primary text-dark-on-primary shadow-md transition-transform duration-state-change active:scale-95">
+              <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">chat_bubble</span>
+              <!-- COMPONENT: badge-numeric -->
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-dark-tertiary text-dark-on-tertiary font-label text-label-sm tabular-nums border-2 border-light-shadow shadow-sm">
+                <span data-design-text-token="label-sm">4</span>
+              </span>
+            </button>
+
+            <button type="button" aria-label="Llamadas" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular hover:bg-glass-specular/15 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">call</span>
+            </button>
+
+            <button type="button" aria-label="Estados" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular hover:bg-glass-specular/15 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">donut_large</span>
+            </button>
+
+            <button type="button" aria-label="Galería multimedia" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular hover:bg-glass-specular/15 transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[22px]">photo_library</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Rail Actions & Profile -->
+        <div class="flex flex-col items-center gap-gutter-md">
+          <button type="button" aria-label="Mensajes destacados" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular hover:bg-glass-specular/15 transition-colors duration-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">star</span>
+          </button>
+
+          <button type="button" aria-label="Ajustes" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular hover:bg-glass-specular/15 transition-colors duration-state-change shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">settings</span>
+          </button>
+
+          <!-- COMPONENT: avatar-editable -->
+          <button type="button" data-component-id="avatar-editable" data-component-type="avatar" data-component-variant="editable" aria-label="Tu perfil" class="relative w-10 h-10 rounded-full bg-glass-specular/15 text-glass-specular border border-glass-specular/15 shadow-sm flex items-center justify-center hover:bg-glass-specular/20 transition-colors duration-state-change">
+            <span data-design-text-token="label-md" class="font-label text-label-md">YO</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Middle Pane: Conversations List (Frosted Lead Gray Glass) -->
+      <aside aria-label="Lista de conversaciones" class="flex flex-col bg-light-shadow/20 backdrop-blur-xl border-r border-glass-specular/10 p-gutter-lg gap-gutter-md">
+        <!-- Pane Header -->
+        <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-lg text-glass-specular" data-design-text-token="headline-lg">Chats</h1>
+            <span class="px-gutter-sm py-0.5 rounded-full bg-glass-specular/10 font-label text-label-sm text-dark-primary tabular-nums shadow-sm" data-design-text-token="label-sm">4 nuevos</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Nuevo chat" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/10 backdrop-blur-xl text-glass-specular hover:bg-glass-specular/20 active:scale-95 transition-all duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">edit_square</span>
+            </button>
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Opciones de lista" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/10 backdrop-blur-xl text-glass-specular hover:bg-glass-specular/20 active:scale-95 transition-all duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Searchbar -->
+        <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" onsubmit="return false;" class="flex items-center gap-gutter-sm w-full px-gutter-lg py-gutter-sm rounded-full bg-glass-specular/10 backdrop-blur-xl border border-glass-specular/10 shadow-sm focus-within:bg-glass-specular/15 focus-within:border-glass-specular/25 transition-colors duration-state-change">
+          <button type="submit" aria-label="Buscar chats" class="inline-flex items-center justify-center text-glass-specular/65 shrink-0">
+            <span class="material-symbols-outlined text-[18px]">search</span>
+          </button>
+          <input id="chat-search" type="search" aria-label="Buscar o empezar un chat" placeholder="Buscar o empezar un chat" class="w-full bg-transparent border-none p-0 font-body text-body-md text-glass-specular placeholder:text-glass-specular/55 focus:ring-0">
+        </form>
+
+        <!-- Filter Chips -->
+        <div class="flex items-center gap-gutter-xs overflow-x-auto pb-0.5" role="group" aria-label="Filtrar conversaciones">
+          <button data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" data-filter="all" aria-pressed="true" type="button" class="chat-filter-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-glass-specular/20 backdrop-blur-md text-glass-specular font-label text-label-md shadow-sm transition-colors duration-state-change shrink-0">
+            <span data-design-text-token="label-md">Todos</span>
+          </button>
+
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-filter="unread" aria-pressed="false" type="button" class="chat-filter-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular/85 hover:bg-glass-specular/15 font-label text-label-md transition-colors duration-state-change shrink-0">
+            <span data-design-text-token="label-md">No leídos</span>
+          </button>
+
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-filter="favorites" aria-pressed="false" type="button" class="chat-filter-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular/85 hover:bg-glass-specular/15 font-label text-label-md transition-colors duration-state-change shrink-0">
+            <span data-design-text-token="label-md">Favoritos</span>
+          </button>
+
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-filter="groups" aria-pressed="false" type="button" class="chat-filter-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular/85 hover:bg-glass-specular/15 font-label text-label-md transition-colors duration-state-change shrink-0">
+            <span data-design-text-token="label-md">Grupos</span>
+          </button>
+        </div>
+
+        <!-- Conversations List -->
+        <div id="chat-list" class="flex flex-col gap-gutter-xs flex-1 overflow-y-auto pr-0.5">
+          <!-- Chat 1: Sofía Martínez (Active) -->
+          <button type="button" data-chat-id="sofia" data-chat-name="Sofía Martínez" data-chat-status="Escribiendo..." data-unread="false" data-favorite="true" data-group="false" class="chat-row active-chat flex items-center gap-gutter-md w-full p-gutter-md rounded-lg bg-glass-specular/15 backdrop-blur-xl border border-glass-specular/10 shadow-md text-left transition-all duration-state-change">
+            <div class="relative shrink-0">
+              <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="w-12 h-12 rounded-full border-2 border-glass-specular/20 shadow-sm overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDtoEHCkRzsyz_Mo61siCAlid9gWCSu-sebbIAXphmfc42HIpyo73zjpfcU0WbHcqjU8hXDtwG18yZb4gh2aMQOl6HLjTdEnxaa5p0hZFauHQu1hSOTfbiGTYmQhioDpiU-qbWSI4BLL7ym2pmlEiaYpki54XHmJy6k8lxpVTCqnIJeVK0wcjhatn8oYRPrKYmtZo1oc-XL84JYPw-LQozaCFtM2kB6S1z0sTDBxK1k4b31tBo50Q" alt="Sofía Martínez" class="w-full h-full object-cover">
+              </div>
+              <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="En línea" class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-whatsapp-accent border-2 border-light-shadow shadow-sm"></span>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-glass-specular truncate" data-design-text-token="title-md">Sofía Martínez</span>
+                <span class="font-body text-body-sm text-dark-primary tabular-nums shrink-0" data-design-text-token="body-sm">14:32</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="flex items-center gap-1 font-body text-body-sm text-dark-primary truncate" data-design-text-token="body-sm">
+                  <span class="material-symbols-outlined text-[15px] shrink-0">edit</span>
+                  <span class="truncate">Escribiendo...</span>
+                </span>
+                <span class="material-symbols-outlined text-[16px] text-dark-primary shrink-0" aria-label="Fijado">push_pin</span>
+              </div>
+            </div>
+          </button>
+
+          <!-- Chat 2: Mateo Rivera (Unread) -->
+          <button type="button" data-chat-id="mateo" data-chat-name="Mateo Rivera" data-chat-status="Últ. vez hoy a las 13:40" data-unread="true" data-favorite="true" data-group="false" class="chat-row flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-glass-specular/10 border border-transparent hover:border-glass-specular/15 text-left transition-all duration-state-change">
+            <div class="relative shrink-0">
+              <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="w-12 h-12 rounded-full border-2 border-glass-specular/20 shadow-sm overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrB2bNYNSdE_3qFtEsmskKagAjdDaTJGH6rNn0z1_egmJDkoyvSntU2WGuXAuO0JhnJbRfWwEFbhdWV8mjeIgFwdd8g-xQjBOMQ8LP5NNVnrZaqEwsQnmF1hEYU3NOC_9qN1RG2775FU1I8FBdI347hcobtANB6cQBOCHkZR5qudVmo6zlNyB-9U7ujWHrTk5sCM1xDDwmZqNmkq2jbnZCGXFl-IEPAxvjxM2chL6UF09l43-Q-CuA" alt="Mateo Rivera" class="w-full h-full object-cover">
+              </div>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-glass-specular truncate" data-design-text-token="title-md">Mateo Rivera</span>
+                <span class="font-body text-body-sm text-dark-primary tabular-nums shrink-0" data-design-text-token="body-sm">13:45</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-sm text-glass-specular/85 truncate" data-design-text-token="body-sm">¿Nos vemos a las 6 para el café?</span>
+                <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm tabular-nums shrink-0 shadow-sm">
+                  <span data-design-text-token="label-sm">2</span>
+                </span>
+              </div>
+            </div>
+          </button>
+
+          <!-- Chat 3: Familia (Group, Unread) -->
+          <button type="button" data-chat-id="familia" data-chat-name="Familia" data-chat-status="Mamá, Papá, Lucía, Tú" data-unread="true" data-favorite="false" data-group="true" class="chat-row flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-glass-specular/10 border border-transparent hover:border-glass-specular/15 text-left transition-all duration-state-change">
+            <div data-component-id="avatar-initials" data-component-type="avatar" data-component-variant="initials" class="w-12 h-12 rounded-full bg-dark-primary-container text-dark-on-primary-container border-2 border-glass-specular/20 shadow-sm flex items-center justify-center shrink-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md">FA</span>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-glass-specular truncate" data-design-text-token="title-md">Familia</span>
+                <span class="font-body text-body-sm text-dark-primary tabular-nums shrink-0" data-design-text-token="body-sm">12:18</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-sm text-glass-specular/85 truncate" data-design-text-token="body-sm">Mamá: ¡Ya subí las fotos!</span>
+                <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm tabular-nums shrink-0 shadow-sm">
+                  <span data-design-text-token="label-sm">2</span>
+                </span>
+              </div>
+            </div>
+          </button>
+
+          <!-- Chat 4: Valeria Gómez -->
+          <button type="button" data-chat-id="valeria" data-chat-name="Valeria Gómez" data-chat-status="En línea" data-unread="false" data-favorite="true" data-group="false" class="chat-row flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-glass-specular/10 border border-transparent hover:border-glass-specular/15 text-left transition-all duration-state-change">
+            <div class="relative shrink-0">
+              <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="w-12 h-12 rounded-full border-2 border-glass-specular/20 shadow-sm overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrA2ds2n4_kn36_kKY0rMrrcmxX1VJENRPnJVAQyReqn_g4y0DekfSatI9nhW0_Ri_UnrgRpeDnIOGBctHnn5ip1Ycl5qsKq4Z2iefXfzY2zpntuu4q3Oh49M4_GGvlX56HhLKoLiNdhnCXJQiVPjhc0rToL-gRutl09R2_ZVdhX1KKMnfXfetRydu_RlKjKuR5y4I17b8qpFfz1twMgo5N-D2pSC92pAQrdZrGEAJ3ZnHQwGcLqVPcLSA" alt="Valeria Gómez" class="w-full h-full object-cover">
+              </div>
+              <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="En línea" class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-whatsapp-accent border-2 border-light-shadow shadow-sm"></span>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-glass-specular truncate" data-design-text-token="title-md">Valeria Gómez</span>
+                <span class="font-body text-body-sm text-glass-specular/60 tabular-nums shrink-0" data-design-text-token="body-sm">11:04</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="flex items-center gap-1 font-body text-body-sm text-glass-specular/65 truncate" data-design-text-token="body-sm">
+                  <span class="material-symbols-outlined text-[15px] text-dark-primary shrink-0">mic</span>
+                  <span class="truncate">Nota de voz (0:42)</span>
+                </span>
+              </div>
+            </div>
+          </button>
+
+          <!-- Chat 5: Diego Navarro -->
+          <button type="button" data-chat-id="diego" data-chat-name="Diego Navarro" data-chat-status="Últ. vez ayer a las 21:15" data-unread="false" data-favorite="false" data-group="false" class="chat-row flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-glass-specular/10 border border-transparent hover:border-glass-specular/15 text-left transition-all duration-state-change">
+            <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="w-12 h-12 rounded-full border-2 border-glass-specular/20 shadow-sm overflow-hidden shrink-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBVejVg_jk-z4EQIYyvQIVU76EE5N6FUdKGRpkNEPN5CQpNtz2H63bd-bOU3kZ-qQ6-TRlcAR2aAwXTfJvAEgjs3vQ2koPfkcCJHdQz0m0YGmv7s_kLpxbU1S77zDaunNbi-q9U1mbzueWJMGzIjWUtrT6pl29ROlXJtiJ1mBwOal-ISJ_eBcsmjQNPnRewvY8E7TfXAfuzEvaUKnd-NBv9wIV6_vHJvB0UZkSiza8Wq0iFfaenxA" alt="Diego Navarro" class="w-full h-full object-cover">
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-glass-specular truncate" data-design-text-token="title-md">Diego Navarro</span>
+                <span class="font-body text-body-sm text-glass-specular/60 tabular-nums shrink-0" data-design-text-token="body-sm">Ayer</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="flex items-center gap-1 font-body text-body-sm text-glass-specular/65 truncate" data-design-text-token="body-sm">
+                  <span class="material-symbols-outlined text-[15px] text-dark-primary shrink-0">done_all</span>
+                  <span class="truncate">Perfecto, te paso el enlace luego</span>
+                </span>
+              </div>
+            </div>
+          </button>
+
+          <!-- Chat 6: Viaje Costa Brava (Muted Group) -->
+          <button type="button" data-chat-id="viaje" data-chat-name="Viaje Costa Brava" data-chat-status="Sofía, Mateo, Valeria, Tú" data-unread="false" data-favorite="false" data-group="true" class="chat-row flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-glass-specular/10 border border-transparent hover:border-glass-specular/15 text-left transition-all duration-state-change">
+            <div data-component-id="avatar-initials" data-component-type="avatar" data-component-variant="initials" class="w-12 h-12 rounded-full bg-glass-specular/15 text-glass-specular border-2 border-glass-specular/20 shadow-sm flex items-center justify-center shrink-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md">CB</span>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-glass-specular truncate" data-design-text-token="title-md">Viaje Costa Brava</span>
+                <span class="font-body text-body-sm text-glass-specular/60 tabular-nums shrink-0" data-design-text-token="body-sm">Ayer</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-sm text-glass-specular/65 truncate" data-design-text-token="body-sm">Mateo: ¡Confirmado el apartamento!</span>
+                <span class="material-symbols-outlined text-[15px] text-glass-specular/60 shrink-0" aria-label="Silenciado">volume_off</span>
+              </div>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Pane: Active Conversation & Frosted Lead Gray Liquid Glass Canvas -->
+      <main aria-label="Conversación activa" class="relative flex flex-col justify-between bg-light-shadow/10 backdrop-blur-md">
+
+        <!-- Top Floating Chrome: Header Capsule + Pinned Message Strip -->
+        <div class="z-20 mx-gutter-lg mt-gutter-lg flex flex-col gap-gutter-xs">
+          <header class="px-gutter-lg py-gutter-sm rounded-full bg-light-shadow/30 backdrop-blur-2xl border border-glass-specular/15 shadow-lg flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="relative shrink-0">
+                <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" class="w-12 h-12 rounded-full border border-glass-specular/15 shadow-sm overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDtoEHCkRzsyz_Mo61siCAlid9gWCSu-sebbIAXphmfc42HIpyo73zjpfcU0WbHcqjU8hXDtwG18yZb4gh2aMQOl6HLjTdEnxaa5p0hZFauHQu1hSOTfbiGTYmQhioDpiU-qbWSI4BLL7ym2pmlEiaYpki54XHmJy6k8lxpVTCqnIJeVK0wcjhatn8oYRPrKYmtZo1oc-XL84JYPw-LQozaCFtM2kB6S1z0sTDBxK1k4b31tBo50Q" alt="Sofía Martínez" class="w-full h-full object-cover">
+                </div>
+                <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="En línea" class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-whatsapp-accent border-2 border-light-shadow"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-gutter-xs">
+                  <h2 id="active-chat-name" class="font-title text-title-lg text-glass-specular truncate" data-design-text-token="title-lg">Sofía Martínez</h2>
+                  <span class="material-symbols-outlined text-[15px] text-dark-primary" aria-label="Cifrado de extremo a extremo">verified_user</span>
+                </div>
+                <p id="active-chat-status" class="font-body text-body-sm text-dark-primary truncate" data-design-text-token="body-sm">En línea · Cifrado de extremo a extremo</p>
+              </div>
+            </div>
+
+            <!-- Header Glass Action Capsule -->
+            <div class="flex items-center gap-gutter-xs">
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Iniciar videollamada" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/15 text-glass-specular hover:bg-glass-specular/25 active:scale-95 transition-all duration-state-change shadow-sm">
+                <span class="material-symbols-outlined text-[19px]">videocam</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Llamar por voz" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/15 text-glass-specular hover:bg-glass-specular/25 active:scale-95 transition-all duration-state-change shadow-sm">
+                <span class="material-symbols-outlined text-[19px]">call</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Buscar en este chat" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/15 text-glass-specular hover:bg-glass-specular/25 active:scale-95 transition-all duration-state-change shadow-sm">
+                <span class="material-symbols-outlined text-[19px]">search</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Archivos multimedia compartidos" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/15 text-glass-specular hover:bg-glass-specular/25 active:scale-95 transition-all duration-state-change shadow-sm">
+                <span class="material-symbols-outlined text-[19px]">photo_library</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Pinned Message Glass Strip -->
+          <div class="mx-gutter-md px-gutter-lg py-1.5 rounded-full bg-light-shadow/25 backdrop-blur-xl border border-glass-specular/10 shadow-sm flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-[15px] text-dark-primary shrink-0">push_pin</span>
+              <span class="font-label text-label-sm text-dark-primary shrink-0" data-design-text-token="label-sm">Fijado:</span>
+              <span class="font-body text-body-sm text-glass-specular/95 truncate" data-design-text-token="body-sm">Apartamento confirmado para el 15 de julio en la cala</span>
+            </div>
+            <span class="material-symbols-outlined text-[16px] text-glass-specular/70 shrink-0">chevron_right</span>
+          </div>
+        </div>
+
+        <!-- Message Stream -->
+        <section id="message-stream" aria-label="Mensajes" class="flex-1 overflow-y-auto px-gutter-xl py-gutter-md flex flex-col gap-gutter-md">
+          <!-- Date Divider Pill -->
+          <div class="flex justify-center">
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-shadow/30 backdrop-blur-xl border border-glass-specular/10 font-label text-label-sm text-glass-specular/95 shadow-sm" data-design-text-token="label-sm">
+              Hoy
+            </span>
+          </div>
+
+          <!-- Incoming Text Message with Quoted Reply -->
+          <div class="flex items-end gap-gutter-sm max-w-[72%]">
+            <div class="p-gutter-md rounded-xl rounded-bl-sm bg-light-shadow/30 backdrop-blur-2xl border border-glass-specular/10 shadow-md flex flex-col gap-gutter-xs">
+              <!-- Quoted Reply Glass Card -->
+              <div class="flex items-stretch gap-gutter-sm px-gutter-sm py-gutter-xs rounded-md bg-glass-specular/15">
+                <span class="w-1 rounded-full bg-dark-primary shrink-0"></span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">Tú</span>
+                  <span class="font-body text-body-sm text-glass-specular/75 truncate" data-design-text-token="body-sm">¿Llegaste bien a la cala?</span>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-glass-specular text-pretty px-gutter-xs" data-design-text-token="body-md">
+                ¡Sí! Acabo de llegar, el agua está cristalina e increíble hoy.
+              </p>
+              <span class="self-end font-body text-body-sm text-glass-specular/70 tabular-nums px-gutter-xs" data-design-text-token="body-sm">14:26</span>
+            </div>
+          </div>
+
+          <!-- Outgoing Text Message (Frosted Lead Gray Glass) -->
+          <div class="flex items-end justify-end gap-gutter-sm self-end max-w-[70%]">
+            <div class="px-gutter-lg py-gutter-md rounded-xl rounded-br-sm bg-glass-specular/20 backdrop-blur-2xl border border-glass-specular/15 shadow-md flex flex-col gap-1">
+              <p class="font-body text-body-md text-glass-specular text-pretty" data-design-text-token="body-md">
+                ¡Qué envidia! Mándame alguna foto cuando puedas.
+              </p>
+              <span class="self-end inline-flex items-center gap-1 font-body text-body-sm text-glass-specular/75 tabular-nums" data-design-text-token="body-sm">
+                14:28
+                <span class="material-symbols-outlined text-[15px] text-dark-primary">done_all</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Incoming Multimedia Photo Grid Bubble with HD Badge & Reaction Bar -->
+          <div class="flex flex-col items-start gap-gutter-xs max-w-[68%]">
+            <div class="p-gutter-sm rounded-xl rounded-bl-sm bg-light-shadow/30 backdrop-blur-2xl border border-glass-specular/10 shadow-lg flex flex-col gap-gutter-sm">
+              <div class="grid grid-cols-2 gap-gutter-sm">
+                <div class="relative overflow-hidden rounded-md">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrA9OgH4FHShdzB4soueQCqZdfug3Grp-Nwk9nmR8sl4Ijkovmaeto_q39Rqkan9H2vVYyd4tpPyQ9ngabC4HgUJehRyk7Ol3FBJwx20po4kmwzSIOHyquD2mNaAnHGeiLqrRXtWGeRi5NhJkTn2a3ovFoYEv7f9kmMpTzQdPFEtexRLgepRL7ELXw91QR2tYMBBogbj6uHcdk4ADgWDrVXaukyzQ-fu142IozVzIchqVOUcfUvNKgt55ExwUA" alt="Atardecer en la cala mediterránea" class="w-full h-40 object-cover">
+                  <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-sm bg-light-shadow/60 backdrop-blur-md font-label text-label-sm text-glass-specular" data-design-text-token="label-sm">HD</span>
+                </div>
+                <div class="relative overflow-hidden rounded-md">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAY798jKYS6iBq45trAoRKV8PHqCjmTj29zoR_00EMbP3SUyFI2Y_2EwDVZDzMbgTWw8DPGJOTjrJwRoiB-gKbG-Z7_fwO1yojxUliazVJFJkpdr2-hte4n_dM8oRq1xQmGXjJL9b9VFfS7d_a71b4mQcRfS1VmZbFFt00chdyKkETe4VUlfVajHWpT0pxKIKvwoenu6dLpkYjEMjhKL1yUjSk5H0Q_ptPh6XUj00gYq7KyMnU7zk1BnFlFS4JJVA" alt="Matcha frío y croissant al sol" class="w-full h-40 object-cover">
+                  <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-sm bg-light-shadow/60 backdrop-blur-md font-label text-label-sm text-glass-specular" data-design-text-token="label-sm">HD</span>
+                </div>
+              </div>
+              <div class="px-gutter-sm pb-gutter-xs flex items-end justify-between gap-gutter-md">
+                <p class="font-body text-body-md text-glass-specular text-pretty" data-design-text-token="body-md">
+                  Mira estas fotos de la cala y del desayuno de esta mañana.
+                </p>
+                <span class="font-body text-body-sm text-glass-specular/70 tabular-nums shrink-0" data-design-text-token="body-sm">14:30</span>
+              </div>
+            </div>
+            <!-- Reaction Pill -->
+            <div class="ml-gutter-md -mt-3 z-10 inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-light-shadow/55 backdrop-blur-xl border border-glass-specular/15 shadow-sm">
+              <span class="material-symbols-outlined text-[14px] text-dark-tertiary" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+              <span class="font-label text-label-sm text-glass-specular tabular-nums" data-design-text-token="label-sm">2</span>
+            </div>
+          </div>
+
+          <!-- Incoming Voice Note Bubble with Speed Pill -->
+          <div class="flex items-end gap-gutter-sm max-w-[66%]">
+            <div class="px-gutter-md py-gutter-md rounded-xl rounded-bl-sm bg-light-shadow/30 backdrop-blur-2xl border border-glass-specular/10 shadow-md flex items-center gap-gutter-md">
+              <button type="button" aria-label="Reproducir nota de voz" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-primary text-dark-on-primary shadow-sm hover:bg-dark-primary-container transition-colors duration-state-change shrink-0">
+                <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+              </button>
+              <div class="flex items-center gap-1 h-6" aria-hidden="true">
+                <span class="w-1 h-2.5 rounded-full bg-dark-primary"></span>
+                <span class="w-1 h-4 rounded-full bg-dark-primary"></span>
+                <span class="w-1 h-5 rounded-full bg-dark-primary"></span>
+                <span class="w-1 h-3 rounded-full bg-dark-primary"></span>
+                <span class="w-1 h-6 rounded-full bg-dark-primary"></span>
+                <span class="w-1 h-4 rounded-full bg-glass-specular/35"></span>
+                <span class="w-1 h-5 rounded-full bg-glass-specular/35"></span>
+                <span class="w-1 h-2.5 rounded-full bg-glass-specular/35"></span>
+                <span class="w-1 h-4 rounded-full bg-glass-specular/35"></span>
+                <span class="w-1 h-3 rounded-full bg-glass-specular/35"></span>
+                <span class="w-1 h-5 rounded-full bg-glass-specular/35"></span>
+                <span class="w-1 h-2 rounded-full bg-glass-specular/35"></span>
+              </div>
+              <button type="button" class="px-gutter-sm py-0.5 rounded-full bg-glass-specular/20 font-mono text-mono-sm text-glass-specular tabular-nums shrink-0" data-design-text-token="mono-sm">1.5x</button>
+              <div class="flex flex-col items-end shrink-0">
+                <span class="font-mono text-mono-sm text-glass-specular tabular-nums" data-design-text-token="mono-sm">0:24</span>
+                <span class="font-body text-body-sm text-glass-specular/70 tabular-nums" data-design-text-token="body-sm">14:31</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Outgoing Text Message + Live Typing Pill -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-end justify-end gap-gutter-sm self-end max-w-[70%]">
+              <div class="px-gutter-lg py-gutter-md rounded-xl rounded-br-sm bg-glass-specular/20 backdrop-blur-2xl border border-glass-specular/15 shadow-md flex flex-col gap-1">
+                <p class="font-body text-body-md text-glass-specular text-pretty" data-design-text-token="body-md">
+                  ¡Brutales! Guardamos ese sitio para el finde que viene.
+                </p>
+                <span class="self-end inline-flex items-center gap-1 font-body text-body-sm text-glass-specular/75 tabular-nums" data-design-text-token="body-sm">
+                  14:32
+                  <span class="material-symbols-outlined text-[15px] text-dark-primary">done_all</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Typing Indicator Glass Pill -->
+            <div class="self-start inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-shadow/30 backdrop-blur-xl border border-glass-specular/10 shadow-sm">
+              <div class="flex items-center gap-1" aria-hidden="true">
+                <span class="w-1.5 h-1.5 rounded-full bg-dark-primary"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-dark-primary/70"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-dark-primary/40"></span>
+              </div>
+              <span class="font-body text-body-sm text-glass-specular/85" data-design-text-token="body-sm">Sofía está escribiendo...</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Floating Translucent Liquid Glass Composer Bar -->
+        <footer class="z-20 mx-gutter-lg mb-gutter-lg">
+          <form id="composer-form" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-shadow/30 backdrop-blur-2xl border border-glass-specular/15 shadow-lg">
+            <button type="button" aria-label="Adjuntar archivo" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-glass-specular/10 hover:bg-glass-specular/20 text-glass-specular transition-colors duration-state-change shrink-0 shadow-sm">
+              <span class="material-symbols-outlined text-[20px]">add</span>
+            </button>
+
+            <button type="button" aria-label="Elegir emoji o sticker" class="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-glass-specular/15 text-glass-specular/70 hover:text-glass-specular transition-colors duration-state-change shrink-0">
+              <span class="material-symbols-outlined text-[20px]">sentiment_satisfied</span>
+            </button>
+
+            <input id="message-input" type="text" aria-label="Escribe un mensaje" placeholder="Escribe un mensaje..." class="flex-1 bg-transparent border-none px-gutter-xs py-1 font-body text-body-md text-glass-specular placeholder:text-glass-specular/55 focus:ring-0">
+
+            <button type="button" aria-label="Enviar foto o video" class="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-glass-specular/15 text-glass-specular/70 hover:text-glass-specular transition-colors duration-state-change shrink-0">
+              <span class="material-symbols-outlined text-[20px]">photo_camera</span>
+            </button>
+
+            <button type="button" aria-label="Grabar nota de voz" class="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-glass-specular/15 text-glass-specular/70 hover:text-glass-specular transition-colors duration-state-change shrink-0">
+              <span class="material-symbols-outlined text-[20px]">mic</span>
+            </button>
+
+            <!-- COMPONENT: button-icon-primary -->
+            <button data-component-id="button-icon-primary" data-component-type="button" data-component-variant="icon" type="submit" aria-label="Enviar mensaje" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container active:scale-95 transition-all duration-state-change shadow-md ring-1 ring-glass-specular/15 shrink-0">
+              <span class="material-symbols-outlined text-[20px]">arrow_upward</span>
+            </button>
+          </form>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const filterButtons = document.querySelectorAll('.chat-filter-btn');
+      const chatRows = document.querySelectorAll('.chat-row');
+      const searchInput = document.getElementById('chat-search');
+      const activeName = document.getElementById('active-chat-name');
+      const activeStatus = document.getElementById('active-chat-status');
+      const composerForm = document.getElementById('composer-form');
+      const messageInput = document.getElementById('message-input');
+      const messageStream = document.getElementById('message-stream');
+
+      let currentFilter = 'all';
+
+      function applyFilters() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        chatRows.forEach((row) => {
+          const name = (row.dataset.chatName || '').toLowerCase();
+          const matchesQuery = !query || name.includes(query);
+          const matchesFilter =
+            currentFilter === 'all' ||
+            (currentFilter === 'unread' && row.dataset.unread === 'true') ||
+            (currentFilter === 'favorites' && row.dataset.favorite === 'true') ||
+            (currentFilter === 'groups' && row.dataset.group === 'true');
+          row.hidden = !(matchesQuery && matchesFilter);
+        });
+      }
+
+      filterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentFilter = btn.dataset.filter || 'all';
+          filterButtons.forEach((b) => {
+            const isActive = b === btn;
+            b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            if (isActive) {
+              b.className = 'chat-filter-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-glass-specular/20 backdrop-blur-md text-glass-specular font-label text-label-md shadow-sm transition-colors duration-state-change shrink-0';
+            } else {
+              b.className = 'chat-filter-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-glass-specular/10 backdrop-blur-md text-glass-specular/85 hover:bg-glass-specular/15 font-label text-label-md transition-colors duration-state-change shrink-0';
+            }
+          });
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+
+      chatRows.forEach((row) => {
+        row.addEventListener('click', () => {
+          chatRows.forEach((r) => {
+            r.className = 'chat-row flex items-center gap-gutter-md w-full p-gutter-md rounded-lg hover:bg-glass-specular/10 border border-transparent text-left transition-all duration-state-change';
+          });
+          row.className = 'chat-row active-chat flex items-center gap-gutter-md w-full p-gutter-md rounded-lg bg-glass-specular/15 backdrop-blur-xl border border-glass-specular/10 shadow-md text-left transition-all duration-state-change';
+          activeName.textContent = row.dataset.chatName || 'Chat';
+          activeStatus.textContent = row.dataset.chatStatus || '';
+        });
+      });
+
+      composerForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = (messageInput.value || '').trim();
+        if (!text) return;
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-end justify-end gap-gutter-sm self-end max-w-[70%]';
+        const bubble = document.createElement('div');
+        bubble.className = 'px-gutter-lg py-gutter-md rounded-xl rounded-br-sm bg-glass-specular/20 backdrop-blur-2xl border border-glass-specular/15 shadow-md flex flex-col gap-1';
+
+        const p = document.createElement('p');
+        p.className = 'font-body text-body-md text-glass-specular text-pretty';
+        p.setAttribute('data-design-text-token', 'body-md');
+        p.textContent = text;
+
+        const meta = document.createElement('span');
+        meta.className = 'self-end inline-flex items-center gap-1 font-body text-body-sm text-glass-specular/75 tabular-nums';
+        meta.setAttribute('data-design-text-token', 'body-sm');
+        meta.textContent = hh + ':' + mm + ' ';
+
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-outlined text-[15px] text-dark-primary';
+        icon.textContent = 'done';
+        meta.appendChild(icon);
+
+        bubble.appendChild(p);
+        bubble.appendChild(meta);
+        wrapper.appendChild(bubble);
+        messageStream.appendChild(wrapper);
+
+        messageInput.value = '';
+        messageStream.scrollTop = messageStream.scrollHeight;
+      });
+    })();
+  </script>
+
+
+</body></html>

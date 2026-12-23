@@ -1,0 +1,94 @@
+---
+import NavRailItem from './NavRailItem.astro';
+import ProfileRailAvatar from './profile/ProfileRailAvatar.svelte';
+import { ICONS } from '../../lib/icons';
+
+const top = [
+  { label: 'Chats', section: 'chats', icon: ICONS.chat_bubble_fill, badgeId: 'rail-unread' },
+  {
+    label: 'Archivados',
+    section: 'archived',
+    icon: ICONS.archive,
+    badgeId: 'rail-archived-count',
+  },
+  {
+    label: 'Canales',
+    section: 'channels',
+    icon: ICONS.campaign,
+    badgeId: 'rail-channels-count',
+  },
+  {
+    label: 'Comunidades',
+    section: 'communities',
+    icon: ICONS.groups,
+    badgeId: 'rail-communities-count',
+  },
+  { label: 'Llamadas', section: 'calls', icon: ICONS.call },
+  { label: 'Estados', section: 'status', icon: ICONS.donut_large },
+  { label: 'Galería', section: 'media', icon: ICONS.photo_library },
+];
+const bottom = [
+  { label: 'Destacados', section: 'starred', icon: ICONS.star, variant: 'bottom' as const },
+  { label: 'Ajustes', section: 'settings', icon: ICONS.settings, variant: 'bottom' as const },
+];
+---
+
+<nav
+  aria-label="Navegación principal"
+  id="nav-rail"
+  class="scrollbar-overlay glass-rail flex min-h-0 flex-col items-center justify-between gap-gutter-md
+    overflow-y-auto border-r px-gutter-sm py-gutter-xl"
+>
+  <div class="rail-top flex w-full flex-col items-center gap-gutter-xl">
+    <div aria-hidden="true" class="rail-title-space mac-title-space hidden h-7 shrink-0"></div>
+    <div class="rail-top-group flex w-full flex-col items-center gap-gutter-md">
+      {top.map((item, i) => <NavRailItem {...item} active={i === 0} />)}
+    </div>
+  </div>
+  <p
+    id="navigation-message"
+    role="status"
+    aria-live="polite"
+    class="break-words px-gutter-xs text-center text-label-sm text-error"
+  >
+  </p>
+  <div class="rail-bottom flex flex-col items-center gap-gutter-md">
+    {bottom.map((item) => <NavRailItem {...item} />)}
+    <button
+      type="button"
+      data-section="profile"
+      aria-label="Tu perfil"
+      title="Tu perfil"
+      class="rail-item relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden
+        rounded-full border-2 border-glass-specular bg-secondary-container/90 font-label
+        text-label-md text-on-secondary-container shadow-sm transition-all
+        duration-state-change hover:opacity-90 active:scale-95
+        disabled:cursor-default disabled:opacity-40"
+    >
+      <ProfileRailAvatar client:load />
+    </button>
+  </div>
+</nav>
+
+<style>
+  @media (max-height: 620px) {
+    #nav-rail {
+      gap: 0.25rem;
+      padding-top: 0.375rem;
+      padding-bottom: 0.375rem;
+    }
+    #nav-rail :global(.rail-top) { gap: 0.375rem; }
+    #nav-rail :global(.rail-top-group) { gap: 0.25rem; }
+    #nav-rail :global(.rail-bottom) { gap: 0.25rem; }
+    #nav-rail :global(.rail-title-space) { display: none; }
+  }
+  #nav-rail [data-section='profile'][aria-current='page'],
+  #nav-rail [data-section='profile'][aria-current='page']:hover {
+    border-color: var(--color-glass-specular);
+    background-color: color-mix(in srgb, var(--color-secondary-container) 90%, transparent);
+    color: var(--color-on-secondary-container);
+    box-shadow:
+      0 0 0 2px var(--color-primary),
+      0 4px 6px -1px color-mix(in srgb, var(--color-shadow) 14%, transparent);
+  }
+</style>

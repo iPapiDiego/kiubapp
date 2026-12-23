@@ -1,0 +1,68 @@
+---
+import Toggle from '../../ui/Toggle.astro';
+import SettingsCard from './SettingsCard.astro';
+
+const BUTTON =
+  'min-h-11 rounded-lg border border-outline-variant px-4 py-2 text-label-lg text-on-surface hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
+---
+
+<section
+  id="settings-section-notifications"
+  data-settings-section="notifications"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard title="Avisos" description="Avisos del sistema">
+    <div class="settings-rows">
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Mostrar notificaciones</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Avisa de mensajes nuevos aunque la ventana esté oculta
+          </p>
+        </div>
+        <Toggle id="notifications-toggle" label="Mostrar notificaciones" />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Mostrar nombre y texto</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Muestra el chat y el mensaje; con la app bloqueada se ocultan
+          </p>
+        </div>
+        <Toggle id="notifications-content" label="Mostrar nombre y texto" />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Sonido</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Suena al llegar un aviso
+          </p>
+        </div>
+        <Toggle id="notifications-sound" label="Sonido" checked />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md py-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Permiso del sistema</p>
+          <p id="notifications-permission" role="status" class="text-body-sm text-on-surface-variant">
+            Comprobando…
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <button id="notifications-system-settings" type="button" class={BUTTON} hidden>
+            Abrir Ajustes del Sistema
+          </button>
+          <button id="notifications-test" type="button" class={BUTTON} disabled>
+            Enviar aviso de prueba
+          </button>
+        </div>
+      </div>
+    </div>
+    <p
+      id="notifications-message"
+      role="status"
+      aria-live="polite"
+      class="text-body-md text-on-surface-variant"
+    ></p>
+  </SettingsCard>
+</section>

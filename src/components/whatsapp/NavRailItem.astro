@@ -1,0 +1,46 @@
+---
+interface Props {
+  label: string;
+  section: string;
+  icon: string;
+  active?: boolean;
+  badgeId?: string;
+  variant?: 'top' | 'bottom';
+}
+const { label, section, icon, active = false, badgeId, variant = 'top' } = Astro.props;
+const size = variant === 'top' ? 'h-11 w-11' : 'h-10 w-10';
+const iconSize = variant === 'top' ? 'h-[22px] w-[22px]' : 'h-5 w-5';
+---
+
+<button
+  type="button"
+  data-section={section}
+  aria-label={label}
+  aria-current={active ? 'page' : undefined}
+  title={label}
+  class:list={[
+    'rail-item glass-button relative inline-flex shrink-0 items-center justify-center rounded-full ' +
+      'text-on-surface transition-all duration-state-change active:scale-95 ' +
+      'disabled:cursor-default disabled:opacity-40',
+    size,
+  ]}
+>
+  <span
+    class:list={['inline-flex [&>svg]:h-full [&>svg]:w-full', iconSize]}
+    aria-hidden="true"
+    set:html={icon}
+  />
+  {
+    badgeId && (
+      <span
+        id={badgeId}
+        hidden
+        aria-hidden="true"
+        class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center
+          rounded-full border-2 border-surface-container-lowest bg-tertiary px-gutter-xs
+          font-label text-label-sm tabular-nums text-on-tertiary shadow-sm"
+        >0</span
+      >
+    )
+  }
+</button>

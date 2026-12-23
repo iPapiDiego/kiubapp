@@ -1,0 +1,236 @@
+---
+import Toggle from '../../ui/Toggle.astro';
+import ListRow from '../../ui/ListRow.astro';
+import SettingsCard from './SettingsCard.astro';
+
+const manualUpdateCommand =
+  'gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh update';
+---
+
+<section
+  id="settings-section-about"
+  data-settings-section="about"
+  aria-labelledby="settings-section-title"
+  hidden
+  class="flex flex-col gap-gutter-xl"
+>
+  <SettingsCard title="Acerca de" description="Información de la aplicación">
+    <div class="settings-rows">
+      <ListRow title="WhatsApp" description="Aplicación de escritorio">
+        <span id="app-version" class="text-body-md text-on-surface-variant">Versión</span>
+      </ListRow>
+    </div>
+  </SettingsCard>
+
+  <SettingsCard title="Actualizaciones" description="Versión firmada para macOS y Linux">
+    <div class="flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <p id="updater-last-check" class="text-body-sm text-on-surface-variant">
+          Última búsqueda: Nunca
+        </p>
+        <button
+          id="updater-check"
+          type="button"
+          class="updater-action glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm
+            font-label text-label-lg text-on-surface transition-colors duration-state-change
+            focus-visible:outline-primary">Buscar actualizaciones</button
+        >
+      </div>
+      <p
+        id="updater-phase"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class="min-h-5 text-body-md text-on-surface-variant"
+      >
+        Listo para buscar actualizaciones.
+      </p>
+      <div
+        id="updater-neutral-notice"
+        hidden
+        role="status"
+        aria-live="polite"
+        class="rounded-xl border border-glass-specular/60 glass-tint [--glass-tint-o:35%]
+          px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant"
+      ></div>
+      <div
+        id="updater-error"
+        hidden
+        role="alert"
+        class="flex flex-wrap items-center justify-between gap-gutter-sm rounded-xl border
+          border-error/50 bg-error-container/40 p-gutter-md"
+      >
+        <p id="updater-error-text" class="text-body-sm text-error"></p>
+        <button
+          id="updater-retry"
+          type="button"
+          class="updater-action glass-button min-h-11 rounded-full px-gutter-md py-gutter-xs
+            font-label text-label-sm text-on-surface focus-visible:outline-primary"
+          >Reintentar</button
+        >
+      </div>
+      <div
+        id="updater-update"
+        hidden
+        class="flex flex-col gap-gutter-sm rounded-xl border border-glass-specular/60 glass-tint
+          [--glass-tint-o:35%] p-gutter-md"
+      >
+        <p id="updater-update-title" class="font-title text-title-md text-on-surface"></p>
+        <p
+          id="updater-update-notes"
+          class="whitespace-pre-line break-words text-body-sm text-on-surface-variant"
+        ></p>
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button
+            id="updater-install"
+            type="button"
+            hidden
+            class="updater-action min-h-11 rounded-full bg-primary px-gutter-lg py-gutter-sm
+              font-label text-label-lg text-on-primary shadow-sm transition-opacity
+              hover:opacity-95 focus-visible:outline-primary">Descargar e instalar</button
+          >
+          <button
+            id="updater-restart"
+            type="button"
+            hidden
+            class="updater-action min-h-11 rounded-full bg-primary px-gutter-lg py-gutter-sm
+              font-label text-label-lg text-on-primary shadow-sm transition-opacity
+              hover:opacity-95 focus-visible:outline-primary">Reiniciar para actualizar</button
+          >
+        </div>
+      </div>
+      <div id="updater-progress-wrap" hidden class="flex flex-col gap-gutter-xs">
+        <div
+          id="updater-progress"
+          role="progressbar"
+          aria-label="Progreso de la actualización"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          aria-valuetext="Sin actualización en curso"
+          class="h-2.5 w-full overflow-hidden rounded-full bg-surface-container-high"
+        >
+          <div id="updater-progress-fill" class="h-full w-0 rounded-full bg-primary"></div>
+        </div>
+        <p
+          id="updater-progress-label"
+          class="text-body-sm tabular-nums text-on-surface-variant"
+        ></p>
+      </div>
+      <div
+        id="updater-dev-notice"
+        hidden
+        class="rounded-xl border border-glass-specular/60 glass-tint [--glass-tint-o:35%]
+          px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant"
+      >
+        Estás en modo de desarrollo: se puede buscar, pero no instalar.
+      </div>
+      <div
+        id="updater-deb-notice"
+        hidden
+        class="flex flex-col gap-gutter-sm rounded-xl border border-glass-specular/60 glass-tint
+          [--glass-tint-o:35%] p-gutter-md"
+      >
+        <p class="text-body-sm text-on-surface">
+          Esta instalación .deb no se puede actualizar desde la app. Ejecuta el comando oficial:
+        </p>
+        <code
+          id="updater-manual-command"
+          class="block select-all break-words rounded-lg bg-surface-container-lowest/60
+            p-gutter-sm text-mono-sm text-on-surface">{manualUpdateCommand}</code
+        >
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button
+            id="updater-copy-command"
+            type="button"
+            class="updater-action glass-button min-h-9 rounded-full px-gutter-md py-gutter-xs
+              font-label text-label-sm text-on-surface focus-visible:outline-primary"
+            >Copiar</button
+          >
+          <span
+            id="updater-copy-status"
+            role="status"
+            aria-live="polite"
+            class="text-body-sm text-on-surface-variant"
+          ></span>
+        </div>
+      </div>
+      <div class="border-t border-glass-specular/60 pt-gutter-sm">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <Toggle id="updater-check-startup" label="Buscar al iniciar" checked={true} />
+          <label for="updater-check-startup" class="font-title text-title-md text-on-surface">
+            Buscar al iniciar
+          </label>
+        </div>
+        <p class="mt-gutter-xs text-body-sm text-on-surface-variant">
+          Comprueba una vez al día, 30 s después de abrir la app. No hace consultas periódicas.
+        </p>
+      </div>
+    </div>
+  </SettingsCard>
+
+  <div id="updater-token-card">
+    <SettingsCard title="Permiso de GitHub">
+      <form id="updater-token-form" class="flex flex-col gap-gutter-sm" novalidate>
+        <label for="updater-token-input" class="text-label-lg text-on-surface">
+          Permiso de GitHub
+        </label>
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <input
+            id="updater-token-input"
+            type="password"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="github_pat_…"
+            aria-describedby="updater-token-hint updater-token-status updater-token-message"
+            class="glass-field field-outline min-h-11 min-w-0 flex-1 rounded-xl px-gutter-md py-gutter-sm
+              text-body-md text-on-surface placeholder:text-on-surface-variant
+              focus-visible:outline-primary"
+          />
+          <button
+            id="updater-token-save"
+            type="submit"
+            class="updater-action min-h-11 rounded-full bg-primary px-gutter-lg py-gutter-sm
+              font-label text-label-lg text-on-primary shadow-sm transition-opacity
+              hover:opacity-95 focus-visible:outline-primary">Guardar</button
+          >
+          <button
+            id="updater-token-remove"
+            type="button"
+            class="updater-action glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm
+              font-label text-label-lg text-on-surface focus-visible:outline-primary"
+            >Quitar</button
+          >
+        </div>
+        <p id="updater-token-hint" class="text-body-sm text-on-surface-variant">
+          Token de GitHub con permiso «Contents: read» solo para este repositorio; se guarda en el
+          llavero de este equipo.
+        </p>
+        <p
+          id="updater-token-status"
+          role="status"
+          aria-live="polite"
+          class="text-body-sm text-on-surface-variant"
+          >No hay permiso guardado.</p
+        >
+        <p id="updater-token-message" role="alert" class="min-h-5 text-body-md text-error"></p>
+      </form>
+    </SettingsCard>
+  </div>
+</section>
+
+<script>
+  import '../../../scripts/updater-settings';
+</script>
+
+<style>
+  #settings-section-about .updater-action:disabled {
+    opacity: 1;
+    cursor: not-allowed;
+    border-color: color-mix(in srgb, var(--color-outline) 55%, transparent) !important;
+    background-color: var(--color-surface-container-high) !important;
+    color: var(--color-on-surface-variant) !important;
+    box-shadow: none;
+  }
+</style>

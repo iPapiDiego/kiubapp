@@ -1,0 +1,133 @@
+import type { Chat, Message, PinnedMessage } from '../types/wa';
+import { isReadOnlyKind } from './conversation-logic';
+
+export interface DemoConversation {
+  messages: Message[];
+  pinned: PinnedMessage | null;
+  presence: { typing: boolean; online: boolean | null };
+  nextBefore: string | null;
+}
+
+const PINNED = 'Apartamento confirmado para el 15 de julio en la cala';
+
+function todayAt(hours: number, minutes: number): number {
+  const now = new Date();
+  return Math.floor(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).getTime() / 1000,
+  );
+}
+
+function baseMessage(overrides: Partial<Message> & { id: string; timestamp: number }): Message {
+  return {
+    chat_jid: 'demo@s.whatsapp.net',
+    sender_jid: 'demo-peer@s.whatsapp.net',
+    sender_name: 'Sofía Martínez',
+    from_me: false,
+    kind: 'text',
+    text: null,
+    caption: null,
+    media: null,
+    quoted: null,
+    reactions: [],
+    status: null,
+    edited: false,
+    starred: false,
+    ...overrides,
+  };
+}
+
+/** Conversación inventada como la del mockup para el modo demo fuera de Tauri. */
+export function demoConversation(chat: { jid: string; name: string; kind: Chat['kind'] }): DemoConversation {
+  const peer = chat.kind === 'group' ? 'Sofía' : chat.name;
+  const mine = 'Tú';
+  const messages: Message[] = [
+    baseMessage({
+      id: 'demo-1',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 26),
+      text: '¡Sí! Acabo de llegar, el agua está cristalina e increíble hoy.',
+      quoted: { id: 'demo-old-1', sender_name: mine, preview: '¿Llegaste bien a la cala?' },
+    }),
+    baseMessage({
+      id: 'demo-2',
+      chat_jid: chat.jid,
+      sender_name: mine,
+      from_me: true,
+      timestamp: todayAt(14, 28),
+      text: '¡Qué envidia! Mándame alguna foto cuando puedas.',
+      status: 'read',
+    }),
+    baseMessage({
+      id: 'demo-3',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 30),
+      kind: 'image',
+      media: {
+        mime: 'image/svg+xml', size: 148_000, duration_s: 0, file_name: 'cala.svg',
+        has_thumb: true, width: 600, height: 840,
+      },
+    }),
+    baseMessage({
+      id: 'demo-3b',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 30),
+      kind: 'image',
+      caption: 'Mira estas fotos de la cala y del desayuno de esta mañana.',
+      media: {
+        mime: 'image/svg+xml', size: 132_000, duration_s: 0, file_name: 'desayuno.svg',
+        has_thumb: true, width: 1100, height: 720,
+      },
+      reactions: [{ emoji: '❤️', count: 2, from_me: false }],
+    }),
+    baseMessage({
+      id: 'demo-4',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 31),
+      kind: 'voice',
+      media: { mime: 'audio/ogg', size: 42_000, duration_s: 24, file_name: '', has_thumb: false },
+    }),
+    baseMessage({
+      id: 'demo-4b',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 31),
+      kind: 'image',
+      media: {
+        mime: 'image/svg+xml', size: 128_000, duration_s: 0, file_name: 'cala-vertical.svg',
+        has_thumb: true, width: 720, height: 960,
+      },
+    }),
+    baseMessage({
+      id: 'demo-5',
+      chat_jid: chat.jid,
+      sender_name: mine,
+      from_me: true,
+      timestamp: todayAt(14, 32),
+      text: '¡Brutales! Guardamos ese sitio para el finde que viene.',
+      quoted: {
+        id: 'demo-4b',
+        sender_name: peer,
+        preview: '📷 Foto',
+        kind: 'image',
+        has_thumb: true,
+        available: true,
+      },
+      status: 'read',
+    }),
+  ];
+  return {
+    messages,
+    pinned: { id: 'demo-pinned', preview: PINNED },
+    presence: isReadOnlyKind(chat.kind)
+      ? { typing: false, online: null }
+      : {
+          typing: chat.kind !== 'group',
+          online: chat.kind === 'direct' ? true : null,
+        },
+    nextBefore: null,
+  };
+}

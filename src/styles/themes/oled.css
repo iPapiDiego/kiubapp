@@ -1,0 +1,464 @@
+/*
+ * Tema OLED. Mockup: chats_principales_cristal_oled.
+ * Negro profundo con superficies casi negras y bordes tenues.
+ * Incluye valores de cristal propios (opcionales) descritos en docs/THEMES.md.
+ */
+html[data-theme="oled"] {
+  /* Desglose de almacenamiento: contraste >= 3:1 sobre surface-container-high. */
+  --color-storage-photos: #7db8ff;
+  --color-storage-videos: #f5d76e;
+  --color-storage-audios: #e08be0;
+  --color-storage-documents: #4fd1b0;
+  --color-storage-others: #ff7f66;
+  --color-primary: #78cf95;
+  --color-on-primary: #00391c;
+  --color-primary-container: #1f5537;
+  --color-on-primary-container: #d5ecdd;
+  --color-secondary: #b7c2ba;
+  --color-on-secondary: #222a25;
+  --color-secondary-container: #262a27;
+  --color-on-secondary-container: #cbd1cd;
+  --color-active-container: #1e3b2a;
+  --color-on-active-container: #dbe8df;
+  --color-tertiary: #ffb2b7;
+  --color-on-tertiary: #601120;
+  --color-tertiary-container: #ad4c57;
+  --color-on-tertiary-container: #ffe8e8;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+  --color-background: #000000;
+  --color-on-background: #dfe3e0;
+  --color-surface: #000000;
+  --color-surface-dim: #000000;
+  --color-surface-bright: #2a2e2b;
+  --color-surface-container-lowest: #000000;
+  --color-surface-container-low: #0a0b0a;
+  --color-surface-container: #101211;
+  --color-surface-container-high: #1a1c1b;
+  --color-surface-container-highest: #252826;
+  --color-on-surface: #dfe3e0;
+  --color-surface-variant: #343835;
+  --color-on-surface-variant: #b3b8b4;
+  --color-outline: #7f8580;
+  --color-outline-variant: #343835;
+  --color-inverse-surface: #dfe3e0;
+  --color-inverse-on-surface: #2c2f2d;
+  --color-inverse-primary: #216b40;
+  --color-shadow: #000000;
+  --color-scrim: #000000;
+  --color-read: #6cc7ff;
+  --color-tick: #a8b3ad;
+  --color-glass-specular: rgb(255 255 255 / 0.10);
+  --wa-accent: #78cf95;
+  --glass-base: #000000;
+  /* Valor por defecto de Transparencia: 60. En el modelo propio de este tema
+     es el punto donde --desktop-fade = 1 y --desktop-dense = 0, de modo que
+     las superficies negras (85/90/95 %) y los velos blancos (5-20 %) del
+     mockup coinciden 1:1. */
+  --theme-glass-transparency-default: 0.6;
+  /* Sombras exactas de Tailwind usadas por el mockup (sm/md/lg/2xl). */
+  --oled-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --oled-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --oled-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --theme-desktop-veil: var(--color-surface-container-highest);
+  --window-backdrop: desktop;
+  --window-tint: rgb(0 0 0 / 40%);
+  --window-tint-rgb: 0 0 0;
+  --window-tint-o: 40%;
+  --window-material: hud;
+  --theme-window-veil-o: 94%;
+  --window-fallback: #000000;
+  --prism-base: transparent;
+  --prism-image: none;
+
+  /* Cristal propio del tema (OLED negro, vidrio blanco muy tenue) */
+  --theme-glass-window-c: #000000;
+  --theme-glass-window-o: 0%;
+  --theme-glass-rail-c: #000000;
+  --theme-glass-rail-o: 43%;
+  --theme-glass-panel-c: #000000;
+  --theme-glass-panel-o: 43%;
+  --theme-glass-main-c: #000000;
+  --theme-glass-main-o: 43%;
+  --theme-glass-float-c: #0a0b0a;
+  --theme-glass-float-o: 90%;
+  --theme-glass-field-c: #1a1c1b;
+  --theme-glass-field-o: 90%;
+  --theme-glass-field-focus-o: 100%;
+  --theme-glass-menu-c: #101211;
+  --theme-glass-menu-o: 96%;
+  --theme-glass-row-c: #1e3b2a;
+  --theme-glass-row-o: 48%;
+  --theme-glass-card-c: #101211;
+  --theme-glass-card-o: 90%;
+  --theme-glass-bubble-in-c: #1a1c1b;
+  --theme-glass-bubble-out-c: #1e3b2a;
+  --theme-glass-bubble-out-o: 57%;
+  --theme-glass-chip-c: #1a1c1b;
+  --theme-glass-chip-o: 90%;
+  --theme-glass-chip-active-c: #1e3b2a;
+  --theme-glass-chip-active-o: 100%;
+  --theme-glass-chip-active-text: var(--color-on-active-container);
+  --theme-glass-button-c: #1a1c1b;
+  --theme-glass-button-o: 90%;
+  --theme-glass-button-hover-o: 100%;
+  --theme-glass-specular-top: rgb(255 255 255 / 0.12);
+  --theme-glass-specular-bottom: rgb(255 255 255 / 0.06);
+  --theme-glass-reflection: rgb(255 255 255 / 0.09);
+  --theme-glass-saturation: 125%;
+  --theme-glass-dim: 1;
+  --theme-glass-blur-window: 40px;
+  --theme-glass-blur-float: 40px;
+  --theme-glass-blur-menu: 32px;
+}
+
+/* ==========================================================================
+   OLED: fidelidad exacta al mockup
+   chats_principales_cristal_oled_whatsapp_liquid_glass.html
+   Los selectores se limitan a oled.
+   ========================================================================== */
+
+/* Ventana: solo borde, radio y sombra; el velo lo pinta desktop-glass.css. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-window {
+  border: 1px solid rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+
+/* Bloques: superficies del tema (cabecera, composer, tarjetas y controles). */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-float {
+  background-color: color-mix(in srgb, var(--color-surface-container-low) clamp(0%, calc(90% * var(--desktop-fade) + 10% * var(--desktop-dense)), 100%), transparent); background-image: none;
+  border: 1px solid var(--color-outline-variant); box-shadow: var(--oled-shadow-lg); text-shadow: none; color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {
+  background-color: color-mix(in srgb, var(--oled-fill, var(--color-surface-container-high)) clamp(0%, calc(90% * var(--desktop-fade) + 10% * var(--desktop-dense)), 100%), transparent);
+  background-image: none; box-shadow: var(--oled-shadow, var(--oled-shadow-sm));
+  border: 1px solid var(--oled-border, transparent); text-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: none;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {
+  --oled-fill: var(--color-surface-container-high); --oled-border: transparent; --oled-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-field {
+  --oled-fill: var(--color-surface-container-high); --oled-border: var(--color-outline-variant); --oled-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-field:focus-within {
+  background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(90% * var(--desktop-fade)), transparent);
+  border-color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-button {
+  --oled-border: transparent; --oled-shadow: var(--oled-shadow-sm); border-width: 0;
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-button:hover {
+  --oled-fill: var(--color-surface-container-highest);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-card {
+  --oled-fill: var(--color-surface-container);
+  --oled-border: var(--color-outline-variant); --oled-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-chip {
+  --oled-border: transparent; --oled-shadow: none; border-width: 0; box-shadow: none;
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-chip[aria-pressed='true'] {
+  --oled-fill: var(--color-active-container); border-width: 0; box-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-row-active {
+  --oled-fill: var(--color-surface-container-highest); --oled-border: var(--color-outline-variant); --oled-shadow: var(--oled-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in {
+  --oled-border: var(--color-outline-variant); --oled-shadow: var(--oled-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out {
+  background-color: transparent;  --oled-border: var(--color-outline-variant);
+  --oled-shadow: var(--oled-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-tint {
+  --oled-border: transparent; --oled-shadow: none; border-width: 0; box-shadow: none;
+}
+
+/* Rail: espacio de los controles nativos y botones del mockup. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #nav-rail .mac-title-space {
+  display: block; position: relative; width: 48px; height: 12px;
+}
+/* Sin puntos decorativos: los controles de ventana son los nativos. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
+  background-color: var(--color-primary); color: var(--color-on-primary); border-width: 0; box-shadow: var(--oled-shadow-md);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #nav-rail [data-section='profile'] {
+  background-color: var(--color-surface-container-highest); border: 1px solid rgb(255 255 255 / 0.12); color: var(--color-on-surface);
+  box-shadow: var(--oled-shadow-sm); font-weight: 500;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #nav-rail .rail-item.glass-button:not([aria-current='page']):hover {
+  --oled-fill: var(--color-surface-container-highest);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #nav-rail :is(#rail-unread, #rail-archived-count) {
+  border-color: var(--color-background); padding-inline: 6px; box-shadow: var(--oled-shadow-sm);
+}
+
+/* Lista: cabecera, buscador, filtros y filas. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'] > header h1 {
+  color: var(--color-on-surface); font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'] > header .glass-tint {
+  border-width: 0; padding-block: 2px; color: var(--color-primary); box-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'] form[role='search'] {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'] form[role='search'] > span {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'] form[role='search'] input {
+  color: var(--color-on-surface); font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell aside[aria-label='Lista de conversaciones'] form[role='search'] input::placeholder {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root aside[aria-label='Lista de conversaciones'] [role='group'] {
+  margin: 0; padding: 0 0 2px; gap: 4px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root aside[aria-label='Lista de conversaciones'] [role='group'] .glass-chip {
+  border-width: 0; box-shadow: none; color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root aside[aria-label='Lista de conversaciones'] [role='group'] .glass-chip[aria-pressed='true'] { box-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row {
+  color: var(--color-on-surface); font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row:not(.glass-row-active):hover {
+  background-color: var(--color-surface-container-highest);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row > div:first-child > div:first-child {
+  border: 0; box-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row > div:first-child > div:first-child.bg-primary-container {
+  background-color: var(--color-primary-container); color: var(--color-on-primary-container);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row > div:first-child > div:first-child.bg-secondary-container {
+  background-color: var(--color-secondary-container); color: var(--color-on-secondary-container);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row:has([aria-label='Silenciado']) > div:first-child > div:first-child {
+  background-color: var(--color-secondary-container); color: var(--color-on-secondary-container);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row [role='img'][aria-label='En línea'] {
+  border-color: var(--color-background); box-shadow: var(--oled-shadow-sm);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row > div.flex-1 .font-title.text-title-md.text-on-surface {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row .font-body.text-body-sm.text-on-surface {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row .font-body.text-body-sm.text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row > div.flex-1 > div:first-child > span:last-child.font-body.text-body-sm.text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row .flex-1 > div:last-child > span:last-child .text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .chat-row span.rounded-full.bg-primary {
+  padding-inline: 6px; color: var(--color-on-primary); box-shadow: var(--oled-shadow-sm);
+}
+
+/* Conversación: cabecera, fijado y stream. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] .conversation-top {
+  margin-top: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] footer {
+  margin-bottom: 16px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] header .relative.shrink-0 > div:first-child {
+  border: 0; box-shadow: var(--oled-shadow-sm); color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] header .relative.shrink-0 > div:first-child.bg-primary-container {
+  background-color: var(--color-primary-container); color: var(--color-on-primary-container);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] header .relative.shrink-0 > div:first-child.bg-secondary-container {
+  background-color: var(--color-secondary-container); color: var(--color-on-secondary-container);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] header [role='img'][aria-label='En línea'] {
+  border-color: var(--color-background); box-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] header h2 {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] header h2 + span {
+  width: 15px; height: 15px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] .glass-field {
+  --oled-border: var(--color-outline-variant); --oled-shadow: var(--oled-shadow-sm); color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] .glass-field > div:first-child > span:first-child {
+  width: 15px; height: 15px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] .glass-field .text-on-surface {
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] .glass-field .text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] .glass-field .text-primary {
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] {
+  padding-block: 12px; font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .absolute.inset-x-0 > div {
+  padding-bottom: 12px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-chip {
+  border: 1px solid rgb(255 255 255 / 0.1); box-shadow: var(--oled-shadow-sm);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-chip .font-body.text-body-sm.text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-chip span.bg-primary {
+  background-color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-chip span[class*='bg-primary/70'] {
+  background-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-chip span[class*='bg-primary/40'] {
+  background-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+
+/* Burbujas: citas, metadatos, fotos, reacción y nota de voz. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in,
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out {
+  color: var(--color-on-surface); font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-bubble-in, .glass-bubble-out) > span.self-end {
+  display: flex; line-height: 0;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > span.self-end > span {
+  color: var(--color-on-surface-variant); font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out > span.self-end > span {
+  color: var(--color-on-surface-variant); padding-inline: 0; font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out > span.self-end > span :is(.text-read, .text-tick) {
+  width: 15px; height: 15px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out .text-read :is(svg, span), html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out .text-read {
+  color: var(--color-read) !important;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out .text-tick :is(svg, span), html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out .text-tick {
+  color: var(--color-tick) !important;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-out > div.px-gutter-xs {
+  padding-inline: 0;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > .glass-tint {
+  border: 0; border-radius: 16px; box-shadow: none;
+  background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(90% * var(--desktop-fade)), transparent);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > .glass-tint > span:first-child {
+  background-color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > .glass-tint .text-primary {
+  color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > .glass-tint .font-body.text-body-sm.text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) {
+  width: auto; padding: 8px; gap: 8px; border-radius: 24px 24px 24px 8px;  
+  --oled-shadow: var(--oled-shadow-lg);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .relative.flex.max-w-\[72\%\]:has(.grid.grid-cols-2) {
+  max-width: 68%;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .grid.grid-cols-2 > div {
+  aspect-ratio: auto; height: 160px; border: 0; border-radius: 16px; background-color: transparent; box-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full {
+  align-items: flex-end; gap: 12px; padding: 0 8px 4px;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] .glass-bubble-in:has(> .grid.grid-cols-2) > div.flex.w-full > span {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root [role='log'] [class~='-mt-3'] .glass-tint {
+  background-color: var(--color-surface-container-highest);
+  border: 1px solid rgb(255 255 255 / 0.12); border-radius: 9999px; box-shadow: var(--oled-shadow-sm); color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in button[aria-label^='Velocidad'] {
+  --oled-fill: var(--color-surface-container-highest); margin-inline: 0; padding: 2px 8px; border: 0; box-shadow: none; color: var(--color-on-surface);
+  font-weight: 500;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span {
+  background-color: color-mix(in srgb, var(--color-on-surface-variant) 70%, transparent);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in [aria-hidden='true'].flex.h-6 > span:nth-child(-n + 5) {
+  background-color: var(--color-primary);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in .text-mono-sm {
+  color: var(--color-on-surface); font-weight: 500;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in .font-body.text-body-sm.text-on-surface-variant {
+  color: var(--color-on-surface-variant);
+}
+
+/* Composer. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Añadir foto']) {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] footer form > :is(button[aria-label='Elegir emoji'], button[aria-label='Grabar nota de voz'], button[aria-label='Añadir foto']):hover {
+  background-color: var(--color-surface-container-highest); color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] footer form textarea {
+  color: var(--color-on-surface); font-weight: 400;
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] footer form textarea::placeholder {
+  color: var(--color-on-surface-variant);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #app-shell main[aria-label='Conversación activa'] footer form button[aria-label='Enviar mensaje'] {
+  color: var(--color-on-primary); box-shadow: var(--oled-shadow-md);
+}
+
+/* Ajustes: iconos de categoría con los acentos del tema. */
+
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-category-icon {
+  background-color: var(--color-secondary-container);
+  color: var(--color-primary);
+}
+
+html[data-window-backdrop='desktop'][data-theme='oled']:root #settings-panel .settings-category[aria-current] .settings-category-icon {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* Sin transparencia: superficies opacas del respaldo del tema y sin filtros. */
+/* Interruptor apagado: carril y contorno >= 3:1, sin cambiar su tamaño. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root #settings-panel [role='switch']:not([aria-checked='true']) {
+  background-color: var(--color-surface-container-highest);
+  box-shadow: inset 0 0 0 1px var(--color-outline);
+}
+
+/* Cabeceras y pies de sección: velo mínimo, sin franja más clara (como macos). */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bar {
+  background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(10% * var(--desktop-fade)), transparent);
+}
+
+/* Menús y diálogos con el tono del tema, y ningún texto lleva halo. */
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-menu, dialog.glass-float) {
+  background-color: color-mix(in srgb, var(--theme-glass-menu-c) 96%, transparent);
+}
+html[data-window-backdrop='desktop'][data-theme='oled']:root:root:root * {
+  text-shadow: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop'][data-theme='oled']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {
+    background-color: color-mix(in srgb, var(--window-fallback) 94%, var(--color-surface-container-high));
+    background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+}

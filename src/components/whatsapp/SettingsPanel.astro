@@ -1,0 +1,191 @@
+---
+import SettingsCategoryList from './settings/SettingsCategoryList.astro';
+import SettingsAppearance from './settings/SettingsAppearance.astro';
+import SettingsPrivacy from './settings/SettingsPrivacy.astro';
+import SettingsNotifications from './settings/SettingsNotifications.astro';
+import SettingsStorage from './settings/SettingsStorage.astro';
+import SettingsShortcuts from './settings/SettingsShortcuts.astro';
+import SettingsAbout from './settings/SettingsAbout.astro';
+import SettingsPinDialog from './settings/SettingsPinDialog.astro';
+---
+
+<div
+  id="settings-panel"
+  hidden
+  class="grid h-full min-h-0 grid-cols-[clamp(240px,28vw,340px)_minmax(0,1fr)] overflow-hidden text-on-surface"
+>
+  <aside
+    aria-label="Categorías de ajustes"
+    class="glass-panel flex min-h-0 flex-col gap-gutter-md border-r p-gutter-lg"
+  >
+    <SettingsCategoryList />
+  </aside>
+  <main class="glass-main flex min-h-0 min-w-0 flex-col">
+    <header
+      class="glass-bar flex items-center justify-between gap-gutter-md border-b
+        border-glass-specular/60 px-gutter-xl py-gutter-lg"
+    >
+      <div class="min-w-0">
+        <h2 id="settings-section-title" class="font-headline text-headline-md text-on-surface">
+          Apariencia
+        </h2>
+        <p id="settings-section-subtitle" class="text-body-sm text-on-surface-variant">
+          Cambia el tema, el fondo y el tamaño del texto
+        </p>
+      </div>
+    </header>
+    <div
+      id="settings-scroll"
+      class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xl overflow-y-auto p-gutter-xl"
+    >
+      <SettingsAppearance />
+      <SettingsPrivacy />
+      <SettingsNotifications />
+      <SettingsStorage />
+      <SettingsShortcuts />
+      <SettingsAbout />
+    </div>
+  </main>
+</div>
+
+<SettingsPinDialog />
+
+<style is:global>
+  #settings-panel .settings-category[aria-current] {
+    background-color: color-mix(in srgb, var(--theme-glass-row-c, var(--glass-base)) var(--glass-row-o), transparent);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
+  }
+  #settings-panel .settings-category-icon {
+    background-color: var(--color-secondary-container);
+    color: var(--color-primary);
+  }
+  #settings-panel .settings-category-hint {
+    color: var(--color-on-surface-variant);
+  }
+  #settings-panel .settings-category[aria-current] .settings-category-icon {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  #settings-panel .settings-category[aria-current] .settings-category-hint {
+    color: var(--color-primary);
+  }
+  #settings-panel .settings-option {
+    border: 2px solid transparent;
+    transition:
+      background-color var(--transition-duration-state-change) var(--ease-state-change),
+      border-color var(--transition-duration-state-change) var(--ease-state-change),
+      box-shadow var(--transition-duration-state-change) var(--ease-state-change);
+  }
+  #settings-panel .settings-option:not([aria-pressed='true']):hover {
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-card-o), transparent);
+    border-color: color-mix(in srgb, var(--color-glass-specular) 55%, transparent);
+  }
+  #settings-panel .settings-option-title {
+    color: var(--color-on-surface);
+  }
+  #settings-panel .settings-option-note {
+    color: var(--color-on-surface-variant);
+  }
+  #settings-panel .settings-option[aria-pressed='true'] {
+    background-color: var(--color-primary);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+  }
+  #settings-panel .settings-option[aria-pressed='true'] .settings-option-title {
+    color: var(--color-on-primary);
+  }
+  #settings-panel .settings-option[aria-pressed='true'] .settings-option-note {
+    color: var(--color-on-primary);
+    opacity: 0.9;
+  }
+  #settings-panel [data-theme-swatch] {
+    border-color: color-mix(in srgb, var(--color-outline) 80%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--color-on-surface) 18%, transparent);
+    outline-offset: -2px;
+  }
+  #settings-panel .settings-option[aria-pressed='true'] [data-theme-swatch] {
+    border-color: var(--color-on-primary);
+    outline: 1px solid color-mix(in srgb, var(--color-on-primary) 65%, transparent);
+    outline-offset: -2px;
+  }
+  html[data-window-backdrop='desktop'] #settings-panel .settings-option[aria-pressed='true'] [data-theme-swatch] {
+    border-color: color-mix(in srgb, var(--color-outline) 90%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--color-on-surface) 24%, transparent);
+    outline-offset: -2px;
+  }
+  #settings-panel .settings-switch {
+    justify-content: flex-start;
+    background-color: var(--color-surface-container-highest);
+  }
+  #settings-panel .settings-switch-thumb {
+    background-color: var(--color-on-surface-variant);
+  }
+  #settings-panel .settings-switch[aria-checked='true'] {
+    background-color: var(--color-primary);
+  }
+  #settings-panel .settings-switch[aria-checked='true'] .settings-switch-thumb {
+    background-color: var(--color-on-primary);
+    transform: translateX(20px);
+  }
+  #settings-panel .settings-rows > * + * {
+    border-top: 1px solid var(--glass-divider);
+  }
+  #settings-panel #shortcut-list kbd {
+    border-color: var(--glass-border);
+  }
+  #settings-panel .settings-choice {
+    border: 1px solid var(--glass-border);
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-o), transparent);
+    color: var(--color-on-surface);
+    transition:
+      background-color var(--transition-duration-state-change) var(--ease-state-change),
+      border-color var(--transition-duration-state-change) var(--ease-state-change);
+  }
+  #settings-panel .settings-choice:hover {
+    border-color: color-mix(in srgb, var(--color-glass-specular) 70%, transparent);
+  }
+  #settings-panel .settings-choice[aria-pressed='true'] {
+    background-color: var(--color-secondary-container);
+    border-color: var(--glass-border);
+    color: var(--color-on-surface);
+    box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+  }
+  #settings-panel .glass-select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+  #settings-panel .glass-select-wrap::after {
+    content: '';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--color-on-surface-variant);
+    border-bottom: 2px solid var(--color-on-surface-variant);
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
+  #settings-panel .glass-select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 36px;
+    padding-right: 2.25rem;
+    cursor: pointer;
+    color: var(--color-on-surface);
+    background-color: color-mix(in srgb, var(--glass-base) var(--glass-field-o), transparent);
+  }
+  #settings-panel .glass-select:hover {
+    border-color: color-mix(in srgb, var(--color-glass-specular) 75%, transparent);
+  }
+  #settings-panel .glass-select:disabled {
+    cursor: default;
+  }
+  #settings-panel .glass-select:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+</style>

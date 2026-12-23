@@ -1,0 +1,109 @@
+/*
+ * Plantilla de tema de whatsapp-app.
+ *
+ * 1. Copia este archivo a src/styles/themes/<id>.css (id en kebab-case).
+ * 2. Sustituye <id> y define los 43 tokens dentro de html[data-theme="<id>"].
+ * 3. Registra el tema en src/scripts/themes.ts (id, label, note, scheme,
+ *    backdrop, swatches) y añade id → scheme y id → backdrop en
+ *    public/theme-init.js.
+ * 4. Mide el contraste AA y verifica la vista previa (docs/THEMES.md).
+ *
+ * No redefinas aquí --glass-*-o, --glass-blur-*, --glass-border, --glass-divider,
+ * --glass-ring*, --glass-highlight ni --glass-shadow-*: el mecanismo CSS del
+ * cristal es global (data-glass / data-specular en global.css), aunque la
+ * preferencia de estilo, transparencia, extrema y material se guarda por tema.
+ * color-scheme y la variante dark: dependen de html[data-scheme="light|dark"],
+ * que se aplica desde el registro; no los declares por id de tema.
+ *
+ * Fondo de ventana:
+ * - Tema con prisma propio (backdrop: 'prism', por defecto): deja --prism-base
+ *   y --prism-image con su degradado; opcionalmente --window-backdrop: prism.
+ * - Tema transparente sobre el escritorio (backdrop: 'desktop'): añade estos
+ *   tokens y registra backdrop: 'desktop' (ver docs/THEMES.md):
+ *     --window-material: sidebar;  // lista cerrada documentada en docs/THEMES.md
+ *     --window-tint: rgb(10 20 34 / 20%); // color y alfa base
+ *     --window-tint-rgb: 10 20 34;          // mismos canales, para el deslizador
+ *     --window-tint-o: 20%;                // misma alfa, para el deslizador
+ *     --window-backdrop: desktop;
+ *     --window-fallback: #000000;  // color sólido si no hay transparencia nativa
+ *     --prism-base: transparent;
+ *     --prism-image: none;
+ * Cristal propio opcional (se lee en global.css si existe; el selector global
+ * data-glass y prefers-reduced-transparency siguen mandando):
+ *   --theme-glass-<surface>-c / -o para window, rail, panel, main, float,
+ *   field, field-focus, menu, row, card, bubble-in, bubble-out, chip,
+ *   chip-active, chip-active-text, button, button-hover; y
+ *   --theme-glass-blur-window, --theme-glass-blur-float, --theme-glass-blur-menu
+ *   y --theme-glass-dim (brillo del escritorio tras la ventana en macOS).
+ *
+ * html[data-theme="<id>"] {
+ *   // Colores Material semánticos: primario
+ *   --color-primary: #000000;
+ *   --color-on-primary: #ffffff;
+ *   --color-primary-container: #000000;
+ *   --color-on-primary-container: #ffffff;
+ *
+ *   // Secundario
+ *   --color-secondary: #000000;
+ *   --color-on-secondary: #ffffff;
+ *   --color-secondary-container: #000000;
+ *   --color-on-secondary-container: #ffffff;
+ *
+ *   // Terciario
+ *   --color-tertiary: #000000;
+ *   --color-on-tertiary: #ffffff;
+ *   --color-tertiary-container: #000000;
+ *   --color-on-tertiary-container: #ffffff;
+ *
+ *   // Error
+ *   --color-error: #000000;
+ *   --color-on-error: #ffffff;
+ *   --color-error-container: #000000;
+ *   --color-on-error-container: #ffffff;
+ *
+ *   // Fondo y superficies
+ *   --color-background: #ffffff;
+ *   --color-on-background: #000000;
+ *   --color-surface: #ffffff;
+ *   --color-surface-dim: #eeeeee;
+ *   --color-surface-bright: #ffffff;
+ *   --color-surface-container-lowest: #ffffff;
+ *   --color-surface-container-low: #f5f5f5;
+ *   --color-surface-container: #eeeeee;
+ *   --color-surface-container-high: #e5e5e5;
+ *   --color-surface-container-highest: #dddddd;
+ *   --color-on-surface: #000000;
+ *   --color-surface-variant: #dddddd;
+ *   --color-on-surface-variant: #444444;
+ *
+ *   // Contornos e inversos
+ *   --color-outline: #777777;
+ *   --color-outline-variant: #cccccc;
+ *   --color-inverse-surface: #222222;
+ *   --color-inverse-on-surface: #f0f0f0;
+ *   --color-inverse-primary: #88ddaa;
+ *   --color-shadow: #000000;
+ *   --color-scrim: #000000;
+ *
+ *   // Estados de mensaje (ticks y leído)
+ *   --color-read: #0f5fae;
+ *   --color-tick: #54615f;
+ *
+ *   // Cristal y acento de WhatsApp
+ *   --color-glass-specular: #ffffff;
+ *   --wa-accent: #25D366;
+ *   --glass-base: var(--color-surface-container-lowest);
+ *
+ *   // Fondo prisma (tema con backdrop: 'prism')
+ *   --prism-base: #e2e7e1;
+ *   --prism-image:
+ *     radial-gradient(40% 40% at 10% 10%, rgb(134 188 164 / 0.5) 0%, transparent 80%),
+ *     radial-gradient(40% 40% at 90% 90%, rgb(246 205 175 / 0.5) 0%, transparent 80%);
+ *
+ *   // Fondo de escritorio (tema con backdrop: 'desktop')
+ *   // --window-backdrop: desktop;
+ *   // --window-fallback: #000000;
+ *   // --prism-base: transparent;
+ *   // --prism-image: none;
+ * }
+ */

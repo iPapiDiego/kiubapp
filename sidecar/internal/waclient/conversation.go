@@ -1,0 +1,302 @@
+package waclient
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
+	"strings"
+	"time"
+	"whatsapp-app/sidecar/internal/protocol"
+	"whatsapp-app/sidecar/internal/store"
+)
+
+// Conversation ejecuta órdenes validadas sin registrar sus contenidos.
+func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) {
+	parent, finish, ok := c.startOperation()
+	if !ok {
+		return nil, errors.New("operation unavailable")
+	}
+	defer finish()
+	return c.conversation(parent, cmd, a)
+}
+func (c *Client) conversation(parent context.Context, cmd string, a protocol.Conversation) (any, error) {
+	jid, err := types.ParseJID(a.ChatJID)
+	if err != nil {
+		return nil, err
+	}
+	if cmd == "messages_list" {
+		return c.chats.ListMessages(jid.ToNonAD().String(), *a.Limit, a.Before)
+	}
+	if cmd == "messages_search" {
+		return c.chats.SearchMessages(jid.ToNonAD().String(), *a.Text, *a.Limit, a.Before)
+	}
+	if cmd == "messages_around" {
+		return c.chats.MessagesAround(jid.ToNonAD().String(), *a.MessageID, *a.Limit)
+	}
+	if cmd == "messages_older" {
+		return c.messagesOlder(parent, jid)
+	}
+	jid = c.syncer.Canonical(jid)
+	chat := jid.String()
+	if cmd == "mark_read" {
+		return c.markReadChat(parent, jid, a.ReadReceipts)
+	}
+	if cmd == "discard_failed" {
+		return c.discardFailed(chat, *a.ClientID)
+	}
+	// Antes de exigir conexión: el chat elegido se recuerda para suscribirlo después.
+	// Solo suscribe; la disponibilidad propia se publica con set_presence.
+	if cmd == "subscribe_presence" {
+		if err := c.watchPresence(parent, jid); err != nil {
+			return nil, err
+		}
+		return map[string]any{}, nil
+	}
+	c.mu.Lock()
+	current := c.client
+	c.mu.Unlock()
+	conn, ok := current.(*whatsmeowConnection)
+	if !ok || !conn.client.IsConnected() {
+		return nil, errors.New("unavailable")
+	}
+	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
+	defer cancel()
+	switch cmd {
+	case "send_text":
+		return c.sendText(ctx, conn.client, jid, a)
+	case "set_typing":
+		state := types.ChatPresencePaused
+		if *a.Typing {
+			state = types.ChatPresenceComposing
+		}
+		err = conn.client.SendChatPresence(ctx, jid, state, types.ChatPresenceMediaText)
+	case "react":
+		m, e := c.chats.GetMessage(chat, *a.MessageID)
+		if e != nil {
+			return nil, e
+		}
+		sender, e := types.ParseJID(m.SenderJID)
+		if e != nil {
+			return nil, e
+		}
+		_, err = conn.client.SendMessage(ctx, jid, conn.client.BuildReaction(jid, sender, m.ID, *a.Emoji))
+		if err == nil {
+			actor := conn.client.Store.GetJID().ToNonAD().String()
+			if reactions, e := c.chats.React(chat, m.ID, actor, *a.Emoji, true); e == nil {
+				c.emit("reaction", map[string]any{"chat_jid": chat, "message_id": m.ID, "reactions": reactions})
+			}
+		}
+	default:
+		return nil, errors.New("unknown command")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{}, nil
+}
+func (c *Client) sendText(ctx context.Context, cli *whatsmeow.Client, jid types.JID, a protocol.Conversation) (any, error) {
+	return c.withTextFlight(ctx, *a.ClientID, func() (any, error) {
+		return c.sendTextOnce(ctx, jid, cli.Store.GetJID().ToNonAD(), a, cli.SendMessage)
+	})
+}
+
+func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protocol.Conversation, send func(context.Context, types.JID, *waE2E.Message, ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)) (any, error) {
+	id := strings.ToUpper(strings.ReplaceAll(*a.ClientID, "-", ""))
+	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: "text", Text: a.Text, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
+	pending := "pending"
+	m.Status = &pending
+	body := &waE2E.Message{Conversation: proto.String(*a.Text)}
+	old, findErr := c.chats.FindClient(*a.ClientID)
+	if findErr == nil {
+		if old.ChatJID != jid.String() || old.ID != id || old.Kind != "text" || old.Text == nil {
+			return nil, errors.New("client id does not match message")
+		}
+		if old.Status == nil || *old.Status != "failed" {
+			return map[string]any{"message": old}, nil
+		}
+		m = old
+		if len(old.RetryPayload) > 0 {
+			if err := proto.Unmarshal(old.RetryPayload, body); err != nil {
+				return nil, err
+			}
+		} else {
+			body = &waE2E.Message{Conversation: proto.String(*old.Text)}
+			a.ReplyTo = nil
+			if old.Quoted != nil {
+				a.ReplyTo = &old.Quoted.ID
+			}
+		}
+	} else if !errors.Is(findErr, sql.ErrNoRows) {
+		return nil, findErr
+	}
+	if a.ReplyTo != nil && len(m.RetryPayload) == 0 {
+		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
+		if ctxInfo != nil && local != nil {
+			body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*m.Text)}}
+			attachQuotedContext(body, ctxInfo)
+			m.Quoted = local
+		} else if findErr == nil && old.Quoted != nil {
+			return nil, errors.New("original quote unavailable for retry")
+		}
+	}
+	if findErr == nil {
+		var claimed bool
+		var err error
+		m, claimed, err = c.chats.BeginTextRetry(jid.String(), id)
+		if err != nil {
+			return nil, err
+		}
+		if !claimed {
+			return map[string]any{"message": m}, nil
+		}
+	} else {
+		var err error
+		m.RetryPayload, err = proto.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.chats.PutMessage(m); err != nil {
+			return nil, err
+		}
+	}
+	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.AdoptLast(m, c.emitRow)
+	resp, err := send(ctx, jid, body, whatsmeow.SendRequestExtra{ID: id, Timeout: 20 * time.Second})
+	result := "sent"
+	if err != nil {
+		result = "failed"
+	} else if !resp.Timestamp.IsZero() {
+		m.Timestamp = resp.Timestamp.Unix()
+	}
+	m, updateErr := c.chats.UpdateMessageStatus(jid.String(), id, result)
+	if updateErr != nil {
+		return nil, updateErr
+	}
+	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.SyncLast(jid.String(), id, "", c.emitRow)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"message": m}, nil
+}
+
+// BeginConversation mantiene las operaciones de red fuera del lector NDJSON.
+func (c *Client) BeginConversation(cmd string, args protocol.Conversation, done func(any, error)) {
+	ctx, finish, ok := c.startOperation()
+	if !ok {
+		done(nil, errors.New("operation unavailable"))
+		return
+	}
+	go func() { defer finish(); result, err := c.conversation(ctx, cmd, args); done(result, err) }()
+}
+
+type readBatch struct {
+	sender types.JID
+	ids    []types.MessageID
+	latest time.Time
+}
+
+// markReadChat envía recibos solo de los mensajes entrantes no leídos más recientes.
+func (c *Client) markReadChat(parent context.Context, jid types.JID, readReceipts *bool) (any, error) {
+	chat, err := c.chats.Get(jid.String())
+	if err != nil || chat.Unread <= 0 {
+		return map[string]any{}, nil
+	}
+	started := time.Now().Unix()
+	batches, marked, exhausted, err := c.unreadBatches(jid, chat.Unread)
+	if err != nil {
+		return nil, err
+	}
+	if marked > 0 {
+		c.mu.Lock()
+		current := c.client
+		c.mu.Unlock()
+		conn, ok := current.(receiptConnection)
+		if !ok || !conn.isConnected() {
+			return nil, errors.New("unavailable")
+		}
+		ctx, cancel := context.WithTimeout(parent, 25*time.Second)
+		defer cancel()
+		if err := sendReadBatches(ctx, conn.markRead, batches, jid, readReceipts); err != nil {
+			return nil, err
+		}
+	}
+	updated, err := c.chats.Update(jid.String(), func(c *store.Chat) {
+		c.Unread = remainingUnread(c.Unread, chat.Unread, marked, exhausted)
+		c.LocalActivity = started
+	})
+	if err != nil {
+		return nil, err
+	}
+	c.emit("chat_upsert", map[string]any{"chat": updated})
+	return map[string]any{}, nil
+}
+
+// remainingUnread conserves unread messages that arrived after the snapshot.
+func remainingUnread(current, snapshot, marked int, exhausted bool) int {
+	if exhausted {
+		marked = snapshot
+	}
+	current -= marked
+	if current < 0 {
+		return 0
+	}
+	return current
+}
+
+// unreadBatches selecciona como máximo `limit` mensajes entrantes, del más nuevo al más viejo.
+func (c *Client) unreadBatches(jid types.JID, limit int) ([]*readBatch, int, bool, error) {
+	if limit <= 0 {
+		return nil, 0, true, nil
+	}
+	groups := map[string]*readBatch{}
+	order := []string{}
+	marked := 0
+	exhausted := false
+	var before *string
+	for {
+		page, err := c.chats.ListMessages(jid.String(), 100, before)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		for i := len(page.Messages) - 1; i >= 0 && marked < limit; i-- {
+			m := page.Messages[i]
+			if m.FromMe || m.SenderJID == "" {
+				continue
+			}
+			sender, err := types.ParseJID(m.SenderJID)
+			if err != nil {
+				continue
+			}
+			g := groups[m.SenderJID]
+			if g == nil {
+				g = &readBatch{sender: sender}
+				groups[m.SenderJID] = g
+				order = append(order, m.SenderJID)
+			}
+			g.ids = append(g.ids, m.ID)
+			t := time.Unix(m.Timestamp, 0)
+			if t.After(g.latest) {
+				g.latest = t
+			}
+			marked++
+		}
+		if marked >= limit {
+			break
+		}
+		if page.NextBefore == nil || (before != nil && *page.NextBefore == *before) {
+			exhausted = true
+			break
+		}
+		before = page.NextBefore
+	}
+	batches := make([]*readBatch, 0, len(order))
+	for _, key := range order {
+		batches = append(batches, groups[key])
+	}
+	return batches, marked, exhausted, nil
+}

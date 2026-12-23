@@ -1,0 +1,257 @@
+/* Material de escritorio: el control mueve todas las capas de forma continua.
+   El fondo se atenúa de forma continua hasta desaparecer al 100 %. */
+html[data-window-backdrop='desktop']:root {
+  --glass-transparency: var(--theme-glass-transparency-default, 0.6);
+  --desktop-style-offset: 0;
+  --desktop-blur: 17px;
+  --desktop-saturation: var(--theme-glass-saturation);
+  /* Punto «en línea» y anillo de Estados: el acento del tema, no el verde fijo. */
+  --color-whatsapp-accent: var(--wa-accent, #25d366);
+  --desktop-tint-color: rgb(var(--window-tint-rgb));
+  --desktop-effective-transparency: clamp(0, calc(var(--glass-transparency) + var(--desktop-style-offset) * clamp(0, calc((1 - var(--glass-transparency)) / 0.4), 1)), 1);
+  --desktop-dense: clamp(0, calc((0.6 - var(--desktop-effective-transparency)) / 0.6), 1);
+  --desktop-fade: clamp(0, calc((1 - var(--desktop-effective-transparency)) / 0.4), 1);
+  /* Velo de ventana: el del tema a 0,6; sube a 100 % hacia 0 y baja a 0 % hacia 100. */
+  --desktop-panel-o: calc(var(--theme-window-veil-o, 82%) * var(--desktop-fade) + (100% - var(--theme-window-veil-o, 82%)) * var(--desktop-dense));
+}
+html[data-window-backdrop='desktop'][data-glass='satin']:root {
+  --desktop-style-offset: -0.12;
+  --desktop-blur: 26px;
+}
+html[data-window-backdrop='desktop'][data-glass='arctic']:root {
+  --desktop-style-offset: 0.12;
+  --desktop-blur: 17px;
+  --desktop-saturation: 160%;
+  --glass-divider: var(--color-outline-variant);
+}
+html[data-window-backdrop='desktop']:root .glass-window {
+  background-color: color-mix(in srgb, var(--window-veil-color, var(--window-fallback, #0f1510)) var(--desktop-panel-o), transparent);
+}
+html[data-window-backdrop='desktop'].platform-macos:root .glass-window {
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Las vistas no acumulan capas: todo el tinte pertenece a glass-window. */
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .macos-glass, #shell-content, #shell-content-area, #chats-view, #conversation-slot) {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .macos-glass, #shell-content, #shell-content-area, #chats-view, #conversation-slot)::before,
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .macos-glass, #shell-content, #shell-content-area, #chats-view, #conversation-slot)::after {
+  content: none;
+}
+/* En escritorio el prisma se oculta para dejar ver el escritorio; la pantalla
+   de bloqueo necesita su propio fondo opaco para no transparentar la app. */
+html[data-window-backdrop='desktop'] #lock-screen {
+  background-color: var(--window-fallback, #0f1510);
+}
+html[data-window-backdrop='desktop']:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu) {
+  --desktop-veil-color: var(--glass-base);
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 12%) * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  border: 1px solid var(--color-outline-variant);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.12);
+}
+html[data-window-backdrop='desktop']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 0.02), transparent 48%);
+}
+html[data-window-backdrop='desktop']:root .glass-chip[aria-pressed='true'] { color: var(--color-on-surface); }
+html[data-window-backdrop='desktop']:root :is(.glass-field, .glass-button, .glass-chip) { --desktop-block-o: 10%; }
+html[data-window-backdrop='desktop']:root :is(.glass-row-active, .glass-chip[aria-pressed='true']) { --desktop-block-o: 15%; border-color: var(--color-outline-variant); }
+/* Solo las capas flotantes escasas reciben un filtro local para aislar contenido. */
+html[data-window-backdrop='desktop']:root :is(.glass-menu, dialog.glass-float) {
+  background-color: color-mix(in srgb, var(--theme-glass-menu-c, var(--window-fallback, #0f1510)) 92%, transparent);
+  border: 1px solid var(--color-outline-variant);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 8px 28px rgb(0 0 0 / 0.32);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+html[data-window-backdrop='desktop']:not([data-glass-extreme='on']):root :is(.glass-bubble-in, .glass-bubble-out) {
+  --desktop-veil-o: max(7%, calc(75% * var(--desktop-dense) + 12% * var(--desktop-fade)));
+}
+/* No crear filtros anidados dentro de la ventana ni en listas virtualizadas. */
+html[data-window-backdrop='desktop']:root :is(.glass-float:not(dialog), .glass-bubble-in, .glass-bubble-out) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop']:root:root :is(.glass-bubble-in, .glass-bubble-out, .glass-row-active) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-bar) {
+  text-shadow: none;
+}
+/* Cabeceras y superficies translúcidas: mismo velo que los bloques. */
+html[data-window-backdrop='desktop']:root :is(.glass-bar, .glass-tint) {
+  --desktop-veil-color: var(--glass-base);
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 12%) * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+}
+html[data-window-backdrop='desktop']:root .glass-bar {
+  border-color: var(--color-outline-variant);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-window-backdrop='desktop']:root .glass-tint {
+  border-color: color-mix(in srgb, var(--color-outline-variant) 80%, transparent);
+}
+/* Los botones de acción secundarios y las opciones enfocadas siguen el mismo material. */
+html[data-window-backdrop='desktop']:root :is(
+  button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']),
+  button.bg-secondary-container,
+  button.bg-surface-container-lowest,
+  .glass-menu [role='menuitem']:focus
+) {
+  --desktop-veil-color: color-mix(in srgb, var(--glass-base) clamp(0%, calc(500% * var(--desktop-dense)), 100%), var(--color-surface-container-highest));
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 12% * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  border: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop']:root .rail-item.glass-button[aria-current='page'] {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
+  border-color: var(--color-outline-variant);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop']:root #settings-panel :is(.settings-option[aria-pressed='true'], .settings-category[aria-current], .settings-category-icon) {
+  --desktop-veil-color: var(--glass-base);
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 12%) * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  border-color: var(--color-outline-variant);
+  color: var(--color-on-surface);
+}
+html[data-window-backdrop='desktop']:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) { color: var(--color-on-surface); }
+html[data-window-backdrop='desktop'][data-specular='off']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+  background-image: none;
+  box-shadow: none;
+}
+
+/* La opción extrema debe ganar a las reglas de material de escritorio. */
+html[data-window-backdrop='desktop'][data-glass-extreme='on']:root:root :is(.glass-field, .glass-button, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-float, .glass-bar, .glass-tint),
+html[data-window-backdrop='desktop'][data-glass-extreme='on']:root:root #settings-panel .settings-option[aria-pressed='true'] {
+  border-color: rgb(255 255 255 / calc(0.12 * (1 - var(--desktop-extreme))));
+  background-image: linear-gradient(135deg, rgb(255 255 255 / calc(0.02 * (1 - var(--desktop-extreme)))), transparent 48%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(0.12 * (1 - var(--desktop-extreme))));
+}
+html[data-window-backdrop='desktop']:root :is(#glass-badge, #hd-toggle-soon, #settings-panel .settings-switch) {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);
+}
+html[data-window-backdrop='desktop']:root #settings-panel .settings-switch[aria-checked='true'] {
+  background-color: color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+html[data-window-backdrop='desktop']:root :is(.bg-primary-container, .bg-secondary-container):not(button) {
+  background-color: color-mix(in srgb, var(--color-secondary-container) 65%, transparent);
+}
+html[data-window-backdrop='desktop']:root .status-avatar.bg-primary-container {
+  background-color: var(--color-primary-container);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, dialog.glass-float, .glass-bar, .glass-tint, #glass-badge, #hd-toggle-soon, #settings-panel .settings-switch, .bg-primary-container, .bg-secondary-container),
+  html[data-window-backdrop='desktop']:root #settings-panel :is(.settings-option[aria-pressed='true'], .settings-category[aria-current], .settings-category-icon),
+  html[data-window-backdrop='desktop']:root :is(button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']), button.bg-secondary-container, button.bg-surface-container-lowest, .glass-menu [role='menuitem']:focus) {
+    background-color: var(--window-fallback, #0f1510);
+    background-image: none;
+  }
+  html[data-window-backdrop='desktop']:root :is(.glass-menu, dialog.glass-float) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-window-backdrop='desktop']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out),
+  html[data-window-backdrop='desktop'].platform-macos:root .glass-window { background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Superficies semánticas legibles incluso sobre un escritorio claro: el cristal
+   permanece en la ventana, mientras mensajes y selección conservan su color. */
+html[data-window-backdrop='desktop'][data-theme]:root:root:root :is(.glass-bubble-in, .glass-bubble-out) {
+  background-color: var(--theme-glass-bubble-in-c) !important;
+  background-image: none !important;
+  color: var(--color-on-surface) !important;
+}
+/* Las burbujas propias usan el verde activo (igual que la fila activa) también
+   en los temas azules o neutros; el texto, la hora, la cita y los enlaces
+   mantienen contraste AA sobre ese fondo. */
+html[data-window-backdrop='desktop'][data-theme]:root:root:root .glass-bubble-out {
+  background-color: var(--color-active-container, var(--color-secondary-container)) !important;
+  color: var(--color-on-active-container, var(--color-on-secondary-container)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root :is(.glass-bubble-in, .glass-bubble-out) > span.self-end > span {
+  color: var(--bubble-meta-color, var(--color-on-surface)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root .glass-bubble-out > span.self-end > span {
+  color: var(--color-on-active-container, var(--color-on-secondary-container)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root .glass-bubble-out :is(.msg-meta, .text-on-secondary-container) {
+  color: var(--color-on-active-container, var(--color-on-secondary-container)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root .glass-bubble-out :is(.quote-frame, .quote-line) {
+  color: var(--color-on-active-container, var(--color-on-secondary-container)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root :is(.glass-bubble-in, .glass-bubble-out, .chat-row) .text-read {
+  color: var(--color-read) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root :is(.glass-bubble-in, .glass-bubble-out, .chat-row) .text-tick {
+  color: var(--color-tick) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root :is(.glass-row-active, .glass-chip[aria-pressed='true'], #settings-panel .settings-category[aria-current], #settings-panel .settings-option[aria-pressed='true'], #nav-rail [data-section='profile'][aria-current='page']) {
+  background-color: var(--color-secondary-container) !important;
+  background-image: none !important;
+  color: var(--color-on-surface) !important;
+}
+/* Los estados activos conservan el verde de acento aunque secondary-container
+   sea azul o neutro en los temas de escritorio azules/neutros. */
+html[data-window-backdrop='desktop'][data-theme]:root:root:root :is(.glass-row-active, .glass-chip[aria-pressed='true'], #settings-panel .settings-category[aria-current], #settings-panel .settings-option[aria-pressed='true'], #nav-rail [data-section='profile'][aria-current='page']) {
+  background-color: var(--color-active-container, var(--color-secondary-container)) !important;
+  color: var(--color-on-active-container, var(--color-on-surface)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root #settings-panel .settings-option[aria-pressed='true'] :is(.settings-option-title, .settings-option-note) {
+  color: var(--color-on-surface) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root #nav-rail .rail-item.glass-button[aria-current='page'] {
+  background-color: var(--color-primary) !important;
+  color: var(--color-on-primary) !important;
+  text-shadow: none;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root #nav-rail [data-section='profile'][aria-current='page'] {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 2px var(--color-primary) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root button.bg-primary:not([role='switch']) {
+  background-color: var(--color-primary) !important;
+  color: var(--color-on-primary) !important;
+  text-shadow: none;
+}
+
+/* Buscador, «Fijado», desplegable y compositor: mismo peso de borde que en
+   Oscuro. El foco se marca con primary; .field-outline conserva su 3:1. */
+html[data-window-backdrop='desktop'][data-theme]:root:root:root:root :is(.glass-field:not(.field-outline), .composer-form) {
+  border: 1px solid var(--color-outline-variant) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root:root :is(.glass-field:not(.field-outline):focus-within, .composer-form:focus-within) {
+  border-color: var(--field-focus-border, var(--color-primary)) !important;
+}
+html[data-window-backdrop='desktop'][data-theme]:root:root:root:root .composer-form::before {
+  content: none;
+}
+/* Interruptor apagado: carril y contorno (>= 3:1) visibles sobre la tarjeta. */
+html[data-window-backdrop='desktop'][data-theme]:root:root:root button[role='switch']:not([aria-checked='true']) {
+  background-color: var(--color-surface-container-highest) !important;
+  box-shadow: inset 0 0 0 1px var(--color-outline) !important;
+}
+
+/* Sin preferencia guardada, los temas de cristal usan Acrílico (material «hud»):
+   es el único que no deja pasar el fondo nítido al subir la transparencia. */
+html[data-window-backdrop='desktop'][data-theme]:root:root {
+  --window-material: hud;
+}
+/* En macOS mandan solo las esquinas de la ventana: el radio, borde y sombra del
+   tema dibujaban una segunda esquina dentro de la nativa. */
+html[data-window-backdrop='desktop'][data-theme].platform-macos:root:root .glass-window {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* El efecto de fondo solo existe en macOS. */
+html:not(.platform-macos) [data-glass-native],
+html.platform-macos [data-glass-solid-note] {
+  display: none;
+}

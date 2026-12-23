@@ -6,6 +6,86 @@ use thiserror::Error;
 /// Error unificado de la aplicación expuesto hacia el frontend.
 #[derive(Debug, Error)]
 pub enum AppError {
+    /// Operación que no ofrece la biblioteca subyacente.
+    #[error("unsupported")]
+    Unsupported,
+    /// El archivo ya no existe en el teléfono.
+    #[error("media_gone")]
+    MediaGone,
+    /// El teléfono no respondió a la solicitud del archivo.
+    #[error("media_phone_unreachable")]
+    MediaPhoneUnreachable,
+    /// Generic lock error; never reveals PIN or platform details.
+    #[error("No se pudo completar la operación de bloqueo")]
+    LockError,
+    /// Updater: public key is not configured yet.
+    #[error("updater_unconfigured")]
+    UpdaterUnconfigured,
+    /// Updater: no GitHub token is stored in the keyring.
+    #[error("updater_no_token")]
+    UpdaterNoToken,
+    /// Updater: token format or length is invalid.
+    #[error("updater_token_invalid")]
+    UpdaterTokenInvalid,
+    /// Updater: GitHub rejected the token (401 or private repo hidden as 404).
+    #[error("updater_unauthorized")]
+    UpdaterUnauthorized,
+    /// Updater: token lacks permission for the repository (403/429).
+    #[error("updater_forbidden")]
+    UpdaterForbidden,
+    /// Updater: release or asset not found.
+    #[error("updater_not_found")]
+    UpdaterNotFound,
+    /// Updater: network or timeout failure.
+    #[error("updater_offline")]
+    UpdaterOffline,
+    /// Updater: package signature is missing or invalid.
+    #[error("updater_invalid_signature")]
+    UpdaterInvalidSignature,
+    /// Updater: not enough disk space to install the update.
+    #[error("updater_no_space")]
+    UpdaterNoSpace,
+    /// Updater: installation is disabled in development builds.
+    #[error("updater_development")]
+    UpdaterDevelopment,
+    /// Updater: available version is not newer than the current version.
+    #[error("updater_not_newer")]
+    UpdaterNotNewer,
+    /// Updater: .deb installs are updated manually.
+    #[error("updater_deb_manual")]
+    UpdaterDebManual,
+    /// Updater: the app is locked.
+    #[error("updater_locked")]
+    UpdaterLocked,
+    /// Updater: OS keyring unavailable.
+    #[error("updater_keyring")]
+    UpdaterKeyring,
+    /// Updater: malformed manifest or GitHub response.
+    #[error("updater_invalid_data")]
+    UpdaterInvalidData,
+    /// Updater: installation failed.
+    #[error("updater_install_failed")]
+    UpdaterInstallFailed,
+    /// Updater: no verified update is ready.
+    #[error("updater_not_ready")]
+    UpdaterNotReady,
+    /// Updater: another operation or sidecar work is in progress.
+    #[error("updater_busy")]
+    UpdaterBusy,
+    /// Cierre de sesión: no se pudo borrar lo guardado en el equipo.
+    #[error(
+        "No se pudieron borrar los datos de este equipo. Reinicia la app e inténtalo de nuevo."
+    )]
+    LogoutLocalDelete,
+    /// Cierre de sesión: el motor de WhatsApp no está en marcha.
+    #[error("El motor de WhatsApp no está disponible. Reinicia la app e inténtalo de nuevo.")]
+    LogoutUnavailable,
+    /// Cierre de sesión: no llegó confirmación.
+    #[error("No se pudo confirmar el cierre de sesión. Inténtalo de nuevo.")]
+    LogoutUnconfirmed,
+    /// El proceso de vinculación no está disponible o dejó de responder.
+    #[error("sidecar_unavailable")]
+    SidecarUnavailable,
     /// Error de entrada/salida al gestionar caché o directorios locales.
     #[error("Error de almacenamiento local: {0}")]
     Io(#[from] std::io::Error),

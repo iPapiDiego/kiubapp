@@ -1,0 +1,134 @@
+---
+import { ICONS, type IconName } from '../../../lib/icons';
+
+const categories: {
+  id: string;
+  label: string;
+  hint: string;
+  title: string;
+  panelSubtitle: string;
+  icon: IconName;
+}[] = [
+  {
+    id: 'appearance',
+    label: 'Apariencia',
+    hint: 'Colores, fondo y texto',
+    title: 'Apariencia',
+    panelSubtitle: 'Cambia el tema, el fondo y el tamaño del texto',
+    icon: 'palette',
+  },
+  {
+    id: 'privacy',
+    label: 'Privacidad',
+    hint: 'PIN y bloqueo automático',
+    title: 'Privacidad',
+    panelSubtitle: 'Protege la app con un PIN y el bloqueo automático',
+    icon: 'lock',
+  },
+  {
+    id: 'notifications',
+    label: 'Notificaciones',
+    hint: 'Avisos y sonido',
+    title: 'Notificaciones',
+    panelSubtitle: 'Elige qué avisos quieres recibir',
+    icon: 'notifications',
+  },
+  {
+    id: 'storage',
+    label: 'Almacenamiento',
+    hint: 'Caché y datos locales',
+    title: 'Almacenamiento',
+    panelSubtitle: 'Libera espacio o borra los datos locales',
+    icon: 'storage',
+  },
+  {
+    id: 'shortcuts',
+    label: 'Atajos de teclado',
+    hint: 'Navegación rápida',
+    title: 'Atajos de teclado',
+    panelSubtitle: 'Cambia de sección con el teclado',
+    icon: 'keyboard',
+  },
+  {
+    id: 'about',
+    label: 'Acerca de',
+    hint: 'Versión de la app',
+    title: 'Acerca de',
+    panelSubtitle: 'Datos de la aplicación',
+    icon: 'info',
+  },
+];
+---
+
+<header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <h1 class="font-headline text-headline-lg text-on-surface">Ajustes</h1>
+</header>
+
+<form
+  id="settings-search-form"
+  role="search"
+  class="glass-field flex w-full items-center gap-gutter-sm rounded-full px-gutter-lg
+    py-gutter-sm transition-colors duration-state-change"
+>
+  <span
+    class="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center text-on-surface-variant
+      [&>svg]:h-full [&>svg]:w-full"
+    aria-hidden="true"
+    set:html={ICONS.search}
+  >
+  </span>
+  <input
+    id="settings-search"
+    type="search"
+    aria-label="Buscar en ajustes"
+    placeholder="Buscar en ajustes"
+    autocomplete="off"
+    class="w-full border-none bg-transparent p-0 font-body text-body-md text-on-surface
+      placeholder:text-on-surface-variant focus-visible:outline-none"
+  />
+</form>
+
+<div
+  id="settings-categories"
+  class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5"
+>
+  {
+    categories.map((category, index) => (
+      <button
+        type="button"
+        data-settings-category={category.id}
+        data-title={category.title}
+        data-subtitle={category.panelSubtitle}
+        aria-controls={`settings-section-${category.id}`}
+        aria-current={index === 0 ? 'page' : undefined}
+        class="settings-category flex w-full items-center gap-gutter-md rounded-lg border
+          border-transparent p-gutter-md text-left transition-colors duration-state-change
+          hover:border-glass-specular/70 hover:bg-surface-container-lowest/50"
+      >
+        <span
+          class="settings-category-icon flex h-10 w-10 shrink-0 items-center justify-center
+            rounded-full"
+          aria-hidden="true"
+        >
+          <span
+            class="inline-flex h-5 w-5 [&>svg]:h-full [&>svg]:w-full"
+            set:html={ICONS[category.icon]}
+          ></span>
+        </span>
+        <span class="min-w-0">
+          <span class="block font-title text-title-md text-on-surface">
+            {category.label}
+          </span>
+          <span class="settings-category-hint block text-body-sm">{category.hint}</span>
+        </span>
+      </button>
+    ))
+  }
+</div>
+
+<p
+  id="settings-no-results"
+  hidden
+  role="status"
+  class="px-gutter-xs py-gutter-sm text-body-sm text-on-surface-variant"
+>Sin resultados</p>

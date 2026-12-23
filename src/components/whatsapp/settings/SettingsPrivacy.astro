@@ -1,0 +1,58 @@
+---
+import ListRow from '../../ui/ListRow.astro';
+import Toggle from '../../ui/Toggle.astro';
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-privacy"
+  data-settings-section="privacy"
+  aria-labelledby="settings-section-title"
+  hidden
+>
+  <SettingsCard title="Bloqueo con PIN" description="Protege la app con un PIN">
+    <div class="settings-rows">
+      <ListRow title="Proteger con PIN" description="Pide un PIN al abrir la app.">
+        <Toggle id="pin-toggle" label="Activar bloqueo con PIN" />
+      </ListRow>
+      <ListRow title="Cambiar PIN">
+        <button
+          id="pin-change"
+          type="button"
+          class="glass-button rounded-full px-gutter-lg py-gutter-md font-label text-label-lg
+            text-on-surface disabled:opacity-50"
+        >Cambiar PIN</button>
+      </ListRow>
+      <ListRow
+        title="Bloquear por inactividad"
+        description="Minutos sin actividad antes de bloquear la app."
+      >
+        <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
+        <span class="glass-select-wrap">
+          <select
+            id="lock-timeout"
+            class="glass-field glass-select rounded-lg px-gutter-md py-gutter-md text-on-surface disabled:opacity-50"
+          >
+            {[1, 5, 15, 30, 60].map((m) => (
+              <option value={m}>{m} {m === 1 ? 'minuto' : 'minutos'}</option>
+            ))}
+          </select>
+        </span>
+      </ListRow>
+      <ListRow title="Bloquear la app">
+        <button
+          id="lock-now"
+          type="button"
+          class="rounded-full bg-primary px-gutter-lg py-gutter-md font-label text-label-lg
+            text-on-primary shadow-sm transition-opacity hover:opacity-95 disabled:opacity-50"
+        >Bloquear ahora</button>
+      </ListRow>
+    </div>
+    <p
+      id="lock-settings-message"
+      role="status"
+      aria-live="polite"
+      class="text-body-md text-on-surface-variant"
+    ></p>
+  </SettingsCard>
+</section>
