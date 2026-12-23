@@ -110,7 +110,11 @@ No se ha medido en Linux, y estas cifras no son comparables con las de la app in
 
 Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posterior. No hay versión para Intel.
 
-1. Abre el `.dmg` y arrastra **WhatsApp** a **Aplicaciones**.
+> [!WARNING]
+> **Si ya tienes el WhatsApp oficial, no arrastres esta app a Aplicaciones.** Las dos se llaman `WhatsApp.app` y la oficial se reemplazaría.
+> Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
+
+1. Abre el `.dmg` y arrastra **WhatsApp** a **Aplicaciones** (o a tu carpeta **Apps**, si tienes la oficial).
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -121,7 +125,7 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 > [!IMPORTANT]
 > **Linux todavía no se ha probado en un equipo real.**
 
-Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest); el repositorio es privado, así que necesitas tener la sesión de GitHub iniciada.
+Solo x86_64. **Antes de descargar, inicia sesión en GitHub** con una cuenta que tenga acceso: el repositorio es privado y sin sesión la página da **error 404**. Después, descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest).
 
 **Ubuntu, Debian y derivadas:** descarga el archivo `.deb`, ábrelo con doble clic y pulsa **Instalar**. Si tu escritorio no lo abre, esta línea hace lo mismo desde la carpeta de descargas:
 
@@ -130,6 +134,27 @@ sudo apt install ./WhatsApp_*_amd64.deb
 ```
 
 **Otras distribuciones:** descarga el `.AppImage`, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Si además quieres verlo en el menú de aplicaciones con su icono (esta opción de archivo local llega con la próxima versión; el `whatsapp.sh` de la 1.0.0 publicada no la tiene), descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage` (dice qué hará y pide confirmación). Para abrir un AppImage puede hacer falta FUSE 2 (`libfuse2` o `fuse2`).
+
+**Después de instalar:** busca **WhatsApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
+
+<details>
+<summary><b>Si algo falla en Linux</b></summary>
+
+- **Ventana en blanco o negra** (común con NVIDIA): sal del todo de la app (**Salir** en la bandeja) y ábrela desde un terminal así:
+
+  ```bash
+  WEBKIT_DISABLE_DMABUF_RENDERER=1 whatsapp-app
+  # Con el AppImage, desde su carpeta:
+  WEBKIT_DISABLE_DMABUF_RENDERER=1 ./WhatsApp_*_amd64.AppImage
+  # AppImage integrado con whatsapp.sh:
+  WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/bin/whatsapp-app.AppImage
+  ```
+
+- **No se instala:** ejecuta `uname -m`; debe decir `x86_64`.
+- **El AppImage no abre:** instala FUSE 2: `libfuse2` (Debian y Ubuntu), `libfuse2t64` (Ubuntu 24.04), `fuse2` (Arch) o `fuse-libs` (Fedora).
+- **Ver los errores:** abre `whatsapp-app` (o el AppImage) desde un terminal. Antes de compartir lo que salga, tapa los datos personales.
+
+</details>
 
 - **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` recomienda uno; con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
 - **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre WhatsApp desde el menú de aplicaciones para recuperar la ventana.
@@ -162,7 +187,7 @@ La app solo acepta versiones firmadas con la clave pública configurada en `plug
 
 En Linux tus datos se conservan. Para borrarlos, usa antes en la app **Cerrar sesión y borrar datos**, o después de desinstalar borra estas carpetas (no se puede deshacer): `~/.local/share/com.whatsapp-app.desktop`, `~/.cache/com.whatsapp-app.desktop` y `~/.config/com.whatsapp-app.desktop`. Con el script: `bash whatsapp.sh uninstall --borrar-datos`.
 
-El script comprueba las descargas con `SHA256SUMS` (con un archivo propio, solo si `SHA256SUMS` está en la misma carpeta),, que detecta archivos dañados pero no es una firma.
+El script comprueba las descargas con `SHA256SUMS` (con un archivo propio, solo si `SHA256SUMS` está en la misma carpeta), que detecta archivos dañados pero no es una firma.
 
 ## Atajos
 
