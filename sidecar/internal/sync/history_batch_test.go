@@ -238,7 +238,7 @@ func TestHistoryFiftyThousandSyntheticMessages(t *testing.T) {
 	runtime.ReadMemStats(&after)
 	t.Logf("50k synthetic history: %d messages in %s, heap_alloc=%d KiB, total_alloc=%d KiB",
 		chats*perChat, elapsed, (after.HeapAlloc-before.HeapAlloc)/1024, (after.TotalAlloc-before.TotalAlloc)/1024)
-	if elapsed > 30*time.Second {
+	if enforceHistoryTimeLimit && elapsed > 30*time.Second {
 		t.Fatalf("too slow: %s", elapsed)
 	}
 	chat, err := s.Get("120363000000000@g.us")

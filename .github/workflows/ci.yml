@@ -82,6 +82,8 @@ jobs:
         run: |
           go vet ./...
           go test -race ./...
+          # El límite de tiempo del historial solo se exige sin -race.
+          go test ./internal/sync -run '^TestHistoryFiftyThousandSyntheticMessages$' -count=1
 
       - name: Build sidecar
         run: scripts/build-sidecar.sh
