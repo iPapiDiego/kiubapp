@@ -241,12 +241,17 @@ pub(super) fn manifest_json(
     })
 }
 pub(super) fn temp_path(name: &str) -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
         .as_nanos();
     std::env::temp_dir()
-        .join(format!("wa-updater-{name}-{}-{nanos}", std::process::id()))
+        .join(format!(
+            "wa-updater-{name}-{}-{nanos}-{next}",
+            std::process::id()
+        ))
         .join("updater.json")
 }
 pub(super) fn local_net(base: &str) -> NetworkConfig {

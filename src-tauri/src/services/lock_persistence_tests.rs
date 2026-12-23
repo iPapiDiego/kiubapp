@@ -26,13 +26,15 @@ impl PinStore for AlmacenCompartido {
     }
 }
 fn ruta() -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     std::env::temp_dir()
         .join(format!(
-            "whatsapp-lock-test-{}-{unique}",
+            "whatsapp-lock-test-{}-{unique}-{next}",
             std::process::id()
         ))
         .join("lock.json")
