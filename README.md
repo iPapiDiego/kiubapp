@@ -127,13 +127,27 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 
 Solo x86_64. **Antes de descargar, inicia sesión en GitHub** con una cuenta que tenga acceso: el repositorio es privado y sin sesión la página da **error 404**. Después, descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest).
 
-**Ubuntu, Debian y derivadas:** descarga el archivo `.deb`, ábrelo con doble clic y pulsa **Instalar**. Si tu escritorio no lo abre, esta línea hace lo mismo desde la carpeta de descargas:
+#### Qué descargar según tu distribución
 
-```bash
-sudo apt install ./WhatsApp_*_amd64.deb
-```
+| Tu distribución | Archivo | Cómo se instala (desde la carpeta de descargas) | Prueba automática |
+| :--- | :--- | :--- | :--- |
+| Ubuntu 22.04 o posterior, Debian 12 o posterior | `.deb` | `sudo apt install ./WhatsApp_*_amd64.deb` | Ubuntu 22.04 y 24.04, Debian 12 y 13 |
+| Linux Mint 21+, Pop!_OS 22.04+, elementary OS 7+, Zorin OS 17+ | `.deb` | La misma línea | No: se apoya en la de Ubuntu |
+| Fedora | `.rpm` | `sudo dnf install ./WhatsApp-*.x86_64.rpm` | Última versión de Fedora |
+| RHEL, AlmaLinux y Rocky 10 | `.rpm` | La misma línea; puede pedir repositorios extra (EPEL) | **No probado**; las versiones 9 y anteriores no sirven |
+| openSUSE Tumbleweed | `.rpm` | `sudo zypper install --allow-unsigned-rpm ./WhatsApp-*.x86_64.rpm` | Sí |
+| openSUSE Leap | `.rpm` | La misma línea | **No probado** |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./whatsapp-app-nativo-*.pkg.tar.zst` | Sí |
+| Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
+| Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-**Otras distribuciones:** descarga el `.AppImage`, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Si además quieres verlo en el menú de aplicaciones con su icono (esta opción de archivo local llega con la próxima versión; el `whatsapp.sh` de la 1.0.0 publicada no la tiene), descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage` (dice qué hará y pide confirmación). Para abrir un AppImage puede hacer falta FUSE 2 (`libfuse2` o `fuse2`).
+> Los paquetes `.rpm` y de Arch **llegan con la próxima versión**: la 1.0.0 publicada solo trae `.deb` y AppImage. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor; todavía no se ha ejecutado y no sustituye a un equipo real.
+
+El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
+
+**AppImage:** descárgalo, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Para verlo en el menú de aplicaciones con su icono (llega con la próxima versión; el `whatsapp.sh` de la 1.0.0 no instala archivos locales), descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage`. Puede hacer falta FUSE 2 (`libfuse2` o `fuse2`). `whatsapp.sh` acepta igual el `.deb`, el `.rpm` y el paquete de Arch.
+
+No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paquete de NixOS.
 
 **Después de instalar:** busca **WhatsApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
 
@@ -156,19 +170,19 @@ sudo apt install ./WhatsApp_*_amd64.deb
 
 </details>
 
-- **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` recomienda uno; con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
+- **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` y el `.rpm` recomiendan uno; en Arch y con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
 - **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre WhatsApp desde el menú de aplicaciones para recuperar la ventana.
 - **Avanzado:** con [GitHub CLI](https://cli.github.com/) y sesión iniciada, `bash whatsapp.sh install` (sin archivo) descarga la última versión y comprueba su SHA-256.
 
 ## Actualizar
 
-- **Instalación `.deb`:** en **Ajustes > Acerca de > Actualizaciones**, pulsa **Descargar la nueva versión** (o entra en la página de la versión), descarga el `.deb` e instálalo como la primera vez.
+- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, pulsa **Descargar la nueva versión** (o entra en la página de la versión), descarga el archivo de tu distribución e instálalo como la primera vez.
 - **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash whatsapp.sh update ./archivo.AppImage`).
 
 <details>
 <summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
 
-La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. La instalación `.deb` no se actualiza sola: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
+La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. Las instalaciones `.deb`, `.rpm` y de Arch no se actualizan solas: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
 
 1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/whatsapp-app`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
 2. En la app abre **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub**, pega el permiso y pulsa **Guardar**. La app lo comprueba contra GitHub y lo guarda en el llavero del sistema; el botón **Quitar** lo borra. La interfaz solo sabe si hay permiso o no, nunca lo muestra de vuelta.
@@ -183,6 +197,8 @@ La app solo acepta versiones firmadas con la clave pública configurada en `plug
 
 - **Mac:** si quieres borrar también tus datos, usa antes **Cerrar sesión y borrar datos**; después arrastra la app a la Papelera.
 - **Linux con `.deb`:** desinstala **WhatsApp** desde el centro de software, o con `sudo apt remove whats-app` (ese es el nombre del paquete).
+- **Linux con `.rpm`:** `sudo dnf remove whats-app` o `sudo zypper remove whats-app`.
+- **Arch:** `sudo pacman -R whatsapp-app-nativo`.
 - **Linux con AppImage:** borra el archivo `.AppImage`; si lo integraste con el script, `bash whatsapp.sh uninstall`.
 
 En Linux tus datos se conservan. Para borrarlos, usa antes en la app **Cerrar sesión y borrar datos**, o después de desinstalar borra estas carpetas (no se puede deshacer): `~/.local/share/com.whatsapp-app.desktop`, `~/.cache/com.whatsapp-app.desktop` y `~/.config/com.whatsapp-app.desktop`. Con el script: `bash whatsapp.sh uninstall --borrar-datos`.
@@ -364,7 +380,7 @@ Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el
 ### 5. Publicar la versión
 
 1. Iguala la versión en `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` y `src-tauri/tauri.conf.json`, y anota los cambios en [`CHANGELOG.md`](./CHANGELOG.md). Comprueba que coinciden con `scripts/check-version.sh vX.Y.Z` (la etiqueta debe ser `vX.Y.Z`).
-2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y, si hay firma, `.app.tar.gz` con su `.sig`) y Linux (`.deb`, AppImage y `.AppImage.sig` si hay firma), prueba el `.deb` en Ubuntu 22.04 y 24.04 y crea un **borrador** con los instaladores, `whatsapp.sh`, `SHA256SUMS` y `latest.json` si el actualizador está activado.
+2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y, si hay firma, `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch, AppImage y `.AppImage.sig` si hay firma), prueba el arranque en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso) y crea un **borrador** con los instaladores, `whatsapp.sh`, `SHA256SUMS` y `latest.json` si el actualizador está activado. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
 3. Revisa el borrador y **publícalo** a mano. La app solo ve versiones publicadas: los borradores no aparecen como última versión.
 
 </details>

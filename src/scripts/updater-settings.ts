@@ -27,7 +27,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   updater_no_space: 'No hay espacio suficiente para descargar e instalar la actualización.',
   updater_development: 'No se puede instalar desde el modo de desarrollo.',
   updater_not_newer: 'Ya tienes la última versión disponible.',
-  updater_deb_manual: 'La versión .deb se actualiza instalando el paquete nuevo.',
+  updater_deb_manual: 'Esta instalación no se actualiza sola. Instala el paquete nuevo.',
   updater_locked: 'La aplicación está bloqueada.',
   updater_keyring: 'No se pudo acceder al llavero del sistema.',
   updater_invalid_data: 'La respuesta de la actualización no es válida.',

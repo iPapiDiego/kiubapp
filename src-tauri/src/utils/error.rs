@@ -51,7 +51,7 @@ pub enum AppError {
     /// Updater: available version is not newer than the current version.
     #[error("updater_not_newer")]
     UpdaterNotNewer,
-    /// Updater: .deb installs are updated manually.
+    /// Updater: system package installs (.deb, .rpm, Arch) are updated manually.
     #[error("updater_deb_manual")]
     UpdaterDebManual,
     /// Updater: the app is locked.

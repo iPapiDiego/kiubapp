@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala, actualiza y desinstala WhatsApp en Linux x86_64. Es un solo archivo:
-#   bash whatsapp.sh install ./WhatsApp_X.Y.Z_amd64.AppImage   (o .deb) ya descargado
+#   bash whatsapp.sh install ./archivo    (.deb, .rpm, .pkg.tar.zst o .AppImage) ya descargado
 #   bash whatsapp.sh update ./archivo
 #   bash whatsapp.sh uninstall [--borrar-datos]
 # Avanzado: sin archivo, «install» y «update [--forzar]» descargan con GitHub CLI (gh).
@@ -24,6 +24,30 @@ require_linux() {
 }
 
 has_apt() { command -v apt-get >/dev/null && command -v dpkg-query >/dev/null; }
+has_rpm() { command -v rpm >/dev/null && { command -v dnf >/dev/null || command -v zypper >/dev/null; }; }
+has_pacman() { command -v pacman >/dev/null; }
+
+# Qué paquete le toca a este equipo: deb, rpm, arch o appimage. Lee /etc/os-release sin
+# ejecutarlo y exige además que exista el gestor de esa familia.
+family() {
+  local key value ids='' file="${WA_OS_RELEASE:-/etc/os-release}"
+  if [[ -r "$file" ]]; then
+    while IFS='=' read -r key value || [[ -n "$key" ]]; do
+      if [[ "$key" == ID || "$key" == ID_LIKE ]]; then ids+=" ${value//[\"\']/}"; fi
+    done <"$file"
+  fi
+  case "$ids " in
+    *' debian '* | *' ubuntu '*) if has_apt; then echo deb; else echo appimage; fi ;;
+    *' fedora '* | *' rhel '* | *suse*) if has_rpm; then echo rpm; else echo appimage; fi ;;
+    *' arch '* | *' archlinux '*) if has_pacman; then echo arch; else echo appimage; fi ;;
+    *)
+      if has_apt; then echo deb
+      elif has_rpm; then echo rpm
+      elif has_pacman; then echo arch
+      else echo appimage
+      fi ;;
+  esac
+}
 
 require_gh() {
   if ! command -v gh >/dev/null; then
@@ -44,20 +68,33 @@ latest_tag() {
     die 'no se encontró ninguna versión publicada (los borradores no cuentan).'
 }
 
-# Nombre del paquete .deb instalado; vacío si no lo está.
-deb_package() {
-  has_apt || return 0
-  dpkg-query -S /usr/bin/whatsapp-app 2>/dev/null | cut -d: -f1 || true
+# Paquete del sistema instalado, como «familia nombre»; vacío si no lo está.
+system_package() {
+  local package
+  if has_apt; then
+    package="$(dpkg-query -S /usr/bin/whatsapp-app 2>/dev/null | cut -d: -f1 || true)"
+    if [[ -n "$package" ]]; then echo "deb $package"; return 0; fi
+  fi
+  if command -v rpm >/dev/null && package="$(rpm -qf --qf '%{NAME}' /usr/bin/whatsapp-app 2>/dev/null)"; then
+    echo "rpm $package"
+  elif has_pacman && package="$(pacman -Qqo /usr/bin/whatsapp-app 2>/dev/null)"; then
+    echo "arch $package"
+  fi
 }
 
 installed_version() {
-  local package
-  package="$(deb_package)"
-  if [[ -n "$package" ]]; then
-    dpkg-query -W -f='${Version}' "$package"
-  elif [[ -x "$APPIMAGE" && -f "$VERSION_FILE" ]]; then
-    cat "$VERSION_FILE"
-  fi
+  local installed package version
+  installed="$(system_package)"
+  package="${installed#* }"
+  case "${installed%% *}" in
+    deb) dpkg-query -W -f='${Version}' "$package" ;;
+    rpm) rpm -q --qf '%{VERSION}' "$package" ;;
+    arch)
+      version="$(pacman -Q "$package" | cut -d' ' -f2)"
+      printf '%s' "${version%-*}" ;;
+    *)
+      if [[ -x "$APPIMAGE" && -f "$VERSION_FILE" ]]; then cat "$VERSION_FILE"; fi ;;
+  esac
 }
 
 # Descarga en $WORK el archivo que cumple el patrón y comprueba su SHA-256.
@@ -82,8 +119,10 @@ use_local_file() {
   name="$(basename "$source")"
   case "$name" in
     *.deb) has_apt || die 'este sistema no usa apt; descarga el AppImage.' ;;
+    *.rpm) has_rpm || die 'este sistema no usa dnf ni zypper; descarga el archivo de tu distribución o el AppImage.' ;;
+    *.pkg.tar.zst) has_pacman || die 'este sistema no usa pacman; descarga el archivo de tu distribución o el AppImage.' ;;
     *.AppImage) ;;
-    *) die 'el archivo debe ser un .deb o un .AppImage.' ;;
+    *) die 'el archivo debe ser .deb, .rpm, .pkg.tar.zst o .AppImage.' ;;
   esac
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
@@ -93,6 +132,12 @@ use_local_file() {
   if [[ "$name" == *.deb ]] && command -v dpkg-deb >/dev/null; then
     [[ "$(dpkg-deb -f "$DOWNLOADED" Package)" == whats-app ]] || die 'ese .deb no es el paquete de esta app.'
     [[ "$(dpkg-deb -f "$DOWNLOADED" Architecture)" == amd64 ]] || die 'ese .deb no es para x86_64 (amd64).'
+  fi
+  if [[ "$name" == *.rpm ]]; then
+    [[ "$(rpm -qp --qf '%{NAME} %{ARCH}' "$DOWNLOADED")" == 'whats-app x86_64' ]] ||
+      die 'ese .rpm no es el paquete de esta app para x86_64.'
+  elif [[ "$name" == *.pkg.tar.zst ]]; then
+    [[ "$(pacman -Qp "$DOWNLOADED")" == 'whatsapp-app-nativo '* ]] || die 'ese paquete no es el de esta app.'
   fi
 }
 
@@ -116,6 +161,34 @@ install_deb() {
   echo 'sudo puede pedir tu contraseña.'
   # --reinstall: sin él, apt no hace nada si ya está esa versión (update --forzar).
   sudo apt-get install -y --reinstall "$DOWNLOADED"
+}
+
+install_rpm() {
+  local version
+  chmod 755 "$WORK"
+  chmod 644 "$DOWNLOADED"
+  echo "Voy a instalar el paquete y sus dependencias: $(basename "$DOWNLOADED")"
+  echo 'sudo puede pedir tu contraseña.'
+  if command -v dnf >/dev/null; then
+    version="$(rpm -qp --qf '%{VERSION}' "$DOWNLOADED")"
+    # «install» no hace nada si ya está esa versión.
+    if [[ "$(rpm -q --qf '%{VERSION}' whats-app 2>/dev/null || true)" == "$version" ]]; then
+      sudo dnf reinstall -y "$DOWNLOADED"
+    else
+      sudo dnf install -y "$DOWNLOADED"
+    fi
+  else
+    # El paquete no está firmado; su SHA-256 se comprueba arriba.
+    sudo zypper --non-interactive install --force --allow-unsigned-rpm "$DOWNLOADED"
+  fi
+}
+
+install_arch() {
+  chmod 755 "$WORK"
+  chmod 644 "$DOWNLOADED"
+  echo "Voy a instalar el paquete y sus dependencias con: sudo pacman -U $(basename "$DOWNLOADED")"
+  echo 'sudo puede pedir tu contraseña. Si faltan dependencias, actualiza antes el sistema (sudo pacman -Syu).'
+  sudo pacman -U --noconfirm "$DOWNLOADED"
 }
 
 install_appimage() {
@@ -152,26 +225,33 @@ done_message() {
 }
 
 install_tag() {
-  if has_apt; then
-    download_verified "$1" '*_amd64.deb'
-    install_deb
-  else
-    download_verified "$1" '*_amd64.AppImage'
-    install_appimage "${1#v}"
-  fi
+  case "$(family)" in
+    deb) download_verified "$1" '*_amd64.deb'; install_deb ;;
+    rpm) download_verified "$1" '*.x86_64.rpm'; install_rpm ;;
+    arch) download_verified "$1" '*-x86_64.pkg.tar.zst'; install_arch ;;
+    *) download_verified "$1" '*_amd64.AppImage'; install_appimage "${1#v}" ;;
+  esac
   done_message "${1#v}"
 }
 
-# Instala un .deb o un AppImage que ya está en el equipo, sin gh ni conexión.
+# Instala un paquete o un AppImage que ya está en el equipo, sin gh ni conexión.
 install_file() {
   local name version=''
   use_local_file "$1"
   name="$(basename "$DOWNLOADED")"
-  [[ "$name" =~ _([0-9]+\.[0-9]+\.[0-9]+)_ ]] && version="${BASH_REMATCH[1]}"
+  [[ "$name" =~ [_-]([0-9]+\.[0-9]+\.[0-9]+)[_-] ]] && version="${BASH_REMATCH[1]}"
   if [[ "$name" == *.deb ]]; then
     echo "Voy a instalar $name con apt."
     confirm
     install_deb
+  elif [[ "$name" == *.rpm ]]; then
+    echo "Voy a instalar $name con el gestor de paquetes del sistema."
+    confirm
+    install_rpm
+  elif [[ "$name" == *.pkg.tar.zst ]]; then
+    echo "Voy a instalar $name con pacman."
+    confirm
+    install_arch
   else
     echo "Voy a instalar $name sin root: se copia a $APPIMAGE, se ejecuta solo para"
     echo "extraer el icono y se añade al menú de aplicaciones."
@@ -190,12 +270,14 @@ confirm() {
 # Explica lo que hará la instalación de una versión y pide confirmación.
 plan_install() {
   echo "Voy a descargar WhatsApp ${1#v} de $REPO y comprobar su SHA-256."
-  if has_apt; then
-    echo 'Después: sudo apt-get install del paquete .deb y sus dependencias (pedirá tu contraseña).'
-  else
-    echo "Después, sin root: copiar el AppImage a $APPIMAGE, ejecutarlo solo para extraer el icono"
-    echo "y crear la entrada de escritorio en $DATA_HOME."
-  fi
+  case "$(family)" in
+    deb) echo 'Después: sudo apt-get install del paquete .deb y sus dependencias (pedirá tu contraseña).' ;;
+    rpm) echo 'Después: instalar el paquete .rpm y sus dependencias con sudo dnf o zypper (pedirá tu contraseña).' ;;
+    arch) echo 'Después: sudo pacman -U del paquete y sus dependencias (pedirá tu contraseña).' ;;
+    *)
+      echo "Después, sin root: copiar el AppImage a $APPIMAGE, ejecutarlo solo para extraer el icono"
+      echo "y crear la entrada de escritorio en $DATA_HOME." ;;
+  esac
   confirm
 }
 
@@ -232,16 +314,26 @@ cmd_update() {
 }
 
 cmd_uninstall() {
-  local package answer delete_data=no
+  local installed package kind answer delete_data=no remove=()
   local dirs=(
     "$DATA_HOME/$APP_ID"
     "${XDG_CACHE_HOME:-$HOME/.cache}/$APP_ID"
     "${XDG_CONFIG_HOME:-$HOME/.config}/$APP_ID"
   )
-  package="$(deb_package)"
+  installed="$(system_package)"
+  kind="${installed%% *}"
+  package="${installed#* }"
+  case "$kind" in
+    deb) remove=(apt-get remove -y "$package") ;;
+    rpm)
+      if command -v dnf >/dev/null; then remove=(dnf remove -y "$package")
+      else remove=(zypper --non-interactive remove "$package")
+      fi ;;
+    arch) remove=(pacman -R --noconfirm "$package") ;;
+  esac
   echo 'Voy a desinstalar WhatsApp.'
-  if [[ -n "$package" ]]; then
-    echo "Ejecutaré: sudo apt-get remove $package (puede pedir tu contraseña)."
+  if [[ -n "$installed" ]]; then
+    echo "Ejecutaré: sudo ${remove[*]} (puede pedir tu contraseña)."
   fi
   echo "Borraré, si existen: $APPIMAGE, $DESKTOP_FILE y $ICON_FILE"
   if [[ "${1:-}" == --borrar-datos ]]; then
@@ -254,7 +346,7 @@ cmd_uninstall() {
     echo 'Tus datos se conservan.'
     confirm
   fi
-  if [[ -n "$package" ]]; then sudo apt-get remove -y "$package"; fi
+  if [[ -n "$installed" ]]; then sudo "${remove[@]}"; fi
   rm -f "$APPIMAGE" "$DESKTOP_FILE" "$ICON_FILE" "$VERSION_FILE"
   rmdir "$(dirname "$VERSION_FILE")" 2>/dev/null || true
   if [[ "$delete_data" == yes ]]; then
