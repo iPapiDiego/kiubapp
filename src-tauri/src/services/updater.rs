@@ -1,6 +1,7 @@
 //! Actualizador firmado para macOS (.app) y Linux (AppImage).
 //!
-//! La instalación `.deb` no se actualiza sola: abre la página de la versión.
+//! Las instalaciones con paquete del sistema (`.deb`, `.rpm` y Arch) no se
+//! actualizan solas: abren la página de la versión.
 //!
 //! El token de GitHub solo vive en el llavero del sistema y nunca se expone a
 //! la interfaz, a errores, a preferencias ni a logs. La descarga y la
@@ -48,6 +49,7 @@ const SIDECAR_DRAIN: Duration = Duration::from_secs(30);
 pub enum InstallKind {
     MacosApp,
     LinuxAppImage,
+    /// Cualquier paquete del sistema: `.deb`, `.rpm` o Arch.
     LinuxDeb,
     Development,
     Unsupported,
@@ -199,16 +201,53 @@ fn detect_install_kind() -> InstallKind {
     }
     #[cfg(target_os = "linux")]
     {
-        let appimage = std::env::var_os("APPIMAGE").is_some_and(|path| !path.is_empty());
-        if appimage {
-            InstallKind::LinuxAppImage
-        } else {
-            InstallKind::LinuxDeb
-        }
+        linux_install_kind(
+            std::env::var_os("APPIMAGE").as_deref(),
+            std::env::current_exe().ok().as_deref(),
+        )
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         InstallKind::Unsupported
+    }
+}
+
+/// AppImage solo si hay `APPIMAGE` y el ejecutable no está instalado en `/usr`:
+/// la variable se hereda de otra AppImage (un terminal, por ejemplo) y sin esta
+/// comprobación se intentaría sustituir ese archivo ajeno.
+#[cfg(any(target_os = "linux", test))]
+fn linux_install_kind(
+    appimage: Option<&std::ffi::OsStr>,
+    executable: Option<&std::path::Path>,
+) -> InstallKind {
+    let packaged = executable.is_some_and(|path| path.starts_with("/usr"));
+    if !packaged && appimage.is_some_and(|path| !path.is_empty()) {
+        InstallKind::LinuxAppImage
+    } else {
+        InstallKind::LinuxDeb
+    }
+}
+
+#[cfg(test)]
+mod install_kind_tests {
+    use super::{linux_install_kind, InstallKind};
+    use std::{ffi::OsStr, path::Path};
+
+    #[test]
+    fn solo_el_appimage_se_actualiza_solo() {
+        let image = Some(OsStr::new("/home/u/app.AppImage"));
+        let mounted = Some(Path::new("/tmp/.mount_x/usr/bin/whatsapp-app"));
+        let system = Some(Path::new("/usr/bin/whatsapp-app"));
+        assert_eq!(
+            linux_install_kind(image, mounted),
+            InstallKind::LinuxAppImage
+        );
+        assert_eq!(linux_install_kind(image, system), InstallKind::LinuxDeb);
+        assert_eq!(linux_install_kind(None, system), InstallKind::LinuxDeb);
+        assert_eq!(
+            linux_install_kind(Some(OsStr::new("")), mounted),
+            InstallKind::LinuxDeb
+        );
     }
 }
 

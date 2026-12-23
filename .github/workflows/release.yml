@@ -3,6 +3,11 @@ name: Release
 # Solo a mano o al subir una etiqueta v*. Deja la versión en borrador; publicarla es manual.
 on:
   workflow_dispatch:
+    inputs:
+      solo_linux:
+        description: 'Probar solo Linux: sin macOS ni borrador'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -50,6 +55,7 @@ jobs:
 
   macos:
     needs: version
+    if: ${{ !inputs.solo_linux }}
     runs-on: macos-15
     permissions:
       contents: read
@@ -177,12 +183,25 @@ jobs:
             bun run tauri build --bundles deb,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
           fi
 
+      # Aparte y sin bloquear: si el .rpm falla, los demás instaladores salen igual.
+      - name: Build .rpm
+        id: rpm
+        continue-on-error: true
+        run: bun run tauri bundle --bundles rpm --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Warn .rpm failed
+        if: steps.rpm.outcome == 'failure'
+        run: echo '::warning::No se pudo crear el .rpm; la versión saldrá sin él.'
+
       - name: Collect installers
         env:
           UPDATER_ENABLED: ${{ needs.version.outputs.updater }}
         run: |
           mkdir dist-linux
           cp src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage dist-linux/
+          if [[ "${{ steps.rpm.outcome }}" == "success" ]]; then
+            cp src-tauri/target/release/bundle/rpm/*.rpm dist-linux/
+          fi
           if [[ "$UPDATER_ENABLED" == "true" ]]; then
             cp src-tauri/target/release/bundle/appimage/*.AppImage.sig dist-linux/
           fi
@@ -194,41 +213,106 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Contenedor limpio: sin paquetes de desarrollo que tapen dependencias que falten.
-  smoke:
+  # Arch se reempaqueta desde el .deb ya compilado; no vuelve a compilar.
+  arch:
     needs: linux
     runs-on: ubuntu-22.04
-    permissions: {}
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ['ubuntu:22.04', 'ubuntu:24.04']
-    container: ${{ matrix.image }}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: linux
+          path: dist
 
-      - name: Install, check and remove the .deb
-        shell: bash
-        run: |
-          set -euo pipefail
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y ./*.deb
-          package="$(dpkg-deb -f ./*.deb Package)"
-          ldd /usr/bin/whatsapp-app | tee ldd.txt
-          if grep -q 'not found' ldd.txt; then echo 'Faltan bibliotecas.'; exit 1; fi
-          test -x /usr/bin/wa-sidecar
-          entry="$(dpkg -L "$package" | grep '\.desktop$')"
-          cat "$entry"
-          grep -q '^Icon=.' "$entry"
-          grep -q '^Categories=.' "$entry"
-          apt-get remove -y "$package"
-          test ! -e /usr/bin/whatsapp-app
+      - name: Build .pkg.tar.zst
+        run: docker run --rm -v "$PWD:/w" archlinux:base-devel bash /w/packaging/arch/build.sh /w/dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: arch
+          path: dist/*.pkg.tar.zst
+          retention-days: 7
+          if-no-files-found: error
+
+  # Arranque real en contenedores limpios. Estas pruebas (.deb y AppImage) bloquean la versión.
+  smoke:
+    needs: linux
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'debian:13']
+        mode: [package]
+        include:
+          - image: 'ubuntu:22.04'
+            mode: appimage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: linux
+          path: dist
+
+      - name: Install, start and remove
+        run: docker run --rm --init -v "$PWD:/w:ro" ${{ matrix.image }} bash /w/scripts/linux/smoke.sh /w/dist${{ matrix.mode == 'appimage' && ' appimage' || '' }}
+
+  # Si fallan, el job «draft» deja fuera ese formato y avisa; el resto se publica.
+  smoke-rpm:
+    needs: linux
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['fedora:latest', 'opensuse/tumbleweed:latest']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: linux
+          path: dist
+
+      - name: Install, start and remove
+        run: docker run --rm --init -v "$PWD:/w:ro" ${{ matrix.image }} bash /w/scripts/linux/smoke.sh /w/dist
+
+  smoke-arch:
+    needs: arch
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: arch
+          path: dist
+
+      - name: Install, start and remove
+        run: docker run --rm --init -v "$PWD:/w:ro" archlinux:latest bash /w/scripts/linux/smoke.sh /w/dist
 
   draft:
-    needs: [version, macos, linux, smoke]
+    needs: [version, macos, linux, smoke, arch, smoke-rpm, smoke-arch]
+    # Un fallo de .rpm o Arch no impide el borrador; lo demás sí.
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' && needs.macos.result == 'success'
+      && needs.linux.result == 'success' && needs.smoke.result == 'success' }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -239,8 +323,28 @@ jobs:
 
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
+          pattern: '{macos,linux}'
           path: assets
           merge-multiple: true
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: needs.arch.result == 'success' && needs.smoke-arch.result == 'success'
+        with:
+          name: arch
+          path: assets
+
+      - name: Leave out formats that failed
+        env:
+          RPM: ${{ needs.smoke-rpm.result }}
+          ARCH: ${{ needs.smoke-arch.result }}
+        run: |
+          if [[ "$RPM" != success ]]; then
+            rm -f assets/*.rpm
+            echo '::warning::El .rpm no pasó la prueba de arranque: la versión sale sin él.'
+          fi
+          if [[ "$ARCH" != success ]]; then
+            echo '::warning::El paquete de Arch falló: la versión sale sin él.'
+          fi
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -253,10 +357,12 @@ jobs:
         run: |
           cp scripts/linux/whatsapp.sh assets/
           cd assets
-          sha256sum -- *.dmg *.deb *.AppImage whatsapp.sh >SHA256SUMS
+          shopt -s nullglob
+          installers=(*.dmg *.deb *.AppImage *.rpm *.pkg.tar.zst whatsapp.sh)
+          sha256sum -- "${installers[@]}" >SHA256SUMS
           cat SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --draft --title "$TAG" --generate-notes -- *.dmg *.deb *.AppImage whatsapp.sh SHA256SUMS
+            --draft --title "$TAG" --generate-notes -- "${installers[@]}" SHA256SUMS
 
       - name: Upload updater assets and latest.json
         if: needs.version.outputs.updater == 'true'

@@ -1,0 +1,21 @@
+# Empaqueta para Arch, Manjaro y EndeavourOS lo ya compilado: reutiliza el .deb de la
+# misma ejecución, no compila nada. Se construye con packaging/arch/build.sh.
+pkgname=whatsapp-app-nativo
+pkgver=${WA_VERSION:?falta WA_VERSION}
+pkgrel=1
+pkgdesc='Cliente de escritorio ligero de WhatsApp (no oficial)'
+arch=('x86_64')
+license=('LicenseRef-proprietary')
+depends=('glibc' 'gcc-libs' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'alsa-lib' 'dbus'
+  'gst-plugins-base' 'gst-plugins-good' 'gst-libav' 'hicolor-icon-theme')
+optdepends=('gnome-keyring: llavero para el PIN' 'kwallet: llavero para el PIN en KDE')
+options=('!strip' '!debug')
+source=('app.deb' 'LICENSE' 'THIRD_PARTY_NOTICES.md')
+noextract=('app.deb')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  # El .deb ya trae binarios, .desktop, iconos, metainfo y el complemento de GStreamer.
+  bsdtar -xOf "$srcdir/app.deb" 'data.tar*' | bsdtar -xf - -C "$pkgdir"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir/LICENSE" "$srcdir/THIRD_PARTY_NOTICES.md"
+}

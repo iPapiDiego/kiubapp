@@ -6,6 +6,10 @@
 - Instalación `.deb`: Ajustes > Acerca de muestra «Descargar la nueva versión», que abre la página de la versión en github.com.
 - `whatsapp.sh` instala y actualiza desde un archivo ya descargado; `gh` queda como opción avanzada.
 - El `.deb` y el AppImage incluyen la ficha AppStream y la categoría de mensajería.
+- Paquetes nuevos: `.rpm` para Fedora y openSUSE, y `.pkg.tar.zst` para Arch, Manjaro y EndeavourOS. `whatsapp.sh` los instala y desinstala.
+- Los paquetes del sistema muestran «Esta instalación no se actualiza sola» y el botón de descargar la nueva versión; un AppImage ajeno en el entorno ya no confunde esa detección.
+- El `.deb` ya no repite dependencias.
+- La publicación prueba el arranque de cada paquete en contenedores limpios antes de crear el borrador.
 - Sin comprobar en un equipo Linux real.
 
 ## 1.0.0
