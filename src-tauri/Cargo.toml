@@ -1,6 +1,6 @@
 [package]
 name = "whatsapp-app"
-version = "1.0.0"
+version = "1.0.1"
 description = "Cliente de escritorio ligero, rápido y seguro para WhatsApp en Linux y macOS"
 authors = ["whatsapp-app contributors"]
 edition = "2021"

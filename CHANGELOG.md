@@ -1,6 +1,6 @@
 # Cambios
 
-## Próxima versión
+## 1.0.1 — 2026-12-23
 
 ### Llamadas
 
@@ -41,7 +41,6 @@ La app no contesta llamadas: avisa para que contestes en el teléfono.
 - La app se actualiza sola: descarga la versión nueva, comprueba su firma y la deja lista. Nunca reinicia por su cuenta. Se puede apagar en Ajustes > Acerca de con «Actualizar automáticamente».
 - También busca una vez al día mientras sigue abierta y al volver de suspensión o desbloquear.
 - La primera versión con esto se instala a mano; las siguientes ya llegan solas.
-
 - «Buscar actualizaciones» ya no aparece apagado sin explicación. Si la versión no se puede actualizar sola, lo dice y ofrece «Ver versiones en GitHub».
 - Si falta el permiso de GitHub, el botón dice «Configurar permiso» y te lleva a su campo.
 - Mientras busca, descarga o instala, el botón dice lo que está haciendo.
@@ -57,8 +56,8 @@ La app no contesta llamadas: avisa para que contestes en el teléfono.
 
 ### Sin probar todavía
 
-- Llamadas, notificaciones, enlaces y grupos (nombres, fotos y «Escribiendo…») con una cuenta real.
 - Un equipo Linux real.
+- La actualización automática de principio a fin.
 
 ## 1.0.0
 

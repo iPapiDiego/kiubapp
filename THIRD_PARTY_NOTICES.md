@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Componentes que van dentro de la app 1.0.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
+Componentes que van dentro de la app 1.0.1 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
 locales de cada dependencia (`node_modules`, caché de módulos Go y metadatos de Cargo). No es asesoramiento legal.
 
 ## ⚠️ Antes de repartir la app a otras personas
