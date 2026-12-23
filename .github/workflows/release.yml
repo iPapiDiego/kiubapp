@@ -64,7 +64,8 @@ jobs:
   # del repositorio. Así una contraseña o clave equivocada detiene todo pronto.
   signing:
     needs: version
-    runs-on: ubuntu-22.04
+    # minisign no está en los repositorios de 22.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
