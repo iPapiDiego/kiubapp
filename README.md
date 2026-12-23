@@ -141,7 +141,7 @@ Solo x86_64. **Antes de descargar, inicia sesión en GitHub** con una cuenta que
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Los paquetes `.rpm` y de Arch **llegan con la próxima versión**: la 1.0.0 publicada solo trae `.deb` y AppImage. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor; todavía no se ha ejecutado y no sustituye a un equipo real.
+> Los paquetes `.rpm` y de Arch **llegan con la próxima versión**: la 1.0.0 publicada solo trae `.deb` y AppImage. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor. Pasó el 23 de diciembre de 2026 en contenedores de GitHub: `.deb` en Ubuntu 22.04 y 24.04 y Debian 12 y 13, AppImage en Ubuntu 22.04, `.rpm` en Fedora y openSUSE Tumbleweed, y el paquete de Arch. Eso no es un equipo real: no se vinculó ninguna cuenta ni se probó un escritorio de verdad, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -277,7 +277,7 @@ No. Las comunidades existentes solo se muestran.
 
 - **Linux real:** ni la app ni el script de instalación se han usado en un equipo Linux.
 - **Cuenta y teléfono reales:** adjuntos, acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
-- **Publicación y actualización reales:** los flujos de GitHub no se han ejecutado y no se ha instalado una versión firmada desde la app.
+- **Publicación y actualización reales:** no se ha instalado una versión firmada desde la app.
 - **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
 - Las bases locales todavía no están cifradas. El historial puede llegar incompleto: lo decide WhatsApp.
 
