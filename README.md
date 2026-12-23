@@ -6,7 +6,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.0.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.0.1"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -26,6 +26,17 @@
 - **Nativo.** Avisos, llavero, bandeja, micrófono y atajos del sistema.
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
+
+## Novedades de la 1.0.1
+
+- **Llamadas:** aviso de llamada entrante y perdida, y las llamadas dentro de su chat.
+- **Enlaces** con imagen, título y dominio cuando el mensaje los trae.
+- **Grupos:** nombre y foto de quien escribe, y «Escribiendo…» con nombres.
+- **Más fluida:** animaciones sin saltos y secciones que muestran al momento lo último cargado.
+- **Actualización automática** en Mac y AppImage; la 1.0.1 se instala a mano.
+- **Linux:** paquetes nuevos `.rpm` y de Arch.
+
+El detalle está en [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Funciones
 
@@ -114,7 +125,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > **Si ya tienes el WhatsApp oficial, no arrastres esta app a Aplicaciones.** Las dos se llaman `WhatsApp.app` y la oficial se reemplazaría.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Abre el `.dmg` y arrastra **WhatsApp** a **Aplicaciones** (o a tu carpeta **Apps**, si tienes la oficial).
+1. Descarga `WhatsApp_1.0.1_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest), ábrelo y arrastra **WhatsApp** a **Aplicaciones** (o a tu carpeta **Apps**, si tienes la oficial).
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -141,11 +152,11 @@ Solo x86_64. **Antes de descargar, inicia sesión en GitHub** con una cuenta que
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Los paquetes `.rpm` y de Arch **llegan con la próxima versión**: la 1.0.0 publicada solo trae `.deb` y AppImage. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor. Pasó el 23 de diciembre de 2026 en contenedores de GitHub: `.deb` en Ubuntu 22.04 y 24.04 y Debian 12 y 13, AppImage en Ubuntu 22.04, `.rpm` en Fedora y openSUSE Tumbleweed, y el paquete de Arch. Eso no es un equipo real: no se vinculó ninguna cuenta ni se probó un escritorio de verdad, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.0.1: `WhatsApp_1.0.1_amd64.deb`, `WhatsApp-1.0.1-1.x86_64.rpm`, `whatsapp-app-nativo-1.0.1-1-x86_64.pkg.tar.zst` y `WhatsApp_1.0.1_amd64.AppImage`. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor. Pasó el 23 de diciembre de 2026 en contenedores de GitHub: `.deb` en Ubuntu 22.04 y 24.04 y Debian 12 y 13, AppImage en Ubuntu 22.04, `.rpm` en Fedora y openSUSE Tumbleweed, y el paquete de Arch. Eso no es un equipo real: no se vinculó ninguna cuenta ni se probó un escritorio de verdad, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
-**AppImage:** descárgalo, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Para verlo en el menú de aplicaciones con su icono (llega con la próxima versión; el `whatsapp.sh` de la 1.0.0 no instala archivos locales), descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage`. Puede hacer falta FUSE 2 (`libfuse2` o `fuse2`). `whatsapp.sh` acepta igual el `.deb`, el `.rpm` y el paquete de Arch.
+**AppImage:** descárgalo, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Para verlo en el menú de aplicaciones con su icono, descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage`. Puede hacer falta FUSE 2 (`libfuse2` o `fuse2`). `whatsapp.sh` acepta igual el `.deb`, el `.rpm` y el paquete de Arch.
 
 No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paquete de NixOS.
 
@@ -176,13 +187,13 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 ## Actualizar
 
-- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, abre la página de la versión con el botón **Ver versiones en GitHub** (con la clave de firma ya activada se llama **Descargar la nueva versión**). Descarga el archivo de tu distribución e instálalo como la primera vez.
+- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, abre la página de la versión con el botón **Ver versiones en GitHub** (desde la 1.0.1 se llama **Descargar la nueva versión**). Descarga el archivo de tu distribución e instálalo como la primera vez.
 - **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash whatsapp.sh update ./archivo.AppImage`).
 
 <details>
 <summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
 
-> Solo funciona en versiones que lleven la clave de firma ([cómo se activa](#2-clave-de-firma-del-actualizador)). Sin ella, **Acerca de** dice «Esta versión no se actualiza sola» y ofrece **Ver versiones en GitHub**: descarga la nueva en el navegador, con tu sesión de GitHub iniciada, e instálala a mano. La primera versión que lleve la clave también se instala así; las siguientes ya pueden llegar desde la app.
+> Funciona desde la **1.0.1**, que se instala a mano (la 1.0.0 no lleva la clave de firma); las versiones siguientes ya llegan desde la app.
 
 La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. Las instalaciones `.deb`, `.rpm` y de Arch no se actualizan solas: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
 
@@ -282,7 +293,7 @@ No. Las comunidades existentes solo se muestran.
 
 - **Linux real:** ni la app ni el script de instalación se han usado en un equipo Linux.
 - **Cuenta y teléfono reales:** adjuntos, acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
-- **Publicación y actualización reales:** no se ha instalado una versión firmada desde la app.
+- **Publicación y actualización reales:** no se ha probado de principio a fin una actualización desde la app.
 - **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
 - Las bases locales todavía no están cifradas. El historial puede llegar incompleto: lo decide WhatsApp.
 
