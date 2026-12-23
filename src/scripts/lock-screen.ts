@@ -1,10 +1,11 @@
 import { lockStatus, retryLock, unlock } from '../lib/tauri/lock';
 import type { LockStatus } from '../types';
+import { resumeDialogs, suspendDialogs } from './lock-dialogs';
 import { keyringBlocked } from './lock-state';
 import { validPin } from './pin';
 
 const KEYRING_MESSAGE =
-  'El llavero del sistema no está disponible. La aplicación sigue bloqueada y no mostrará datos. Reintenta cuando el llavero esté disponible.';
+  'El llavero del sistema no responde y la aplicación sigue bloqueada para proteger tus datos. En Linux, comprueba que gnome-keyring o KWallet estén activos y desbloqueados. Después pulsa Reintentar.';
 const get = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 let timer: ReturnType<typeof setInterval> | undefined;
 let deadline = 0;
@@ -29,6 +30,8 @@ export function updateLockScreen(status: LockStatus): void {
   const wasHidden = screen.hidden;
   screen.hidden = !status.locked;
   get('app-shell').inert = status.locked;
+  if (status.locked) suspendDialogs();
+  else resumeDialogs();
   const form = get<HTMLFormElement>('unlock-form');
   const keyringError = get<HTMLElement>('lock-keyring-error');
   const blocked = keyringBlocked(status);

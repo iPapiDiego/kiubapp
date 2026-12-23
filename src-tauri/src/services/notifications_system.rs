@@ -3,6 +3,7 @@
 //! macOS usa `platform::macos_notifications`; Linux conserva el plugin de Tauri.
 
 use crate::services::lock::LockService;
+#[cfg(any(target_os = "macos", test))]
 use crate::services::wa_protocol::valid_chat_jid;
 use crate::utils::error::{AppError, AppResult};
 use serde::Serialize;
@@ -21,6 +22,7 @@ const PERMISSION_EVENT: &str = "notification://permission";
 #[cfg(target_os = "macos")]
 pub(crate) const CHAT_KEY: &str = "chat";
 /// Hilo de los avisos que no pertenecen a un chat concreto.
+#[cfg(any(target_os = "macos", test))]
 const SUMMARY_THREAD: &str = "resumen";
 
 /// Permiso de avisos según el sistema operativo.

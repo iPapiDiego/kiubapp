@@ -8,6 +8,10 @@
 @import "./themes/macos.css";
 @import "./desktop-glass.css";
 @import "./motion.css";
+@import "./motion-shell.css";
+@import "./motion-chat.css";
+@import "./motion-panels.css";
+@import "./accent.css";
 
 :root {
   --color-storage-photos: #0b2e66;

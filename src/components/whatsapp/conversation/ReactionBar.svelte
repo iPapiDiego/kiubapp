@@ -33,7 +33,7 @@
 
   const PILL = 'inline-flex items-center gap-1 rounded-full border border-glass-specular '
     + 'glass-tint [--glass-tint-o:90%] px-gutter-sm py-0.5 shadow-sm';
-  const PILL_BUTTON = `${PILL} transition-colors duration-state-change hover:bg-surface-container-high `
+  const PILL_BUTTON = `${PILL} tap-pop hover:bg-surface-container-high `
     + 'focus-visible:bg-surface-container-high focus-visible:outline-primary';
 
   let panel = $state<HTMLElement | null>(null);

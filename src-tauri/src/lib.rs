@@ -87,7 +87,7 @@ pub fn run() {
                 let _ = app.emit("app-lock-changed", status);
             }
             services::tray::create_tray(app)?;
-            if !lock_status.keyring_unavailable {
+            if !(lock_status.keyring_unavailable && lock_status.locked) {
                 bridge.ensure_started(app.handle().clone(), data_dir.join("wa"));
             }
             Ok(())
@@ -147,7 +147,6 @@ pub fn run() {
             commands::wa_conversation::wa_set_presence,
             commands::wa_conversation::wa_set_typing,
             commands::wa_conversation::wa_open_link,
-            commands::shell::whatsapp_navigate,
             commands::shell::show_panel,
             commands::shell::set_window_theme,
             commands::shell::set_window_material,
@@ -170,6 +169,7 @@ pub fn run() {
             commands::app::clear_app_cache,
             commands::app::logout_and_clear_data,
             commands::storage::storage_usage,
+            commands::storage::wa_free_memory,
             commands::updater::updater_status,
             commands::updater::updater_save_token,
             commands::updater::updater_clear_token,

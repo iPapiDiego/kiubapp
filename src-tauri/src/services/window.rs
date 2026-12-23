@@ -12,9 +12,9 @@ use crate::utils::error::AppError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::menu::{MenuBuilder, MenuEvent, MenuItemBuilder};
+use tauri::menu::MenuEvent;
 #[cfg(target_os = "macos")]
-use tauri::menu::{PredefinedMenuItem, SubmenuBuilder};
+use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     App, AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowEvent,
@@ -232,8 +232,8 @@ pub fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         MENU_ID_LOGOUT => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if crate::commands::wa::confirm_and_logout(app).await.is_err() {
-                    eprintln!("No se pudieron borrar los datos de sesión");
+                if let Err(error) = crate::commands::wa::confirm_and_logout(app.clone()).await {
+                    crate::services::logout::report_error(&app, &error);
                 }
             });
         }

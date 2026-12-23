@@ -1,4 +1,6 @@
-import type { Chat, Message, MessageStatusEvent, Reaction } from '../types/wa';
+import type {
+  Chat, ChatPresenceState, Message, MessageStatusEvent, PresenceEvent, Reaction,
+} from '../types/wa';
 
 export interface DayGroup {
   key: string;
@@ -41,12 +43,80 @@ export function isReadOnlyKind(kind: Chat['kind']): boolean {
 /** Texto de estado de la cabecera; solo directos muestran en línea y canales no cifran. */
 export function conversationStatusText(
   kind: Chat['kind'],
-  presence: { typing: boolean; online: boolean | null },
+  presence: ChatPresenceState,
+  now: Date = new Date(),
 ): string {
   if (kind === 'channel') return '';
-  if (kind === 'direct' && presence.online) return 'En línea · Cifrado de extremo a extremo';
   if (presence.typing) return 'Escribiendo…';
+  if (kind === 'direct' && presence.online) return 'En línea · Cifrado de extremo a extremo';
+  if (kind === 'direct' && presence.online === false && presence.last_seen) {
+    return lastSeenText(presence.last_seen, now);
+  }
   return 'Cifrado de extremo a extremo';
+}
+
+function lastSeenText(timestamp: number, now: Date): string {
+  const date = new Date(timestamp * 1000);
+  const days = Math.round((startOfDay(now.getTime() / 1000) - startOfDay(timestamp)) / 86_400_000);
+  const day = days === 0 ? 'hoy' : days === 1 ? 'ayer'
+    : `el ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  return `Últ. vez ${day} a las ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Anota los cambios en vivo mientras hay una carga en curso, para reaplicarlos
+ * sobre una respuesta que pudo generarse antes de que llegaran.
+ */
+export function createLiveJournal<T>() {
+  let open = 0;
+  const changes = new Map<unknown, (value: T) => T>();
+  return {
+    begin(): () => void {
+      open += 1;
+      let ended = false;
+      return () => {
+        if (ended) return;
+        ended = true;
+        open = Math.max(0, open - 1);
+        if (open === 0) changes.clear();
+      };
+    },
+    /** Con `key`, solo se conserva el último cambio de esa clave. */
+    record(change: (value: T) => T, key: unknown = change): void {
+      if (open === 0) return;
+      changes.delete(key);
+      changes.set(key, change);
+    },
+    replay(value: T): T {
+      let current = value;
+      for (const change of changes.values()) current = change(current);
+      return current;
+    },
+    clear(): void { changes.clear(); },
+  };
+}
+
+/** El sidecar envía el estado completo: null significa que ya no se sabe. */
+export function presenceFromEvent(kind: Chat['kind'] | undefined, event: PresenceEvent): ChatPresenceState {
+  const direct = kind === 'direct';
+  return {
+    typing: event.typing === true,
+    online: direct ? event.online : null,
+    last_seen: direct ? (event.last_seen ?? null) : null,
+  };
+}
+
+/** La lista de mensajes está al final (o aún no existe). */
+export function atConversationBottom(): boolean {
+  const log = document.querySelector<HTMLElement>('#conversation-slot [role="log"]');
+  if (!log) return true;
+  return log.scrollHeight - log.scrollTop - log.clientHeight < 64;
+}
+
+/** La sección de chats está tapada por otra vista. */
+export function chatViewHidden(): boolean {
+  return !!document.querySelector<HTMLElement>('#shell-content-area')?.hidden
+    || !!document.querySelector<HTMLElement>('#chats-view')?.hidden;
 }
 
 export function sortMessages(messages: readonly Message[]): Message[] {

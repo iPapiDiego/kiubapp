@@ -7,6 +7,9 @@ const MAX_ARRIVALS = 4;
 /** Pasado este plazo, montar la fila es reciclarla y ya no se anima. */
 const MARK_TTL_MS = 500;
 export const TYPING_EXIT_MS = 150;
+const EASE_ENTER = 'cubic-bezier(0.2, 0, 0, 1)';
+/** Debe coincidir con el `@media` del panel de información (`ChatInfoPanel`). */
+const PANEL_OVERLAY_QUERY = '(max-width: 1099.98px)';
 
 export interface MotionInput {
   chat: string;
@@ -138,4 +141,88 @@ export function setMotionOriginFromRect(
 ): void {
   setMotionOrigin(node, align === 'end' ? rect.right : rect.left,
     pos.top >= rect.top ? rect.bottom : rect.top, pos);
+}
+
+export function reducedMotion(): boolean {
+  return typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+}
+
+export type EntryKind = 'chat' | 'bar' | 'card' | 'panel';
+
+const ENTRIES: Record<EntryKind, { from: string; ms: number }> = {
+  chat: { from: 'translateY(8px)', ms: 220 },
+  bar: { from: 'translateY(8px)', ms: 200 },
+  card: { from: 'scale(0.9)', ms: 200 },
+  panel: { from: 'translateX(40px)', ms: 240 },
+};
+
+/**
+ * Acción: entrada única al montar. Va por WAAPI y no por clase CSS porque una
+ * animación CSS se repetiría cada vez que la vista vuelve de estar oculta.
+ */
+export function enterOnce(node: HTMLElement, kind: EntryKind): void {
+  if (kind === 'panel') clearPanelGhosts();
+  if (reducedMotion() || !node.animate) return;
+  const entry = ENTRIES[kind];
+  const from = kind === 'panel' && window.matchMedia(PANEL_OVERLAY_QUERY).matches ? 'translateX(100%)' : entry.from;
+  node.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
+    { duration: entry.ms, easing: EASE_ENTER, fill: 'backwards' });
+}
+
+const panelGhosts = new Set<HTMLElement>();
+
+export function clearPanelGhosts(): void {
+  panelGhosts.forEach((ghost) => ghost.remove());
+  panelGhosts.clear();
+}
+
+/**
+ * Salida del panel derecho: el panel real se desmonta al momento (foco y Esc no
+ * esperan) y una copia inerte se desliza encima. Bloqueado no se copia nada.
+ */
+export function leaveAsGhost(node: HTMLElement): void {
+  if (reducedMotion() || document.documentElement.dataset.locked === 'true') return;
+  if (!node.animate || !node.parentElement || node.getClientRects().length === 0) return;
+  const ghost = node.cloneNode(true) as HTMLElement;
+  ghost.dataset.ghost = 'true';
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.removeAttribute('aria-label');
+  ghost.querySelectorAll('[id]').forEach((child) => child.removeAttribute('id'));
+  ghost.style.cssText += `;position:absolute;top:0;right:0;bottom:0;width:${node.offsetWidth}px;`
+    + 'z-index:30;pointer-events:none';
+  const scroll = node.scrollTop;
+  node.parentElement.appendChild(ghost);
+  ghost.scrollTop = scroll;
+  panelGhosts.add(ghost);
+  const done = (): void => { ghost.remove(); panelGhosts.delete(ghost); };
+  const exit = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }],
+    { duration: 170, easing: 'cubic-bezier(0.3, 0, 1, 1)', fill: 'forwards' });
+  exit.onfinish = done;
+  exit.oncancel = done;
+}
+
+/** Imágenes que ya aparecieron: una fila reciclada no vuelve a fundirse. */
+const seenImages = new Set<string>();
+const SEEN_LIMIT = 4000;
+
+/** Acción de `<img>`: fundido la primera vez que carga en esta sesión. */
+export function fadeInOnce(node: HTMLImageElement, key: string) {
+  if (seenImages.has(key)) return;
+  const show = (): void => {
+    if (seenImages.size >= SEEN_LIMIT) seenImages.clear();
+    seenImages.add(key);
+    if (!reducedMotion()) node.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  };
+  if (node.complete && node.naturalWidth > 0) return void show();
+  node.addEventListener('load', show, { once: true });
+  return { destroy: () => node.removeEventListener('load', show) };
+}
+
+/** Transición de Svelte para «Ir al final»: entra y sale sin mover nada. */
+export function popButton(_node: Element) {
+  return {
+    duration: reducedMotion() ? 0 : 160,
+    css: (t: number): string => `opacity: ${t}; transform: scale(${0.8 + 0.2 * t})`,
+  };
 }

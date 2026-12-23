@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { closeViewer, mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { portalToShell } from '../../../scripts/portal';
   import { viewerImageSize } from '../../../scripts/conversation-viewer';
   import { cycleFocusIndex } from '../../../scripts/menu-navigation';
+  import {
+    cancelViewerMotion, leaveViewer, trackViewerOrigin, viewerImage, viewerOverlay,
+  } from '../../../scripts/viewer-motion';
   import ViewerNav from '../info/ViewerNav.svelte';
   import Icon from '../../ui/Icon.svelte';
 
@@ -17,6 +20,19 @@
   let anchor = $state<HTMLDivElement | null>(null);
   let opener: HTMLElement | null = null;
   let open = false;
+  let overlayEl: HTMLDivElement | null = null;
+
+  trackViewerOrigin();
+
+  // Antes de que el DOM quite el visor: la foto aún se puede medir para que vuelva.
+  $effect.pre(() => {
+    if (mediaUi.viewer) return;
+    untrack(() => {
+      if (!open) return;
+      if (anchor?.parentElement?.getClientRects().length) leaveViewer(overlayEl);
+      else cancelViewerMotion();
+    });
+  });
 
   function syncViewport(): void {
     if (typeof window === 'undefined') return;
@@ -134,7 +150,8 @@
 <!-- El envoltorio `contents` queda en su sitio; solo el visor viaja a la raíz. -->
 <div bind:this={anchor} class="contents">
   {#if mediaUi.viewer}
-    <div use:portalToShell class="fixed inset-0 z-50 flex items-center justify-center p-page-margin">
+    <div bind:this={overlayEl} use:portalToShell use:viewerOverlay
+      class="viewer-overlay fixed inset-0 z-50 flex items-center justify-center p-page-margin">
       <button
         type="button"
         tabindex="-1"
@@ -179,6 +196,7 @@
         {:else}
           <img
             bind:this={imageEl}
+            use:viewerImage={mediaUi.viewer.url}
             src={mediaUi.viewer.url}
             alt={mediaUi.viewer.alt}
             onload={imageLoaded}

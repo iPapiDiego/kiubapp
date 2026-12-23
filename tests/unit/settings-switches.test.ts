@@ -31,7 +31,7 @@ describe('interruptores de Ajustes', () => {
       expect(source).toContain("import Toggle from '../../ui/Toggle.astro'");
     }
     const appearance = read('src/components/whatsapp/settings/SettingsAppearance.astro');
-    expect(appearance.match(/<Toggle/g)?.length).toBe(3);
+    expect(appearance.match(/<Toggle/g)?.length).toBe(2);
     const notifications = read('src/components/whatsapp/settings/SettingsNotifications.astro');
     expect(notifications.match(/<Toggle/g)?.length).toBe(3);
   });

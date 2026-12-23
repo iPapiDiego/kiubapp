@@ -1,6 +1,7 @@
 <script lang="ts">
   import { publishRailTotal } from '../../../scripts/rail-totals';
   import { onMount, tick } from 'svelte';
+  import { startVisibleClock } from '../../../scripts/background-saver';
   import { isTauriRuntime } from '../../../lib/platform';
   import type { Chat } from '../../../types/wa';
   import {
@@ -11,6 +12,7 @@
   import { selectConversation } from '../../../scripts/conversation-bus';
   import ChatRow from '../ChatRow.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import { pillGlide, rowMotion } from '../../../scripts/list-motion';
 
   type ChannelFilter = 'all' | 'unread';
   const FILTERS: { id: ChannelFilter; label: string }[] = [
@@ -156,7 +158,7 @@
 
   onMount(() => {
     const stop = store.start();
-    const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const stopTextScale = subscribeTextScale((scale) => { textScale = scale; });
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
@@ -188,7 +190,7 @@
     return () => {
       stop();
       stopTextScale();
-      clearInterval(clock);
+      stopClock();
       window.removeEventListener('shell-view-changed', onView);
       window.removeEventListener('shell-lock-changed', onLock);
       window.removeEventListener('shell-open-chat', onOpen);
@@ -225,7 +227,7 @@
       class="w-full border-none bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus-visible:outline-none" />
   </form>
 
-  <div role="group" aria-label="Filtrar canales" class="flex flex-wrap items-center gap-gutter-xs px-gutter-xs">
+  <div use:pillGlide={filter} role="group" aria-label="Filtrar canales" class="flex flex-wrap items-center gap-gutter-xs px-gutter-xs">
     {#each FILTERS as item (item.id)}
       <button type="button" aria-pressed={filter === item.id} onclick={() => { filter = item.id; resetScroll(); }}
         class={chipClass(filter === item.id)}>{item.label}</button>
@@ -238,7 +240,7 @@
     onkeydown={handleListKey}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary">
     {#if !store.channelsLoaded && store.channelChats.length === 0}
-      <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">Cargando canales…</p>
+      <div class="motion-skeleton" role="status"><span class="sr-only">Cargando canales…</span></div>
     {:else if store.channelChats.length === 0}
       <div class="glass-card mx-gutter-xs mt-gutter-md flex flex-col items-center gap-gutter-sm rounded-2xl p-gutter-lg text-center">
         <Icon name="campaign" class="h-8 w-8 text-primary" />
@@ -253,9 +255,10 @@
       </p>
     {:else}
       <div class="relative w-full" style={`height: ${win.totalHeight}px`}>
-        <div class="absolute inset-x-0 flex flex-col" style={`transform: translateY(${win.offsetTop}px)`}>
+        <div class="absolute inset-x-0 flex flex-col" style={`transform: translateY(${win.offsetTop}px)`}
+          use:rowMotion={{ chats: visible, start: win.start, end: win.end, rowHeight, context: `${filter}|${query}` }}>
           {#each visibleSlice as chat, index (chat.jid)}
-            <div class="shrink-0" style={`height: ${rowHeight}px`}>
+            <div class="shrink-0" style={`height: ${rowHeight}px`} data-jid={chat.jid}>
               <ChatRow {chat} active={activeJid === chat.jid} focused={focusedJid === chat.jid}
                 {now} optionId={`channel-option-${win.start + index}`} onselect={(jid) => {
                   const target = visible.find((item) => item.jid === jid);

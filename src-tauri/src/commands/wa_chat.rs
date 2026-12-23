@@ -34,6 +34,15 @@ fn invalid() -> AppError {
     AppError::InvalidInput("Parámetros de chat inválidos".into())
 }
 
+/// Añade `read_receipts:false` a una orden que puede enviar un visto. Activadas o
+/// sin dato no viaja nada: el sidecar mantiene el comportamiento normal.
+pub(crate) fn with_receipts(mut args: Value, read_receipts: Option<bool>) -> Value {
+    if read_receipts == Some(false) {
+        args["read_receipts"] = Value::Bool(false);
+    }
+    args
+}
+
 async fn execute(
     window: &Webview,
     app: &AppHandle,
@@ -54,11 +63,15 @@ pub async fn wa_chat_action(
     chat_jid: String,
     action: ChatAction,
     duration_s: Option<u32>,
+    read_receipts: Option<bool>,
 ) -> AppResult<Value> {
     if !valid_action(&chat_jid, action, duration_s) {
         return Err(invalid());
     }
-    let args = json!({"chat_jid":chat_jid,"action":action,"duration_s":duration_s});
+    let mut args = json!({"chat_jid":chat_jid,"action":action,"duration_s":duration_s});
+    if action == ChatAction::MarkRead {
+        args = with_receipts(args, read_receipts);
+    }
     execute(&window, &app, "chat_action", args).await
 }
 
@@ -95,6 +108,17 @@ mod tests {
         assert!(valid_action("123@g.us", ChatAction::Archive, None));
         assert!(!valid_action("123@newsletter", ChatAction::Pin, None));
         assert!(!valid_action("x", ChatAction::Pin, None));
+    }
+
+    #[test]
+    fn only_disabled_read_receipts_travel_to_the_sidecar() {
+        for keep in [None, Some(true)] {
+            assert_eq!(with_receipts(json!({"a":1}), keep), json!({"a":1}));
+        }
+        assert_eq!(
+            with_receipts(json!({"a":1}), Some(false)),
+            json!({"a":1,"read_receipts":false})
+        );
     }
 
     #[test]

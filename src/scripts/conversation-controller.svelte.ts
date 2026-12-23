@@ -2,9 +2,9 @@ import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
   waClearDropped, waEnqueueDropped, waMarkRead, waMessagesList, waMessagesAround, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
-import type { Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
+import type { ChatPresenceState, Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
-import { ConversationCache } from './conversation-cache';
+import { ConversationCache, trimWhileSaving } from './conversation-cache';
 import { ConversationOutbox } from './conversation-outbox';
 import { receiveInWindow } from './conversation-history';
 import { clearStickerCache } from './conversation-media';
@@ -18,15 +18,14 @@ import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './convers
 import { createReactions } from './conversation-reactions';
 import { startPresence } from './presence';
 import {
-  applyReactionEvent, applyStatusEvent, createPendingMessage, DraftStore, isReadOnlyKind,
-  removeMessage, sortMessages, upsertMessage,
+  applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, createLiveJournal,
+  createPendingMessage, DraftStore, isReadOnlyKind, presenceFromEvent, removeMessage, sortMessages, upsertMessage,
 } from './conversation-logic';
 import { retryUntil } from './retry';
 import {
   canRetryOlder, mergeOlderMessages, runLoadOlder, type OlderPhase,
 } from './conversation-older';
 import { readDemoHistory } from './demo-history';
-type Presence = { typing: boolean; online: boolean | null };
 const FIRST_PAGE_ATTEMPTS = 4;
 /** Estado y efectos de la conversación activa, separado de la vista Svelte. */
 export function createConversationController(native: boolean) {
@@ -38,7 +37,7 @@ export function createConversationController(native: boolean) {
   let loadError = $state(false);
   let replyTo = $state<Message | null>(null);
   let pinned = $state<PinnedMessage | null>(null);
-  let presence = $state<Presence>({ typing: false, online: null });
+  let presence = $state<ChatPresenceState>({ typing: false, online: null });
   let waState = $state<string | null>(native ? null : 'connected');
   let locked = $state(native);
   let actionError = $state('');
@@ -48,12 +47,13 @@ export function createConversationController(native: boolean) {
   const drafts = new DraftStore();
   const cache = new ConversationCache();
   const outbox = new ConversationOutbox();
+  const journal = createLiveJournal<Message[]>();
   let historical = $state(false);
   let olderPhase = $state<OlderPhase>('idle');
   const online = $derived(waState === 'connected');
   const merge = (jid: string, list: Message[]): Message[] => uploads.merge(jid, outbox.merge(jid, list));
   function rememberActive(): void {
-    if (!native || locked || !chat || historical) return;
+    if (!native || locked || !chat || historical || loadingFirst) return;
     cache.set(chat.jid, { messages, nextBefore });
   }
   function clearConversation(): void {
@@ -64,6 +64,7 @@ export function createConversationController(native: boolean) {
     pinned = null; loadingOlder = false; loadingFirst = false; loadError = false;
     actionError = ''; olderPhase = 'idle';
     clearMediaUi();
+    journal.clear();
     presence = { typing: false, online: null };
     pendingRead = false;
   }
@@ -72,9 +73,7 @@ export function createConversationController(native: boolean) {
   }
   function canMarkRead(): boolean {
     if (!native || !chat || locked || historical) return false;
-    const area = document.querySelector<HTMLElement>('#shell-content-area');
-    const view = document.querySelector<HTMLElement>('#chats-view');
-    if (area?.hidden || view?.hidden) return false;
+    if (chatViewHidden()) return false;
     return document.visibilityState === 'visible' && document.hasFocus();
   }
   function markReadIfVisible(): boolean {
@@ -87,12 +86,11 @@ export function createConversationController(native: boolean) {
       .catch(() => {});
     return true;
   }
-  function atConversationBottom(): boolean {
-    const log = document.querySelector<HTMLElement>('#conversation-slot [role="log"]');
-    if (!log) return true;
-    return log.scrollHeight - log.scrollTop - log.clientHeight < 64;
+  function loadFirstPage(current: number, active: ChatSelection): Promise<void> {
+    const end = journal.begin();
+    return fetchFirstPage(current, active).finally(end);
   }
-  async function loadFirstPage(current: number, active: ChatSelection): Promise<void> {
+  async function fetchFirstPage(current: number, active: ChatSelection): Promise<void> {
     let result: MessagesListResult;
     try {
       result = await retryUntil(
@@ -112,7 +110,8 @@ export function createConversationController(native: boolean) {
     }
     if (current !== revision || chat?.jid !== active.jid) return;
     historical = false;
-    messages = merge(active.jid, result.messages);
+    // La página pudo generarse antes de lo que llegó en vivo mientras tanto.
+    messages = journal.replay(merge(active.jid, result.messages));
     nextBefore = result.next_before;
     pinned = result.pinned ?? null;
     loadingFirst = false;
@@ -131,9 +130,7 @@ export function createConversationController(native: boolean) {
   }
   function reportActiveChat(): void {
     if (!native) return;
-    const content = document.querySelector<HTMLElement>('#shell-content-area');
-    const view = document.querySelector<HTMLElement>('#chats-view');
-    const open = !locked && chat && !content?.hidden && !view?.hidden ? chat.jid : null;
+    const open = !locked && chat && !chatViewHidden() ? chat.jid : null;
     void waSetActiveChat(open).catch(() => {});
     void waClearDropped(Boolean(open && chat && !isReadOnlyKind(chat.kind)), undefined, open).catch(() => {});
   }
@@ -156,9 +153,7 @@ export function createConversationController(native: boolean) {
       olderPhase = readDemoHistory().older ?? 'idle';
       return;
     }
-    if (selection.kind === 'direct') {
-      void waSubscribePresence(selection.jid).catch(() => {});
-    }
+    subscribePresence();
     const cached = cache.get(selection.jid);
     if (cached) {
       messages = merge(selection.jid, cached.messages);
@@ -211,17 +206,23 @@ export function createConversationController(native: boolean) {
     void loadOlder();
   }
   function finishDemo(id: string, chatJid: string): void {
-    const schedule = (delay: number, status: 'sent' | 'delivered' | 'read') => {
+    ([[450, 'sent'], [1000, 'delivered'], [1600, 'read']] as const).forEach(([delay, status]) => {
       demoTimers.push(setTimeout(() => {
-        if (chat?.jid !== chatJid) return;
-        setMessages(applyStatusEvent(messages, { ids: [id], status }));
+        if (chat?.jid === chatJid) setMessages(applyStatusEvent(messages, { ids: [id], status }));
       }, delay));
-    };
-    schedule(450, 'sent'); schedule(1000, 'delivered'); schedule(1600, 'read');
+    });
   }
   function setMessages(list: Message[]): void {
     messages = list;
     rememberActive();
+  }
+  function apply(change: (list: Message[]) => Message[]): void {
+    journal.record(change);
+    setMessages(change(messages));
+  }
+  /** Solo el chat directo abierto; el sidecar repite la suscripción al volver a estar en línea. */
+  function subscribePresence(): void {
+    if (native && chat?.kind === 'direct') void waSubscribePresence(chat.jid).catch(() => {});
   }
   async function recent(): Promise<void> {
     if (!chat) return;
@@ -341,9 +342,7 @@ export function createConversationController(native: boolean) {
     }
     const off = onConversationChange((selection) => openSelection(selection));
     const stopMedia = startMediaEvents(native, () => {
-      const area = document.querySelector<HTMLElement>('#shell-content-area');
-      const view = document.querySelector<HTMLElement>('#chats-view');
-      return !!chat && !locked && !isReadOnlyKind(chat.kind) && !area?.hidden && !view?.hidden;
+      return !!chat && !locked && !isReadOnlyKind(chat.kind) && !chatViewHidden();
     }, () => chat?.jid ?? null);
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
@@ -376,14 +375,17 @@ export function createConversationController(native: boolean) {
       }
       if (atConversationBottom()) markReadIfVisible();
     };
-    const stopPresence = startPresence();
+    const stopPresence = startPresence(); const stopSaver = trimWhileSaving(cache, () => chat?.jid);
     const onViewChange = (): void => {
       clearDropped();
       reportActiveChat();
     };
     const onState = (event: Event): void => {
       const state = (event as CustomEvent<{ state?: string }>).detail?.state;
+      const wasOnline = online;
       if (typeof state === 'string') waState = state;
+      if (!online) presence = { typing: false, online: null };
+      else if (!wasOnline) subscribePresence();
       if (waState === 'connected') actionError = '';
       if (waState === 'connected' && olderPhase === 'offline') olderPhase = 'idle';
       reportActiveChat();
@@ -415,28 +417,26 @@ export function createConversationController(native: boolean) {
       activeChat: () => (locked ? null : chat),
       upsertIncoming: (message) => {
         outbox.put(message);
-        if (!historical) setMessages(merge(message.chat_jid, receiveInWindow(messages, message, historical)));
+        if (!historical) apply((list) => merge(message.chat_jid, receiveInWindow(list, message, false)));
         if (!message.from_me) {
           presence = { ...presence, typing: false };
           pendingRead = true;
           if (atConversationBottom()) markReadIfVisible();
         }
       },
-      applyStatus: (event) => { const next = applyStatusEvent(messages, event); next.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); setMessages(next); },
+      applyEdit: (message) => apply((list) => (list.some((item) => item.id === message.id) ? upsertMessage(list, message) : list)),
+      applyStatus: (event) => { apply((list) => applyStatusEvent(list, event)); messages.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); },
       removeMessage: (jid, id) => {
         outbox.remove(jid, id); uploads.remove(id); cache.delete(jid);
-        if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; setMessages(removeMessage(messages, id)); }
+        if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; apply((list) => removeMessage(list, id)); }
       },
       applyReaction: (id, next) => {
         reactions.applyEvent(id, next);
-        setMessages(applyReactionEvent(messages, id, next));
+        apply((list) => applyReactionEvent(list, id, next));
       },
       applyPinned: (next) => { pinned = next; },
       applyPresence: (event: PresenceEvent) => {
-        const status = chat?.kind === 'direct'
-          ? (event.online ?? presence.online)
-          : null;
-        presence = { typing: event.typing === true, online: status };
+        presence = presenceFromEvent(chat?.kind, event);
       },
     });
     const initial = currentConversation();
@@ -452,7 +452,7 @@ export function createConversationController(native: boolean) {
       window.removeEventListener('wa-attachment-discard', onDiscard);
       document.removeEventListener('visibilitychange', onFocus);
       document.removeEventListener('scroll', onScroll, true);
-      stopPresence();
+      stopPresence(); stopSaver();
       stopEvents();
       stopMedia();
       demoTimers.forEach((timer) => clearTimeout(timer));

@@ -1,6 +1,9 @@
 //! Contratos y confirmaciones para perfil, estados, comunidades y llamadas.
 use crate::{
-    commands::wa::{authorize, request},
+    commands::{
+        wa::{authorize, request},
+        wa_chat::with_receipts,
+    },
     services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
     utils::error::{AppError, AppResult},
 };
@@ -124,11 +127,13 @@ pub async fn wa_status_seen(
     app: AppHandle,
     jid: String,
     id: String,
+    read_receipts: Option<bool>,
 ) -> AppResult<Value> {
     if !valid_chat_jid(&jid) || !valid_id(&id) {
         return Err(invalid());
     };
-    run(&window, &app, "status_seen", json!({"jid":jid,"id":id})).await
+    let args = with_receipts(json!({"jid":jid,"id":id}), read_receipts);
+    run(&window, &app, "status_seen", args).await
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

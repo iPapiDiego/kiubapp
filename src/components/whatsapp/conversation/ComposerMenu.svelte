@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { SEND_KINDS, type SendKind } from '../../../scripts/conversation-media';
   import { nextMenuIndex } from '../../../scripts/menu-navigation';
+  import { MENU_ITEM_STATE, menuPointerFocus } from '../../../scripts/menu-navigation';
   import type { IconName } from '../../../lib/icons';
   import Icon from '../../ui/Icon.svelte';
 
@@ -20,9 +21,8 @@
   };
 
   const ITEM = 'flex items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left '
-    + 'font-label text-label-lg text-on-surface hover:bg-surface-container-high '
-    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary '
-    + 'disabled:cursor-default disabled:opacity-40';
+    + 'font-label text-label-lg text-on-surface disabled:cursor-default disabled:opacity-40 '
+    + MENU_ITEM_STATE;
 
   let menuEl = $state<HTMLDivElement | null>(null);
 
@@ -108,6 +108,7 @@
   aria-label="Enviar multimedia"
   tabindex="-1"
   use:portal={4}
+  use:menuPointerFocus
   class="glass-menu fixed z-30 flex w-44 flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup origin-bottom-left"
 >
   {#each SEND_KINDS as item (item.kind)}

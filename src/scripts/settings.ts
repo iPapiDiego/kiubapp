@@ -3,6 +3,7 @@ import { changePin, disablePin, enablePin, lockNow, setLockTimeout } from '../li
 import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
+import { runLogout } from './logout-action';
 import { setupNotificationSettings } from './notification-settings';
 import { refreshStorageUsage, setupStorageUsage } from './storage-usage';
 import {
@@ -18,8 +19,10 @@ import {
 } from './receipts-preference';
 import { sectionLabels } from './sections';
 import { shortcutSection } from './shortcuts';
+import { setupAccentSettings } from './accent-color';
 import { setupThemeOptions } from './theme-options';
 import { setupTextScalePreference } from './text-scale';
+import { withThemeTransition } from './theme-transition';
 import {
   parseTheme,
   resolveTheme,
@@ -186,9 +189,11 @@ function applyThemeAttributes(): void {
 }
 
 function applyThemePreference(): void {
-  applyThemeAttributes();
-  glassController?.applyActiveTheme();
-  window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
+  withThemeTransition(() => {
+    applyThemeAttributes();
+    glassController?.applyActiveTheme();
+    window.dispatchEvent(new CustomEvent('wa-theme-preference', { detail: themePref }));
+  });
 }
 
 function applySpecularPreference(): void {
@@ -241,6 +246,7 @@ function setupPreferences(): void {
   applySpecularPreference();
   applyReadReceiptsPreference();
   setupTextScalePreference();
+  setupAccentSettings();
 }
 
 function categoryButtons(): HTMLButtonElement[] {
@@ -410,14 +416,9 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
     }
   });
   get('logout').addEventListener('click', async () => {
-    try {
-      const result = await logoutAndClearData();
-      get('data-message').textContent = result.cleared
-        ? 'Sesión y datos locales eliminados.'
-        : 'Operación cancelada.';
-    } catch {
-      get('data-message').textContent = 'No se pudieron eliminar los datos locales.';
-    }
+    get('data-message').textContent = '';
+    const message = await runLogout(get<HTMLButtonElement>('logout'), logoutAndClearData);
+    if (message !== null) get('data-message').textContent = message;
   });
 }
 async function submitPin(): Promise<void> {
@@ -459,8 +460,9 @@ async function submitPin(): Promise<void> {
     applyStatus(next);
     setLockMessage('');
   } catch {
-    get('pin-dialog-error').textContent =
-      'No se pudo completar la operación. Comprueba el PIN e inténtalo de nuevo.';
+    get('pin-dialog-error').textContent = status.keyringUnavailable
+      ? 'El llavero del sistema no responde. Activa gnome-keyring o KWallet y reinicia la app.'
+      : 'No se pudo completar la operación. Comprueba el PIN e inténtalo de nuevo.';
     input.value = '';
     input.focus();
   } finally {

@@ -30,6 +30,9 @@ pub(super) struct StoredState {
     pub(super) failures: u32,
     #[serde(default)]
     pub(super) retry_until: Option<u64>,
+    /// Si hay PIN activado; `None` en estados anteriores a este dato.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) has_pin: Option<bool>,
 }
 impl Default for StoredState {
     fn default() -> Self {
@@ -37,6 +40,7 @@ impl Default for StoredState {
             timeout_minutes: 5,
             failures: 0,
             retry_until: None,
+            has_pin: None,
         }
     }
 }

@@ -19,6 +19,8 @@ pub enum BridgeError {
     Unsupported,
     MediaGone,
     MediaPhoneUnreachable,
+    /// El sidecar no pudo borrar la sesión local.
+    LocalDelete,
 }
 type Pending = HashMap<String, Sender<Result<Value, BridgeError>>>;
 
@@ -116,6 +118,7 @@ impl BridgeState {
                             Some("unsupported") => BridgeError::Unsupported,
                             Some("media_gone") => BridgeError::MediaGone,
                             Some("media_phone_unreachable") => BridgeError::MediaPhoneUnreachable,
+                            Some("local_delete_failed") => BridgeError::LocalDelete,
                             _ => BridgeError::Rejected,
                         })
                     });

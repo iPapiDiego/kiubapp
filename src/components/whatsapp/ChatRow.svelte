@@ -12,6 +12,7 @@
     visibleReceiptStatus,
   } from '../../scripts/receipts-preference';
   import Icon from '../ui/Icon.svelte';
+  import { bounce, bounceOnIncrease } from '../../scripts/list-motion';
 
   interface Props {
     chat: Chat;
@@ -24,12 +25,13 @@
     onselect?: (jid: string) => void;
   }
 
-  type StatusIcon = '' | 'schedule' | 'done' | 'done_all';
+  type StatusIcon = '' | 'schedule' | 'done' | 'done_all' | 'error';
   const STATUS_LABEL: Record<string, string> = {
     pending: 'Pendiente de envío',
     sent: 'Enviado',
     delivered: 'Entregado',
     read: 'Leído',
+    failed: 'No se pudo enviar',
   };
 
   let {
@@ -70,6 +72,12 @@
   });
 
   const isUnread = $derived(chat.unread > 0);
+  let wasMounted = false;
+  onMount(() => { wasMounted = true; });
+  /** La insignia que aparece en una fila ya pintada también rebota. */
+  function appear(node: HTMLElement): void {
+    if (wasMounted) bounce(node);
+  }
   const showOnline = $derived(online === true && supportsOnlinePresence(chat.kind));
   const initials = $derived(initialsFor(chat.name));
   const time = $derived(formatChatTime(chat.last?.timestamp ?? 0, now));
@@ -92,9 +100,12 @@
     if (lastStatus === 'pending') return 'schedule';
     if (lastStatus === 'sent') return 'done';
     if (lastStatus === 'delivered' || lastStatus === 'read') return 'done_all';
+    if (lastStatus === 'failed') return 'error';
     return '';
   });
-  const statusClass = $derived(lastStatus === 'read' ? 'text-read' : 'text-tick');
+  const statusClass = $derived(
+    lastStatus === 'failed' ? 'text-error' : lastStatus === 'read' ? 'text-read' : 'text-tick',
+  );
   const previewClass = $derived(
     active
       ? 'text-on-surface'
@@ -201,6 +212,8 @@
               bg-primary px-gutter-xs font-label text-label-sm tabular-nums
               text-on-primary shadow-sm"
             aria-label={`${chat.unread} sin leer`}
+            use:appear
+            use:bounceOnIncrease={chat.unread}
             >{formatUnread(chat.unread)}</span
           >
         {/if}

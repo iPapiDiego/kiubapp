@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { ChatsListParams, ChatsListResult, WaStateEvent } from '../../types/wa';
+import { readReadReceipts } from '../../scripts/receipts-preference';
 import { isTauriRuntime } from '../platform';
 
 /** Requests are restricted to the trusted, unlocked local shell. */
@@ -23,7 +24,9 @@ export const waMessagesAround = async (params: import('../../types/wa').Messages
 export const waMessagesOlder = (chatJid: string): Promise<import('../../types/wa').MessagesOlderResult> => invoke('wa_messages_older', { chatJid });
 export const waSendText = (params: import('../../types/wa').SendTextParams): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_text', { params });
 export const waReact = (params: import('../../types/wa').ReactionParams): Promise<Record<string, never>> => invoke('wa_react', { params });
-export const waMarkRead = (chatJid: string): Promise<Record<string, never>> => invoke('wa_mark_read', { chatJid });
+/** Con las confirmaciones apagadas, solo los dispositivos propios se enteran de la lectura. */
+const receipts = (): import('../../types/wa').ReadReceiptsArg => ({ readReceipts: readReadReceipts() });
+export const waMarkRead = (chatJid: string): Promise<Record<string, never>> => invoke('wa_mark_read', { chatJid, ...receipts() });
 export const waSetTyping = (chatJid: string, typing: boolean): Promise<Record<string, never>> => invoke('wa_set_typing', { chatJid, typing });
 export const waSubscribePresence = (chatJid: string): Promise<Record<string, never>> => invoke('wa_subscribe_presence', { chatJid });
 /** Publica disponibilidad propia; false también se acepta con la app bloqueada. */
@@ -36,6 +39,8 @@ export const waGalleryList = (params: import('../../types/wa').GalleryParams): P
 export const waStarredList = (params: import('../../types/wa').StarredParams): Promise<import('../../types/wa').GalleryResult> => invoke('wa_starred_list', { params });
 export const waStar = (chatJid: string, messageId: string, starred: boolean): Promise<Record<string, never>> => invoke('wa_star', { chatJid, messageId, starred });
 export const waMediaOpen = (chatJid: string, messageId: string): Promise<import('../../types/wa').MediaSource> => invoke('wa_media_open', { chatJid, messageId });
+/** Pide al sidecar que devuelva al sistema la memoria libre; no cierra nada. */
+export const waFreeMemory = (): Promise<void> => invoke('wa_free_memory');
 export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boolean> => invoke('wa_media_save_as', { chatJid, messageId });
 export const waOpenDocument = (chatJid: string, messageId: string): Promise<void> => invoke('wa_open_document', { chatJid, messageId });
 /** Separa todo el lote a la cola de salida de Rust; después se sube archivo a archivo. */
@@ -51,7 +56,7 @@ export const waProfileQr = (): Promise<{ png: string }> => invoke('wa_profile_qr
 export const waProfileQrRevoke = (): Promise<{ png: string } | null> => invoke('wa_profile_qr_revoke');
 export const waPickProfilePhoto = (): Promise<never> => invoke('wa_pick_profile_photo');
 export const waStatusesList = (): Promise<import('../../types/wa').WaStatusGroup[]> => invoke('wa_statuses_list');
-export const waStatusSeen = (jid: string, id: string): Promise<Record<string, never>> => invoke('wa_status_seen', { jid, id });
+export const waStatusSeen = (jid: string, id: string): Promise<Record<string, never>> => invoke('wa_status_seen', { jid, id, ...receipts() });
 export const waStatusReply = (params: import('../../types/wa').WaStatusReply): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_status_reply', { params });
 export const waStatusPostText = (params: import('../../types/wa').WaStatusPost): Promise<Record<string, never> | null> => invoke('wa_status_post_text', { params });
 export const waCommunitiesList = (): Promise<import('../../types/wa').WaCommunity[]> => invoke('wa_communities_list');
@@ -71,7 +76,7 @@ export const waRetryAttachment = (clientId: string): Promise<{ message: import('
 export const waDiscardAttachment = (clientId: string, chatJid: string): Promise<void> => invoke('wa_discard_attachment', { clientId, chatJid });
 
 /** Cambia un chat en WhatsApp; durationS solo con mute (28800, 604800 o null = siempre). Después llega chat_upsert. */
-export const waChatAction = (chatJid: string, action: import('../../types/wa').ChatActionKind, durationS: number | null): Promise<Record<string, never>> => invoke('wa_chat_action', { chatJid, action, durationS });
+export const waChatAction = (chatJid: string, action: import('../../types/wa').ChatActionKind, durationS: number | null): Promise<Record<string, never>> => invoke('wa_chat_action', { chatJid, action, durationS, ...receipts() });
 /** Datos del panel de un chat; about y member_count son null sin conexión. */
 export const waChatInfo = (chatJid: string): Promise<import('../../types/wa').ChatInfo> => invoke('wa_chat_info', { chatJid });
 /** Foto de perfil grande en caché privada; png es null si no hay o falla. */

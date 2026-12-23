@@ -6,6 +6,7 @@
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../scripts/text-scale';
   import ChatRow from './ChatRow.svelte';
   import Icon from '../ui/Icon.svelte';
+  import { rowMotion } from '../../scripts/list-motion';
 
   type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
 
@@ -98,7 +99,7 @@
   });
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col gap-gutter-md">
+<div class="motion-section-enter flex min-h-0 flex-1 flex-col gap-gutter-md">
   <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <button
@@ -138,9 +139,7 @@
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 outline-none"
   >
     {#if !loaded && chats.length === 0}
-      <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
-        Cargando chats…
-      </p>
+      <div class="motion-skeleton" role="status"><span class="sr-only">Cargando chats…</span></div>
     {:else if chats.length === 0}
       <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
         No hay chats archivados
@@ -148,9 +147,10 @@
     {:else}
       <div class="relative w-full" style={`height: ${win.totalHeight}px`}>
         <div class="absolute inset-x-0 flex flex-col"
-          style={`transform: translateY(${win.offsetTop}px)`}>
+          style={`transform: translateY(${win.offsetTop}px)`}
+          use:rowMotion={{ chats, start: win.start, end: win.end, rowHeight, context: 'archived' }}>
           {#each visible as chat, index (chat.jid)}
-            <div class="shrink-0" style={`height: ${rowHeight}px`}>
+            <div class="shrink-0" style={`height: ${rowHeight}px`} data-jid={chat.jid}>
               <ChatRow
                 {chat}
                 active={openJid === chat.jid}

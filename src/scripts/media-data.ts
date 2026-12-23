@@ -27,6 +27,7 @@ import { clearStickerCache, runPhotoDownload } from './conversation-media';
 import { mediaUi } from './conversation-media-state.svelte';
 import { markPhotoGone, onPhoneRequest, photoFailureStatus, photoRetryDelay, recordPhotoAttempt, type PhotoStatus } from './conversation-media-retry';
 import { retryUntil } from './retry';
+import { onSaverChange } from './background-saver';
 
 const MEDIA_PAGE_LIMIT = 100;
 const GALLERY_KINDS: MediaKind[] = [
@@ -53,11 +54,16 @@ function photoNetworkAvailable(): boolean {
   return !state || state === 'connected';
 }
 
+/** Las tarjetas pintan la vista previa; el visor vuelve a pedir el original. */
+function asPreview(source: MediaSource): MediaSource {
+  return source?.preview_url ? { ...source, url: source.preview_url } : source;
+}
+
 const photoQueue = new PhotoThumbQueue({
   load: (message, shouldStart) => runPhotoDownload(message, () => {
     if (!shouldStart() || photoRetryDelay(message) !== 0) return Promise.resolve(null);
     recordPhotoAttempt(message);
-    return waMediaOpen(message.chat_jid, message.id);
+    return waMediaOpen(message.chat_jid, message.id).then(asPreview);
   }),
   isOnline: photoNetworkAvailable,
   retryDelay: photoRetryDelay,
@@ -87,7 +93,7 @@ export function schedulePhotoRetry(message: Message, run: () => void): () => voi
 
 /** Un intento iniciado por el usuario no consume el límite automático. */
 export function retryPhotoThumb(message: Message): Promise<MediaSource> {
-  return runPhotoDownload(message, () => waMediaOpen(message.chat_jid, message.id))
+  return runPhotoDownload(message, () => waMediaOpen(message.chat_jid, message.id).then(asPreview))
     .catch((error: unknown) => {
       if (error === 'media_gone') markPhotoGone(message);
       throw error;
@@ -147,6 +153,12 @@ export function clearMediaCaches(): void {
   thumbPending.clear();
   cacheGeneration = accountGeneration();
 }
+
+// En ahorro se sueltan las miniaturas en texto; las URL de objeto siguen en uso.
+onSaverChange((saving) => {
+  if (!saving) return;
+  for (const [key, value] of thumbCache) if (!value?.startsWith('blob:')) thumbCache.delete(key);
+});
 
 function syncAccountCaches(): void {
   if (cacheGeneration !== accountGeneration()) clearMediaCaches();

@@ -7,6 +7,7 @@
   import { initialsFor } from '../../../scripts/chats-logic';
   import { formatStatusDate, statusPreviewDataUrl, statusTime, shortName } from './status-helpers';
   import Icon from '../../ui/Icon.svelte';
+  import { slideIn } from '../../ui/motion';
 
   interface Props {
     group: WaStatusGroup;
@@ -85,6 +86,24 @@
     return () => {
       active = false;
     };
+  });
+
+  let stage = $state<HTMLElement | null>(null);
+  let shownId = '';
+  let shownIndex = 0;
+
+  // Paso entre historias: no se anima la primera ni retrasa el temporizador.
+  $effect(() => {
+    const id = item.id;
+    const at = index;
+    if (!stage || id === shownId) return;
+    const first = shownId === '';
+    const direction = at < shownIndex ? -1 : 1;
+    shownId = id;
+    shownIndex = at;
+    if (first) return;
+    const animation = slideIn(stage, direction);
+    return () => animation?.cancel();
   });
 
   $effect(() => {
@@ -191,8 +210,9 @@
             bg-on-surface/40"
         >
           <span
-            class="block h-full rounded-full bg-primary transition-[width] duration-100 ease-linear"
-            style={`width: ${i < index ? 100 : i === index ? Math.min(100, progress * 100) : 0}%`}
+            class="block h-full w-full rounded-full bg-primary transition-transform duration-100
+              ease-linear motion-reduce:transition-none"
+            style={`transform: translateX(${(i < index ? 100 : i === index ? Math.min(100, progress * 100) : 0) - 100}%)`}
           ></span>
         </span>
       {/each}
@@ -248,6 +268,7 @@
   </header>
 
   <div
+    bind:this={stage}
     class="flex min-h-0 flex-1 flex-col items-center justify-center px-gutter-xl py-gutter-lg"
   >
     {#if isText}

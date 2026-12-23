@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { VoiceRecorderController } from '../../../scripts/voice-recorder.svelte';
   import { formatVoiceTime, waveHeights } from '../../../scripts/voice-logic';
+  import { enterOnce } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -56,6 +57,7 @@
 
 <div
   bind:this={bar}
+  use:enterOnce={'bar'}
   role="group"
   aria-label="Grabación de nota de voz"
   tabindex="-1"
@@ -103,8 +105,8 @@
       >
         {#each heights as height, index (index)}
           <span
-            class="w-1 shrink-0 rounded-full {paused ? 'bg-outline' : 'bg-primary'}"
-            style={`height: ${height}px`}
+            class="voice-bar h-6 w-1 shrink-0 {paused ? 'bg-outline' : 'bg-primary'}"
+            style={`clip-path: inset(${(24 - height) / 2}px 0 round 2px)`}
           ></span>
         {/each}
       </span>

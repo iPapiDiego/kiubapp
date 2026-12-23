@@ -247,7 +247,7 @@
         {:else}No se pudo descargar{/if}
       </span>
       {#if photoStatus !== 'loading' && photoStatus !== 'gone'}
-        <button type="button" onclick={retryPhoto} class="min-h-8 shrink-0 rounded-full border border-primary bg-surface-container-high px-gutter-sm font-label text-label-sm text-primary focus-visible:outline-primary">Reintentar</button>
+        <button type="button" onclick={() => retryPhoto()} class="min-h-8 shrink-0 rounded-full border border-primary bg-surface-container-high px-gutter-sm font-label text-label-sm text-primary focus-visible:outline-primary">Reintentar</button>
       {/if}
     {/if}
     <button

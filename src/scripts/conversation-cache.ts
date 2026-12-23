@@ -1,6 +1,14 @@
 import type { Message } from '../types/wa';
+import { onSaverChange } from './background-saver';
 
 export const CONVERSATION_CACHE_LIMIT = 20;
+
+/** En ahorro solo conserva el chat abierto. */
+export function trimWhileSaving(cache: ConversationCache, activeJid: () => string | undefined): () => void {
+  return onSaverChange((saving) => {
+    if (saving) cache.keepOnly(activeJid());
+  });
+}
 
 export interface CachedConversation {
   messages: Message[];
@@ -34,6 +42,11 @@ export class ConversationCache {
       this.entries.delete(oldest);
     }
     this.entries.set(jid, value);
+  }
+
+  /** Suelta todos los chats guardados menos el indicado. */
+  keepOnly(jid: string | undefined): void {
+    for (const key of [...this.entries.keys()]) if (key !== jid) this.entries.delete(key);
   }
 
   delete(jid: string): void {

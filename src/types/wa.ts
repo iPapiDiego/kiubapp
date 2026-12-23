@@ -1,6 +1,16 @@
 /** Connection states emitted by the sidecar protocol. */
 export type WaState = 'starting' | 'unpaired' | 'pairing' | 'connecting' | 'connected' | 'disconnected' | 'logged_out';
-export interface WaStateEvent { state: WaState; reconnecting?: boolean; history?: 'complete' | 'partial' | 'missing' }
+export interface WaStateEvent {
+  state: WaState;
+  reconnecting?: boolean;
+  history?: 'complete' | 'partial' | 'missing';
+  /** Ya pasaron 30 minutos conectada sin bloques y el historial no se completó. */
+  history_offer?: boolean;
+  /** El historial aún puede seguir llegando. */
+  history_waiting?: boolean;
+  history_chats?: number;
+  history_percent?: number;
+}
 export interface WaQrEvent { png: string; expires_in: number }
 export interface WaPairCodeEvent { code: string }
 
@@ -14,7 +24,7 @@ export interface ChatLast {
   preview: string;
   from_me: boolean;
   timestamp: number;
-  status: 'pending' | 'sent' | 'delivered' | 'read' | null;
+  status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
   kind?: MessageKind;
   duration_s?: number;
   sender_name?: string;
@@ -50,7 +60,17 @@ export interface ChatsListParams {
   cursor: string | null;
 }
 export interface ChatsListResult { chats: Chat[]; next_cursor: string | null }
-export interface PresenceEvent { jid: string; typing: boolean; online: boolean | null }
+export interface PresenceEvent {
+  jid: string;
+  typing: boolean;
+  online: boolean | null;
+  /** Segundos Unix; ausente con el sidecar anterior o si WhatsApp no lo informa. */
+  last_seen?: number | null;
+}
+/** Preferencia que acompaña a toda orden capaz de enviar un visto. */
+export interface ReadReceiptsArg { readReceipts: boolean }
+/** Estado de presencia de un chat, sin su identificador. */
+export type ChatPresenceState = Omit<PresenceEvent, 'jid'>;
 export interface SyncProgressEvent {
   percent: number;
   phase?: 'syncing' | 'stalled' | 'complete';
@@ -92,7 +112,12 @@ export interface GalleryParams { kinds: MediaKind[]; chat_jid: string | null; be
 export interface StarredParams { before: string | null; limit: number; chat_jid?: string | null }
 export interface GalleryResult { items: { message: Message }[]; next_before: string | null }
 export interface MediaProgressEvent { chat_jid: string; message_id: string; received: number; total: number }
-export interface MediaSource { url: string; mime: string }
+export interface MediaSource {
+  url: string;
+  mime: string;
+  /** Copia reducida para burbujas y galería; el original queda para el visor. */
+  preview_url?: string;
+}
 
 /** Información de perfil y contenidos efímeros de WhatsApp. */
 export interface WaProfile { name: string; about: string; phone_formatted: string; avatar: string | null }

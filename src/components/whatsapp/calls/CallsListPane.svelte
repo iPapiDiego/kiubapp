@@ -7,6 +7,7 @@
     type CallGroup,
   } from '../../../scripts/calls-logic';
   import Icon from '../../ui/Icon.svelte';
+  import { staggerOnShow } from '../../ui/motion';
   import CallAvatar from './CallAvatar.svelte';
 
   interface Props {
@@ -79,10 +80,6 @@
         class={ICON_BUTTON}>
         <Icon name="call" class="h-[18px] w-[18px]" />
       </button>
-      <button type="button" aria-label="Opciones de llamadas (próximamente)" title="Próximamente"
-        disabled class={ICON_BUTTON}>
-        <Icon name="more_horiz" class="h-[18px] w-[18px]" />
-      </button>
     </div>
   </header>
 
@@ -119,7 +116,10 @@
     {/each}
   </div>
 
-  <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5">
+  <div
+    use:staggerOnShow={':scope > button'}
+    class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5"
+  >
     {#if groups.length === 0}
       <p class="px-gutter-xs py-gutter-lg text-center text-body-sm text-on-surface-variant">
         No hay llamadas que coincidan

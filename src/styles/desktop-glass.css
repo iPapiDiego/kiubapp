@@ -237,3 +237,21 @@ html[data-window-backdrop='desktop'][data-theme]:root:root:root button[role='swi
   background-color: var(--color-surface-container-highest) !important;
   box-shadow: inset 0 0 0 1px var(--color-outline) !important;
 }
+
+/* Sin preferencia guardada, los temas de cristal usan Acrílico (material «hud»):
+   es el único que no deja pasar el fondo nítido al subir la transparencia. */
+html[data-window-backdrop='desktop'][data-theme]:root:root {
+  --window-material: hud;
+}
+/* En macOS mandan solo las esquinas de la ventana: el radio, borde y sombra del
+   tema dibujaban una segunda esquina dentro de la nativa. */
+html[data-window-backdrop='desktop'][data-theme].platform-macos:root:root .glass-window {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* El efecto de fondo solo existe en macOS. */
+html:not(.platform-macos) [data-glass-native],
+html.platform-macos [data-glass-solid-note] {
+  display: none;
+}

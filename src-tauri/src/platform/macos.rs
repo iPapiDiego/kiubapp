@@ -26,6 +26,7 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     defaults.setBool_forKey(true, ns_string!("ApplePersistenceIgnoreState"));
     defaults.setBool_forKey(false, ns_string!("NSQuitAlwaysKeepsWindows"));
     observe_app_hide(app.handle().clone());
+    observe_suspend(app.handle().clone());
     Ok(())
 }
 
@@ -125,6 +126,15 @@ fn native_effect_alpha(transparency: f64) -> f64 {
     ((100.0 - transparency.clamp(0.0, 100.0)) / 75.0).clamp(0.0, 1.0)
 }
 
+/// Alfa de la vista de efecto. Con alfa menor que 1 el fondo sin desenfocar se filtra,
+/// así que «Acrílico» (`Hud`) se queda en 1 y la transparencia solo cambia el velo CSS.
+fn material_alpha(material: crate::commands::shell::WindowMaterial, transparency: f64) -> f64 {
+    match material {
+        crate::commands::shell::WindowMaterial::Hud => 1.0,
+        _ => native_effect_alpha(transparency),
+    }
+}
+
 /// Cambia el material existente en el hilo principal; `None` oculta la vista de efecto.
 fn update_material_view(
     window: &Window,
@@ -139,7 +149,10 @@ fn update_material_view(
     let effect = view.viewWithTag(VIBRANCY_VIEW_TAG).ok_or(())?;
     let effect = effect.downcast::<NSVisualEffectView>().map_err(|_| ())?;
     let hidden = matches!(material, crate::commands::shell::WindowMaterial::None);
-    effect.setAlphaValue(native_effect_alpha(transparency.unwrap_or(0) as f64));
+    effect.setAlphaValue(material_alpha(
+        material,
+        f64::from(transparency.unwrap_or(0)),
+    ));
     effect.setHidden(hidden);
     if !hidden {
         effect.setState(NSVisualEffectState::Active);
@@ -181,6 +194,7 @@ pub fn handle_run_event(app: &AppHandle, event: &RunEvent) {
     }
     if matches!(event, RunEvent::Exit) {
         remove_hide_observer();
+        SUSPEND_OBSERVERS.with(|slot| slot.borrow_mut().clear());
     }
 }
 
@@ -222,6 +236,69 @@ fn remove_hide_observer() {
             }
         }
     });
+}
+
+/// Observador de un aviso del sistema; se retira al soltarlo.
+struct Observer {
+    center: objc2::rc::Retained<objc2_foundation::NSNotificationCenter>,
+    token:
+        objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_foundation::NSObjectProtocol>>,
+}
+impl Drop for Observer {
+    fn drop(&mut self) {
+        // SAFETY: es el objeto que devolvió este mismo centro al registrarse.
+        unsafe { self.center.removeObserver((*self.token).as_ref()) }
+    }
+}
+
+thread_local! {
+    static SUSPEND_OBSERVERS: std::cell::RefCell<Vec<Observer>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn observe(
+    center: objc2::rc::Retained<objc2_foundation::NSNotificationCenter>,
+    name: &objc2_foundation::NSString,
+    action: impl Fn() + 'static,
+) -> Observer {
+    let callback = block2::RcBlock::new(
+        move |_: std::ptr::NonNull<objc2_foundation::NSNotification>| action(),
+    );
+    // SAFETY: sin objeto ni cola; el bloque posee todo lo que captura y los
+    // avisos del sistema llegan en el hilo principal.
+    let token = unsafe {
+        center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &callback)
+    };
+    Observer { center, token }
+}
+
+/// Bloquea (solo si hay PIN) al suspender, bloquear la pantalla o cambiar de usuario.
+fn observe_suspend(app: AppHandle) {
+    use objc2_app_kit::{
+        NSWorkspace, NSWorkspaceSessionDidResignActiveNotification,
+        NSWorkspaceWillSleepNotification,
+    };
+    use objc2_foundation::{ns_string, NSDistributedNotificationCenter};
+    let lock = move || {
+        use tauri::Manager;
+        if let Some(service) = app.try_state::<crate::services::lock::LockService>() {
+            let _ = service.apply(&app, crate::services::lock::Operation::Lock);
+        }
+    };
+    let workspace = NSWorkspace::sharedWorkspace().notificationCenter();
+    let session = NSDistributedNotificationCenter::defaultCenter().into_super();
+    // SAFETY: nombres constantes que publica AppKit.
+    let (sleep, resign) = unsafe {
+        (
+            NSWorkspaceWillSleepNotification,
+            NSWorkspaceSessionDidResignActiveNotification,
+        )
+    };
+    let observers = vec![
+        observe(workspace.clone(), sleep, lock.clone()),
+        observe(workspace, resign, lock.clone()),
+        observe(session, ns_string!("com.apple.screenIsLocked"), lock),
+    ];
+    SUSPEND_OBSERVERS.with(|slot| *slot.borrow_mut() = observers);
 }
 
 /// Limpia los tipos solicitados en el almacén de WKWebView y avisa al terminar.
@@ -302,6 +379,10 @@ pub(crate) fn clear_legacy_store(finished: impl FnOnce(bool) + Send + 'static) {
 }
 
 #[cfg(test)]
+#[path = "macos_suspend_tests.rs"]
+mod suspend_tests;
+
+#[cfg(test)]
 mod window_material_tests {
     use super::*;
 
@@ -338,6 +419,15 @@ mod window_material_tests {
         for value in 0..100 {
             assert!(native_effect_alpha(value as f64) >= native_effect_alpha((value + 1) as f64));
         }
+    }
+
+    #[test]
+    fn acrylic_never_lets_the_sharp_background_through() {
+        use crate::commands::shell::WindowMaterial;
+        for value in 0..=100 {
+            assert_eq!(material_alpha(WindowMaterial::Hud, f64::from(value)), 1.0);
+        }
+        assert_eq!(material_alpha(WindowMaterial::Popover, 100.0), 0.0);
     }
 
     #[test]

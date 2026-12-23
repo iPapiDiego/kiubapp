@@ -19,10 +19,25 @@ export const GLASS_MATERIALS = [
   ['titlebar', 'Barra de título'], ['window-background', 'Fondo de ventana'],
   ['content-background', 'Fondo de contenido'], ['tooltip', 'Ayuda'],
   ['full-screen-ui', 'Pantalla completa'], ['menu', 'Menú'], ['popover', 'Ventana emergente'],
-  ['sidebar', 'Barra lateral'], ['hud', 'Panel flotante'], ['none', 'Sin efecto'],
+  ['sidebar', 'Barra lateral'], ['hud', 'Acrílico'], ['none', 'Sin efecto'],
 ] as const satisfies readonly (readonly [WindowMaterial, string])[];
 
+/**
+ * «Acrílico» es el material nativo `hud`: macOS lo mantiene con alfa 1, así que el
+ * fondo siempre se ve desenfocado y la transparencia solo cambia el velo CSS.
+ * Se reutiliza el identificador para respetar las preferencias ya guardadas.
+ */
+export const ACRYLIC_MATERIAL = 'hud' satisfies WindowMaterial;
+
 export type GlassMaterialPreference = 'auto' | (typeof GLASS_MATERIALS)[number][0];
+
+/** Explica qué se verá detrás de la ventana con el efecto elegido. */
+export function glassMaterialNote(material: GlassMaterialPreference): string {
+  if (material === ACRYLIC_MATERIAL) return 'El fondo se ve desenfocado a cualquier transparencia.';
+  if (material === 'none') return 'Sin desenfoque: lo que haya detrás se ve nítido.';
+  if (material === 'auto') return 'Usa el efecto que define el tema.';
+  return 'Efecto avanzado: a más transparencia, el fondo puede verse nítido.';
+}
 
 /** Preferencias guardadas de un tema; cada campo ausente usa el valor del mockup. */
 export interface ThemeGlassPreferences {
@@ -321,6 +336,10 @@ export function setupGlassPreferences(options: GlassPreferencesOptions = {}): Gl
     ? [...document.querySelectorAll<HTMLButtonElement>('[data-glass-option]')]
     : [];
   const root = document.documentElement;
+  const materialNote = document.getElementById('glass-material-note');
+  const showMaterialNote = (value: GlassMaterialPreference): void => {
+    if (materialNote) materialNote.textContent = glassMaterialNote(value);
+  };
   const getTheme = options.getTheme ?? activeThemeFromStorage;
   let pendingFrame = 0;
 
@@ -334,6 +353,7 @@ export function setupGlassPreferences(options: GlassPreferencesOptions = {}): Gl
   const syncControls = (resolved: ResolvedThemeGlassPreferences): void => {
     updateLabel(resolved.transparency);
     material.value = resolved.material;
+    showMaterialNote(resolved.material);
     if (extremeToggle) extremeToggle.setAttribute('aria-checked', String(resolved.extreme));
     styleButtons.forEach((button) => {
       const option = parseGlassStyle(button.dataset.glassOption ?? null);
@@ -405,6 +425,7 @@ export function setupGlassPreferences(options: GlassPreferencesOptions = {}): Gl
     const theme = getTheme();
     const selected = parseGlassMaterial(material.value);
     material.value = selected;
+    showMaterialNote(selected);
     saveThemeGlassPreference(theme, { material: selected });
     window.dispatchEvent(new CustomEvent('wa-window-material', { detail: selected }));
   });

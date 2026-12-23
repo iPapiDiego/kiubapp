@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
+  import { startVisibleClock } from '../../../scripts/background-saver';
   import type { Message } from '../../../types/wa';
   import { onMessageJump } from '../../../scripts/conversation-bus';
   import { centeredScrollTop, findMessageRow } from '../../../scripts/conversation-jump';
@@ -27,7 +28,7 @@
     type OlderPhase,
   } from '../../../scripts/conversation-older';
   import {
-    createMessageMotion, createTypingExit, enterRow, type TypingPhase,
+    createMessageMotion, createTypingExit, enterOnce, enterRow, popButton, type TypingPhase,
   } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
@@ -326,18 +327,16 @@
   onMount(() => {
     const offJump = onMessageJump((id) => void jumpToMessage(id));
     const stopScale = subscribeTextScale((value) => { textScale = value; });
-    const clock = setInterval(() => {
-      now = Math.floor(Date.now() / 1000);
-    }, 60_000);
+    const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       offJump();
       stopScale();
-      clearInterval(clock);
+      stopClock();
     };
   });
 </script>
 
-<div class="relative flex min-h-0 flex-1 flex-col">
+<div use:enterOnce={'chat'} class="relative flex min-h-0 flex-1 flex-col">
   <div
     bind:this={scroller}
     role="log"
@@ -461,7 +460,7 @@
       type="button"
       aria-label="Ir al final"
       title="Ir al final"
-      onclick={scrollToBottom}
+      onclick={scrollToBottom} transition:popButton
       class="absolute bottom-gutter-md right-gutter-lg z-20 inline-flex h-10 w-10
         items-center justify-center rounded-full border border-glass-specular bg-primary
         text-on-primary shadow-md"

@@ -4865,7 +4865,7 @@ dependencies = [
 
 [[package]]
 name = "whatsapp-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "argon2",
  "block2",
@@ -4895,6 +4895,7 @@ dependencies = [
  "tokio",
  "uuid",
  "webkit2gtk",
+ "zbus 5.19.0",
 ]
 
 [[package]]

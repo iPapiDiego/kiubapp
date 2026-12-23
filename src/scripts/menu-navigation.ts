@@ -1,3 +1,38 @@
+export type MenuInput = 'keyboard' | 'pointer';
+
+let lastInput: MenuInput = 'keyboard';
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', () => { lastInput = 'keyboard'; }, true);
+  window.addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
+}
+
+/** Clases de una entrada: un único resaltado (el foco) y aro solo con teclado. */
+export const MENU_ITEM_STATE = 'focus:bg-surface-container-high focus:outline-none '
+  + 'in-data-[input=keyboard]:focus:outline-2 in-data-[input=keyboard]:focus:outline-primary';
+
+/**
+ * Hace que el puntero y el teclado compartan el mismo elemento activo: al mover
+ * el puntero el foco le sigue. `data-input` indica si debe dibujarse el aro.
+ */
+export function menuPointerFocus(node: HTMLElement) {
+  node.dataset.input = lastInput;
+  const onMove = (event: PointerEvent): void => {
+    node.dataset.input = 'pointer';
+    const target = event.target instanceof Element ? event.target.closest('button') : null;
+    const next = target && !target.disabled ? target : node;
+    if (document.activeElement !== next) next.focus({ preventScroll: true });
+  };
+  const onKey = (): void => { node.dataset.input = 'keyboard'; };
+  node.addEventListener('pointermove', onMove);
+  node.addEventListener('keydown', onKey, true);
+  return {
+    destroy() {
+      node.removeEventListener('pointermove', onMove);
+      node.removeEventListener('keydown', onKey, true);
+    },
+  };
+}
+
 /** Navegación por teclado de menús verticales: flechas con vuelta y Inicio/Fin. */
 export function nextMenuIndex(key: string, current: number, count: number): number | null {
   if (count <= 0) return null;

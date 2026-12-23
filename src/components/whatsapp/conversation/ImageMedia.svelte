@@ -9,12 +9,16 @@
     loadPhotoImage,
     loadThumbnail,
     openMediaSource,
+    predecodeImage,
+    previewUrl,
   } from '../../../scripts/conversation-media';
   import { createPhotoPrivacyGuard, isPhotoGone, markPhotoGone, photoFailureStatus, photoRetryDelay, recordPhotoAttempt, type PhotoStatus } from '../../../scripts/conversation-media-retry';
   import { mediaBoxStyle } from '../../../scripts/conversation-media-box';
   import { mediaBoxForMessage, rememberMediaMeasure } from '../../../scripts/conversation-media-size';
   import { mediaMeasureVersion } from '../../../scripts/conversation-media-size.svelte';
   import { mediaUi, openViewer } from '../../../scripts/conversation-media-state.svelte';
+  import { fadeInOnce } from '../../../scripts/message-motion';
+  import { isSaving, onSaverChange } from '../../../scripts/background-saver';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -134,13 +138,15 @@
       mediaUi.retrying = next;
     };
     const load = (): void => {
+      // Sin verse no se descarga nada; se reintenta al volver.
+      if (isSaving()) return;
       if (!alive || !visible || locked || loading || full || isPhotoGone(current)) return;
       if (!online()) { status = 'offline'; return; }
       const delay = photoRetryDelay(current);
       if (delay === null) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        if (!alive || !visible || locked || full || !online()) return;
+        if (!alive || !visible || locked || full || !online() || isSaving()) return;
         const run = generation;
         const token = privacy.token();
         loading = true;
@@ -187,7 +193,9 @@
     window.addEventListener('offline', resume);
     window.addEventListener('wa-state-change', resume);
     window.addEventListener('shell-lock-changed', lock);
+    const stopSaver = onSaverChange((saving) => { if (!saving) resume(); });
     return () => {
+      stopSaver();
       alive = false;
       if (timer) clearTimeout(timer);
       observer?.disconnect();
@@ -217,11 +225,13 @@
     opening = true;
     const token = privacy.token();
     try {
-      const source = full
+      // La burbuja pinta la vista previa; el visor pide siempre el original.
+      const source = full && (!native || message.kind !== 'image')
         ? { url: full, mime: message.media?.mime ?? 'image/jpeg' }
         : await openMediaSource(native, message);
+      if (native && message.kind === 'image') await predecodeImage(source.url);
       if (!privacy.valid(token)) return;
-      if (native && message.kind === 'image' && source.url) full = source.url;
+      if (native && message.kind === 'image' && source.url) full = previewUrl(source);
       openViewer(source, alt, { width: box.width, height: box.height });
     } catch (error: unknown) {
       if (privacy.valid(token)) {
@@ -253,6 +263,7 @@
         src={shown}
         alt={alt}
         draggable="false"
+        use:fadeInOnce={message.id}
         onload={handleImageLoad}
         onerror={handleImageError}
         class="h-full w-full {imageFit}"

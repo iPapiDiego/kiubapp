@@ -1,0 +1,149 @@
+/*
+ * Color de acento y tono del cristal (Ajustes > Apariencia). Sin
+ * html[data-accent] ni html[data-glass-tone] no se aplica nada: cada tema queda
+ * como siempre. No redefine los colores de error ni --color-read / --color-tick.
+ * Los contrastes (>= 4.5:1) se comprueban en tests/unit/accent-color.test.ts.
+ */
+html[data-accent='green'] {
+  --accent-strong: #00704a;
+  --accent-bright: #25d366;
+  --accent-soft: #c8f2d4;
+  --accent-deep: #004a3c;
+  --accent-on-soft: #0a3a22;
+  --accent-on-deep: #e7fff4;
+  --accent-on-bright: #04240f;
+}
+html[data-accent='blue'] {
+  --accent-strong: #0a58b0;
+  --accent-bright: #8ac4ff;
+  --accent-soft: #cfe3ff;
+  --accent-deep: #173d66;
+  --accent-on-soft: #0a2c52;
+  --accent-on-deep: #e3f0ff;
+  --accent-on-bright: #00264a;
+}
+html[data-accent='teal'] {
+  --accent-strong: #00636b;
+  --accent-bright: #5fd6dc;
+  --accent-soft: #c2eef0;
+  --accent-deep: #0f4449;
+  --accent-on-soft: #05343a;
+  --accent-on-deep: #dffbfc;
+  --accent-on-bright: #00282c;
+}
+html[data-accent='purple'] {
+  --accent-strong: #6b3fc4;
+  --accent-bright: #c6adff;
+  --accent-soft: #e6dbff;
+  --accent-deep: #3b2b6b;
+  --accent-on-soft: #2a1660;
+  --accent-on-deep: #f0e9ff;
+  --accent-on-bright: #25104f;
+}
+html[data-accent='pink'] {
+  --accent-strong: #a8245e;
+  --accent-bright: #ffa9c8;
+  --accent-soft: #ffd9e6;
+  --accent-deep: #5c2440;
+  --accent-on-soft: #4a0a28;
+  --accent-on-deep: #ffe9f0;
+  --accent-on-bright: #4a0a28;
+}
+html[data-accent='orange'] {
+  --accent-strong: #924500;
+  --accent-bright: #ffb870;
+  --accent-soft: #ffe0c2;
+  --accent-deep: #59330f;
+  --accent-on-soft: #432000;
+  --accent-on-deep: #ffeedd;
+  --accent-on-bright: #3d1e00;
+}
+
+html[data-accent][data-scheme='light'][data-theme]:root:root {
+  --color-primary: var(--accent-strong);
+  --color-on-primary: #ffffff;
+  --color-primary-container: var(--accent-strong);
+  --color-on-primary-container: #ffffff;
+  --color-secondary-container: var(--accent-soft);
+  --color-on-secondary-container: var(--accent-on-soft);
+  --color-inverse-primary: var(--accent-bright);
+  --color-whatsapp-accent: var(--accent-strong);
+  --wa-accent: var(--accent-strong);
+}
+
+html[data-accent][data-scheme='dark'][data-theme]:root:root {
+  --color-primary: var(--accent-bright);
+  --color-on-primary: var(--accent-on-bright);
+  --color-primary-container: var(--accent-deep);
+  --color-on-primary-container: var(--accent-on-deep);
+  --color-active-container: var(--accent-deep);
+  --color-on-active-container: var(--accent-on-deep);
+  --color-inverse-primary: var(--accent-strong);
+  --color-whatsapp-accent: var(--accent-bright);
+  --wa-accent: var(--accent-bright);
+  --theme-glass-bubble-out-c: var(--accent-deep);
+  --theme-glass-chip-active-c: var(--accent-deep);
+  --theme-glass-chip-active-text: var(--accent-on-deep);
+}
+
+/* Temas cuyo contenedor secundario ya era verde. Grafito, OLED, macOS y Cristal
+   puro lo tienen neutro y lo conservan. */
+html[data-accent]:is([data-theme='dark'], [data-theme='cristal-oscuro']):root:root:root {
+  --color-secondary-container: var(--accent-deep);
+  --color-on-secondary-container: var(--accent-on-deep);
+}
+
+/* Fila activa de los temas de escritorio que la tenían verde. */
+html[data-accent]:is([data-theme='grafito-oscuro'], [data-theme='oled'], [data-theme='macos']):root:root:root {
+  --theme-glass-row-c: var(--accent-deep);
+}
+
+/* Cristal puro: la selección no se pinta con el acento; conserva su cristal
+   neutro (valores de themes/cristal-puro.css) y un foco blanco. */
+html[data-accent][data-theme='cristal-puro']:root:root:root {
+  --color-active-container: #3a3a3a;
+  --color-on-active-container: #ffffff;
+  --theme-glass-chip-active-c: #254541;
+  --theme-glass-chip-active-text: #dceae7;
+}
+html[data-accent][data-theme='cristal-puro']:root:root:root .chat-row {
+  --tw-ring-color: rgb(255 255 255 / 50%) !important;
+}
+html[data-accent][data-theme='cristal-puro']:root:root:root :is(aside, .settings-category) :focus-visible,
+html[data-accent][data-theme='cristal-puro']:root:root:root :is(.chat-row, .settings-category):focus-visible {
+  outline-color: rgb(255 255 255 / 70%) !important;
+}
+
+/* Cristal puro fija colores propios en cada elemento. */
+html[data-accent][data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root {
+  --cp-fill: var(--accent-bright);
+  --cp-on-fill: var(--accent-on-bright);
+  --cp-indicator: var(--accent-bright);
+  --cp-mint: var(--accent-bright);
+}
+html[data-accent][data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root .glass-bubble-out {
+  --color-active-container: var(--accent-deep);
+}
+/* Las marcas de leído no cambian con el acento. */
+html[data-accent][data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root :is(.glass-bubble-in, .glass-bubble-out) {
+  --color-read: #21c063;
+}
+html[data-accent][data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:root:root #app-shell :is(.status-avatar, .chat-row .bg-primary-container:not(button)).bg-primary-container {
+  background-color: var(--accent-deep);
+  color: var(--accent-on-deep);
+}
+
+/* Tono del cristal: solo sobre el velo de los temas de escritorio. */
+html[data-glass-tone='night'] { --glass-tone: #1e4a9c; }
+html[data-glass-tone='forest'] { --glass-tone: #1c6b43; }
+html[data-glass-tone='violet'] { --glass-tone: #5533a8; }
+html[data-glass-tone='wine'] { --glass-tone: #86213f; }
+html[data-glass-tone][data-window-backdrop='desktop']:root:root:root:root:root .glass-window {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--glass-tone) 12%, transparent),
+    color-mix(in srgb, var(--glass-tone) 12%, transparent)
+  );
+}
+html:not([data-window-backdrop='desktop']) #glass-tone-card {
+  display: none;
+}

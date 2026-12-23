@@ -1,10 +1,66 @@
 //! Ajustes específicos para Linux (WebKitGTK, tray y Secret Service).
 
-use tauri::App;
+use tauri::{App, AppHandle};
+use zbus::blocking::{Connection, MessageIterator};
+use zbus::{message::Type, MatchRule};
 
 /// Configuración inicial específica para Linux.
-pub fn setup(_app: &App) -> Result<(), Box<dyn std::error::Error>> {
+pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
+    observe_suspend(app.handle());
     Ok(())
+}
+
+/// Bloquea (solo si hay PIN) al suspender el equipo o activarse el salvapantallas.
+/// Cada señal se escucha en su hilo: sin D-Bus o sin el servicio, la app arranca igual.
+fn observe_suspend(app: &AppHandle) {
+    let signals = [
+        (true, "org.freedesktop.login1.Manager", "PrepareForSleep"),
+        (false, "org.freedesktop.ScreenSaver", "ActiveChanged"),
+        (false, "org.gnome.ScreenSaver", "ActiveChanged"),
+    ];
+    for (system, interface, member) in signals {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            if watch_signal(&app, system, interface, member).is_err() {
+                eprintln!("No se pudo observar la suspensión o el salvapantallas");
+            }
+        });
+    }
+}
+
+/// Ambas señales llevan un booleano: `true` al empezar a suspender o a bloquear.
+fn watch_signal(
+    app: &AppHandle,
+    system: bool,
+    interface: &'static str,
+    member: &'static str,
+) -> zbus::Result<()> {
+    let connection = if system {
+        Connection::system()?
+    } else {
+        Connection::session()?
+    };
+    let mut rule = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .interface(interface)?
+        .member(member)?;
+    if system {
+        // En el bus del sistema solo se atiende a logind.
+        rule = rule.sender("org.freedesktop.login1")?;
+    }
+    for message in MessageIterator::for_match_rule(rule.build(), &connection, None)? {
+        if message?.body().deserialize::<bool>().unwrap_or(false) {
+            lock(app);
+        }
+    }
+    Ok(())
+}
+
+fn lock(app: &AppHandle) {
+    use tauri::Manager;
+    if let Some(service) = app.try_state::<crate::services::lock::LockService>() {
+        let _ = service.apply(app, crate::services::lock::Operation::Lock);
+    }
 }
 
 /// Cancel recording when the native GTK window is hidden or iconified.

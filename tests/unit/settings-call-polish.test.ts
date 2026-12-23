@@ -35,6 +35,6 @@ describe('tarjetas de detalle de llamada en 900×600', () => {
       detail.match(
         /ml-auto flex shrink-0 flex-wrap items-center justify-end gap-gutter-sm/g,
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 });

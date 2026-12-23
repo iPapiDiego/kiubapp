@@ -10,6 +10,7 @@
   import GalleryCard from './GalleryCard.svelte';
   import GalleryDocCard from './GalleryDocCard.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import { staggerOnShow } from '../../ui/motion';
 
   interface Props {
     items: Message[];
@@ -144,6 +145,7 @@
     onscroll={() => {
       if (scroller) scrollTop = scroller.scrollTop;
     }}
+    use:staggerOnShow={'.gallery-row .grid > *'}
     tabindex="0"
     role="region"
     aria-label="Cuadrícula de multimedia"

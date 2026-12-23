@@ -431,7 +431,7 @@ async function copyCommand(): Promise<void> {
 
 function setupDemo(): void {
   setBusyUi(true);
-  setText('app-version', 'Versión 0.1.0');
+  setText('app-version', 'Versión de demostración');
   setText('updater-token-status', 'Disponible en la aplicación de escritorio.');
   setText('updater-phase', 'Disponible en la aplicación de escritorio.');
 }

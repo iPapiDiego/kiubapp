@@ -1,7 +1,9 @@
 //! Trusted shell commands for sidecar connection and pairing.
+pub use crate::services::logout::confirm_and_logout;
 use crate::{
     services::{
         lock::LockService,
+        logout::report_error,
         wa_bridge::{BridgeError, WaBridge},
         wa_protocol::{valid_chat_jid, ChatsListParams},
     },
@@ -10,7 +12,6 @@ use crate::{
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Webview};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 pub(super) fn authorize(window: &Webview, app: &AppHandle) -> AppResult<()> {
     super::lock::authorize(window)?;
     if app.state::<LockService>().status()?.locked {
@@ -46,6 +47,7 @@ pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
         Ok(data) => Ok(data),
         Err(BridgeError::Rejected) => Err(error()),
         Err(BridgeError::Unsupported) => Err(AppError::Unsupported),
+        Err(BridgeError::LocalDelete) => Err(error()),
         Err(BridgeError::MediaGone) => Err(AppError::MediaGone),
         Err(BridgeError::MediaPhoneUnreachable) => Err(AppError::MediaPhoneUnreachable),
         Err(BridgeError::Timeout) => Err(AppError::SidecarUnavailable),
@@ -104,38 +106,9 @@ pub async fn wa_chat_avatar(window: Webview, app: AppHandle, jid: String) -> App
 #[tauri::command]
 pub async fn wa_logout(window: Webview, app: AppHandle) -> AppResult<bool> {
     authorize(&window, &app)?;
-    confirm_and_logout(app).await
-}
-/// Shared logout flow for the shell and tray.
-pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
-    if app.state::<LockService>().status()?.locked {
-        return Err(AppError::LockError);
+    let result = confirm_and_logout(app.clone()).await;
+    if let Err(error) = &result {
+        report_error(&app, error);
     }
-    let (send, recv) = std::sync::mpsc::channel();
-    app.dialog()
-        .message("¿Cerrar la sesión de WhatsApp y borrar los datos de vinculación?")
-        .title("Cerrar sesión")
-        .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::OkCancel)
-        .show(move |accepted| {
-            let _ = send.send(accepted);
-        });
-    let accepted = tauri::async_runtime::spawn_blocking(move || recv.recv().unwrap_or(false))
-        .await
-        .map_err(|_| error())?;
-    if !accepted {
-        return Ok(false);
-    }
-    if app.state::<LockService>().status()?.locked {
-        return Err(AppError::LockError);
-    }
-    if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
-        voice.cancel();
-    }
-    if let Some(files) = app.try_state::<super::wa_media::DroppedFiles>() {
-        files.purge();
-    }
-    request(app.clone(), "logout", json!({})).await?;
-    crate::services::session::clear_legacy_session(&app).await?;
-    Ok(true)
+    result
 }

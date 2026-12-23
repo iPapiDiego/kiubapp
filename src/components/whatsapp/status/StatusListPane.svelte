@@ -40,10 +40,6 @@
         class={ICON_BUTTON}>
         <Icon name="add_a_photo" class="h-[18px] w-[18px]" />
       </button>
-      <button type="button" aria-label="Privacidad de estados (próximamente)"
-        title="Próximamente" disabled class={ICON_BUTTON}>
-        <Icon name="more_horiz" class="h-[18px] w-[18px]" />
-      </button>
     </div>
   </header>
 

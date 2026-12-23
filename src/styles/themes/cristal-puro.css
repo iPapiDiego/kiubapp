@@ -141,13 +141,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro'].platform-macos {
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-window {
   border: 1px solid var(--cp-line-15);
-  border-radius: 28px;
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   overflow: hidden;
-}
-html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root:not(.platform-macos) .glass-window {
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
 /* Barra lateral y lista: blanco 5 %. La conversación queda transparente. */

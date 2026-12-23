@@ -72,6 +72,17 @@ pub enum AppError {
     /// Updater: another operation or sidecar work is in progress.
     #[error("updater_busy")]
     UpdaterBusy,
+    /// Cierre de sesión: no se pudo borrar lo guardado en el equipo.
+    #[error(
+        "No se pudieron borrar los datos de este equipo. Reinicia la app e inténtalo de nuevo."
+    )]
+    LogoutLocalDelete,
+    /// Cierre de sesión: el motor de WhatsApp no está en marcha.
+    #[error("El motor de WhatsApp no está disponible. Reinicia la app e inténtalo de nuevo.")]
+    LogoutUnavailable,
+    /// Cierre de sesión: no llegó confirmación.
+    #[error("No se pudo confirmar el cierre de sesión. Inténtalo de nuevo.")]
+    LogoutUnconfirmed,
     /// El proceso de vinculación no está disponible o dejó de responder.
     #[error("sidecar_unavailable")]
     SidecarUnavailable,

@@ -1,9 +1,10 @@
 ---
 import Toggle from '../../ui/Toggle.astro';
 import GlassExtremeToggle from './GlassExtremeToggle.astro';
+import SettingsAccent from './SettingsAccent.astro';
 import SettingsCard from './SettingsCard.astro';
 import { listThemes } from '../../../scripts/themes';
-import { GLASS_MATERIALS } from '../../../scripts/glass-preferences';
+import { ACRYLIC_MATERIAL, GLASS_MATERIALS } from '../../../scripts/glass-preferences';
 import { TEXT_SCALE_OPTIONS } from '../../../scripts/text-scale';
 
 const themes = listThemes();
@@ -58,6 +59,7 @@ const glasses = [
       </button>
     </div>
   </SettingsCard>
+  <SettingsAccent />
   <div id="desktop-glass-controls" hidden>
     <SettingsCard title="Transparencia" description="Cuánto se ve el fondo a través de la ventana">
       <div class="flex flex-col gap-gutter-md">
@@ -69,13 +71,23 @@ const glasses = [
         <div aria-hidden="true" class="flex justify-between text-body-sm text-on-surface-variant"><span>Más sólido</span><span>Más transparente</span></div>
         <p class="text-body-sm text-on-surface-variant">A valores altos el texto puede costar de leer según tu fondo</p>
         <GlassExtremeToggle />
-        <label for="glass-material" class="text-body-md text-on-surface">Efecto de fondo</label>
-        <span class="glass-select-wrap w-full">
-          <select id="glass-material" class="glass-field glass-select w-full rounded-lg p-gutter-sm text-on-surface">
-            <option value="auto">Predeterminado del tema</option>
-            {GLASS_MATERIALS.map(([value, label]) => <option value={value}>{label}</option>)}
-          </select>
-        </span>
+        <p data-glass-solid-note class="text-body-sm text-on-surface-variant">
+          En este sistema el fondo de la ventana es sólido: no hay efecto de desenfoque y el
+          control solo cambia la intensidad del color.
+        </p>
+        <div data-glass-native class="flex flex-col gap-gutter-md">
+          <label for="glass-material" class="text-body-md text-on-surface">Efecto de fondo</label>
+          <span class="glass-select-wrap w-full">
+            <select id="glass-material" aria-describedby="glass-material-note" class="glass-field glass-select w-full rounded-lg p-gutter-sm text-on-surface">
+              <option value={ACRYLIC_MATERIAL}>Acrílico</option>
+              <option value="auto">Predeterminado del tema</option>
+              <optgroup label="Avanzados">
+                {GLASS_MATERIALS.filter(([value]) => value !== ACRYLIC_MATERIAL).map(([value, label]) => <option value={value}>{label}</option>)}
+              </optgroup>
+            </select>
+          </span>
+          <p id="glass-material-note" class="text-body-sm text-on-surface-variant"></p>
+        </div>
       </div>
     </SettingsCard>
   </div>
@@ -166,25 +178,9 @@ const glasses = [
       </div>
       <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
         <div class="min-w-0">
-          <p class="font-title text-title-md text-on-surface">
-            Enviar fotos en alta calidad
-          </p>
-          <p class="text-body-sm text-on-surface-variant">
-            Mantiene la calidad original de tus fotos
-          </p>
-        </div>
-        <Toggle
-          id="hd-toggle"
-          label="Enviar fotos en alta calidad"
-          disabled
-          soon
-        />
-      </div>
-      <div class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
-        <div class="min-w-0">
           <p class="font-title text-title-md text-on-surface">Confirmaciones de lectura</p>
           <p class="text-body-sm text-on-surface-variant">
-            Muestra el doble check de color cuando leen tus mensajes
+            Muestra el doble check de color cuando leen tus mensajes. Si la apagas, tampoco ven cuándo lees los suyos
           </p>
         </div>
         <Toggle id="receipts-toggle" label="Confirmaciones de lectura" checked />

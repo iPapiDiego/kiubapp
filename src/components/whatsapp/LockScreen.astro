@@ -64,8 +64,9 @@ import lock from '../../assets/icons/lock.svg?raw';
         id="lock-keyring-message"
         class="mt-gutter-sm text-body-md text-on-surface-variant"
       >
-        El llavero del sistema no está disponible. La aplicación sigue bloqueada y no mostrará
-        datos. Reintenta cuando el llavero esté disponible.
+        El llavero del sistema no responde y la aplicación sigue bloqueada para proteger tus datos.
+        En Linux, comprueba que gnome-keyring o KWallet estén activos y desbloqueados. Después
+        pulsa Reintentar.
       </p>
     </div>
     <button
@@ -78,6 +79,65 @@ import lock from '../../assets/icons/lock.svg?raw';
     >
   </div>
 </section>
+
+<script>
+  // Efectos del bloqueo (styles/motion-panels.css). No decide nada sobre el bloqueo:
+  // observa lo que ya aplicó scripts/lock-screen.ts.
+  const screen = document.getElementById('lock-screen');
+  const form = document.getElementById('unlock-form');
+  const message = document.getElementById('unlock-message');
+  const pad = form?.querySelector<HTMLElement>('.pin-pad');
+  let submitted = false;
+  let fallback: number | undefined;
+
+  const stopLeaving = (): void => {
+    window.clearTimeout(fallback);
+    if (!screen) return;
+    screen.classList.remove('lock-leaving');
+    screen.inert = false;
+  };
+
+  if (screen && form && message && pad) {
+    form.addEventListener('submit', () => {
+      submitted = true;
+    });
+    new MutationObserver(() => {
+      stopLeaving();
+      screen.classList.remove('lock-enter');
+      pad.classList.remove('lock-shake');
+      if (!screen.hidden) {
+        submitted = false;
+        screen.classList.add('lock-enter');
+        return;
+      }
+      // Solo un desbloqueo con PIN validado se anima; la carga inicial no.
+      if (!submitted || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      submitted = false;
+      screen.inert = true;
+      screen.classList.add('lock-leaving');
+      fallback = window.setTimeout(stopLeaving, 240);
+    }).observe(screen, { attributes: true, attributeFilter: ['hidden'] });
+
+    screen.addEventListener('animationend', (event) => {
+      if (event.animationName === 'motion-fade-out') stopLeaving();
+      if (event.animationName === 'motion-shake') pad.classList.remove('lock-shake');
+      if (event.animationName === 'motion-dialog-in') screen.classList.remove('lock-enter');
+    });
+
+    // Sacude ante un error nuevo; la cuenta atrás (solo cambia el número) no repite.
+    let last = '';
+    new MutationObserver((records) => {
+      const text = (message.textContent ?? '').replace(/\d+/g, '');
+      const cleared = records.some((record) => record.addedNodes.length === 0);
+      if (text && !screen.hidden && (cleared || text !== last)) {
+        pad.classList.remove('lock-shake');
+        void pad.offsetWidth;
+        pad.classList.add('lock-shake');
+      }
+      last = text;
+    }).observe(message, { childList: true });
+  }
+</script>
 
 <style>
   /* La CSP bloquea el atributo style; el id supera a html.platform-macos .prism-backdrop. */

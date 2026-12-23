@@ -91,7 +91,7 @@ pub async fn retry_lock(window: Webview, app: AppHandle) -> AppResult<LockStatus
     .await
     .map_err(|_| AppError::LockError)??;
     crate::services::shell::sync_visibility(&app, status.locked)?;
-    if !status.keyring_unavailable {
+    if !(status.keyring_unavailable && status.locked) {
         let data_dir = app
             .path()
             .app_data_dir()

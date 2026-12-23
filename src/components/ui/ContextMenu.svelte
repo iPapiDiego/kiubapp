@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { placeSubmenu, type ContextMenuItem } from '../../scripts/context-menu';
   import { placeAtPoint } from '../../scripts/floating-placement';
-  import { nextMenuIndex } from '../../scripts/menu-navigation';
+  import { MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex } from '../../scripts/menu-navigation';
   import { setMotionOrigin } from '../../scripts/message-motion';
   import Icon from './Icon.svelte';
 
@@ -18,15 +18,19 @@
 
   const MENU = 'glass-menu fixed z-50 flex w-56 select-none flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup';
   const ITEM = 'flex min-h-9 w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
-    + 'text-left font-label text-label-lg hover:bg-surface-container-high '
-    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary '
-    + 'disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent';
+    + 'text-left font-label text-label-lg disabled:cursor-default disabled:opacity-50 '
+    + MENU_ITEM_STATE;
+  /** Margen para cruzar en diagonal hacia el submenú sin que se cierre. */
+  const SUBMENU_GRACE_MS = 300;
 
   let menuEl = $state<HTMLElement | null>(null);
   let subEl = $state<HTMLElement | null>(null);
   let openId = $state<string | null>(null);
   let subAnchor = $state<HTMLElement | null>(null);
   let opener: HTMLElement | null = null;
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const keepSubmenu = (): void => clearTimeout(graceTimer);
 
   const submenu = $derived(items.find((item) => item.id === openId && !item.disabled) ?? null);
 
@@ -73,6 +77,7 @@
   }
 
   function close(): void {
+    keepSubmenu();
     const target = opener;
     opener = null;
     if (target?.isConnected) target.focus({ preventScroll: true });
@@ -102,14 +107,18 @@
   }
 
   function hover(item: ContextMenuItem, event: PointerEvent): void {
-    if (item.children && !item.disabled) {
-      void showChildren(item, event.currentTarget as HTMLElement, false);
-    } else {
-      openId = null;
-    }
+    keepSubmenu();
+    const anchor = event.currentTarget as HTMLElement;
+    const apply = (): void => {
+      if (item.children && !item.disabled) void showChildren(item, anchor, false);
+      else openId = null;
+    };
+    if (openId === null || openId === item.id) apply();
+    else graceTimer = setTimeout(apply, SUBMENU_GRACE_MS);
   }
 
   function onKey(event: KeyboardEvent): void {
+    keepSubmenu();
     const inChild = Boolean(subEl?.contains(event.target as Node));
     if (event.key === 'Escape' || (event.key === 'ArrowLeft' && inChild)) {
       event.preventDefault();
@@ -143,6 +152,7 @@
 
   $effect(() => {
     if (!open) {
+      keepSubmenu();
       openId = null;
       return;
     }
@@ -209,6 +219,7 @@
   <div
     bind:this={menuEl}
     use:rootMenu={{ x, y }}
+    use:menuPointerFocus
     role="menu"
     aria-label={label}
     tabindex="-1"
@@ -223,6 +234,8 @@
     <div
       bind:this={subEl}
       use:childMenu={subAnchor}
+      use:menuPointerFocus
+      onpointerenter={keepSubmenu}
       role="menu"
       aria-label={submenu.label}
       tabindex="-1"

@@ -325,7 +325,7 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
       'core:window:allow-start-dragging',
     ]);
     expect(config.app.security.csp).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-ancestors 'none'; base-uri 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-ancestors 'none'; base-uri 'self'",
     );
     const commands = read('src-tauri/src/commands/updater.rs');
     expect(commands).toContain('spawn_blocking');

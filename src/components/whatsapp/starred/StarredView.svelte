@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
+  import { startVisibleClock } from '../../../scripts/background-saver';
   import type { ChatMeta } from '../../../scripts/media-logic';
   import {
     buildStarredFilters,
@@ -24,6 +25,7 @@
   } from '../../../scripts/media-pagination';
   import StarredCard from './StarredCard.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import { staggerOnShow } from '../../ui/motion';
 
   const LOAD_MORE_THRESHOLD_PX = 320;
   const RETRY_BUTTON = 'glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg '
@@ -147,14 +149,12 @@
     };
     window.addEventListener('shell-lock-changed', onLock);
     if (isShellReady()) loadData(false);
-    const clock = setInterval(() => {
-      now = Math.floor(Date.now() / 1000);
-    }, 60_000);
+    const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       active = false;
       window.removeEventListener('shell-lock-changed', onLock);
       stopAccount();
-      clearInterval(clock);
+      stopClock();
       pager.dispose();
     };
   });
@@ -309,6 +309,7 @@
 
     <div
       bind:this={scroller}
+      use:staggerOnShow={':scope > article'}
       onscroll={() => {
         scrollTick += 1;
       }}

@@ -24,9 +24,6 @@
     communities, knownChats, activeGroupJid, loading, error, now, onselectgroup,
   }: Props = $props();
 
-  const ICON_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
-    + 'rounded-full text-on-surface transition-colors duration-state-change disabled:opacity-50';
-
   function liveChat(jid: string): Chat | undefined {
     return knownChats.find((chat) => chat.jid === jid);
   }
@@ -45,22 +42,11 @@
         >{communities.length}</span
       >
     </div>
-    <button
-      type="button"
-      aria-label="Nueva comunidad (próximamente)"
-      title="Próximamente"
-      disabled
-      class={ICON_BUTTON}
-    >
-      <Icon name="group_add" class="h-[18px] w-[18px]" />
-    </button>
   </header>
 
   <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-md overflow-y-auto pr-0.5">
     {#if loading}
-      <p class="px-gutter-xs py-gutter-lg text-center text-body-sm text-on-surface-variant">
-        Cargando comunidades…
-      </p>
+      <div class="motion-skeleton" role="status"><span class="sr-only">Cargando comunidades…</span></div>
     {:else if error}
       <p role="alert" class="px-gutter-xs py-gutter-lg text-center text-body-sm text-error">
         {error}

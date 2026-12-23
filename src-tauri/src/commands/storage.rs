@@ -68,6 +68,14 @@ fn parse_usage(data: Value) -> AppResult<StorageUsage> {
     })
 }
 
+/// Ahorro en segundo plano: el sidecar devuelve al sistema la memoria libre.
+#[tauri::command]
+pub async fn wa_free_memory(window: Webview, app: AppHandle) -> AppResult<()> {
+    authorize(&window, &app)?;
+    request(app, "free_memory", json!({})).await?;
+    Ok(())
+}
+
 /// Devuelve el uso de la caché multimedia y de los datos de sesión.
 #[tauri::command]
 pub async fn storage_usage(window: Webview, app: AppHandle) -> AppResult<StorageUsage> {

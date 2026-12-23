@@ -1,6 +1,7 @@
 <script lang="ts">
   import { isTauriRuntime } from '../../../lib/platform';
   import { chatMediaViewer } from '../../../scripts/chat-media-viewer';
+  import { fadeInOnce } from '../../../scripts/message-motion';
   import { cancelPhotoThumb, loadMessageThumb, peekPhotoThumb, requestPhotoThumb } from '../../../scripts/media-data';
   import { previewFor } from '../../../scripts/media-preview';
   import type { Message } from '../../../types/wa';
@@ -30,7 +31,7 @@
   class="relative aspect-[5/4] overflow-hidden rounded-xl bg-surface-container-high text-on-surface-variant
     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
   {#if src}
-    <img {src} alt="" loading="lazy" class="h-full w-full object-cover" />
+    <img {src} alt="" loading="lazy" use:fadeInOnce={`info:${message.id}`} class="h-full w-full object-cover" />
   {:else}
     <Icon name="photo_library" class="mx-auto h-6 w-6" />
   {/if}

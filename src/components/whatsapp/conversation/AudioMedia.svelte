@@ -57,6 +57,10 @@
   let error = $state(false);
   let currentTime = $state(0);
   let speed = $state(1);
+  /** Los efectos de reproducir solo siguen a una pulsación: una fila reciclada no anima. */
+  let touched = $state(false);
+  const played = $derived(currentTime > 0 ? currentTime / duration : -1);
+  const head = $derived(playing ? Math.min(WAVE.length - 1, Math.floor(played * WAVE.length)) : -1);
   let audio: HTMLAudioElement | null = null;
   let demoTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -80,6 +84,7 @@
   }
 
   async function toggle(): Promise<void> {
+    touched = true;
     if (playing) {
       stop();
       return;
@@ -161,15 +166,19 @@
       class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary
         text-on-primary shadow-sm transition-transform duration-state-change active:scale-95"
     >
-      <Icon name={playing ? 'pause' : 'play_arrow_fill'} class="h-5 w-5" />
+      {#key playing}
+        <span class="inline-flex {touched ? 'icon-swap' : ''}">
+          <Icon name={playing ? 'pause' : 'play_arrow_fill'} class="h-5 w-5" />
+        </span>
+      {/key}
     </button>
-    <span class="flex h-6 min-w-0 shrink items-center gap-1 overflow-hidden" aria-hidden="true">
+    <span class="flex h-6 min-w-0 shrink items-center gap-1 overflow-hidden {playing ? 'audio-playing' : ''}" aria-hidden="true">
       {#each WAVE as level, index (index)}
         <span
-          class="w-1 rounded-full {currentTime > 0 && index / WAVE.length <= currentTime / duration
+          class="audio-bar w-1 rounded-full {index / WAVE.length <= played
             ? 'bg-primary'
-            : 'bg-outline-variant'}"
-          style={`height: ${Math.round(level * 22)}px`}
+            : 'bg-outline-variant'} {index === head ? 'audio-head' : ''}"
+          style={`height: ${Math.round(level * 22)}px; --i: ${index}`}
         ></span>
       {/each}
     </span>

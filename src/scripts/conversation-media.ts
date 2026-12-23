@@ -1,4 +1,5 @@
 import { clearPhotoAttempts, onPhoneRequest } from './conversation-media-retry';
+import { onSaverChange } from './background-saver';
 import type { Attachment, Message, MediaSource } from '../types/wa';
 import { waMessageThumb, waMediaOpen, waMediaSaveAs, waOpenDocument } from '../lib/tauri/wa';
 import { messageIdForClient, messagePreview } from './conversation-logic';
@@ -125,6 +126,12 @@ export function runPhotoDownload<T>(message: Message, task: () => Promise<T>): P
   });
 }
 
+/** URL que pinta una burbuja o tarjeta: la vista previa si existe. */
+export function previewUrl(source: MediaSource | null | undefined): string | null {
+  const url = source?.preview_url || source?.url;
+  return typeof url === 'string' && url ? url : null;
+}
+
 /** Comparte la descarga en curso y conserva solo las respuestas válidas. */
 export function loadPhotoImage(
   native: boolean,
@@ -138,7 +145,7 @@ export function loadPhotoImage(
   const task: Promise<string | null> = (!native
     ? Promise.resolve(demoThumb(message))
     : runPhotoDownload(message, () => shouldStart() ? source(true, message) : Promise.resolve(null))
-      .then((result) => (typeof result?.url === 'string' && result.url ? result.url : null)))
+      .then((result) => previewUrl(result)))
     .then((value) => {
       if (!value && imageCache.get(key) === task) imageCache.delete(key);
       return value;
@@ -273,14 +280,19 @@ function attachmentMedia(file: Attachment): NonNullable<Message['media']> {
   };
 }
 
+/** Copias locales de envíos: no se pueden volver a pedir, así que no se sueltan. */
+const localPreviews = new Set<string>();
+
 /** Muestra la copia local de una foto mientras se envía. */
 export function seedLocalPreview(message: Message, url: string): void {
+  localPreviews.add(message.id);
   thumbCache.set(message.id, Promise.resolve(url));
   imageCache.set(`${message.chat_jid}:${message.id}`, Promise.resolve(url));
 }
 
 /** Olvida la copia local: a partir de aquí se descarga el archivo enviado. */
 export function forgetLocalPreview(message: Message): void {
+  localPreviews.delete(message.id);
   thumbCache.delete(message.id);
   clearPhotoImage(message);
 }
@@ -413,6 +425,11 @@ export function demoThumb(message: Message): string {
 
 const thumbCache = new Map<string, Promise<string | null>>();
 
+onSaverChange((saving) => {
+  if (!saving) return;
+  for (const id of thumbCache.keys()) if (!localPreviews.has(id)) thumbCache.delete(id);
+});
+
 /** Miniatura real (Tauri) o SVG local (demo), con caché en memoria. */
 export function loadThumbnail(native: boolean, message: Message): Promise<string | null> {
   const cached = thumbCache.get(message.id);
@@ -428,6 +445,14 @@ export function loadThumbnail(native: boolean, message: Message): Promise<string
   if (thumbCache.size >= 400) thumbCache.clear();
   thumbCache.set(message.id, task);
   return task;
+}
+
+/** Decodifica antes de abrir el visor para que no aparezca vacío un instante. */
+export async function predecodeImage(url: string): Promise<void> {
+  if (typeof Image === 'undefined') return;
+  const image = new Image();
+  image.src = url;
+  await image.decode?.().catch(() => {});
 }
 
 export function openMediaSource(native: boolean, message: Message): Promise<MediaSource> {

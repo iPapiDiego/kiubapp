@@ -1,6 +1,7 @@
 <script lang="ts">
   import { publishRailTotal } from '../../../scripts/rail-totals';
   import { onMount } from 'svelte';
+  import { startVisibleClock } from '../../../scripts/background-saver';
   import { isTauriRuntime } from '../../../lib/platform';
   import type { Chat, WaCommunity } from '../../../types/wa';
   import {
@@ -142,7 +143,7 @@
       if (isShellReady()) loadData(true);
     });
     if (isShellReady()) loadData(false);
-    const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
       sectionActive = detail?.section === 'communities' && detail?.panel === 'whatsapp';
@@ -168,7 +169,7 @@
       active = false;
       stopStore();
       stopAccount();
-      clearInterval(clock);
+      stopClock();
       window.removeEventListener('shell-view-changed', onView);
       window.removeEventListener('shell-open-chat', onOpen);
       window.removeEventListener('shell-lock-changed', onLock);

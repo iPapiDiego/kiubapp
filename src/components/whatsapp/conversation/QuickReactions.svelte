@@ -13,16 +13,17 @@
   const mine = $derived(myReactionEmoji(reactions));
   const QUICK_BUTTON = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full '
     + 'text-title-md transition-colors duration-state-change hover:bg-surface-container-high '
-    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary';
+    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary tap-pop emoji-in';
 </script>
 
 <div class="flex items-center gap-0.5">
-  {#each QUICK_REACTIONS as emoji (emoji)}
+  {#each QUICK_REACTIONS as emoji, index (emoji)}
     <button
       type="button"
       aria-label={`Reaccionar con ${emoji}`}
       title={`Reaccionar con ${emoji}`}
       aria-pressed={mine === emoji}
+      style={`--i: ${index}`}
       onclick={() => onpick(emoji)}
       class="{QUICK_BUTTON} {mine === emoji
         ? 'bg-secondary-container text-on-secondary-container shadow-sm'

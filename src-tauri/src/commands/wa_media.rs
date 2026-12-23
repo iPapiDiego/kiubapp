@@ -272,7 +272,7 @@ async fn downloaded(
     app: &AppHandle,
     chat_jid: String,
     message_id: String,
-) -> AppResult<(PathBuf, String)> {
+) -> AppResult<(PathBuf, String, Option<PathBuf>)> {
     validate_target(&chat_jid, &message_id)?;
     let data = execute(
         window,
@@ -295,7 +295,12 @@ async fn downloaded(
         .app_cache_dir()
         .map_err(|_| invalid())?
         .join("wa-media");
-    Ok((checked_cache_file(Path::new(path), &root)?, mime))
+    // La vista previa es opcional: si no valida, se muestra el original.
+    let preview = data
+        .get("preview")
+        .and_then(Value::as_str)
+        .and_then(|preview| checked_cache_file(Path::new(preview), &root).ok());
+    Ok((checked_cache_file(Path::new(path), &root)?, mime, preview))
 }
 /// Origen del protocolo de assets, igual que `convertFileSrc` de Tauri.
 fn asset_origin() -> &'static str {
@@ -340,8 +345,12 @@ pub async fn wa_media_open(
     chat_jid: String,
     message_id: String,
 ) -> AppResult<Value> {
-    let (path, mime) = downloaded(&window, &app, chat_jid, message_id).await?;
-    Ok(json!({"url": asset_file_url(&path)?, "mime": mime}))
+    let (path, mime, preview) = downloaded(&window, &app, chat_jid, message_id).await?;
+    let mut source = json!({"url": asset_file_url(&path)?, "mime": mime});
+    if let Some(preview) = preview {
+        source["preview_url"] = Value::String(asset_file_url(&preview)?);
+    }
+    Ok(source)
 }
 #[tauri::command]
 pub async fn wa_media_save_as(
@@ -350,7 +359,7 @@ pub async fn wa_media_save_as(
     chat_jid: String,
     message_id: String,
 ) -> AppResult<bool> {
-    let (source, _) = downloaded(&window, &app, chat_jid, message_id).await?;
+    let (source, _, _) = downloaded(&window, &app, chat_jid, message_id).await?;
     let handle = app.clone();
     let target = tauri::async_runtime::spawn_blocking(move || {
         handle
@@ -401,7 +410,7 @@ pub async fn wa_open_document(
     chat_jid: String,
     message_id: String,
 ) -> AppResult<()> {
-    let (path, mime) = downloaded(&window, &app, chat_jid, message_id).await?;
+    let (path, mime, _) = downloaded(&window, &app, chat_jid, message_id).await?;
     if !safe_document(&path, &mime) {
         return Err(invalid());
     };

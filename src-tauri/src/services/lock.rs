@@ -1,5 +1,9 @@
 //! PIN local opcional, preferencias privadas y estado de intentos persistente.
+mod away;
+#[cfg(test)]
+mod away_tests;
 mod keyring;
+mod pin_state;
 mod storage;
 
 use crate::utils::error::{AppError, AppResult};
@@ -7,16 +11,17 @@ use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
+use away::Away;
 use keyring::{KeyringStore, PinStore};
 use serde::Serialize;
 #[cfg(test)]
 use std::fs;
 #[cfg(test)]
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use std::{
     path::PathBuf,
     sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use storage::{read_state, retry_deadline, unix_seconds, write_state, Preferences, StoredState};
 use tauri::{AppHandle, Emitter, Manager};
@@ -36,7 +41,7 @@ struct Inner {
     locked: bool,
     failures: u32,
     retry_at: Option<Instant>,
-    unfocused_at: Option<Instant>,
+    unfocused_at: Option<Away>,
 }
 /// Acceso sincronizado al estado, llavero y preferencias.
 pub struct LockService {
@@ -73,6 +78,7 @@ static FOCUS_TIMER: OnceLock<Mutex<Option<tauri::async_runtime::JoinHandle<()>>>
 impl LockService {
     /// Crea el servicio aunque el llavero no esté disponible (fail-closed).
     pub fn new(path: PathBuf) -> Self {
+        pin_state::mark_fresh_install(&path);
         match Self::with_store(path.clone(), Box::new(KeyringStore::new())) {
             Ok(service) => service,
             Err(_) => Self {
@@ -91,11 +97,14 @@ impl LockService {
 
     fn with_store(path: PathBuf, store: Box<dyn PinStore>) -> AppResult<Self> {
         let has_pin = store.exists().ok();
-        let stored = read_state(&path);
+        let mut stored = read_state(&path);
+        if let Some(found) = has_pin {
+            pin_state::remember(&path, &mut stored, found);
+        }
         let now = unix_seconds()?;
         let (_, retry_at) = retry_deadline(stored.retry_until, now)?;
         let enabled = has_pin.unwrap_or(false);
-        let locked = has_pin.unwrap_or(true);
+        let locked = has_pin.unwrap_or_else(|| pin_state::locked_without_keyring(stored.has_pin));
         Ok(Self {
             path,
             store,
@@ -132,6 +141,7 @@ impl LockService {
             timeout_minutes: inner.prefs.timeout_minutes,
             failures: inner.failures,
             retry_until,
+            has_pin: self.known_pin(inner.prefs.enabled),
         };
         write_state(&self.path, &stored)
     }
@@ -179,11 +189,12 @@ impl LockService {
     fn retry_with(&self, before_change: impl FnOnce()) -> AppResult<LockStatus> {
         let mut inner = self.inner.lock().map_err(|_| AppError::LockError)?;
         before_change();
-        let stored = read_state(&self.path);
+        let mut stored = read_state(&self.path);
         let now = unix_seconds()?;
         let (_, retry_at) = retry_deadline(stored.retry_until, now)?;
         match self.store.exists() {
             Ok(enabled) => {
+                pin_state::remember(&self.path, &mut stored, enabled);
                 inner.prefs.enabled = enabled;
                 inner.prefs.timeout_minutes = stored.timeout_minutes;
                 inner.failures = stored.failures;
@@ -193,7 +204,7 @@ impl LockService {
             }
             Err(_) => {
                 inner.prefs.enabled = false;
-                inner.locked = true;
+                inner.locked = pin_state::locked_without_keyring(stored.has_pin);
                 inner.unfocused_at = None;
             }
         }
@@ -241,9 +252,7 @@ impl LockService {
                 if inner.prefs.enabled || !valid_pin(&pin) {
                     return Err(AppError::LockError);
                 }
-                self.store.set(&hash_pin(&pin)?)?;
-                inner.prefs.enabled = true;
-                self.save(&inner)?;
+                self.enable(&mut inner, &pin)?;
                 reschedule = inner.unfocused_at.is_some();
             }
             Operation::Change(old, new) => {
@@ -304,7 +313,26 @@ impl LockService {
         let Ok(mut inner) = self.inner.lock() else {
             return;
         };
-        Self::reschedule_timer(&mut inner, app, focused);
+        // Un segundo aviso de pérdida de foco no reinicia la cuenta.
+        if !focused && inner.unfocused_at.is_some() {
+            return;
+        }
+        let expired = focused && Self::away_expired(&inner, Instant::now(), SystemTime::now());
+        Self::reschedule_timer(&mut inner, app.clone(), focused);
+        drop(inner);
+        if expired {
+            let _ = self.apply(&app, Operation::Lock);
+        }
+    }
+
+    /// El plazo venció fuera de la ventana aunque el temporizador no llegara a saltar.
+    fn away_expired(inner: &Inner, now: Instant, wall: SystemTime) -> bool {
+        let delay = Duration::from_secs(u64::from(inner.prefs.timeout_minutes) * 60);
+        inner.prefs.enabled
+            && !inner.locked
+            && inner
+                .unfocused_at
+                .is_some_and(|away| away.expired(delay, now, wall))
     }
 
     fn reschedule_timer(inner: &mut Inner, app: AppHandle, focused: bool) {
@@ -319,7 +347,7 @@ impl LockService {
             inner.unfocused_at = None;
             return;
         }
-        let start = Instant::now();
+        let start = Away::now();
         inner.unfocused_at = Some(start);
         let delay = Duration::from_secs(u64::from(inner.prefs.timeout_minutes) * 60);
         *timer = Some(tauri::async_runtime::spawn(async move {
@@ -331,7 +359,7 @@ impl LockService {
             if inner.prefs.enabled
                 && !inner.locked
                 && inner.unfocused_at == Some(start)
-                && start.elapsed()
+                && start.at.elapsed()
                     >= Duration::from_secs(u64::from(inner.prefs.timeout_minutes) * 60)
             {
                 if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {

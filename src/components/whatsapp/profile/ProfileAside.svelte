@@ -18,8 +18,7 @@
     const base = 'flex w-full items-center gap-gutter-md rounded-lg border p-gutter-md text-left '
       + 'transition-colors duration-state-change';
     if (active) return `${base} glass-row-active`;
-    return `${base} border-transparent hover:border-glass-specular/70 hover:bg-surface-container-lowest/50 `
-      + 'disabled:opacity-50';
+    return `${base} border-transparent hover:border-glass-specular/70 hover:bg-surface-container-lowest/50`;
   }
 </script>
 
@@ -58,16 +57,6 @@
     <button type="button" aria-current="page" class={linkClass(true)}>
       <Icon name="person" class="h-5 w-5 shrink-0 text-primary" />
       <span class="font-title text-title-md text-on-surface">Información personal</span>
-    </button>
-    <button
-      type="button"
-      disabled
-      title="Próximamente"
-      aria-label="Dispositivos vinculados (próximamente)"
-      class={linkClass(false)}
-    >
-      <Icon name="devices" class="h-5 w-5 shrink-0 text-on-surface-variant" />
-      <span class="min-w-0 font-title text-title-md leading-tight text-on-surface">Dispositivos vinculados</span>
     </button>
     <button type="button" onclick={onopenqr} class={linkClass(false)}>
       <Icon name="qr_code" class="h-5 w-5 shrink-0 text-on-surface-variant" />

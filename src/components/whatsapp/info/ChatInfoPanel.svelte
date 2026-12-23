@@ -6,6 +6,7 @@
   import { chatMediaViewer, demoChatMedia } from '../../../scripts/chat-media-viewer';
   import { initialsFor } from '../../../scripts/chats-logic';
   import type { Chat, ChatInfo } from '../../../types/wa';
+  import { enterOnce } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
   import { infoSubtitle } from './chat-info-logic';
   import { createEscapeGuard, hasOpenLayer } from './escape-guard';
@@ -112,7 +113,7 @@
 
 <svelte:window onkeydowncapture={escape.capture} onkeydown={onKey} />
 
-<aside bind:this={panel} aria-label="Información del chat"
+<aside bind:this={panel} use:enterOnce={'panel'} aria-label="Información del chat"
   class="chat-info glass-panel flex h-full min-h-0 w-[320px] shrink-0 flex-col gap-gutter-md
     overflow-y-auto border-l p-gutter-md text-on-surface">
   <section class="glass-card relative flex flex-col items-center gap-gutter-sm rounded-3xl p-gutter-md">

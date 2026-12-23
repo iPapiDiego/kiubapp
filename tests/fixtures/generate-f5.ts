@@ -83,7 +83,7 @@ const calls: WaCall[] = [
   {
     id: 'call-07',
     chat_jid: '34600000005@s.whatsapp.net',
-    name: 'Diego Navarro',
+    name: 'Álex Navarro',
     direction: 'out',
     kind: 'voice',
     timestamp: at(DEC, 18, 12, 0),
@@ -145,7 +145,7 @@ const statuses: WaStatusGroup[] = [
   },
   {
     jid: '34600000005@s.whatsapp.net',
-    name: 'Diego Navarro',
+    name: 'Álex Navarro',
     items: [
       {
         id: 'st-05',
@@ -187,7 +187,7 @@ const communities: WaCommunity[] = [
       {
         jid: '120363000000000014@g.us',
         name: 'Coches y logística',
-        last: last('Diego: Salimos a las 09:00 desde Barcelona', at(DEC, 19, 9, 0)),
+        last: last('Álex: Salimos a las 09:00 desde Barcelona', at(DEC, 19, 9, 0)),
         is_announcement: false,
       },
     ],
@@ -227,7 +227,7 @@ const communities: WaCommunity[] = [
       {
         jid: '120363000000000031@g.us',
         name: 'Rutas del domingo',
-        last: last('Diego: Salida a las 08:00 por el parque', at(DEC, 18, 9, 0)),
+        last: last('Álex: Salida a las 08:00 por el parque', at(DEC, 18, 9, 0)),
         is_announcement: false,
       },
       {

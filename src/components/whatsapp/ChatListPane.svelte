@@ -1,6 +1,7 @@
 <script lang="ts">
   import { publishRailTotal } from '../../scripts/rail-totals';
   import { onMount, tick } from 'svelte';
+  import { startVisibleClock } from '../../scripts/background-saver';
   import { isTauriRuntime } from '../../lib/platform';
   import type { Chat } from '../../types/wa';
   import { applyChatsView, CHAT_OVERSCAN, computeVirtualWindow, formatUnread, SEARCH_DEBOUNCE_MS,
@@ -22,6 +23,8 @@
   import HistoryBanner from './HistoryBanner.svelte';
   import SyncBanner from './SyncBanner.svelte';
   import Icon from '../ui/Icon.svelte';
+  import { MENU_ITEM_STATE, menuPointerFocus } from '../../scripts/menu-navigation';
+  import { pillGlide, rowMotion } from '../../scripts/list-motion';
 
   const FILTERS: { id: ChatFilter; label: string }[] = [
     { id: 'all', label: 'Todos' }, { id: 'unread', label: 'No leídos' },
@@ -269,7 +272,7 @@
   });
   onMount(() => {
     const stop = store.start();
-    const clock = setInterval(() => { now = Math.floor(Date.now() / 1000); }, 60_000);
+    const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const stopPanelView = onChatPanelViewChange(applyPanelView);
     const stopUnarchive = onUnarchiveRequest((jid) => {
       if (!store.unarchive(jid)) return;
@@ -313,7 +316,7 @@
       stopPanelView();
       stopUnarchive();
       stopTextScale();
-      clearInterval(clock);
+      stopClock();
       window.removeEventListener('shell-lock-changed', onLock);
       window.removeEventListener('shell-view-changed', onView);
       window.removeEventListener('shell-open-chat', onOpen);
@@ -331,7 +334,9 @@
 >
   <SyncBanner percent={store.syncPercent} />
   {#if store.historyNoticeVisible}
-    <HistoryBanner onrelink={() => store.relink()} ondismiss={() => store.dismissHistory()} />
+    <HistoryBanner
+      chatJids={lists.active.filter((chat) => chat.kind !== 'channel').map((chat) => chat.jid)}
+      onrelink={() => store.relink()} ondismiss={() => store.dismissHistory()} />
   {/if}
   {#if panelView === 'archived'}
     <ArchivedPane
@@ -383,9 +388,9 @@
       </div>
       {#if menuOpen}
         <button type="button" tabindex="-1" aria-label="Cerrar menú" class="fixed inset-0 z-20 cursor-default" onclick={() => closeMenu(false)}></button>
-        <div bind:this={menuEl} role="menu" aria-label="Más opciones" class="glass-menu absolute right-0 top-full z-30 mt-gutter-xs flex w-52 flex-col gap-1 rounded-xl p-gutter-xs">
+        <div bind:this={menuEl} use:menuPointerFocus role="menu" aria-label="Más opciones" tabindex="-1" class="glass-menu absolute right-0 top-full z-30 mt-gutter-xs flex w-52 flex-col gap-1 rounded-xl p-gutter-xs">
           <button type="button" role="menuitem" onclick={openArchived}
-            class="flex items-center justify-between gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg text-on-surface hover:bg-surface-container-high focus:bg-surface-container-high">
+            class="flex items-center justify-between gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left font-label text-label-lg text-on-surface {MENU_ITEM_STATE}">
             <span class="flex items-center gap-gutter-sm">
               <Icon name="archive" class="h-[18px] w-[18px] text-primary" /><span>Archivados</span>
             </span>
@@ -405,6 +410,7 @@
     </form>
 
     <div
+      use:pillGlide={filter}
       class="-mx-gutter-md -my-gutter-sm flex flex-nowrap snap-x snap-proximity items-center
         gap-gutter-xs max-[1050px]:gap-0.5 overflow-x-auto overflow-y-hidden px-gutter-md
         max-[1050px]:px-0 py-gutter-sm
@@ -425,9 +431,7 @@
       onkeydown={handleListKey}
       class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 outline-none">
       {#if !store.loaded && visible.length === 0}
-        <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
-          Cargando chats…
-        </p>
+        <div class="motion-skeleton" role="status"><span class="sr-only">Cargando chats…</span></div>
       {:else if visible.length === 0}
         <p class="p-gutter-lg text-center font-body text-body-sm text-on-surface-variant">
           {inputQuery.trim() ? 'Sin resultados' : 'No hay conversaciones'}
@@ -435,9 +439,11 @@
       {:else}
         <div class="relative w-full" style={`height: ${win.totalHeight}px`}>
           <div class="absolute inset-x-0 flex flex-col"
-            style={`transform: translateY(${win.offsetTop}px)`}>
+            style={`transform: translateY(${win.offsetTop}px)`}
+            use:rowMotion={{ chats: visible, start: win.start, end: win.end, rowHeight,
+              context: `${filter}|${query}`, paused: store.syncPhase === 'syncing' }}>
             {#each visibleSlice as chat, index (chat.jid)}
-              <div class="shrink-0" style={`height: ${rowHeight}px`}>
+              <div class="shrink-0" style={`height: ${rowHeight}px`} data-jid={chat.jid}>
                 <ChatRow {chat} active={activeJid === chat.jid}
                   focused={focusedJid === chat.jid}
                   typing={store.presence[chat.jid]?.typing ?? false}

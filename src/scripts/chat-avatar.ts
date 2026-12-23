@@ -1,5 +1,6 @@
 import { isTauriRuntime } from '../lib/platform';
 import { waChatAvatar } from '../lib/tauri/wa';
+import { onSaverChange } from './background-saver';
 
 const CACHE_LIMIT = 512;
 const cache = new Map<string, string | null>();
@@ -12,6 +13,9 @@ function remember(jid: string, png: string | null): void {
   }
   cache.set(jid, png);
 }
+
+// Las filas montadas guardan su avatar; el resto se vuelve a pedir al sidecar.
+onSaverChange((saving) => { if (saving) cache.clear(); });
 
 function validDataUrl(value: unknown): string | null {
   return typeof value === 'string' && value.startsWith('data:image/') ? value : null;

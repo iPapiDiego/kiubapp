@@ -120,10 +120,7 @@ html[data-theme="grafito-oscuro"] {
    Los selectores se limitan a grafito-oscuro; el resto de temas no cambia.
    ========================================================================== */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-window {
-  border: 1px solid rgb(255 255 255 / 0.12); border-radius: 28px; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25); overflow: hidden;
-}
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root:not(.platform-macos) .glass-window {
-  -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px);
+  border: 1px solid rgb(255 255 255 / 0.12); overflow: hidden;
 }
 /* Bloques base: superficies del tema, borde y sombra, sin bisel ni degradado. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-tint, .glass-bar) {

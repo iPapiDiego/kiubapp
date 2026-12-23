@@ -2,17 +2,35 @@
   import {
     HISTORY_BANNER_TEXT,
     HISTORY_RELINK_CONFIRM_TEXT,
+    HISTORY_RELINK_WARNING_TEXT,
   } from '../../scripts/history-notice';
+  import { historySearchSummary, searchOlderHistory } from '../../scripts/history-search';
+  import { waMessagesOlder } from '../../lib/tauri/wa';
   import Icon from '../ui/Icon.svelte';
 
   interface Props {
+    chatJids: readonly string[];
     onrelink: () => Promise<boolean>;
     ondismiss: () => void;
   }
-  let { onrelink, ondismiss }: Props = $props();
+  let { chatJids, onrelink, ondismiss }: Props = $props();
 
   let busy = $state(false);
   let confirming = $state(false);
+
+  let searching = $state(false);
+  let searchResult = $state('');
+
+  async function searchMore(): Promise<void> {
+    if (searching) return;
+    searching = true;
+    searchResult = '';
+    try {
+      searchResult = historySearchSummary(await searchOlderHistory(chatJids, waMessagesOlder));
+    } finally {
+      searching = false;
+    }
+  }
 
   async function relink(): Promise<void> {
     if (busy) return;
@@ -36,11 +54,15 @@
       <div class="flex min-w-0 flex-col gap-0.5">
         <p class="font-title text-title-md text-on-surface">¿Volver a vincular?</p>
         <p class="font-body text-body-sm text-on-surface-variant">{HISTORY_RELINK_CONFIRM_TEXT}</p>
+        <p class="font-body text-body-sm text-on-surface-variant">{HISTORY_RELINK_WARNING_TEXT}</p>
       </div>
     {:else}
       <p class="font-body text-body-sm text-on-surface-variant">{HISTORY_BANNER_TEXT}</p>
     {/if}
   </div>
+  {#if !confirming && searchResult}
+    <p class="font-body text-body-sm text-on-surface">{searchResult}</p>
+  {/if}
   {#if confirming}
     <div class="flex items-center justify-end gap-gutter-xs">
       <button
@@ -56,10 +78,10 @@
         onclick={() => void relink()}
         class="rounded-full bg-primary px-gutter-md py-gutter-xs font-label text-label-sm
           text-on-primary shadow-sm hover:bg-primary-container disabled:opacity-50"
-      >{busy ? 'Cerrando…' : 'Cerrar sesión y pedir QR'}</button>
+      >{busy ? 'Cerrando sesión…' : 'Cerrar sesión y pedir QR'}</button>
     </div>
   {:else}
-    <div class="flex items-center justify-end gap-gutter-xs">
+    <div class="flex flex-wrap items-center justify-end gap-gutter-xs">
       <button
         type="button"
         disabled={busy}
@@ -71,9 +93,16 @@
         type="button"
         disabled={busy}
         onclick={() => { confirming = true; }}
+        class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm
+          text-on-surface-variant hover:bg-surface-container-high disabled:opacity-50"
+      >Volver a vincular</button>
+      <button
+        type="button"
+        disabled={busy || searching}
+        onclick={() => void searchMore()}
         class="rounded-full bg-primary px-gutter-md py-gutter-xs font-label text-label-sm
           text-on-primary shadow-sm hover:bg-primary-container disabled:opacity-50"
-      >Volver a vincular</button>
+      >{searching ? 'Buscando…' : 'Buscar más'}</button>
     </div>
   {/if}
 </div>

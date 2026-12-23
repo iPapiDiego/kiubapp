@@ -3,7 +3,7 @@
   import { copyTextFor } from '../../../scripts/conversation-media';
   import { placeAtPoint, placeNearAnchor } from '../../../scripts/floating-placement';
   import { setMotionOrigin, setMotionOriginFromRect } from '../../../scripts/message-motion';
-  import { nextMenuIndex } from '../../../scripts/menu-navigation';
+  import { MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex } from '../../../scripts/menu-navigation';
   import {
     groupMessageMenuActions,
     messageMenuActions,
@@ -43,11 +43,13 @@
   }: Props = $props();
 
   const ITEM = 'flex w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
-    + 'text-left font-label text-label-lg text-on-surface hover:bg-surface-container-high '
-    + 'focus-visible:bg-surface-container-high focus-visible:outline-primary';
+    + 'text-left font-label text-label-lg text-on-surface ' + MENU_ITEM_STATE;
+  /** Tiempo que se ve «Copiado» antes de cerrar el menú. */
+  const COPIED_MS = 700;
 
   let reactOpen = $state(false);
   let copied = $state(false);
+  let copyFailed = $state(false);
   let menuEl = $state<HTMLElement | null>(null);
 
   const groups = $derived(groupMessageMenuActions(messageMenuActions(message, { readOnly })));
@@ -56,6 +58,7 @@
     if (!open) {
       reactOpen = false;
       copied = false;
+      copyFailed = false;
     }
   });
 
@@ -156,8 +159,11 @@
     try {
       await navigator.clipboard.writeText(text);
       copied = true;
+      copyFailed = false;
+      setTimeout(() => { if (open && copied) onclose(); }, COPIED_MS);
     } catch {
       copied = false;
+      copyFailed = true;
     }
   }
 
@@ -206,6 +212,7 @@
   <div
     bind:this={menuEl}
     use:portal={{ anchor, align }}
+    use:menuPointerFocus
     role="menu"
     aria-label="Opciones del mensaje"
     tabindex="-1"
@@ -252,7 +259,11 @@
               name={action.id === 'copy' && copied ? 'check' : action.icon}
               class="h-[18px] w-[18px] text-primary"
             />
-            <span>{action.id === 'copy' && copied ? 'Copiado' : action.label}</span>
+            {#if action.id === 'copy' && copyFailed}
+              <span role="alert" class="text-error">No se pudo copiar</span>
+            {:else}
+              <span>{action.id === 'copy' && copied ? 'Copiado' : action.label}</span>
+            {/if}
           </button>
         {/if}
       {/each}

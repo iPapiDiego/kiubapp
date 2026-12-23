@@ -174,7 +174,7 @@ const activeSeeds: Chat[] = [
   }),
   makeChat({
     kind: 'direct',
-    name: 'Diego Navarro',
+    name: 'Álex Navarro',
     last: {
       preview: 'Perfecto, te paso el enlace luego',
       from_me: true,

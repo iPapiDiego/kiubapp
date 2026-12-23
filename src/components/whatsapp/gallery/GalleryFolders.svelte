@@ -2,6 +2,7 @@
   import type { GalleryFolder, MediaFilter } from '../../../scripts/media-logic';
   import Icon from '../../ui/Icon.svelte';
   import FolderAvatar from './FolderAvatar.svelte';
+  import { staggerOnShow } from '../../ui/motion';
 
   interface Props {
     folders: GalleryFolder[];
@@ -142,7 +143,10 @@
     </p>
   {/if}
 
-  <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5">
+  <div
+    use:staggerOnShow={':scope > button'}
+    class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5"
+  >
     {#each folders as folder (folder.chatJid ?? 'all')}
       {@const active = activeJid === folder.chatJid}
       <button

@@ -1,0 +1,66 @@
+---
+import SettingsCard from './SettingsCard.astro';
+import { ACCENTS, GLASS_TONES } from '../../../scripts/accent-color';
+
+const groups = [
+  {
+    id: 'accent-card',
+    attribute: 'data-accent-option',
+    title: 'Color de acento',
+    description: 'Botones, selección, contadores, enlaces y tus mensajes',
+    options: ACCENTS,
+    selected: 'theme',
+  },
+  {
+    id: 'glass-tone-card',
+    attribute: 'data-glass-tone-option',
+    title: 'Tono del cristal',
+    description: 'Tiñe levemente el fondo de la ventana',
+    options: GLASS_TONES,
+    selected: 'neutral',
+  },
+];
+---
+
+{/* Colores con atributos SVG: la CSP de Tauri bloquea el atributo style. */}
+{
+  groups.map((group) => (
+    <div id={group.id}>
+      <SettingsCard title={group.title} description={group.description}>
+        <div class="flex flex-wrap gap-gutter-sm" role="radiogroup" aria-label={group.title}>
+          {group.options.map((option) => (
+            <button
+              type="button"
+              role="radio"
+              {...{ [group.attribute]: option.id }}
+              aria-checked={option.id === group.selected ? 'true' : 'false'}
+              tabindex={option.id === group.selected ? 0 : -1}
+              class="group flex w-20 cursor-pointer flex-col items-center gap-gutter-xs rounded-lg
+                p-gutter-xs text-center focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <span
+                class="flex h-11 w-11 items-center justify-center rounded-full border-2
+                  border-transparent group-aria-checked:border-on-surface"
+              >
+                <svg class="h-8 w-8" viewBox="0 0 32 32" focusable="false" aria-hidden="true">
+                  {option.swatch ? (
+                    <circle cx="16" cy="16" r="15" fill={option.swatch} />
+                  ) : (
+                    <>
+                      <circle cx="16" cy="16" r="15" fill="#f4f4f5" />
+                      <path d="M26.6 5.4A15 15 0 0 1 5.4 26.6z" fill="#27272a" />
+                    </>
+                  )}
+                  <circle cx="16" cy="16" r="15" fill="none" stroke="#808080" />
+                </svg>
+              </span>
+              <span class="text-body-sm text-on-surface-variant group-aria-checked:text-on-surface">
+                {option.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </SettingsCard>
+    </div>
+  ))
+}

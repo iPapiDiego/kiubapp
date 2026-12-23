@@ -2,6 +2,7 @@
 
 pub mod cache;
 pub mod lock;
+pub mod logout;
 pub mod navigation;
 pub mod notifications;
 mod notifications_rules;

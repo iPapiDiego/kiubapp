@@ -8,6 +8,8 @@ import type { ChatSelection } from './conversation-bus';
 export interface ConversationEventHandlers {
   activeChat: () => ChatSelection | null;
   upsertIncoming: (message: Message) => void;
+  /** Cambio de un mensaje ya cargado (edición, destacado): no añade filas. */
+  applyEdit: (message: Message) => void;
   applyStatus: (event: MessageStatusEvent) => void;
   removeMessage: (jid: string, id: string) => void;
   applyReaction: (messageId: string, reactions: ReactionEvent['reactions']) => void;
@@ -31,8 +33,10 @@ export function startConversationEvents(
     listen<{ message?: Message; live?: boolean }>('wa://message-upsert', ({ payload }) => {
       const active = handlers.activeChat();
       const message = payload?.message;
-      if (payload?.live === false || !active || !message || message.chat_jid !== active.jid) return;
-      handlers.upsertIncoming(message);
+      if (!active || !message || message.chat_jid !== active.jid) return;
+      // Lo histórico no es un mensaje nuevo: solo actualiza filas ya cargadas.
+      if (payload?.live === false) handlers.applyEdit(message);
+      else handlers.upsertIncoming(message);
     }),
     listen<MessageStatusEvent>('wa://message-status', ({ payload }) => {
       const active = handlers.activeChat();

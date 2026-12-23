@@ -1,6 +1,9 @@
 //! Comandos de conversación disponibles únicamente desde el shell desbloqueado.
 use crate::{
-    commands::wa::{authorize, request},
+    commands::{
+        wa::{authorize, request},
+        wa_chat::with_receipts,
+    },
     services::{
         lock::LockService,
         wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
@@ -162,11 +165,17 @@ pub async fn wa_react(window: Webview, app: AppHandle, params: ReactionParams) -
     execute(window, app, "react", json!(params)).await
 }
 #[tauri::command]
-pub async fn wa_mark_read(window: Webview, app: AppHandle, chat_jid: String) -> AppResult<Value> {
+pub async fn wa_mark_read(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+    read_receipts: Option<bool>,
+) -> AppResult<Value> {
     if !valid_chat_jid(&chat_jid) {
         return Err(invalid());
     };
-    execute(window, app, "mark_read", json!({"chat_jid":chat_jid})).await
+    let args = with_receipts(json!({"chat_jid":chat_jid}), read_receipts);
+    execute(window, app, "mark_read", args).await
 }
 #[tauri::command]
 pub async fn wa_subscribe_presence(

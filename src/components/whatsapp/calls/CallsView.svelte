@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { WaCall, WaIncomingCall } from '../../../types/wa';
+  import { startVisibleClock } from '../../../scripts/background-saver';
   import {
     filterCalls,
     groupCallsByChat,
@@ -141,14 +142,12 @@
     });
     if (isShellReady()) loadList(false);
     const stopIncoming = onIncomingCall(handleIncoming);
-    const clock = setInterval(() => {
-      now = Math.floor(Date.now() / 1000);
-    }, 60_000);
+    const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       alive = false;
       stopAccount();
       stopIncoming();
-      clearInterval(clock);
+      stopClock();
     };
   });
 

@@ -1,0 +1,98 @@
+/* Zona A: navegación y listas. Solo transform, scale y opacity, sin will-change.
+   El FLIP de filas, la pastilla y las insignias están en src/scripts/list-motion.ts. */
+:root {
+  --motion-press: 110ms;
+  --motion-section: 220ms;
+}
+
+/* `backwards`: al terminar no queda transform que cree un bloque contenedor. */
+.motion-section-enter {
+  animation: motion-section-in var(--motion-section) var(--ease-surface-enter) backwards;
+}
+@keyframes motion-section-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.motion-glide-host {
+  position: relative;
+  isolation: isolate;
+}
+.motion-ghost {
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform-origin: top left;
+}
+.motion-still {
+  transition: none !important;
+}
+.motion-arriving {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  /* Hasta que el fondo está encima, el icono conserva la tinta normal (salto, no fundido). */
+  animation: motion-arrive-ink 60ms step-end;
+}
+@keyframes motion-arrive-ink {
+  from { color: var(--color-on-surface); }
+}
+
+/* Pulsación. */
+.chat-row,
+.glass-chip {
+  transition-property: color, background-color, border-color, scale;
+  transition-duration: var(--motion-press);
+  transition-timing-function: ease-out;
+}
+.chat-row:active {
+  scale: 0.985;
+}
+.glass-chip:active,
+.glass-button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+/* Esqueleto de carga: filas dibujadas con una máscara y un brillo que las recorre. */
+.motion-skeleton {
+  --skeleton-mask:
+    radial-gradient(circle 22px at 34px 34px, #000 98%, transparent) 0 0 / 100% 68px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='68'%3E%3Crect x='68' y='18' width='150' height='12' rx='6'/%3E%3Crect x='68' y='40' width='210' height='10' rx='5'/%3E%3C/svg%3E") 0 0 / 600px 68px;
+  position: relative;
+  height: 408px;
+  max-height: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-on-surface) 10%, transparent);
+  -webkit-mask: var(--skeleton-mask);
+  mask: var(--skeleton-mask);
+}
+.motion-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-on-surface) 10%, transparent), transparent);
+  animation: motion-shimmer 1.4s linear infinite;
+}
+@keyframes motion-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-section-enter,
+  .motion-skeleton::after {
+    animation: none;
+  }
+  .motion-skeleton::after {
+    content: none;
+  }
+  .chat-row,
+  .glass-chip {
+    transition: none;
+  }
+  .chat-row:active,
+  .glass-chip:active,
+  .glass-button:active:not(:disabled) {
+    scale: none;
+  }
+}

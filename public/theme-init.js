@@ -71,6 +71,15 @@
     }
   }
 
+  // Color de acento y tono del cristal (listas cerradas, duplicadas de
+  // src/scripts/accent-color.ts). El valor por defecto no pone atributo.
+  var ACCENTS = ['green', 'blue', 'teal', 'purple', 'pink', 'orange'];
+  var GLASS_TONES = ['night', 'forest', 'violet', 'wine'];
+  function applyChoice(attribute, key, allowed) {
+    var value = readStored(key);
+    if (allowed.indexOf(value) >= 0) root.setAttribute(attribute, value);
+  }
+
   // Preferencias de cristal por tema (duplicado de glass-preferences.ts para
   // aplicarlas antes del primer pintado sin importar módulos).
   var GLASS_THEMES_KEY = 'glass-themes';
@@ -258,6 +267,8 @@
   var stored = readStored();
   var initialPrefersDark = Boolean(darkQuery && darkQuery.matches);
   applyTextScale(readStored(TEXT_SCALE_KEY));
+  applyChoice('data-accent', 'accent-color', ACCENTS);
+  applyChoice('data-glass-tone', 'glass-tone', GLASS_TONES);
   currentTheme = resolve(stored, initialPrefersDark);
   migrateLegacy(currentTheme);
   applyAttributes(stored, initialPrefersDark);

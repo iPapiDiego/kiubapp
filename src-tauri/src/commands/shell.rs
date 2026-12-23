@@ -2,55 +2,7 @@
 use crate::services::shell::{self, Panel};
 use crate::utils::error::{AppError, AppResult};
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, Webview};
-
-/// Secciones permitidas de WhatsApp Web.
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Section {
-    Chats,
-    Calls,
-    Status,
-    Channels,
-    Communities,
-    Media,
-    Archived,
-    Starred,
-    Profile,
-    WhatsappSettings,
-}
-
-/// Abre una sección mediante selectores fijos; WhatsApp puede cambiar sus atributos.
-#[tauri::command]
-pub async fn whatsapp_navigate(
-    webview: Webview,
-    app: AppHandle,
-    section: Section,
-) -> AppResult<()> {
-    super::lock::authorize(&webview)?;
-    if app
-        .state::<crate::services::lock::LockService>()
-        .status()?
-        .locked
-    {
-        return Err(AppError::LockError);
-    }
-    let selectors = match section {
-        Section::Chats => "[data-icon='chat'],[aria-label='Chats'],[title='Chats']",
-        Section::Calls => "[data-icon='calls'],[data-icon='call'],[aria-label='Calls'],[title='Calls'],[aria-label='Llamadas'],[title='Llamadas']",
-        Section::Status => "[data-icon='status-v3'],[aria-label='Status'],[title='Status'],[aria-label='Estados']",
-        Section::Channels => "[data-icon='newsletter'],[aria-label='Channels'],[title='Channels'],[aria-label='Canales']",
-        Section::Communities => "[data-icon='community'],[aria-label='Communities'],[title='Communities'],[aria-label='Comunidades']",
-        Section::Media => "[data-icon='media'],[aria-label='Media'],[title='Media'],[aria-label='Multimedia'],[title='Multimedia']",
-        Section::Archived => "[data-icon='archived'],[aria-label='Archived'],[title='Archived'],[aria-label='Archivados']",
-        Section::Starred => "[data-icon='star'],[aria-label='Starred messages'],[title='Starred messages'],[aria-label='Mensajes destacados']",
-        Section::Profile => "[data-icon='default-user'],[aria-label='Profile'],[title='Profile'],[aria-label='Perfil']",
-        Section::WhatsappSettings => "[data-icon='settings'],[aria-label='Settings'],[title='Settings'],[aria-label='Configuración']",
-    };
-    let view = app.get_webview("whatsapp").ok_or(AppError::LockError)?;
-    let script = format!("(()=>{{const e=document.querySelector({});if(e)(e.closest('button,[role=button]')||e).click()}})()", serde_json::to_string(selectors).map_err(|_| AppError::LockError)?);
-    view.eval(&script).map_err(|_| AppError::LockError)
-}
+use tauri::{AppHandle, Webview};
 
 /// Selecciona el panel del shell.
 #[tauri::command]

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fadeInOnce } from '../../../scripts/message-motion';
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
   import {
@@ -132,6 +133,7 @@
         src={image}
         alt={alt}
         draggable="false"
+        use:fadeInOnce={message.id}
         onerror={imageFailed}
         class="h-full w-full object-contain"
       />

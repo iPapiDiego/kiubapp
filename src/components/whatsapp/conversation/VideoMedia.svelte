@@ -8,6 +8,7 @@
   import { mediaBoxForMessage, rememberMediaMeasure } from '../../../scripts/conversation-media-size';
   import { mediaMeasureVersion } from '../../../scripts/conversation-media-size.svelte';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
+  import { fadeInOnce } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -127,6 +128,7 @@
           src={thumb}
           alt="Vídeo"
           draggable="false"
+          use:fadeInOnce={message.id}
           onload={handleThumbLoad}
           class="h-full w-full {box.crop ? 'object-cover' : 'object-contain'}"
         />

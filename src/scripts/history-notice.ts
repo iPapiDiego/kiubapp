@@ -7,7 +7,9 @@ export const HISTORY_NOTICE_TEXT =
 
 /** Texto del aviso y de la confirmación antes de volver a vincular. */
 export const HISTORY_BANNER_TEXT =
-  'Faltan chats anteriores. Volver a vincular trae el historial completo. Se cierra la sesión en este equipo y se vuelve a pedir el QR. En el teléfono no se borra nada.';
+  'Faltan chats anteriores. Prueba primero «Buscar más»: pide al teléfono mensajes antiguos de tus chats recientes y no borra nada. Como último recurso puedes volver a vincular, que borra lo guardado en este equipo.';
+export const HISTORY_RELINK_WARNING_TEXT =
+  'Último recurso: borra lo guardado en este equipo (chats, mensajes y archivos descargados).';
 export const HISTORY_RELINK_CONFIRM_TEXT =
   'Se cierra la sesión en este equipo y se vuelve a pedir el QR. En el teléfono no se borra nada.';
 
@@ -26,6 +28,18 @@ export interface HistoryNoticeInput {
   loaded: boolean;
   syncPercent: number | null;
   dismissed: boolean;
+  /** El sidecar permite ofrecer volver a vincular (30 min conectada sin bloques). */
+  offer?: boolean;
+}
+
+/** Mientras el historial pueda seguir llegando, el estado se presenta como carga. */
+export function historyProgressFromStatus(status: {
+  history_waiting?: boolean;
+  history_chats?: number;
+  history_percent?: number;
+}): { phase: 'syncing'; percent: number; chats: number } | null {
+  if (status.history_waiting !== true) return null;
+  return { phase: 'syncing', percent: status.history_percent ?? 0, chats: status.history_chats ?? 0 };
 }
 
 export function normalizeHistoryStatus(value: unknown): HistoryStatus | null {
@@ -35,6 +49,7 @@ export function normalizeHistoryStatus(value: unknown): HistoryStatus | null {
 /** El aviso solo aparece tras cargar chats y sin una sincronización en curso. */
 export function shouldShowHistoryNotice(input: HistoryNoticeInput): boolean {
   if (!input.connected || !input.loaded || input.dismissed) return false;
+  if (input.offer === false) return false;
   if (input.history !== 'partial' && input.history !== 'missing') return false;
   const syncing = input.syncPercent !== null && input.syncPercent < 100;
   return !syncing;

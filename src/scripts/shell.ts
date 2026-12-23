@@ -15,6 +15,9 @@ import { chatRouteSection } from './chats-logic';
 import { followRailTotal } from './rail-totals';
 import { getChatsStore } from './chats-store.svelte';
 import { installNativeMenuGuard } from './context-menu';
+import { bounce, glide, sectionEnter } from './list-motion';
+import { onSaverChange, startBackgroundSaver } from './background-saver';
+import { waFreeMemory } from '../lib/tauri/wa';
 
 const native = isTauriRuntime();
 const rail = document.querySelector<HTMLElement>('#nav-rail')!;
@@ -38,6 +41,40 @@ let lockRevision = 0;
 let visiblePanel = 'whatsapp';
 let navigationRequest = 0;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
+/** Sección pintada con datos a la vista; null bloqueada o sin sesión (no se anima). */
+let shownSection: string | null = null;
+let railReadyAt = 0;
+const sectionNodes = [chatsView, chatsPane, channelsPane, communitiesPane, galleryView,
+  starredView, profileView, callsView, statusView, panel];
+for (const node of sectionNodes) {
+  node?.addEventListener('animationend', (event) => {
+    if (event.target === node) node.classList.remove('motion-section-enter');
+  });
+}
+
+/** Entrada corta de la vista a la que se navega; entre listas solo se mueve la columna. */
+function animateSection(showSettings: boolean): void {
+  const data = document.documentElement.dataset;
+  const next = data.locked === 'false' && canShowData(data.waState)
+    ? showSettings ? 'settings' : currentSection
+    : null;
+  const target = sectionEnter(shownSection, next);
+  const previous = shownSection;
+  shownSection = next;
+  if (!target) return;
+  for (const node of sectionNodes) node?.classList.remove('motion-section-enter');
+  const lists: Record<string, HTMLElement | null> = {
+    chats: chatsPane, channels: channelsPane, communities: communitiesPane,
+  };
+  const views: Record<string, HTMLElement | null> = {
+    settings: panel, media: galleryView, starred: starredView, profile: profileView,
+    calls: callsView, status: statusView,
+  };
+  const node = target in lists
+    ? previous && previous in lists ? lists[target] : chatsView
+    : views[target];
+  node?.classList.add('motion-section-enter');
+}
 
 if (appShell) appShell.inert = true;
 
@@ -70,13 +107,18 @@ function paintRailBadge(badge: HTMLElement, count: number, usable: boolean): voi
     badge.textContent = '';
     return;
   }
+  const before = badge.hidden ? 0 : Number.parseInt(badge.textContent ?? '', 10) || 0;
   badge.hidden = count === 0;
   badge.textContent = count > 99 ? '99+' : String(count);
+  // Los primeros segundos con sesión son la carga inicial: no rebotan.
+  if (count > before && performance.now() - railReadyAt > 2000) bounce(badge);
 }
 
 /** Desactiva secciones no usables y oculta contadores sin sesión o bloqueado. */
 function syncRailAvailability(): void {
   const usable = railUsable();
+  if (!usable) railReadyAt = Number.POSITIVE_INFINITY;
+  else if (!Number.isFinite(railReadyAt) || railReadyAt === 0) railReadyAt = performance.now();
   rail.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
     const disabled = !usable && button.dataset.section !== 'settings';
     button.disabled = disabled;
@@ -94,6 +136,7 @@ function syncActiveRail(): void {
   const archived = currentSection === 'chats' && chatPanelView() === 'archived';
   const activeSection = railSection(currentSection);
   const usable = railUsable();
+  const before = rail.querySelector<HTMLElement>('.rail-item[aria-current="page"]');
   document.querySelectorAll<HTMLButtonElement>('[data-section]').forEach((button) => {
     const section = button.dataset.section;
     const active = showSettings
@@ -104,6 +147,11 @@ function syncActiveRail(): void {
     if (active && (usable || section === 'settings')) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
+  const after = rail.querySelector<HTMLElement>('.rail-item[aria-current="page"]');
+  // El perfil lleva su propio aro: no se le pone doble.
+  if (before && after && before !== after && after.dataset.section !== 'profile') {
+    glide(rail, before, after);
+  }
 }
 
 function renderPanel(value: string): void {
@@ -118,6 +166,7 @@ function renderPanel(value: string): void {
   panel.hidden = !showSettings;
   if (content) content.hidden = !showContent;
   syncSectionViews();
+  animateSection(showSettings);
   if (showComingSoon && comingSoonTitle && view.label) {
     comingSoonTitle.textContent = view.label;
   }
@@ -296,6 +345,9 @@ if (native) {
     .then((fns) => fns.forEach(addListener))
     .catch(() => {});
   startInitialLockCheck();
+  // En ahorro el sidecar también devuelve al sistema la memoria que no usa.
+  onSaverChange((saving) => { if (saving) void waFreeMemory().catch(() => {}); });
+  startBackgroundSaver();
 } else {
   applyLockStatus({
     enabled: false,

@@ -14,6 +14,13 @@ pub(super) const MENU_ID_QUIT: &str = "app-quit";
 pub(super) const MENU_ID_CLEAR_CACHE: &str = "clear-cache";
 pub(super) const MENU_ID_LOGOUT: &str = "logout-clear-data";
 
+/// En macOS es una plantilla que el sistema tiñe.
+#[cfg(not(target_os = "linux"))]
+const ICON: &[u8] = include_bytes!("../../icons/tray/tray@2x.png");
+/// Linux pinta el PNG tal cual: disco verde y glifo blanco, visible en paneles claros y oscuros.
+#[cfg(target_os = "linux")]
+const ICON: &[u8] = include_bytes!("../../icons/tray/tray-linux.png");
+
 /// Crea la bandeja y sus acciones de navegación y datos locales.
 pub fn create_tray(app: &App) -> tauri::Result<()> {
     let show = MenuItemBuilder::with_id(MENU_ID_SHOW, "Mostrar").build(app)?;
@@ -25,7 +32,7 @@ pub fn create_tray(app: &App) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
         .items(&[&show, &reload, &cache, &logout, &quit])
         .build()?;
-    let icon = Image::from_bytes(include_bytes!("../../icons/tray/tray@2x.png"))?;
+    let icon = Image::from_bytes(ICON)?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(icon)
         .tooltip(APP_TITLE)

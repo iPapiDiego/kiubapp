@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { Chat, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
+import type { Chat, ChatPresenceState, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
 import { isTauriRuntime } from '../lib/platform';
 import {
   emptyChatBuckets,
@@ -17,16 +17,17 @@ import {
 } from './chats-data';
 import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
 import {
-  applySyncProgressEvent, normalizeHistoryStatus, readHistoryDismissed,
+  applySyncProgressEvent, historyProgressFromStatus, normalizeHistoryStatus, readHistoryDismissed,
   shouldResetDismissalOnState, shouldShowHistoryNotice, writeHistoryDismissed,
   type HistoryStatus,
 } from './history-notice';
+import { createLiveJournal } from './conversation-logic';
 import { canShowData, showsConnectingNotice } from './data-state';
 import { DEMO_PRESENCE } from './demo-chats';
 import { readDemoHistory } from './demo-history';
 import { retryUntil } from './retry';
 
-type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
+type PresenceMap = Record<string, ChatPresenceState>;
 type BucketKind = keyof ChatBuckets;
 const MAX_CHAT_PAGES = 50;
 
@@ -47,7 +48,10 @@ export function createChatsStore(native: boolean) {
   let archivedLoaded = $state(false);
   let history = $state<HistoryStatus | null>(null);
   let historyDismissed = $state(readHistoryDismissed());
+  let historyOffer = $state(false);
   let revision = 0;
+  // Cambios de filas llegados mientras se descarga la lista: la respuesta puede ser anterior.
+  const journal = createLiveJournal<ChatBuckets>();
   let contactRevision = 0;
   let refs = 0;
   let dispose: (() => void) | null = null;
@@ -69,6 +73,7 @@ export function createChatsStore(native: boolean) {
   const historyNoticeVisible = $derived(
     shouldShowHistoryNotice({
       history, connected, loaded, syncPercent: effectiveSyncPercent, dismissed: historyDismissed,
+      offer: historyOffer,
     }),
   );
   const syncStalled = $derived(syncPhase === 'stalled' && !syncStallDismissed && syncPercent !== null && syncPercent < 100);
@@ -85,6 +90,13 @@ export function createChatsStore(native: boolean) {
       .then((status) => {
         const value = normalizeHistoryStatus(status?.history);
         if (value) history = value;
+        historyOffer = status?.history_offer === true;
+        const progress = historyProgressFromStatus(status ?? {});
+        if (progress && canShowData(waState)) updateSync(progress);
+        else if (historyOffer || value === 'complete') {
+          syncPercent = null;
+          syncPhase = null;
+        }
       })
       .catch(() => {});
   }
@@ -102,6 +114,7 @@ export function createChatsStore(native: boolean) {
       historyDismissed = false;
       writeHistoryDismissed(false);
       history = null;
+      historyOffer = false;
       return true;
     } catch {
       return false;
@@ -145,6 +158,7 @@ export function createChatsStore(native: boolean) {
     revision += 1;
     contactRevision += 1;
     buckets = emptyChatBuckets();
+    journal.clear();
     contactResults = [];
     presence = {};
     syncPercent = null;
@@ -170,7 +184,7 @@ export function createChatsStore(native: boolean) {
   }
 
   function applyLoaded(kind: BucketKind, list: Chat[]): void {
-    buckets = { ...buckets, [kind]: list };
+    buckets = journal.replay({ ...buckets, [kind]: list });
     if (kind === 'chats') {
       if (!loaded && native && waState === 'connected') loadHistoryStatus();
       loaded = true;
@@ -217,6 +231,7 @@ export function createChatsStore(native: boolean) {
       return;
     }
     const current = ++revision;
+    const end = journal.begin();
     try {
       await Promise.allSettled([
         loadBucket('chats', current),
@@ -225,15 +240,18 @@ export function createChatsStore(native: boolean) {
         loadBucket('archived', current),
       ]);
     } finally {
+      end();
       if (current === revision) markReady();
     }
   }
 
   function applyUpsert(chat: Chat): void {
+    journal.record((value) => placeChatInBuckets(value, chat), chat.jid);
     buckets = placeChatInBuckets(buckets, chat);
   }
 
   function removeJid(jid: string): void {
+    journal.record((value) => removeChatFromBuckets(value, jid), jid);
     buckets = removeChatFromBuckets(buckets, jid);
   }
 
@@ -262,6 +280,7 @@ export function createChatsStore(native: boolean) {
   }
 
   function updateSync(payload: SyncProgressEvent): void {
+    if (historyOffer && payload.phase === 'stalled') return;
     const next = applySyncProgressEvent({
       percent: syncPercent, phase: syncPhase, chats: syncChats,
       stalledDismissed: syncStallDismissed,
@@ -286,6 +305,7 @@ export function createChatsStore(native: boolean) {
       presence = { ...DEMO_PRESENCE };
       const demo = readDemoHistory();
       history = demo.notice ? 'partial' : null;
+      historyOffer = demo.notice;
       if (demo.sync === 'syncing' || demo.sync === 'stalled') {
         syncPercent = 45;
         syncPhase = demo.sync;
@@ -302,7 +322,10 @@ export function createChatsStore(native: boolean) {
       const detail = (event as CustomEvent<{ state?: string; history?: unknown }>).detail;
       const state = detail?.state;
       const reported = normalizeHistoryStatus(detail?.history);
-      if (reported) history = reported;
+      if (reported) {
+        history = reported;
+        loadHistoryStatus();
+      }
       if (shouldResetDismissalOnState(state)) {
         historyDismissed = false;
         writeHistoryDismissed(false);
@@ -311,6 +334,8 @@ export function createChatsStore(native: boolean) {
       if (!native || typeof state !== 'string' || state === waState) return;
       const previous = waState;
       waState = state;
+      // Sin conexión ya no se sabe quién está en línea o escribiendo.
+      if (state !== 'connected') presence = {};
       if (!canShowData(state)) {
         clearData();
         return;
