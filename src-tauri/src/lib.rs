@@ -175,6 +175,7 @@ pub fn run() {
             commands::updater::updater_clear_token,
             commands::updater::updater_check,
             commands::updater::updater_install,
+            commands::updater::updater_open_release_page,
             commands::updater::updater_restart,
             commands::updater::updater_set_check_on_startup,
             commands::whatsapp::get_whatsapp_config,

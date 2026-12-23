@@ -1,9 +1,12 @@
 //! Comandos IPC del actualizador; el token y las URLs nunca salen de Rust.
 
 use crate::services::lock::LockService;
-use crate::services::updater::{shutdown_for_restart, UpdaterPhase, UpdaterService, UpdaterStatus};
+use crate::services::updater::{
+    release_page_url, shutdown_for_restart, UpdaterPhase, UpdaterService, UpdaterStatus,
+};
 use crate::utils::error::{AppError, AppResult};
 use tauri::{AppHandle, Emitter, Manager, Webview};
+use tauri_plugin_opener::OpenerExt;
 
 fn ensure_unlocked(app: &AppHandle) -> AppResult<()> {
     let locked = app
@@ -89,6 +92,19 @@ pub async fn updater_install(window: Webview, app: AppHandle) -> AppResult<Updat
     let service = app.state::<UpdaterService>();
     let status = service.install(&app, false).await;
     Ok(status)
+}
+
+/// Abre en el navegador la página de la versión nueva (o de la última publicada).
+/// No recibe URL: la construye y valida Rust.
+#[tauri::command]
+pub async fn updater_open_release_page(window: Webview, app: AppHandle) -> AppResult<()> {
+    super::lock::authorize(&window)?;
+    ensure_unlocked(&app)?;
+    let update = app.state::<UpdaterService>().status()?.update;
+    let url = release_page_url(update.as_ref().map(|info| info.version.as_str()))?;
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|_| AppError::Internal("No se pudo abrir el navegador".into()))
 }
 
 /// Cierra el sidecar de forma ordenada y reinicia la app para aplicar la actualización.

@@ -13,6 +13,7 @@ export {
   updaterClearToken,
   updaterCheck,
   updaterInstall,
+  updaterOpenReleasePage,
   updaterRestart,
   updaterSetCheckOnStartup,
   onUpdaterState,

@@ -4,6 +4,7 @@ import {
   updaterCheck,
   updaterClearToken,
   updaterInstall,
+  updaterOpenReleasePage,
   updaterRestart,
   updaterSaveToken,
   updaterSetCheckOnStartup,
@@ -11,9 +12,6 @@ import {
 } from '../lib/tauri/updater';
 import type { UpdaterProgress, UpdaterStatus } from '../types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-
-export const DEFAULT_MANUAL_COMMAND =
-  'gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh update';
 
 const ERROR_MESSAGES: Record<string, string> = {
   updater_unconfigured: 'Aún no configurada: falta la clave pública de actualizaciones.',
@@ -29,7 +27,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   updater_no_space: 'No hay espacio suficiente para descargar e instalar la actualización.',
   updater_development: 'No se puede instalar desde el modo de desarrollo.',
   updater_not_newer: 'Ya tienes la última versión disponible.',
-  updater_deb_manual: 'La versión .deb se actualiza con el comando manual.',
+  updater_deb_manual: 'La versión .deb se actualiza instalando el paquete nuevo.',
   updater_locked: 'La aplicación está bloqueada.',
   updater_keyring: 'No se pudo acceder al llavero del sistema.',
   updater_invalid_data: 'La respuesta de la actualización no es válida.',
@@ -285,9 +283,6 @@ function render(status: UpdaterStatus): void {
 
   setHidden('updater-dev-notice', status.installKind !== 'development');
   setHidden('updater-deb-notice', status.installKind !== 'linuxDeb');
-  if (status.installKind === 'linuxDeb') {
-    setText('updater-manual-command', status.manualCommand || DEFAULT_MANUAL_COMMAND);
-  }
   renderProgress(status);
 
   const toggle = byId<HTMLButtonElement>('updater-check-startup');
@@ -417,15 +412,12 @@ async function toggleStartup(): Promise<void> {
   }
 }
 
-async function copyCommand(): Promise<void> {
-  const command = byId('updater-manual-command')?.textContent?.trim();
-  setText('updater-copy-status', '');
-  if (!command) return;
+async function openReleasePage(): Promise<void> {
+  setText('updater-release-status', '');
   try {
-    await navigator.clipboard.writeText(command);
-    setText('updater-copy-status', 'Comando copiado.');
+    await updaterOpenReleasePage();
   } catch {
-    setText('updater-copy-status', 'No se pudo copiar; selecciona el comando.');
+    setText('updater-release-status', 'No se pudo abrir el navegador.');
   }
 }
 
@@ -447,7 +439,7 @@ function bindEvents(): void {
   });
   byId('updater-token-remove')?.addEventListener('click', () => void removeToken());
   byId('updater-check-startup')?.addEventListener('click', () => void toggleStartup());
-  byId('updater-copy-command')?.addEventListener('click', () => void copyCommand());
+  byId('updater-open-release')?.addEventListener('click', () => void openReleasePage());
 }
 
 async function initUpdaterSettings(): Promise<void> {

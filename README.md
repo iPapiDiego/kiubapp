@@ -121,30 +121,29 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 > [!IMPORTANT]
 > **Linux todavía no se ha probado en un equipo real.**
 
-Solo x86_64, con [GitHub CLI](https://cli.github.com/) y sesión iniciada (`gh auth login`), porque el repositorio es privado.
-El script se muestra para que lo leas (sales con `q`) y pide confirmación antes de cambiar nada.
-Con `apt` instala el `.deb`; si no, el AppImage en `~/.local/bin`.
+Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest); el repositorio es privado, así que necesitas tener la sesión de GitHub iniciada.
 
-- **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` recomienda uno; con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
-- **GitHub CLI reciente:** si `whatsapp.sh` falla al consultar la versión, instala `gh` desde el [repositorio oficial](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); el de algunas distribuciones es antiguo.
-- **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre WhatsApp desde el menú de aplicaciones para recuperar la ventana.
+**Ubuntu, Debian y derivadas:** descarga el archivo `.deb`, ábrelo con doble clic y pulsa **Instalar**. Si tu escritorio no lo abre, esta línea hace lo mismo desde la carpeta de descargas:
 
 ```bash
-gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh install
+sudo apt install ./WhatsApp_*_amd64.deb
 ```
+
+**Otras distribuciones:** descarga el `.AppImage`, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Si además quieres verlo en el menú de aplicaciones con su icono (esta opción de archivo local llega con la próxima versión; el `whatsapp.sh` de la 1.0.0 publicada no la tiene), descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage` (dice qué hará y pide confirmación). Para abrir un AppImage puede hacer falta FUSE 2 (`libfuse2` o `fuse2`).
+
+- **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` recomienda uno; con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
+- **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre WhatsApp desde el menú de aplicaciones para recuperar la ventana.
+- **Avanzado:** con [GitHub CLI](https://cli.github.com/) y sesión iniciada, `bash whatsapp.sh install` (sin archivo) descarga la última versión y comprueba su SHA-256.
 
 ## Actualizar
 
-En Linux, desde la terminal (añade `--forzar` para reinstalar la misma versión):
-
-```bash
-gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh update
-```
+- **Instalación `.deb`:** en **Ajustes > Acerca de > Actualizaciones**, pulsa **Descargar la nueva versión** (o entra en la página de la versión), descarga el `.deb` e instálalo como la primera vez.
+- **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash whatsapp.sh update ./archivo.AppImage`).
 
 <details>
 <summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
 
-La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. En la instalación `.deb` no puede instalarse sola: muestra el comando de `whatsapp.sh update` para copiarlo y ejecutarlo en una terminal. En modo de desarrollo se puede buscar, pero no instalar.
+La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. La instalación `.deb` no se actualiza sola: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
 
 1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/whatsapp-app`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
 2. En la app abre **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub**, pega el permiso y pulsa **Guardar**. La app lo comprueba contra GitHub y lo guarda en el llavero del sistema; el botón **Quitar** lo borra. La interfaz solo sabe si hay permiso o no, nunca lo muestra de vuelta.
@@ -158,13 +157,12 @@ La app solo acepta versiones firmadas con la clave pública configurada en `plug
 ## Desinstalar
 
 - **Mac:** si quieres borrar también tus datos, usa antes **Cerrar sesión y borrar datos**; después arrastra la app a la Papelera.
-- **Linux:** conserva tus datos salvo que añadas `--borrar-datos` (pide escribir `BORRAR`).
+- **Linux con `.deb`:** desinstala **WhatsApp** desde el centro de software, o con `sudo apt remove whats-app` (ese es el nombre del paquete).
+- **Linux con AppImage:** borra el archivo `.AppImage`; si lo integraste con el script, `bash whatsapp.sh uninstall`.
 
-```bash
-gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh uninstall
-```
+En Linux tus datos se conservan. Para borrarlos, usa antes en la app **Cerrar sesión y borrar datos**, o después de desinstalar borra estas carpetas (no se puede deshacer): `~/.local/share/com.whatsapp-app.desktop`, `~/.cache/com.whatsapp-app.desktop` y `~/.config/com.whatsapp-app.desktop`. Con el script: `bash whatsapp.sh uninstall --borrar-datos`.
 
-Las descargas se comprueban con `SHA256SUMS`, que detecta archivos dañados pero no es una firma.
+El script comprueba las descargas con `SHA256SUMS` (con un archivo propio, solo si `SHA256SUMS` está en la misma carpeta),, que detecta archivos dañados pero no es una firma.
 
 ## Atajos
 

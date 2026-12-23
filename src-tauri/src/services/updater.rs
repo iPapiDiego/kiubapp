@@ -1,5 +1,7 @@
 //! Actualizador firmado para macOS (.app) y Linux (AppImage).
 //!
+//! La instalación `.deb` no se actualiza sola: abre la página de la versión.
+//!
 //! El token de GitHub solo vive en el llavero del sistema y nunca se expone a
 //! la interfaz, a errores, a preferencias ni a logs. La descarga y la
 //! instalación las hace `tauri-plugin-updater` en Rust; las URLs que acepta
@@ -17,14 +19,14 @@ use tauri::{AppHandle, Manager};
 mod account;
 mod network;
 mod plugin;
+mod release_page;
 mod restart;
 mod service;
 mod store;
 pub use network::version_is_newer;
+pub use release_page::release_page_url;
 pub use service::UpdaterService;
 
-/// Comando exacto para actualizar la instalación .deb (se muestra y copia en Ajustes).
-pub const MANUAL_UPDATE_COMMAND: &str = "gh release download -R iPapiDiego/whatsapp-app -p whatsapp.sh --clobber && less whatsapp.sh && bash whatsapp.sh update";
 const REPO: &str = "iPapiDiego/whatsapp-app";
 const API_BASE: &str = "https://api.github.com";
 const KEYRING_SERVICE: &str = "com.whatsapp-app.desktop";
@@ -103,7 +105,6 @@ pub struct UpdaterStatus {
     pub configured: bool,
     pub install_kind: InstallKind,
     pub can_install: bool,
-    pub manual_command: Option<String>,
     pub check_on_startup: bool,
     pub last_checked_at: Option<u64>,
     pub phase: UpdaterPhase,
@@ -175,7 +176,7 @@ fn error_info(error: &AppError) -> UpdaterErrorInfo {
         }
         AppError::UpdaterDevelopment => "No se puede instalar desde el modo de desarrollo.",
         AppError::UpdaterNotNewer => "Ya tienes la última versión disponible.",
-        AppError::UpdaterDebManual => "La versión .deb se actualiza con el comando manual.",
+        AppError::UpdaterDebManual => "La versión .deb se actualiza instalando el paquete nuevo.",
         AppError::UpdaterLocked => "La aplicación está bloqueada.",
         AppError::UpdaterKeyring => "No se pudo acceder al llavero del sistema.",
         AppError::UpdaterBusy => "Hay una operación en curso. Inténtalo cuando termine.",

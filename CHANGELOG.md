@@ -1,5 +1,13 @@
 # Cambios
 
+## Próxima versión
+
+- Linux se instala como una app normal: se descarga el `.deb` o el AppImage con el navegador, sin GitHub CLI ni terminal.
+- Instalación `.deb`: Ajustes > Acerca de muestra «Descargar la nueva versión», que abre la página de la versión en github.com.
+- `whatsapp.sh` instala y actualiza desde un archivo ya descargado; `gh` queda como opción avanzada.
+- El `.deb` y el AppImage incluyen la ficha AppStream y la categoría de mensajería.
+- Sin comprobar en un equipo Linux real.
+
 ## 1.0.0
 
 Primera versión estable de este cliente de escritorio de WhatsApp.
