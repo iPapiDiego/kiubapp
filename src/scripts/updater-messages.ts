@@ -2,7 +2,10 @@
 
 const ERROR_MESSAGES: Record<string, string> = {
   updater_unconfigured: 'Aún no configurada: falta la clave pública de actualizaciones.',
-  updater_no_token: 'Añade un permiso de GitHub para buscar actualizaciones.',
+  updater_no_token:
+    'El repositorio es privado o todavía no hay ninguna versión publicada. Si es privado, configura el permiso de GitHub.',
+  updater_rate_limited:
+    'GitHub ha limitado las consultas desde tu red. No es un problema de permiso; inténtalo más tarde.',
   updater_token_invalid: 'El formato del permiso de GitHub no es válido.',
   updater_unauthorized: 'El permiso de GitHub ha caducado o no es válido.',
   updater_forbidden:
@@ -33,6 +36,7 @@ const RETRYABLE = new Set([
   'updater_install_failed',
   'updater_not_found',
   'updater_busy',
+  'updater_rate_limited',
 ]);
 
 export function updaterErrorCode(error: unknown): string {
@@ -51,7 +55,7 @@ export function isRetryableUpdaterError(code: string): boolean {
   return RETRYABLE.has(code);
 }
 
-/** Sin token y sin clave pública son avisos neutros, no errores. */
+/** Repositorio privado sin permiso y sin clave pública son avisos neutros, no errores. */
 export function isNeutralUpdaterNotice(code: string): boolean {
   return code === 'updater_unconfigured' || code === 'updater_no_token';
 }

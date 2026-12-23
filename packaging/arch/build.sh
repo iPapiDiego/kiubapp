@@ -13,7 +13,7 @@ version="$(basename "${debs[0]}" | sed -n 's/^[^_]*_\([0-9][0-9.]*\)_.*/\1/p')"
 # makepkg se niega a ejecutarse como root.
 id builder >/dev/null 2>&1 || useradd --create-home builder
 work="$(mktemp -d)"
-cp "$root/packaging/arch/PKGBUILD" "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$work/"
+cp "$root/packaging/arch/PKGBUILD" "$root/LICENSE" "$root/COPYRIGHT" "$root/THIRD_PARTY_NOTICES.md" "$work/"
 cp "${debs[0]}" "$work/app.deb"
 chown -R builder "$work"
 # -d: las dependencias se declaran pero no hacen falta para reempaquetar.

@@ -10,6 +10,7 @@
     rejectCall,
   } from '../../../scripts/f5-data';
   import { createIncomingCall } from '../../../scripts/incoming-call';
+  import { officialAppInstalled } from '../../../scripts/official-app';
   import CallAvatar from './CallAvatar.svelte';
 
   // Vive fuera de las secciones: se ve desde cualquiera y sobre Ajustes. No toma
@@ -17,6 +18,8 @@
   let incoming = $state<WaIncomingCall | null>(null);
   let busy = $state(false);
   let error = $state('');
+  // Sin la app oficial solo quedan «Rechazar» y contestar en el teléfono.
+  let officialApp = $state(false);
 
   const ringing = createIncomingCall((call) => {
     incoming = call;
@@ -46,6 +49,7 @@
   const openOfficial = () => act(async () => { await openOfficialCall(); }, officialCallError);
 
   onMount(() => {
+    void officialAppInstalled().then((installed) => (officialApp = installed));
     const stopIncoming = onIncomingCall((call) => {
       if (document.documentElement.dataset.locked !== 'true') ringing.ring(call);
     });
@@ -95,13 +99,15 @@
       <p role="alert" class="text-body-sm text-error">{error}</p>
     {/if}
     <div class="flex flex-wrap justify-end gap-gutter-sm">
-      <button
-        type="button"
-        onclick={openOfficial}
-        disabled={busy}
-        class="glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg
-          font-label text-label-md text-on-surface disabled:opacity-50"
-      >Abrir WhatsApp oficial</button>
+      {#if officialApp}
+        <button
+          type="button"
+          onclick={openOfficial}
+          disabled={busy}
+          class="glass-button inline-flex min-h-9 items-center rounded-full px-gutter-lg
+            font-label text-label-md text-on-surface disabled:opacity-50"
+        >Abrir WhatsApp oficial</button>
+      {/if}
       <button
         type="button"
         onclick={reject}

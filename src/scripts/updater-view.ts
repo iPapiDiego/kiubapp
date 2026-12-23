@@ -1,6 +1,6 @@
 /**
  * Qué muestra Ajustes > Acerca de > Actualizaciones en cada estado. Solo decide
- * textos y visibilidad: firma, permiso y bloqueo los sigue exigiendo Rust.
+ * textos y visibilidad: firma y bloqueo los sigue exigiendo Rust.
  */
 import type { UpdaterInstallKind, UpdaterPhase, UpdaterStatus } from '../types';
 
@@ -18,6 +18,12 @@ export interface UpdaterView {
   auto: { visible: boolean; checked: boolean; disabled: boolean; hint: string };
   /** Por qué no se instaló sola; el botón manual sigue disponible. */
   autoNotice: string | null;
+  /** El permiso es opcional: solo se ofrece si ya hay uno o si hace falta. */
+  showToken: boolean;
+  /** Tras pedir el permiso, buscar de nuevo (el repositorio puede haberse hecho público). */
+  showRecheck: boolean;
+  /** Aviso discreto: el permiso guardado no sirvió y se consultó sin él. */
+  tokenNotice: string | null;
 }
 
 const STARTUP_HINT =
@@ -26,6 +32,20 @@ const STARTUP_HINT =
 const AUTO_HINT =
   'Descarga, comprueba la firma e instala por detrás. Nunca reinicia sola: pulsa «Reiniciar para actualizar» cuando quieras.';
 const AUTO_NEEDS_SEARCH = 'Para usarlo, activa «Buscar al iniciar».';
+const TOKEN_PROBLEMS = [
+  'updater_no_token',
+  'updater_unauthorized',
+  'updater_forbidden',
+  'updater_keyring',
+];
+const TOKEN_IGNORED =
+  'El permiso de GitHub guardado no funciona (puede haber caducado); se ha consultado sin él.';
+
+/** Sin permiso y con el repositorio privado (o sin versiones publicadas). */
+function needsToken(status: UpdaterStatus): boolean {
+  return !status.hasToken && status.error?.code === 'updater_no_token';
+}
+
 const AUTO_HIDDEN = { visible: false, checked: false, disabled: true, hint: AUTO_HINT };
 
 const AUTO_BLOCKED: Record<string, string> = {
@@ -58,7 +78,6 @@ const UNCONFIGURED_BY_KIND: Partial<Record<UpdaterInstallKind, string>> = {
 export function shouldDisableCheck(status: UpdaterStatus): boolean {
   return (
     !status.configured ||
-    !status.hasToken ||
     status.phase === 'ready' ||
     BUSY_LABELS[status.phase] !== undefined
   );
@@ -76,13 +95,16 @@ function unconfiguredView(installKind: UpdaterInstallKind): UpdaterView {
     showDebNotice: false,
     auto: AUTO_HIDDEN,
     autoNotice: null,
+    showToken: false,
+    showRecheck: false,
+    tokenNotice: null,
   };
 }
 
 function checkView(status: UpdaterStatus): UpdaterView['check'] {
   const visible = status.phase !== 'ready';
   const busy = BUSY_LABELS[status.phase];
-  if (!busy && !status.hasToken) {
+  if (!busy && needsToken(status)) {
     return { visible, label: 'Configurar permiso', disabled: false, action: 'configure' };
   }
   const label = busy ?? 'Buscar actualizaciones';
@@ -105,20 +127,20 @@ function autoView(status: UpdaterStatus): UpdaterView['auto'] {
 export function updaterView(status: UpdaterStatus): UpdaterView {
   if (!status.configured) return unconfiguredView(status.installKind);
   const deb = status.installKind === 'linuxDeb';
-  const waiting = !status.hasToken && (status.phase === 'idle' || status.phase === 'upToDate');
   return {
     check: checkView(status),
     release: { visible: deb, label: 'Descargar la nueva versión' },
-    phaseText: waiting ? 'Falta el permiso de GitHub para buscar actualizaciones.' : null,
+    phaseText: null,
     showLastCheck: true,
     showStartup: true,
-    startupHint: status.hasToken
-      ? STARTUP_HINT
-      : `${STARTUP_HINT} Funcionará cuando guardes el permiso de GitHub.`,
+    startupHint: STARTUP_HINT,
     showDevNotice: status.installKind === 'development',
     showDebNotice: deb,
     auto: autoView(status),
     autoNotice:
       status.phase === 'available' ? (AUTO_BLOCKED[status.autoBlocked ?? ''] ?? null) : null,
+    showToken: status.hasToken || TOKEN_PROBLEMS.includes(status.error?.code ?? ''),
+    showRecheck: needsToken(status),
+    tokenNotice: status.tokenIgnored ? TOKEN_IGNORED : null,
   };
 }

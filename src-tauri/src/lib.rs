@@ -116,6 +116,7 @@ pub fn run() {
             commands::wa_f5::wa_calls_list,
             commands::wa_f5::wa_calls_chat,
             commands::wa_f5::wa_call_reject,
+            commands::wa_f5::wa_official_app_installed,
             commands::wa_f5::wa_open_official_call,
             commands::wa_media::wa_message_thumb,
             commands::wa_media::wa_gallery_list,

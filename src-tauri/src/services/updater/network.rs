@@ -92,30 +92,73 @@ fn build_http_client(net: &NetworkConfig) -> AppResult<reqwest::Client> {
     builder.build().map_err(|_| AppError::UpdaterOffline)
 }
 
-fn status_error(status: reqwest::StatusCode) -> AppError {
-    match status.as_u16() {
+/// Espera mínima y máxima ante un límite de peticiones.
+const MIN_LIMIT_WAIT: u64 = 60;
+const MAX_LIMIT_WAIT: u64 = 6 * 60 * 60;
+
+/// Segundos a esperar según `retry-after` o, con el cupo agotado, `x-ratelimit-reset`.
+pub(super) fn rate_limit_wait(
+    retry_after: Option<&str>,
+    remaining: Option<&str>,
+    reset: Option<&str>,
+    now_secs: u64,
+) -> u64 {
+    let number = |value: Option<&str>| value.and_then(|value| value.trim().parse::<u64>().ok());
+    number(retry_after)
+        .or_else(|| {
+            let exhausted = number(remaining) == Some(0);
+            number(reset)
+                .filter(|_| exhausted)
+                .map(|at| at.saturating_sub(now_secs))
+        })
+        .unwrap_or(0)
+        .clamp(MIN_LIMIT_WAIT, MAX_LIMIT_WAIT)
+}
+
+/// Sin permiso, un 403 de un GET público solo puede ser el límite de peticiones.
+fn status_error(response: &reqwest::Response, authorized: bool) -> AppError {
+    let header = |name: &str| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    };
+    let status = response.status().as_u16();
+    let limited = status == 429
+        || !authorized
+        || header("retry-after").is_some()
+        || header("x-ratelimit-remaining") == Some("0");
+    match status {
         401 => AppError::UpdaterUnauthorized,
-        403 | 429 => AppError::UpdaterForbidden,
+        403 | 429 if limited => AppError::UpdaterRateLimited(rate_limit_wait(
+            header("retry-after"),
+            header("x-ratelimit-remaining"),
+            header("x-ratelimit-reset"),
+            super::now_ms() / 1000,
+        )),
+        403 => AppError::UpdaterForbidden,
         404 => AppError::UpdaterNotFound,
         _ => AppError::UpdaterOffline,
     }
 }
 
-async fn github_get(
+pub(super) async fn github_get(
     url: &str,
-    token: &SecretToken,
+    token: Option<&SecretToken>,
     accept: &str,
     net: &NetworkConfig,
 ) -> AppResult<Vec<u8>> {
     let parsed = reqwest::Url::parse(url).map_err(|_| AppError::UpdaterInvalidData)?;
     check_url(&parsed, net)?;
     let client = build_http_client(net)?;
-    let response = client
-        .get(parsed)
-        .header(
+    let mut request = client.get(parsed);
+    if let Some(token) = token {
+        request = request.header(
             reqwest::header::AUTHORIZATION,
             format!("Bearer {}", token.expose()),
-        )
+        );
+    }
+    let response = request
         .header(reqwest::header::ACCEPT, accept)
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header(reqwest::header::USER_AGENT, "whatsapp-app-updater")
@@ -123,7 +166,7 @@ async fn github_get(
         .await
         .map_err(|_| AppError::UpdaterOffline)?;
     if !response.status().is_success() {
-        return Err(status_error(response.status()));
+        return Err(status_error(&response, token.is_some()));
     }
     if response
         .content_length()
@@ -146,7 +189,7 @@ pub(super) async fn validate_token_with_github(
     net: &NetworkConfig,
 ) -> AppResult<()> {
     let url = format!("{}/repos/{}", net.api_base, net.repo);
-    match github_get(&url, token, "application/vnd.github+json", net).await {
+    match github_get(&url, Some(token), "application/vnd.github+json", net).await {
         Ok(_) => Ok(()),
         Err(AppError::UpdaterNotFound) => Err(AppError::UpdaterUnauthorized),
         Err(error) => Err(error),
@@ -227,9 +270,18 @@ pub(super) fn sanitize_notes(raw: &str) -> String {
     cleaned.trim().chars().take(MAX_NOTES_CHARS).collect()
 }
 
-async fn fetch_release_info(token: &SecretToken, net: &NetworkConfig) -> AppResult<ReleaseInfo> {
+async fn fetch_release_info(
+    token: Option<&SecretToken>,
+    net: &NetworkConfig,
+) -> AppResult<ReleaseInfo> {
     let url = format!("{}/repos/{}/releases/latest", net.api_base, net.repo);
-    let bytes = github_get(&url, token, "application/vnd.github+json", net).await?;
+    let bytes = github_get(&url, token, "application/vnd.github+json", net)
+        .await
+        // Sin permiso, un 404 es «privado o sin versiones»: se ofrece configurarlo.
+        .map_err(|error| match error {
+            AppError::UpdaterNotFound if token.is_none() => AppError::UpdaterNoToken,
+            other => other,
+        })?;
     let release: GithubRelease =
         serde_json::from_slice(&bytes).map_err(|_| AppError::UpdaterInvalidData)?;
     if release.draft || release.prerelease {
@@ -262,7 +314,7 @@ async fn fetch_release_info(token: &SecretToken, net: &NetworkConfig) -> AppResu
 
 pub(super) async fn check_release(
     net: &NetworkConfig,
-    token: &SecretToken,
+    token: Option<&SecretToken>,
     current_version: &str,
     target: &str,
 ) -> AppResult<CheckOutcome> {

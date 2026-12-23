@@ -41,6 +41,8 @@ export interface UpdaterProgress {
 export interface UpdaterStatus {
   currentVersion: string;
   hasToken: boolean;
+  /** GitHub rechazó el permiso guardado y se consultó sin él. */
+  tokenIgnored?: boolean;
   configured: boolean;
   installKind: UpdaterInstallKind;
   canInstall: boolean;

@@ -1,0 +1,24 @@
+WhatsApp de escritorio (cliente no oficial)
+Copyright (c) 2026 Diego AP
+
+SPDX-License-Identifier: GPL-3.0-only
+
+Este programa es software libre: puedes redistribuirlo y modificarlo bajo los
+términos de la versión 3 de la Licencia Pública General de GNU (GPL), tal como
+la publica la Free Software Foundation. El texto completo, sin cambios, está en
+el archivo LICENSE.
+
+Se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA, ni
+siquiera la garantía implícita de comerciabilidad o de idoneidad para un fin
+concreto. Tampoco hay garantía frente a la suspensión de una cuenta de WhatsApp
+o la pérdida de datos. Consulta la licencia para los detalles.
+
+Cada componente de terceros conserva su propia licencia: ver
+THIRD_PARTY_NOTICES.md.
+
+El código fuente de cada versión está en su etiqueta vX.Y.Z de
+https://github.com/iPapiDiego/whatsapp-app
+
+Proyecto no oficial, sin relación con WhatsApp ni con Meta. "WhatsApp", su
+logotipo y "Meta" son marcas de sus propietarios, y esta licencia no concede
+ningún derecho sobre ellas.

@@ -22,6 +22,7 @@ impl UpdaterService {
             }
             inner.progress = None;
             inner.error = None;
+            inner.token_ignored = false;
         }
         self.snapshot()
     }
@@ -40,6 +41,7 @@ impl UpdaterService {
             }
             inner.progress = None;
             inner.error = None;
+            inner.token_ignored = false;
         }
         self.snapshot()
     }

@@ -117,7 +117,7 @@ function setDots(show: boolean): void {
   }
 }
 function setBusyUi(busy: boolean): void {
-  const ids = ['updater-check', 'updater-install', 'updater-restart', 'updater-retry',
+  const ids = ['updater-check', 'updater-recheck', 'updater-install', 'updater-restart', 'updater-retry',
     'updater-token-save', 'updater-token-remove', 'updater-check-startup', 'updater-auto'];
   for (const id of ids) setDisabled(id, busy);
 }
@@ -162,6 +162,10 @@ function renderView(view: UpdaterView): void {
   }
   setText('updater-auto-notice', view.autoNotice ?? '');
   setHidden('updater-auto-notice', view.autoNotice == null);
+  setHidden('updater-token-card', !view.showToken);
+  setHidden('updater-recheck', !view.showRecheck);
+  setText('updater-token-notice', view.tokenNotice ?? '');
+  setHidden('updater-token-notice', view.tokenNotice == null);
 }
 function openAboutSettings(): void {
   document.querySelector<HTMLElement>("#nav-rail [data-section='settings']")?.click();
@@ -195,6 +199,8 @@ function endBusy(): void {
 function focusToken(): void {
   const input = byId<HTMLInputElement>('updater-token-input');
   if (!input) return;
+  const details = byId<HTMLDetailsElement>('updater-token-details');
+  if (details) details.open = true;
   input.scrollIntoView({ block: 'center' });
   input.focus();
 }
@@ -290,8 +296,6 @@ function render(status: UpdaterStatus): void {
   renderView(view);
   const retry = byId<HTMLButtonElement>('updater-retry');
   if (retry) retry.disabled = busy;
-  setHidden('updater-token-card', !status.configured);
-
   renderProgress(status);
 
   const toggle = byId<HTMLButtonElement>('updater-check-startup');
@@ -439,6 +443,7 @@ function bindEvents(): void {
     if ((event.currentTarget as HTMLElement).dataset.action === 'configure') focusToken();
     else void runCheck();
   });
+  byId('updater-recheck')?.addEventListener('click', () => void runCheck());
   byId('updater-install')?.addEventListener('click', () => void runInstall());
   byId('updater-restart')?.addEventListener('click', () => void runRestart());
   byId('updater-retry')?.addEventListener('click', runRetry);

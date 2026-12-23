@@ -38,10 +38,13 @@ describe('actualizar automáticamente', () => {
     expect(updaterView(status({ phase: 'ready', autoBlocked: 'updater_no_space' })).autoNotice).toBeNull();
   });
 
-  test('con la clave publicada y sin permiso, el botón es «Configurar permiso»', () => {
+  test('sin permiso se puede buscar; con 404 aparece «Configurar permiso»', () => {
     const config = JSON.parse(read('src-tauri/tauri.conf.json'));
     expect(config.plugins.updater.pubkey).not.toBe('');
-    expect(updaterView(status({ hasToken: false })).check.label).toBe('Configurar permiso');
+    expect(updaterView(status({ hasToken: false })).check.label).toBe('Buscar actualizaciones');
+    const error = { code: 'updater_no_token', message: 'privado' };
+    const view = updaterView(status({ hasToken: false, phase: 'error', error }));
+    expect(view.check.label).toBe('Configurar permiso');
   });
 
   test('la clave de prueba nunca es la publicada ni entra en la app', () => {

@@ -34,6 +34,14 @@ import SettingsCard from './SettingsCard.astro';
             focus-visible:outline-primary">Buscar actualizaciones</button
         >
       </div>
+      <button
+        id="updater-recheck"
+        type="button"
+        hidden
+        class="updater-action glass-button min-h-11 self-end rounded-full px-gutter-lg py-gutter-sm
+          font-label text-label-lg text-on-surface focus-visible:outline-primary"
+        >Volver a buscar</button
+      >
       <p
         id="updater-phase"
         role="status"
@@ -51,6 +59,13 @@ import SettingsCard from './SettingsCard.astro';
         class="rounded-xl border border-glass-specular/60 glass-tint [--glass-tint-o:35%]
           px-gutter-md py-gutter-sm text-body-sm text-on-surface-variant"
       ></div>
+      <p
+        id="updater-token-notice"
+        hidden
+        role="status"
+        aria-live="polite"
+        class="text-body-sm text-on-surface-variant"
+      ></p>
       <div
         id="updater-error"
         hidden
@@ -130,7 +145,8 @@ import SettingsCard from './SettingsCard.astro';
           px-gutter-md py-gutter-sm text-body-sm text-on-surface"
       >
         Esta instalación no se actualiza sola. Descarga desde la página de la versión el archivo de
-        tu distribución (con tu sesión de GitHub iniciada en el navegador), ábrelo e instálalo.
+        tu distribución, ábrelo e instálalo. Si el repositorio es privado, necesitas tu sesión de
+        GitHub iniciada en el navegador.
       </div>
       <div id="updater-release-row" hidden class="flex flex-wrap items-center gap-gutter-sm">
         <button
@@ -180,9 +196,16 @@ import SettingsCard from './SettingsCard.astro';
     </div>
   </SettingsCard>
 
-  <div id="updater-token-card">
-    <SettingsCard title="Permiso de GitHub">
-      <form id="updater-token-form" class="flex flex-col gap-gutter-sm" novalidate>
+  <div id="updater-token-card" hidden>
+    <SettingsCard>
+      <details id="updater-token-details">
+      <summary
+        class="min-h-11 cursor-pointer content-center rounded-xl font-title text-title-md
+          text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        Permiso de GitHub (opcional)
+      </summary>
+      <form id="updater-token-form" class="mt-gutter-sm flex flex-col gap-gutter-sm" novalidate>
         <label for="updater-token-input" class="text-label-lg text-on-surface">
           Permiso de GitHub
         </label>
@@ -215,8 +238,8 @@ import SettingsCard from './SettingsCard.astro';
           >
         </div>
         <p id="updater-token-hint" class="text-body-sm text-on-surface-variant">
-          Token de GitHub con permiso «Contents: read» solo para este repositorio; se guarda en el
-          llavero de este equipo.
+          Solo hace falta si el repositorio es privado. Token de GitHub con permiso «Contents: read»
+          solo para este repositorio; se guarda en el llavero de este equipo.
         </p>
         <p
           id="updater-token-status"
@@ -227,6 +250,7 @@ import SettingsCard from './SettingsCard.astro';
         >
         <p id="updater-token-message" role="alert" class="min-h-5 text-body-md text-error"></p>
       </form>
+      </details>
     </SettingsCard>
   </div>
 </section>

@@ -1,5 +1,28 @@
 # Cambios
 
+## 1.0.2 — 2026-12-23
+
+### Actualizaciones
+
+- Con el repositorio público, buscar, descargar e instalar funciona **sin permiso de GitHub**. La búsqueda diaria y la instalación automática tampoco lo piden.
+- Si el repositorio es privado (o todavía no hay versión), aparece «Configurar permiso», sin error en rojo.
+- El «Permiso de GitHub» es opcional y va plegado; solo se muestra si hace falta o si ya hay uno guardado.
+- Si el permiso guardado ha caducado y el repositorio es público, la app sigue sin él, lo avisa y no lo borra.
+- Si GitHub limita las consultas, se explica que no es un problema de permiso y se reintenta más tarde.
+
+### Llamadas
+
+- En Mac, «Abrir WhatsApp oficial» solo aparece si la app oficial está instalada.
+
+### Licencia
+
+- El proyecto pasa a publicarse con la licencia GPL-3.0 (GPL-3.0-only). Los paquetes la incluyen.
+
+### Sin probar todavía
+
+- Buscar y actualizar contra GitHub con el repositorio ya público.
+- Los paquetes nuevos con la licencia dentro, y un equipo Linux real.
+
 ## 1.0.1 — 2026-12-23
 
 ### Llamadas

@@ -6,7 +6,6 @@ use crate::utils::error::{AppError, AppResult};
 pub(super) fn startup_check_due(status: &UpdaterStatus, now_ms: u64) -> bool {
     use super::due_for_startup_check;
     status.configured
-        && status.has_token
         && status.check_on_startup
         && !matches!(status.phase, UpdaterPhase::Ready | UpdaterPhase::Restarting)
         && due_for_startup_check(status.check_on_startup, status.last_checked_at, now_ms)

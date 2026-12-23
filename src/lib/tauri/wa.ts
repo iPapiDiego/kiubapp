@@ -64,6 +64,8 @@ export const waCallsList = (params: import('../../types/wa').WaCallsParams): Pro
 /** Llamadas de una conversación, de la más reciente a la más antigua (hasta 200). */
 export const waCallsChat = (chatJid: string): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_chat', { chatJid });
 export const waCallReject = (callId: string): Promise<Record<string, never>> => invoke('wa_call_reject', { callId });
+/** macOS: si la app oficial está instalada (no la abre). Linux: siempre `true`. */
+export const waOfficialAppInstalled = (): Promise<boolean> => invoke('wa_official_app_installed');
 export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_official_call');
 
 /** Descarta el lote de adjuntos; no toca los que esperan reintento. */

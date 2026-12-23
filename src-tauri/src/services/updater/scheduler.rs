@@ -20,6 +20,8 @@ const OFFLINE_RETRIES: u8 = 3;
 pub(super) struct Schedule {
     retry_at: Option<u64>,
     offline: u8,
+    /// Lo que GitHub pidió esperar en el último límite de peticiones.
+    pub(super) limited_ms: u64,
 }
 
 /// Resultado de un ciclo y cuánto dormir después.
@@ -110,7 +112,12 @@ impl UpdaterService {
         }
         rest(delay)
     }
-    fn after_failure(&self, now: u64, offline: bool) -> Cycle {
+    fn after_failure(&self, now: u64, code: &str) -> Cycle {
+        if code == "updater_rate_limited" {
+            let wait = self.auto.schedule.lock().map_or(HOUR_MS, |s| s.limited_ms);
+            return self.retry_in(now, wait);
+        }
+        let offline = code == "updater_offline";
         let hourly = self.auto.schedule.lock().is_ok_and(|mut schedule| {
             schedule.offline = if offline {
                 schedule.offline.saturating_add(1)
@@ -135,8 +142,8 @@ impl UpdaterService {
         let Ok(status) = self.snapshot() else {
             return rest(CHECK_INTERVAL_MS);
         };
-        // Sin clave, permiso o búsqueda activada no se hace nada.
-        if !status.configured || !status.has_token || !status.check_on_startup {
+        // Sin clave o sin búsqueda activada no se hace nada; el permiso es opcional.
+        if !status.configured || !status.check_on_startup {
             return rest(CHECK_INTERVAL_MS);
         }
         if self.pending_restart() {
@@ -157,8 +164,8 @@ impl UpdaterService {
         }
         let checked = self.check_and_emit(app, false).await;
         if checked.phase == UpdaterPhase::Error {
-            let code = checked.error.map(|info| info.code);
-            return self.after_failure(now, code.as_deref() == Some("updater_offline"));
+            let code = checked.error.map(|info| info.code).unwrap_or_default();
+            return self.after_failure(now, &code);
         }
         match self.auto_install(app).await {
             AutoOutcome::Blocked(Blocker::Locked) => rest(CHECK_INTERVAL_MS),
@@ -168,7 +175,7 @@ impl UpdaterService {
             },
             AutoOutcome::Failed(code) => Cycle {
                 outcome: AutoOutcome::Failed(code.clone()),
-                ..self.after_failure(now, code == "updater_offline")
+                ..self.after_failure(now, &code)
             },
             outcome => self.settled(outcome),
         }

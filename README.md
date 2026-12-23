@@ -6,7 +6,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.0.1"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.0.2"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -26,6 +26,12 @@
 - **Nativo.** Avisos, llavero, bandeja, micrófono y atajos del sistema.
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
+
+## Novedades de la 1.0.2
+
+- **Actualizar sin permiso de GitHub** cuando el repositorio es público.
+- **Aviso de llamada:** «Abrir WhatsApp oficial» solo aparece si la app oficial está instalada.
+- **Licencia GPL-3.0.**
 
 ## Novedades de la 1.0.1
 
@@ -125,7 +131,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > **Si ya tienes el WhatsApp oficial, no arrastres esta app a Aplicaciones.** Las dos se llaman `WhatsApp.app` y la oficial se reemplazaría.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `WhatsApp_1.0.1_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest), ábrelo y arrastra **WhatsApp** a **Aplicaciones** (o a tu carpeta **Apps**, si tienes la oficial).
+1. Descarga `WhatsApp_1.0.2_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest), ábrelo y arrastra **WhatsApp** a **Aplicaciones** (o a tu carpeta **Apps**, si tienes la oficial).
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -136,7 +142,7 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 > [!IMPORTANT]
 > **Linux todavía no se ha probado en un equipo real.**
 
-Solo x86_64. **Antes de descargar, inicia sesión en GitHub** con una cuenta que tenga acceso: el repositorio es privado y sin sesión la página da **error 404**. Después, descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest).
+Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest). Si la página da **error 404**, el repositorio no es público: inicia sesión en GitHub con una cuenta que tenga acceso.
 
 #### Qué descargar según tu distribución
 
@@ -152,7 +158,7 @@ Solo x86_64. **Antes de descargar, inicia sesión en GitHub** con una cuenta que
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.0.1: `WhatsApp_1.0.1_amd64.deb`, `WhatsApp-1.0.1-1.x86_64.rpm`, `whatsapp-app-nativo-1.0.1-1-x86_64.pkg.tar.zst` y `WhatsApp_1.0.1_amd64.AppImage`. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor. Pasó el 23 de diciembre de 2026 en contenedores de GitHub: `.deb` en Ubuntu 22.04 y 24.04 y Debian 12 y 13, AppImage en Ubuntu 22.04, `.rpm` en Fedora y openSUSE Tumbleweed, y el paquete de Arch. Eso no es un equipo real: no se vinculó ninguna cuenta ni se probó un escritorio de verdad, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.0.2: `WhatsApp_1.0.2_amd64.deb`, `WhatsApp-1.0.2-1.x86_64.rpm`, `whatsapp-app-nativo-1.0.2-1-x86_64.pkg.tar.zst` y `WhatsApp_1.0.2_amd64.AppImage`. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor. Pasó el 23 de diciembre de 2026 en contenedores de GitHub: `.deb` en Ubuntu 22.04 y 24.04 y Debian 12 y 13, AppImage en Ubuntu 22.04, `.rpm` en Fedora y openSUSE Tumbleweed, y el paquete de Arch. Eso no es un equipo real: no se vinculó ninguna cuenta ni se probó un escritorio de verdad, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -197,11 +203,15 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. Las instalaciones `.deb`, `.rpm` y de Arch no se actualizan solas: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
 
+**Con el repositorio público no hace falta ningún permiso:** pulsa **Buscar actualizaciones** y ya está. Los pasos 1 y 2 solo son necesarios si el repositorio es privado; en ese caso la búsqueda ofrece **Configurar permiso**.
+
 1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/whatsapp-app`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
 2. En la app abre **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub**, pega el permiso y pulsa **Guardar**. La app lo comprueba contra GitHub y lo guarda en el llavero del sistema; el botón **Quitar** lo borra. La interfaz solo sabe si hay permiso o no, nunca lo muestra de vuelta.
-3. Pulsa **Buscar actualizaciones** (sin permiso guardado, el botón dice **Configurar permiso** y lleva al paso anterior). Si hay una versión más nueva y firmada, aparece **Descargar e instalar**; al terminar, **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
+3. Pulsa **Buscar actualizaciones**. Si hay una versión más nueva y firmada, aparece **Descargar e instalar**; al terminar, **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
 4. Con **Buscar al iniciar** (activado) la app mira si hay versión nueva al abrirse, una vez al día mientras siga abierta y, si ya toca, cuando el equipo despierta o la desbloqueas. Si no hay Internet lo reintenta a la hora, hasta tres veces; después, al día siguiente.
 5. Con **Actualizar automáticamente** (activado) la descarga y la instala sola, por detrás. No reinicia ni te interrumpe: aparece «Actualización lista» y entra cuando pulses **Reiniciar para actualizar** o cuando cierres y vuelvas a abrir la app. Si lo apagas, solo avisa. Necesita **Buscar al iniciar**.
+
+Si el permiso guardado caduca y el repositorio es público, la app sigue sin él, lo avisa y no lo borra. GitHub limita las consultas sin permiso (60 por hora y dirección IP): si se agotan, la app lo dice y lo reintenta más tarde.
 
 No empieza con la app bloqueada ni mientras suena una llamada, grabas o envías algo. Tampoco instala sola si la carpeta de la app no permite escribir (pediría la contraseña de administrador) o falta espacio: lo dice y deja el botón **Descargar e instalar**. Los paquetes `.deb`, `.rpm` y de Arch solo avisan.
 
@@ -396,7 +406,7 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 
 Antes de compilar, el workflow firma un archivo pequeño y lo comprueba con la clave pública. Si falta un secreto, la contraseña es incorrecta o la clave no corresponde, se detiene con un mensaje y no publica nada. Para probar solo eso, lanza **Actions > Release > Run workflow** con **Probar solo la firma del actualizador**.
 
-### 4. Permiso de GitHub de solo lectura en la app
+### 4. Permiso de GitHub en la app (solo con el repositorio privado)
 
 Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el repositorio `iPapiDiego/whatsapp-app`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones. El apartado solo aparece en versiones construidas con la clave pública: la primera de ellas se instala a mano.
 
@@ -410,6 +420,10 @@ Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el
 
 ## Licencia
 
-Repositorio privado, de uso personal. **Todos los derechos reservados** © 2026 Diego AP, sin garantía: [`LICENSE`](./LICENSE).
+Este programa es **software libre con licencia GPL versión 3** (GPL-3.0-only), © 2026 Diego AP: puedes usarlo, estudiarlo, modificarlo y compartirlo. Si entregas a otra persona una copia, modificada o no, tiene que ser con esta misma licencia y dándole acceso al código fuente. Se entrega **sin ninguna garantía**. El texto completo está en [`LICENSE`](./LICENSE) y el titular en [`COPYRIGHT`](./COPYRIGHT).
+
+- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.0.2`).
+- **Componentes de terceros:** cada uno conserva su licencia; la lista revisada está en [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). El motor de WhatsApp usa `libsignal` (GPL-3.0) y whatsmeow (MPL-2.0).
+- **Proyecto no oficial:** no tiene relación con WhatsApp ni con Meta. «WhatsApp», su logotipo y «Meta» son marcas de sus dueños, y la licencia no da ningún derecho sobre ellas.
 Componentes de terceros y sus condiciones (incluida una parte **GPL-3.0** que importa si la app se reparte):
 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
