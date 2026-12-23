@@ -7,77 +7,23 @@ import {
   updaterOpenReleasePage,
   updaterRestart,
   updaterSaveToken,
+  updaterSetAutoUpdate,
   updaterSetCheckOnStartup,
   updaterStatus,
 } from '../lib/tauri/updater';
+import {
+  isNeutralUpdaterNotice,
+  isRetryableUpdaterError,
+  updaterErrorCode,
+  updaterErrorMessage,
+} from './updater-messages';
+import { announceReady } from './updater-ready-toast';
+import { shouldDisableCheck, updaterView, type UpdaterView } from './updater-view';
 import type { UpdaterProgress, UpdaterStatus } from '../types';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
-const ERROR_MESSAGES: Record<string, string> = {
-  updater_unconfigured: 'Aún no configurada: falta la clave pública de actualizaciones.',
-  updater_no_token: 'Añade un permiso de GitHub para buscar actualizaciones.',
-  updater_token_invalid: 'El formato del permiso de GitHub no es válido.',
-  updater_unauthorized: 'El permiso de GitHub ha caducado o no es válido.',
-  updater_forbidden:
-    'El permiso de GitHub no tiene acceso a este repositorio (necesita Contents: read).',
-  updater_not_found: 'No se encontró ninguna versión publicada.',
-  updater_offline: 'Sin conexión. Comprueba tu conexión a Internet e inténtalo de nuevo.',
-  updater_invalid_signature:
-    'La firma de la actualización no es válida; no se instalará.',
-  updater_no_space: 'No hay espacio suficiente para descargar e instalar la actualización.',
-  updater_development: 'No se puede instalar desde el modo de desarrollo.',
-  updater_not_newer: 'Ya tienes la última versión disponible.',
-  updater_deb_manual: 'Esta instalación no se actualiza sola. Instala el paquete nuevo.',
-  updater_locked: 'La aplicación está bloqueada.',
-  updater_keyring: 'No se pudo acceder al llavero del sistema.',
-  updater_invalid_data: 'La respuesta de la actualización no es válida.',
-  updater_install_failed: 'No se pudo instalar la actualización.',
-  updater_not_ready: 'No hay ninguna actualización instalada lista para reiniciar.',
-  updater_busy: 'Hay una operación en curso. Inténtalo cuando termine.',
-};
-
-const RETRYABLE = new Set([
-  'updater_offline',
-  'updater_unauthorized',
-  'updater_forbidden',
-  'updater_invalid_signature',
-  'updater_no_space',
-  'updater_invalid_data',
-  'updater_install_failed',
-  'updater_not_found',
-  'updater_busy',
-]);
-
-export function updaterErrorCode(error: unknown): string {
-  if (typeof error === 'string') return error.trim();
-  if (error instanceof Error) return error.message.trim();
-  return '';
-}
-
-/** Mensaje claro y sin datos sensibles para cada código del actualizador. */
-export function updaterErrorMessage(error: unknown): string {
-  const code = updaterErrorCode(error);
-  return ERROR_MESSAGES[code] ?? 'No se pudo completar la operación.';
-}
-
-export function isRetryableUpdaterError(code: string): boolean {
-  return RETRYABLE.has(code);
-}
-
-/** Sin token y sin clave pública son avisos neutros, no errores. */
-export function isNeutralUpdaterNotice(code: string): boolean {
-  return code === 'updater_unconfigured' || code === 'updater_no_token';
-}
-
-export function shouldDisableCheck(status: UpdaterStatus): boolean {
-  return (
-    !status.configured ||
-    !status.hasToken ||
-    ['checking', 'downloading', 'verifying', 'installing', 'ready', 'restarting'].includes(
-      status.phase,
-    )
-  );
-}
+export { isNeutralUpdaterNotice, isRetryableUpdaterError, updaterErrorCode, updaterErrorMessage };
+export { shouldDisableCheck };
 
 export function formatUpdaterDate(timestamp: number | null | undefined): string {
   if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return 'Nunca';
@@ -172,7 +118,7 @@ function setDots(show: boolean): void {
 }
 function setBusyUi(busy: boolean): void {
   const ids = ['updater-check', 'updater-install', 'updater-restart', 'updater-retry',
-    'updater-token-save', 'updater-token-remove', 'updater-check-startup'];
+    'updater-token-save', 'updater-token-remove', 'updater-check-startup', 'updater-auto'];
   for (const id of ids) setDisabled(id, busy);
 }
 function showStatusError(error: unknown): void {
@@ -190,6 +136,69 @@ function showStatusError(error: unknown): void {
   const retry = byId<HTMLButtonElement>('updater-retry');
   if (retry) retry.hidden = !isRetryableUpdaterError(code);
 }
+function renderCheck(check: UpdaterView['check']): void {
+  const button = byId<HTMLButtonElement>('updater-check');
+  if (!button) return;
+  button.hidden = !check.visible;
+  button.disabled = check.disabled;
+  button.textContent = check.label;
+  button.dataset.action = check.action;
+}
+function renderView(view: UpdaterView): void {
+  renderCheck(view.check);
+  setText('updater-open-release', view.release.label);
+  setHidden('updater-release-row', !view.release.visible);
+  setHidden('updater-last-check', !view.showLastCheck);
+  setHidden('updater-startup-block', !view.showStartup);
+  setText('updater-startup-hint', view.startupHint);
+  setHidden('updater-dev-notice', !view.showDevNotice);
+  setHidden('updater-deb-notice', !view.showDebNotice);
+  setHidden('updater-auto-block', !view.auto.visible);
+  setText('updater-auto-hint', view.auto.hint);
+  const auto = byId<HTMLButtonElement>('updater-auto');
+  if (auto) {
+    auto.setAttribute('aria-checked', String(view.auto.checked));
+    auto.disabled = view.auto.disabled;
+  }
+  setText('updater-auto-notice', view.autoNotice ?? '');
+  setHidden('updater-auto-notice', view.autoNotice == null);
+}
+function openAboutSettings(): void {
+  document.querySelector<HTMLElement>("#nav-rail [data-section='settings']")?.click();
+  document.querySelector<HTMLElement>('[data-settings-category="about"]')?.click();
+}
+async function toggleAuto(): Promise<void> {
+  const toggle = byId<HTMLButtonElement>('updater-auto');
+  if (!toggle) return;
+  const next = toggle.getAttribute('aria-checked') !== 'true';
+  toggle.setAttribute('aria-checked', String(next));
+  try {
+    current = await updaterSetAutoUpdate(next);
+    render(current);
+  } catch (error) {
+    toggle.setAttribute('aria-checked', String(!next));
+    showStatusError(error);
+  }
+}
+/** Botón apagado con el texto de la operación mientras Rust no informa de la fase. */
+function startBusy(label: string): void {
+  setBusyUi(true);
+  setText('updater-check', label);
+  setText('updater-phase', label);
+}
+/** Sin estado previo (no se pudo leer) deja el botón como al abrir. */
+function endBusy(): void {
+  if (current) return render(current);
+  setBusyUi(false);
+  setText('updater-check', 'Buscar actualizaciones');
+}
+function focusToken(): void {
+  const input = byId<HTMLInputElement>('updater-token-input');
+  if (!input) return;
+  input.scrollIntoView({ block: 'center' });
+  input.focus();
+}
+
 function renderProgress(status: UpdaterStatus): void {
   const progress = status.progress;
   const visible =
@@ -236,16 +245,19 @@ function render(status: UpdaterStatus): void {
   setText('app-version', `Versión ${status.currentVersion}`);
   setText('updater-last-check', `Última búsqueda: ${formatUpdaterDate(status.lastCheckedAt)}`);
 
-  const neutral = status.error != null && isNeutralUpdaterNotice(status.error.code);
+  const view = updaterView(status);
+  // Sin clave, la línea de la vista ya lo explica: no se repite el aviso neutro.
+  const neutral =
+    status.configured && status.error != null && isNeutralUpdaterNotice(status.error.code);
   setHidden('updater-neutral-notice', !neutral);
   setHidden('updater-phase', neutral);
   if (neutral && status.error) {
     setText('updater-neutral-notice', status.error.message);
   } else {
-    setText('updater-phase', updaterPhaseText(status));
+    setText('updater-phase', view.phaseText ?? updaterPhaseText(status));
   }
 
-  const error = neutral ? null : status.error;
+  const error = neutral || !status.configured ? null : status.error;
   setHidden('updater-error', !error);
   if (error) {
     setText('updater-error-text', error.message);
@@ -275,14 +287,11 @@ function render(status: UpdaterStatus): void {
     restart.hidden = status.phase !== 'ready';
     restart.disabled = busy;
   }
-  const check = byId<HTMLButtonElement>('updater-check');
-  if (check) check.disabled = shouldDisableCheck(status);
+  renderView(view);
   const retry = byId<HTMLButtonElement>('updater-retry');
   if (retry) retry.disabled = busy;
   setHidden('updater-token-card', !status.configured);
 
-  setHidden('updater-dev-notice', status.installKind !== 'development');
-  setHidden('updater-deb-notice', status.installKind !== 'linuxDeb');
   renderProgress(status);
 
   const toggle = byId<HTMLButtonElement>('updater-check-startup');
@@ -297,6 +306,9 @@ function render(status: UpdaterStatus): void {
   setDisabled('updater-token-remove', busy || !status.hasToken);
   setDisabled('updater-token-save', busy);
   setDots(Boolean(status.update));
+  if (status.phase === 'ready' && status.update) {
+    announceReady(status.update.version, openAboutSettings);
+  }
 }
 
 let current: UpdaterStatus | null = null;
@@ -305,43 +317,37 @@ let unlisten: UnlistenFn | null = null;
 
 async function runCheck(): Promise<void> {
   lastAction = 'check';
-  setBusyUi(true);
-  setText('updater-phase', 'Buscando actualizaciones…');
+  startBusy('Buscando actualizaciones…');
   try {
     const status = await updaterCheck();
     current = status;
     render(status);
   } catch (error) {
-    if (current) render(current);
-    else setBusyUi(false);
+    endBusy();
     showStatusError(error);
   }
 }
 
 async function runInstall(): Promise<void> {
   lastAction = 'install';
-  setBusyUi(true);
-  setText('updater-phase', 'Preparando la actualización…');
+  startBusy('Preparando la actualización…');
   try {
     const status = await updaterInstall();
     current = status;
     render(status);
   } catch (error) {
-    if (current) render(current);
-    else setBusyUi(false);
+    endBusy();
     showStatusError(error);
   }
 }
 
 async function runRestart(): Promise<void> {
   lastAction = 'restart';
-  setBusyUi(true);
-  setText('updater-phase', 'Reiniciando…');
+  startBusy('Reiniciando…');
   try {
     await updaterRestart();
   } catch (error) {
-    if (current) render(current);
-    else setBusyUi(false);
+    endBusy();
     showStatusError(error);
   }
 }
@@ -429,7 +435,10 @@ function setupDemo(): void {
 }
 
 function bindEvents(): void {
-  byId('updater-check')?.addEventListener('click', () => void runCheck());
+  byId('updater-check')?.addEventListener('click', (event) => {
+    if ((event.currentTarget as HTMLElement).dataset.action === 'configure') focusToken();
+    else void runCheck();
+  });
   byId('updater-install')?.addEventListener('click', () => void runInstall());
   byId('updater-restart')?.addEventListener('click', () => void runRestart());
   byId('updater-retry')?.addEventListener('click', runRetry);
@@ -438,6 +447,7 @@ function bindEvents(): void {
     void saveToken();
   });
   byId('updater-token-remove')?.addEventListener('click', () => void removeToken());
+  byId('updater-auto')?.addEventListener('click', () => void toggleAuto());
   byId('updater-check-startup')?.addEventListener('click', () => void toggleStartup());
   byId('updater-open-release')?.addEventListener('click', () => void openReleasePage());
 }

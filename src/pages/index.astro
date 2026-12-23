@@ -15,6 +15,7 @@ import StarredView from '../components/whatsapp/starred/StarredView.svelte';
 import ProfileView from '../components/whatsapp/profile/ProfileView.svelte';
 import CallsView from '../components/whatsapp/calls/CallsView.svelte';
 import StatusView from '../components/whatsapp/status/StatusView.svelte';
+import IncomingCallAlert from '../components/whatsapp/calls/IncomingCallAlert.svelte';
 ---
 
 <AppShell>
@@ -56,5 +57,6 @@ import StatusView from '../components/whatsapp/status/StatusView.svelte';
   </div>
   <ComingSoon />
   <SettingsPanel />
+  <IncomingCallAlert slot="overlay" client:only="svelte" />
   <LockScreen slot="overlay" />
 </AppShell>

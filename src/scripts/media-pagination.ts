@@ -40,6 +40,8 @@ export class MediaPager {
   #firstToken = 0;
   #moreToken = 0;
   #disposed = false;
+  #refreshToken = 0;
+  #refreshing: Promise<boolean> | null = null;
 
   constructor(load: MediaPageLoader, notify?: (snapshot: MediaPageSnapshot) => void) {
     this.#load = load;
@@ -82,6 +84,7 @@ export class MediaPager {
     if (this.#disposed) return;
     const token = ++this.#firstToken;
     this.#moreToken += 1;
+    this.#cancelRefresh();
     this.#messages = [];
     this.#seen = new Set();
     this.#cursor = null;
@@ -108,7 +111,8 @@ export class MediaPager {
 
   /** Carga la página siguiente al acercarse al final; nunca duplica ni repite en bucle. */
   async loadMore(): Promise<void> {
-    if (this.#disposed || this.#loading || this.#loadingMore || this.#error || !this.#hasMore) {
+    if (this.#disposed || this.#loading || this.#loadingMore || this.#error || !this.#hasMore
+      || this.#refreshing) {
       return;
     }
     const before = this.#cursor;
@@ -134,6 +138,65 @@ export class MediaPager {
     }
   }
 
+  /**
+   * Relee por detrás tantas páginas como ya se veían y las cambia de golpe; la lista
+   * nunca se vacía y un fallo deja lo anterior. Resuelve true si se actualizó.
+   */
+  refresh(): Promise<boolean> {
+    if (this.#disposed) return Promise.resolve(false);
+    if (!this.#loadedOnce) {
+      if (this.#loading) return Promise.resolve(false);
+      return this.loadFirst().then(() => this.#loadedOnce);
+    }
+    if (this.#refreshing) return this.#refreshing;
+    const request: Promise<boolean> = this.#revalidate().finally(() => {
+      if (this.#refreshing === request) this.#refreshing = null;
+    });
+    this.#refreshing = request;
+    return request;
+  }
+
+  async #revalidate(): Promise<boolean> {
+    const token = ++this.#refreshToken;
+    const wanted = this.#messages.length;
+    this.#moreToken += 1;
+    if (this.#loadingMore) {
+      this.#loadingMore = false;
+      this.#emit();
+    }
+    const seen = new Set<string>();
+    const messages: Message[] = [];
+    let cursor: string | null = null;
+    try {
+      do {
+        const result: GalleryResult = await this.#load(cursor);
+        if (this.#disposed || token !== this.#refreshToken) return false;
+        for (const item of Array.isArray(result?.items) ? result.items : []) {
+          const message = item?.message;
+          if (!message || typeof message.id !== 'string' || seen.has(message.id)) continue;
+          seen.add(message.id);
+          messages.push(message);
+        }
+        const next: string | null = result?.next_before || null;
+        cursor = next === cursor ? null : next;
+      } while (cursor !== null && messages.length < wanted);
+    } catch {
+      return false;
+    }
+    this.#messages = messages;
+    this.#seen = seen;
+    this.#cursor = cursor;
+    this.#hasMore = cursor !== null;
+    this.#error = false;
+    this.#emit();
+    return true;
+  }
+
+  #cancelRefresh(): void {
+    this.#refreshToken += 1;
+    this.#refreshing = null;
+  }
+
   /** Reintenta la primera página si falló al entrar o la página siguiente si falló al bajar. */
   async retry(): Promise<void> {
     if (this.#disposed) return;
@@ -152,6 +215,7 @@ export class MediaPager {
     if (this.#disposed) return;
     this.#firstToken += 1;
     this.#moreToken += 1;
+    this.#cancelRefresh();
     this.#messages = [];
     this.#seen = new Set();
     this.#cursor = null;
@@ -169,6 +233,7 @@ export class MediaPager {
     this.#disposed = true;
     this.#firstToken += 1;
     this.#moreToken += 1;
+    this.#cancelRefresh();
     this.#messages = [];
     this.#seen.clear();
   }

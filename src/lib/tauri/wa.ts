@@ -61,6 +61,8 @@ export const waStatusReply = (params: import('../../types/wa').WaStatusReply): P
 export const waStatusPostText = (params: import('../../types/wa').WaStatusPost): Promise<Record<string, never> | null> => invoke('wa_status_post_text', { params });
 export const waCommunitiesList = (): Promise<import('../../types/wa').WaCommunity[]> => invoke('wa_communities_list');
 export const waCallsList = (params: import('../../types/wa').WaCallsParams): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_list', { params });
+/** Llamadas de una conversación, de la más reciente a la más antigua (hasta 200). */
+export const waCallsChat = (chatJid: string): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_chat', { chatJid });
 export const waCallReject = (callId: string): Promise<Record<string, never>> => invoke('wa_call_reject', { callId });
 export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_official_call');
 

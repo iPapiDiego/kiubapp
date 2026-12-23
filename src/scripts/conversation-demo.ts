@@ -1,10 +1,11 @@
-import type { Chat, Message, PinnedMessage } from '../types/wa';
+import type { Chat, Message, PinnedMessage, TypingPerson } from '../types/wa';
 import { isReadOnlyKind } from './conversation-logic';
+import { DEMO_GROUP_JID, DEMO_GROUP_TYPING, demoGroupMessages } from './demo-group';
 
 export interface DemoConversation {
   messages: Message[];
   pinned: PinnedMessage | null;
-  presence: { typing: boolean; online: boolean | null };
+  presence: { typing: boolean; typing_by?: TypingPerson[]; online: boolean | null };
   nextBefore: string | null;
 }
 
@@ -38,6 +39,14 @@ function baseMessage(overrides: Partial<Message> & { id: string; timestamp: numb
 
 /** Conversación inventada como la del mockup para el modo demo fuera de Tauri. */
 export function demoConversation(chat: { jid: string; name: string; kind: Chat['kind'] }): DemoConversation {
+  if (chat.jid === DEMO_GROUP_JID) {
+    return {
+      messages: demoGroupMessages(),
+      pinned: null,
+      presence: { typing: true, typing_by: DEMO_GROUP_TYPING, online: null },
+      nextBefore: null,
+    };
+  }
   const peer = chat.kind === 'group' ? 'Sofía' : chat.name;
   const mine = 'Tú';
   const messages: Message[] = [
@@ -57,6 +66,19 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
       timestamp: todayAt(14, 28),
       text: '¡Qué envidia! Mándame alguna foto cuando puedas.',
       status: 'read',
+    }),
+    baseMessage({
+      id: 'demo-link',
+      chat_jid: chat.jid,
+      sender_name: peer,
+      timestamp: todayAt(14, 29),
+      text: 'La guía de la cala: https://example.com/guia-de-la-cala',
+      link: {
+        url: 'https://example.com/guia-de-la-cala', domain: 'example.com',
+        title: 'Guía de la cala: cómo llegar y dónde aparcar',
+        description: 'Horarios, mareas y los mejores rincones para nadar sin aglomeraciones.',
+        has_thumb: true,
+      },
     }),
     baseMessage({
       id: 'demo-3',

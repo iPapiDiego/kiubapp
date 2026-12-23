@@ -18,6 +18,8 @@
   } from '../../../scripts/f5-data';
   import { isShellReady } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
+  import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
+  import { watchSectionData } from '../../../scripts/section-lifecycle';
   import ProfileAside from './ProfileAside.svelte';
   import ProfileInfo from './ProfileInfo.svelte';
   import ProfileQrDialog from './ProfileQrDialog.svelte';
@@ -39,6 +41,25 @@
   let qrFeedback = $state('');
   let qrError = $state('');
   let mounted = false;
+  let loadSeq = 0;
+  /** Cambia al vaciar la vista; lo pedido antes ya no puede escribir en ella. */
+  let epoch = 0;
+
+  function release(): void {
+    loadSeq += 1;
+    epoch += 1;
+    applyProfile({ ...EMPTY });
+    editing = null;
+    loading = true;
+    saving = false;
+    status = '';
+    error = '';
+    qrOpen = false;
+    qrPng = null;
+    qrBusy = false;
+    qrFeedback = '';
+    qrError = '';
+  }
 
   const nameError = $derived(profileNameError(draftName));
   const aboutError = $derived(profileAboutError(draftAbout));
@@ -54,35 +75,52 @@
   }
 
   async function refresh(force: boolean, keepDraft: boolean): Promise<void> {
+    const seq = ++loadSeq;
+    const generation = accountGeneration();
+    const current = (): boolean =>
+      mounted && seq === loadSeq && generation === accountGeneration() && isShellReady();
     try {
       const next = await retryUntil(() => loadProfile(force), {
-        isCancelled: () => !mounted || !isShellReady(),
+        isCancelled: () => !mounted || seq !== loadSeq || !isShellReady(),
       });
-      if (!mounted) return;
+      if (!current()) return;
       error = '';
       if (keepDraft && editing) profile = next;
       else applyProfile(next);
     } catch {
-      if (mounted && isShellReady()) error = 'No se pudo cargar el perfil.';
+      if (current()) error = 'No se pudo cargar el perfil.';
     } finally {
-      if (mounted && isShellReady()) loading = false;
+      if (current()) loading = false;
     }
   }
 
   onMount(() => {
-    let active = true;
     mounted = true;
+    const life = watchSectionData({
+      section: 'profile',
+      release,
+      unload: () => {
+        loadSeq += 1;
+        applyProfile({ ...EMPTY });
+        loading = true;
+        error = '';
+      },
+      busy: () => editing !== null || saving || qrOpen || qrBusy,
+      restore: () => refresh(true, false),
+    });
+    const stopAccount = onAccountChange((change) => {
+      if (change.type === 'reset') release();
+    });
     const stopReady = whenShellReady(() => {
-      void refresh(true, false).then(() => {
-        if (!active) return;
-      });
+      void refresh(true, false);
     });
     const stopUpdates = onProfileUpdate(() => {
-      if (!saving) void refresh(true, editing !== null);
+      if (!saving && !life.isReleased()) void refresh(true, editing !== null);
     });
     return () => {
-      active = false;
       mounted = false;
+      life.stop();
+      stopAccount();
       stopReady();
       stopUpdates();
     };
@@ -108,29 +146,37 @@
     error = '';
     const nameChanged = draftName !== profile.name;
     const aboutChanged = draftAbout !== profile.about;
+    const name = draftName;
+    const about = draftAbout;
+    const started = epoch;
+    // Una lectura pedida antes de guardar no puede pisar lo guardado.
+    loadSeq += 1;
+    loading = false;
     try {
       if (nameChanged) {
-        const ok = await saveProfileField('name', draftName);
+        const ok = await saveProfileField('name', name);
+        if (started !== epoch) return;
         if (!ok) {
           status = 'Cambio cancelado.';
           return;
         }
-        profile = { ...profile, name: draftName };
+        profile = { ...profile, name };
       }
       if (aboutChanged) {
-        const ok = await saveProfileField('about', draftAbout);
+        const ok = await saveProfileField('about', about);
+        if (started !== epoch) return;
         if (!ok) {
           status = 'Cambio cancelado.';
           return;
         }
-        profile = { ...profile, about: draftAbout };
+        profile = { ...profile, about };
       }
       editing = null;
       status = 'Perfil actualizado.';
     } catch {
-      error = 'No se pudo actualizar el perfil. Inténtalo de nuevo.';
+      if (started === epoch) error = 'No se pudo actualizar el perfil. Inténtalo de nuevo.';
     } finally {
-      saving = false;
+      if (started === epoch) saving = false;
     }
   }
 
@@ -140,12 +186,14 @@
     qrError = '';
     qrFeedback = '';
     qrBusy = true;
+    const started = epoch;
     try {
-      qrPng = await loadProfileQr(false);
+      const png = await loadProfileQr(false);
+      if (started === epoch) qrPng = png;
     } catch {
-      qrError = 'No se pudo generar el código QR.';
+      if (started === epoch) qrError = 'No se pudo generar el código QR.';
     } finally {
-      qrBusy = false;
+      if (started === epoch) qrBusy = false;
     }
   }
 
@@ -154,14 +202,18 @@
     qrBusy = true;
     qrFeedback = '';
     qrError = '';
+    const started = epoch;
     try {
-      qrPng = await loadProfileQr(true);
+      const png = await loadProfileQr(true);
+      if (started !== epoch) return;
+      qrPng = png;
       qrFeedback = 'Código QR renovado.';
     } catch (err) {
+      if (started !== epoch) return;
       if (err instanceof Error && err.message === 'cancelled') qrFeedback = 'Operación cancelada.';
       else qrError = 'No se pudo renovar el código QR.';
     } finally {
-      qrBusy = false;
+      if (started === epoch) qrBusy = false;
     }
   }
 </script>

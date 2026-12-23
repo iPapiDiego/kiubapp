@@ -3,6 +3,9 @@
  * poder interrumpir sin dejar restos. Las reglas de qué se mueve son funciones puras.
  */
 
+import type { Chat } from '../types/wa';
+import { lastActivity } from './call-log';
+
 const RISE_MS = 240;
 const GLIDE_MS = 220;
 const BOUNCE_MS = 260;
@@ -16,7 +19,7 @@ export const BURST_GAP_MS = 300;
 
 export interface ListSnapshot {
   ids: readonly string[];
-  /** Marca de tiempo del último mensaje por chat. */
+  /** Marca de tiempo de lo último que pasó en cada chat (mensaje o llamada). */
   stamps: ReadonlyMap<string, number>;
   /** Ventana virtual pintada: [start, end). */
   start: number;
@@ -77,7 +80,7 @@ function play(el: Element, frames: Keyframe[], duration: number, easing: string)
 }
 
 export interface RowMotionParams {
-  chats: readonly { jid: string; last?: { timestamp: number } | null }[];
+  chats: readonly Pick<Chat, 'jid' | 'last' | 'call'>[];
   start: number;
   end: number;
   rowHeight: number;
@@ -86,10 +89,10 @@ export interface RowMotionParams {
   paused?: boolean;
 }
 
-function snapshot(params: RowMotionParams): ListSnapshot {
+export function snapshot(params: RowMotionParams): ListSnapshot {
   return {
     ids: params.chats.map((chat) => chat.jid),
-    stamps: new Map(params.chats.map((chat) => [chat.jid, chat.last?.timestamp ?? 0])),
+    stamps: new Map(params.chats.map((chat) => [chat.jid, lastActivity(chat)?.timestamp ?? 0])),
     start: params.start,
     end: params.end,
     context: `${params.context}|${params.rowHeight}`,

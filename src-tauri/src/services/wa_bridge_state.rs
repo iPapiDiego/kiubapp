@@ -37,6 +37,8 @@ struct Connection {
 pub struct BridgeState {
     pending: Mutex<Pending>,
     connection: Mutex<Connection>,
+    /// Llamada que suena ahora; caduca sola si no llega `call_ended`.
+    ringing: Mutex<Option<Instant>>,
 }
 
 impl BridgeState {
@@ -65,6 +67,22 @@ impl BridgeState {
     pub fn remove(&self, id: &str) {
         if let Ok(mut pending) = self.pending.lock() {
             pending.remove(id);
+        }
+    }
+    /// Hay una llamada entrante sonando.
+    pub fn ringing(&self) -> bool {
+        self.ringing
+            .lock()
+            .is_ok_and(|since| since.is_some_and(|at| at.elapsed() < Duration::from_secs(90)))
+    }
+    fn track_call(&self, event: &str) {
+        let since = match event {
+            "call_incoming" => Some(Instant::now()),
+            "call_ended" => None,
+            _ => return,
+        };
+        if let Ok(mut ringing) = self.ringing.lock() {
+            *ringing = since;
         }
     }
     /// Número de peticiones vivas; usado para drenar envíos antes de reiniciar.
@@ -127,6 +145,7 @@ impl BridgeState {
             return None;
         }
         let event = message.event?;
+        self.track_call(&event);
         let mut data = message.data;
         if locked && event != "state" {
             return None;
@@ -190,9 +209,19 @@ impl BridgeState {
                         .and_then(Value::as_str)
                         .is_some_and(valid_chat_jid) =>
             {
-                Some(("wa://presence", data))
+                Some(("wa://presence", sanitize_presence(data)))
             }
             "call_incoming" if !locked => Some(("wa://call-incoming", data)),
+            "call_ended" if !locked => Some(("wa://call-ended", data)),
+            "call_log"
+                if !locked
+                    && data
+                        .get("chat_jid")
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://call-log", data))
+            }
             "status_update" => Some(("wa://status-update", data)),
             "profile_update" => Some(("wa://profile-update", data)),
             "media_progress" if !locked => Some(("wa://media-progress", data)),
@@ -217,6 +246,43 @@ impl BridgeState {
         }
     }
 }
+
+/// Deja en `typing_by` solo personas válidas, con nombre acotado y lista corta.
+fn sanitize_presence(mut data: Value) -> Value {
+    const MAX_TYPISTS: usize = 20;
+    const MAX_NAME_CHARS: usize = 200;
+    let Some(object) = data.as_object_mut() else {
+        return data;
+    };
+    let Some(raw) = object.remove("typing_by") else {
+        return data;
+    };
+    let people = raw
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|person| {
+            let jid = person
+                .get("jid")?
+                .as_str()
+                .filter(|jid| valid_chat_jid(jid))?;
+            let name = person.get("name")?.as_str()?;
+            let name: String = name.chars().take(MAX_NAME_CHARS).collect();
+            Some(serde_json::json!({ "jid": jid, "name": name }))
+        })
+        .take(MAX_TYPISTS)
+        .collect();
+    object.insert("typing_by".into(), Value::Array(people));
+    data
+}
+
+#[cfg(test)]
+#[path = "wa_bridge_presence_tests.rs"]
+mod wa_bridge_presence_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_calls_tests.rs"]
+mod wa_bridge_calls_tests;
 
 #[cfg(test)]
 #[path = "wa_bridge_state_tests.rs"]

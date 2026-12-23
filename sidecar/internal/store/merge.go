@@ -32,7 +32,7 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		if target.Name == "" || target.Name == target.JID || IsFallbackName(target.Name) {
 			target.Name = sourceName
 		}
-		if stamp(source) > stamp(target) {
+		if messageStamp(source) > messageStamp(target) {
 			target.Last = source.Last
 		}
 		if source.Unread > target.Unread {
@@ -55,6 +55,7 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 	if target.Name == "" {
 		target.Name = "Contacto sin nombre"
 	}
+	target.Call = nil
 	b, err := json.Marshal(target)
 	if err != nil {
 		return false, err

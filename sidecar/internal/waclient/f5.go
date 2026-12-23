@@ -55,6 +55,12 @@ func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Ar
 		return c.chats.Statuses(time.Now())
 	case "calls_list":
 		return c.chats.Calls(a.Before, *a.Limit)
+	case "calls_chat":
+		jid, err := types.ParseJID(*a.JID)
+		if err != nil {
+			return nil, err
+		}
+		return c.chats.ChatCalls(c.syncer.Canonical(jid).String())
 	}
 	cli := c.currentWA()
 	if cli == nil || !cli.IsConnected() {
@@ -130,6 +136,7 @@ func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Ar
 		if err = cli.RejectCall(ctx, jid, call.ID); err != nil {
 			return nil, err
 		}
+		c.syncer.CallRejected(call.ID)
 		return empty, nil
 	}
 	return nil, ErrUnsupported

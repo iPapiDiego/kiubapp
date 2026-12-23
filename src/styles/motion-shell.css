@@ -17,9 +17,15 @@
   position: relative;
   isolation: isolate;
 }
+/* Nunca z-index negativo: en WKWebView, con la entrada de sección a la vez, oscurecía
+   toda la ventana unos 200 ms en los temas de cristal. Los botones van encima. */
+.motion-glide-host :is(.rail-item, .glass-chip) {
+  position: relative;
+  z-index: 1;
+}
 .motion-ghost {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   box-sizing: border-box;
   pointer-events: none;
   transform-origin: top left;

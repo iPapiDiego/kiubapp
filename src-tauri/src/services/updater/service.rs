@@ -1,11 +1,11 @@
 //! Servicio de actualizaciones: estado, llavero, búsqueda, descarga y reinicio.
 use super::{
+    auto::{enough_space, install_target, AutoState},
     detect_install_kind, error_info,
     network::{
         check_release, check_url, redirect_policy, verify_plugin_update, CheckOutcome,
         NetworkConfig,
     },
-    now_ms,
     plugin::{app_is_locked, map_plugin_error, BusyGuard},
     store::{read_preferences, write_preferences, KeyringTokenStore, Preferences, TokenStore},
     version_is_newer, InstallKind, SecretToken, UpdateInfo, UpdateProgress, UpdaterErrorInfo,
@@ -20,7 +20,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 use tauri_plugin_updater::UpdaterExt;
 
 pub(super) struct Inner {
@@ -28,19 +28,20 @@ pub(super) struct Inner {
     pub(super) update: Option<UpdateInfo>,
     pub(super) progress: Option<UpdateProgress>,
     pub(super) error: Option<UpdaterErrorInfo>,
-    prefs: Preferences,
+    pub(super) prefs: Preferences,
 }
 
 /// Servicio de actualizaciones; se registra como estado de Tauri.
 pub struct UpdaterService {
-    path: PathBuf,
+    pub(super) path: PathBuf,
     pub(super) store: Box<dyn TokenStore>,
-    pubkey: String,
-    current_version: String,
-    target: String,
-    install_kind: InstallKind,
+    pub(super) pubkey: String,
+    pub(super) current_version: String,
+    pub(super) target: String,
+    pub(super) install_kind: InstallKind,
     pub(super) net: NetworkConfig,
-    busy: AtomicBool,
+    pub(super) busy: AtomicBool,
+    pub(super) auto: AutoState,
     token_cache: Mutex<Option<bool>>,
     pub(super) inner: Mutex<Inner>,
 }
@@ -58,6 +59,7 @@ impl UpdaterService {
             install_kind: detect_install_kind(),
             net: NetworkConfig::github(),
             busy: AtomicBool::new(false),
+            auto: AutoState::default(),
             token_cache: Mutex::new(None),
             inner: Mutex::new(Inner {
                 phase: UpdaterPhase::Idle,
@@ -89,6 +91,7 @@ impl UpdaterService {
             install_kind,
             net,
             busy: AtomicBool::new(false),
+            auto: AutoState::default(),
             token_cache: Mutex::new(None),
             inner: Mutex::new(Inner {
                 phase: UpdaterPhase::Idle,
@@ -133,6 +136,8 @@ impl UpdaterService {
             can_install,
             check_on_startup: inner.prefs.check_on_startup,
             last_checked_at: inner.prefs.last_checked_at,
+            auto_update: inner.prefs.auto_update,
+            auto_blocked: self.auto.blocked(),
             phase,
             update: inner.update.clone(),
             progress: inner.progress.clone(),
@@ -170,13 +175,13 @@ impl UpdaterService {
     pub fn status(&self) -> AppResult<UpdaterStatus> {
         self.snapshot()
     }
-    fn occupy(&self) -> AppResult<BusyGuard<'_>> {
+    pub(super) fn occupy(&self) -> AppResult<BusyGuard<'_>> {
         if self.busy.swap(true, Ordering::AcqRel) {
             return Err(AppError::UpdaterBusy);
         }
         Ok(BusyGuard(&self.busy))
     }
-    fn token(&self) -> AppResult<SecretToken> {
+    pub(super) fn token(&self) -> AppResult<SecretToken> {
         let raw = match self.store.get() {
             Ok(raw) => raw,
             Err(AppError::UpdaterNoToken) => {
@@ -188,7 +193,7 @@ impl UpdaterService {
         self.cache_token_presence(true);
         SecretToken::parse(&raw).map_err(|_| AppError::UpdaterKeyring)
     }
-    fn fail(&self, error: AppError) -> UpdaterStatus {
+    pub(super) fn fail(&self, error: AppError) -> UpdaterStatus {
         if let Ok(mut inner) = self.lock_inner() {
             let info = error_info(&error);
             inner.phase = if matches!(error, AppError::UpdaterUnconfigured) {
@@ -207,103 +212,44 @@ impl UpdaterService {
             can_install: false,
             check_on_startup: true,
             last_checked_at: None,
+            auto_update: true,
+            auto_blocked: None,
             phase: UpdaterPhase::Error,
             update: None,
             progress: None,
             error: Some(error_info(&error)),
         })
     }
-    fn emit_snapshot(&self, app: &AppHandle) {
+    fn emit_snapshot<R: Runtime>(&self, app: &AppHandle<R>) {
         if let Ok(status) = self.snapshot() {
             let _ = app.emit("updater://state", status);
         }
     }
-    fn record_check(&self, now_ms: u64) {
+    pub(super) fn record_check(&self, now_ms: u64) {
         if let Ok(mut inner) = self.lock_inner() {
             inner.prefs.last_checked_at = Some(now_ms);
             let prefs = inner.prefs.clone();
             let _ = write_preferences(&self.path, &prefs);
         }
     }
-    /// Activa o desactiva la búsqueda diaria al iniciar.
-    pub fn set_check_on_startup(&self, enabled: bool) -> AppResult<UpdaterStatus> {
-        let mut inner = self.lock_inner()?;
-        inner.prefs.check_on_startup = enabled;
-        let prefs = inner.prefs.clone();
-        write_preferences(&self.path, &prefs)?;
-        drop(inner);
-        self.snapshot()
-    }
-    /// Busca una versión nueva sin emitir eventos; devuelve siempre un estado.
-    pub async fn check(&self, locked: bool) -> UpdaterStatus {
-        if let Ok(inner) = self.lock_inner() {
-            if matches!(inner.phase, UpdaterPhase::Ready | UpdaterPhase::Restarting) {
-                drop(inner);
-                return self
-                    .snapshot()
-                    .unwrap_or_else(|_| self.fail(AppError::UpdaterNotReady));
-            }
-        }
-        if locked {
-            return self.fail(AppError::UpdaterLocked);
-        }
-        if !self.configured() {
-            return self.fail(AppError::UpdaterUnconfigured);
-        }
-        let _guard = match self.occupy() {
-            Ok(guard) => guard,
-            Err(error) => return self.fail(error),
-        };
-        let token = match self.token() {
-            Ok(token) => token,
-            Err(error) => return self.fail(error),
-        };
-        if let Ok(mut inner) = self.lock_inner() {
-            inner.phase = UpdaterPhase::Checking;
-            inner.error = None;
-            inner.progress = None;
-        }
-        let started_ms = now_ms();
-        let outcome = check_release(&self.net, &token, &self.current_version, &self.target).await;
-        self.record_check(started_ms);
-        if let Ok(mut inner) = self.lock_inner() {
-            match outcome {
-                Ok(CheckOutcome::Update(found)) => {
-                    inner.phase = UpdaterPhase::Available;
-                    inner.update = Some(found.info);
-                    inner.error = None;
-                    inner.progress = None;
-                }
-                Ok(CheckOutcome::UpToDate) => {
-                    inner.phase = UpdaterPhase::UpToDate;
-                    inner.update = None;
-                    inner.error = None;
-                    inner.progress = None;
-                }
-                Err(error) => {
-                    let info = error_info(&error);
-                    inner.phase = if matches!(error, AppError::UpdaterUnconfigured) {
-                        UpdaterPhase::Unconfigured
-                    } else {
-                        UpdaterPhase::Error
-                    };
-                    inner.update = None;
-                    inner.progress = None;
-                    inner.error = Some(info);
-                }
-            }
-        }
-        self.snapshot()
-            .unwrap_or_else(|_| self.fail(AppError::UpdaterOffline))
-    }
-    /// Variante usada por el comando IPC: busca y emite el estado.
-    pub(crate) async fn check_and_emit(&self, app: &AppHandle, locked: bool) -> UpdaterStatus {
-        let status = self.check(locked).await;
-        let _ = app.emit("updater://state", status.clone());
-        status
-    }
     /// Descarga, verifica la firma e instala; emite progreso por eventos.
-    pub async fn install(&self, app: &AppHandle, locked: bool) -> UpdaterStatus {
+    pub async fn install<R: Runtime>(&self, app: &AppHandle<R>, locked: bool) -> UpdaterStatus {
+        self.auto.set_blocked(None);
+        self.install_with(app, locked, false).await
+    }
+    /// Camino único de instalación; `auto` añade las comprobaciones de disco.
+    pub(super) async fn install_with<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        locked: bool,
+        auto: bool,
+    ) -> UpdaterStatus {
+        // Ya instalada y pendiente de reiniciar: ni se repite ni se pisa el estado.
+        if self.pending_restart() {
+            return self
+                .snapshot()
+                .unwrap_or_else(|_| self.fail(AppError::UpdaterNotReady));
+        }
         if locked || app_is_locked(app) {
             return self.fail(AppError::UpdaterLocked);
         }
@@ -318,7 +264,8 @@ impl UpdaterService {
         }
         let _guard = match self.occupy() {
             Ok(guard) => guard,
-            Err(error) => return self.fail(error),
+            // Otra operación manda en el estado: no se pisa.
+            Err(error) => return self.snapshot().unwrap_or_else(|_| self.fail(error)),
         };
         let token = match self.token() {
             Ok(token) => token,
@@ -359,8 +306,11 @@ impl UpdaterService {
         let net = self.net.clone();
         let auth = format!("Bearer {}", token.expose());
         let updater_result: AppResult<tauri_plugin_updater::Updater> = (|| {
-            let builder = app
-                .updater_builder()
+            let mut builder = app.updater_builder();
+            if let Some(executable) = &self.auto.executable {
+                builder = builder.executable_path(executable);
+            }
+            let builder = builder
                 .pubkey(self.pubkey.clone())
                 .endpoints(vec![url])
                 .map_err(|_| AppError::UpdaterInstallFailed)?;
@@ -451,6 +401,12 @@ impl UpdaterService {
         };
         if app_is_locked(app) {
             return self.fail(AppError::UpdaterLocked);
+        }
+        if auto {
+            let target = install_target(self.install_kind, self.auto.executable.as_deref());
+            if !target.is_some_and(|t| enough_space(&t, bytes.len() as u64, self.auto.free_space)) {
+                return self.hold_for_space();
+            }
         }
         if let Ok(mut inner) = self.lock_inner() {
             inner.phase = UpdaterPhase::Installing;

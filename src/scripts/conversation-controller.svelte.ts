@@ -16,7 +16,7 @@ import { startConversationEvents } from './conversation-events';
 import { createMediaCommands, sendTurn, uploads, type MediaActionHost } from './conversation-media-actions';
 import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import { createReactions } from './conversation-reactions';
-import { startPresence } from './presence';
+import { startPresence } from './presence'; import { presenceAfterMessage } from './group-authors';
 import {
   applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, createLiveJournal,
   createPendingMessage, DraftStore, isReadOnlyKind, presenceFromEvent, removeMessage, sortMessages, upsertMessage,
@@ -419,7 +419,7 @@ export function createConversationController(native: boolean) {
         outbox.put(message);
         if (!historical) apply((list) => merge(message.chat_jid, receiveInWindow(list, message, false)));
         if (!message.from_me) {
-          presence = { ...presence, typing: false };
+          presence = presenceAfterMessage(presence, message.sender_jid);
           pendingRead = true;
           if (atConversationBottom()) markReadIfVisible();
         }

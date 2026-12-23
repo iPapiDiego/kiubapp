@@ -274,10 +274,17 @@ fn observe(
 /// Bloquea (solo si hay PIN) al suspender, bloquear la pantalla o cambiar de usuario.
 fn observe_suspend(app: AppHandle) {
     use objc2_app_kit::{
-        NSWorkspace, NSWorkspaceSessionDidResignActiveNotification,
+        NSWorkspace, NSWorkspaceDidWakeNotification, NSWorkspaceSessionDidResignActiveNotification,
         NSWorkspaceWillSleepNotification,
     };
     use objc2_foundation::{ns_string, NSDistributedNotificationCenter};
+    let waking = app.clone();
+    let wake = move || {
+        use tauri::Manager;
+        if let Some(updater) = waking.try_state::<crate::services::updater::UpdaterService>() {
+            updater.wake();
+        }
+    };
     let lock = move || {
         use tauri::Manager;
         if let Some(service) = app.try_state::<crate::services::lock::LockService>() {
@@ -287,13 +294,15 @@ fn observe_suspend(app: AppHandle) {
     let workspace = NSWorkspace::sharedWorkspace().notificationCenter();
     let session = NSDistributedNotificationCenter::defaultCenter().into_super();
     // SAFETY: nombres constantes que publica AppKit.
-    let (sleep, resign) = unsafe {
+    let (sleep, resign, woke) = unsafe {
         (
             NSWorkspaceWillSleepNotification,
             NSWorkspaceSessionDidResignActiveNotification,
+            NSWorkspaceDidWakeNotification,
         )
     };
     let observers = vec![
+        observe(workspace.clone(), woke, wake),
         observe(workspace.clone(), sleep, lock.clone()),
         observe(workspace, resign, lock.clone()),
         observe(session, ns_string!("com.apple.screenIsLocked"), lock),

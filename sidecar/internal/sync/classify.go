@@ -17,6 +17,7 @@ type classifiedMessage struct {
 	Text     *string
 	Caption  *string
 	Media    *store.Media
+	Link     *store.LinkPreview
 	Context  *waE2E.ContextInfo
 	Preview  string
 }
@@ -192,6 +193,9 @@ func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
 		x := core.GetExtendedTextMessage()
 		out.Kind = "text"
 		out.Text = optional(x.GetText())
+		if !out.ViewOnce {
+			out.Link = linkPreview(x)
+		}
 		out.Context = x.GetContextInfo()
 		return true
 	case core.GetImageMessage() != nil:

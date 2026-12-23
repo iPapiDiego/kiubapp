@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Webview};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+#[cfg(not(target_os = "macos"))]
 use tauri_plugin_opener::OpenerExt;
 fn invalid() -> AppError {
     AppError::InvalidInput("Parámetros inválidos".into())
@@ -214,6 +215,14 @@ pub async fn wa_calls_list(
     };
     run(&window, &app, "calls_list", json!(params)).await
 }
+/// Llamadas de una conversación; se pintan aparte de sus mensajes.
+#[tauri::command]
+pub async fn wa_calls_chat(window: Webview, app: AppHandle, chat_jid: String) -> AppResult<Value> {
+    if !valid_chat_jid(&chat_jid) {
+        return Err(invalid());
+    };
+    run(&window, &app, "calls_chat", json!({"jid":chat_jid})).await
+}
 #[tauri::command]
 pub async fn wa_call_reject(window: Webview, app: AppHandle, call_id: String) -> AppResult<Value> {
     if !valid_id(&call_id) {
@@ -221,14 +230,42 @@ pub async fn wa_call_reject(window: Webview, app: AppHandle, call_id: String) ->
     };
     run(&window, &app, "call_reject", json!({"call_id":call_id})).await
 }
+/// Identificador de la app oficial en macOS. La nuestra también se llama
+/// WhatsApp.app, así que abrir por nombre podría abrirnos a nosotros mismos.
+#[cfg(any(target_os = "macos", test))]
+const OFFICIAL_BUNDLE_ID: &str = "net.whatsapp.WhatsApp";
+
+#[cfg(target_os = "macos")]
+async fn open_official(_app: &AppHandle) -> AppResult<()> {
+    let status = tauri::async_runtime::spawn_blocking(|| {
+        std::process::Command::new("/usr/bin/open")
+            .args(["-b", OFFICIAL_BUNDLE_ID])
+            .stderr(std::process::Stdio::null())
+            .status()
+    })
+    .await
+    .map_err(|_| invalid())??;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(AppError::OfficialAppMissing)
+    }
+}
+
+/// Linux no tiene app oficial: se mantiene WhatsApp Web en el navegador.
+#[cfg(not(target_os = "macos"))]
+async fn open_official(app: &AppHandle) -> AppResult<()> {
+    app.opener()
+        .open_url("https://web.whatsapp.com/", None::<&str>)
+        .map_err(|_| invalid())
+}
+
 #[tauri::command]
 pub async fn wa_open_official_call(window: Webview, app: AppHandle) -> AppResult<bool> {
     if !confirm(&window, &app, "¿Abrir WhatsApp oficial para llamar?").await? {
         return Ok(false);
     };
-    app.opener()
-        .open_url("https://web.whatsapp.com/", None::<&str>)
-        .map_err(|_| invalid())?;
+    open_official(&app).await?;
     Ok(true)
 }
 #[cfg(test)]
@@ -250,6 +287,11 @@ mod tests {
         p.background = "#123456".into();
         p.client_id = "bad".into();
         assert!(!p.valid());
+    }
+    #[test]
+    fn official_app_is_not_ours() {
+        let ours = include_str!("../../tauri.conf.json");
+        assert!(!ours.contains(&format!("\"{OFFICIAL_BUNDLE_ID}\"")));
     }
     #[test]
     fn status_reply_rejects_channels_and_broadcasts() {

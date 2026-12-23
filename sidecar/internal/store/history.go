@@ -196,7 +196,14 @@ ON CONFLICT(chat_jid,id) DO UPDATE SET
 		if _, err = insertMessage.Exec(m.ChatJID, m.ID, m.Timestamp, m.ClientID, b); err != nil {
 			return out, err
 		}
-		if len(items[i].Source) > 0 {
+		// La miniatura de un enlace no vuelve si el mensaje local se borró o editó.
+		keep := true
+		if m.Link != nil && m.Link.HasThumb {
+			if err = tx.QueryRow(`SELECT COALESCE(json_extract(data,'$.link.has_thumb'),0) FROM messages WHERE chat_jid=? AND id=?`, m.ChatJID, m.ID).Scan(&keep); err != nil {
+				return out, err
+			}
+		}
+		if keep && len(items[i].Source) > 0 {
 			if _, err = insertSource.Exec(m.ChatJID, m.ID, items[i].Source); err != nil {
 				return out, err
 			}

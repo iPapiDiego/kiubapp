@@ -126,38 +126,55 @@ import SettingsCard from './SettingsCard.astro';
       <div
         id="updater-deb-notice"
         hidden
-        class="flex flex-col gap-gutter-sm rounded-xl border border-glass-specular/60 glass-tint
-          [--glass-tint-o:35%] p-gutter-md"
+        class="rounded-xl border border-glass-specular/60 glass-tint [--glass-tint-o:35%]
+          px-gutter-md py-gutter-sm text-body-sm text-on-surface"
       >
-        <p class="text-body-sm text-on-surface">
-          Esta instalación no se actualiza sola. Descarga desde la página de la versión el archivo de
-          tu distribución (con tu sesión de GitHub iniciada en el navegador), ábrelo e instálalo.
-        </p>
-        <div class="flex flex-wrap items-center gap-gutter-sm">
-          <button
-            id="updater-open-release"
-            type="button"
-            class="updater-action glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm
-              font-label text-label-lg text-on-surface focus-visible:outline-primary"
-            >Descargar la nueva versión</button
-          >
-          <span
-            id="updater-release-status"
-            role="status"
-            aria-live="polite"
-            class="text-body-sm text-on-surface-variant"
-          ></span>
-        </div>
+        Esta instalación no se actualiza sola. Descarga desde la página de la versión el archivo de
+        tu distribución (con tu sesión de GitHub iniciada en el navegador), ábrelo e instálalo.
       </div>
-      <div class="border-t border-glass-specular/60 pt-gutter-sm">
+      <div id="updater-release-row" hidden class="flex flex-wrap items-center gap-gutter-sm">
+        <button
+          id="updater-open-release"
+          type="button"
+          aria-describedby="updater-phase updater-deb-notice"
+          class="updater-action glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm
+            font-label text-label-lg text-on-surface focus-visible:outline-primary"
+          >Descargar la nueva versión</button
+        >
+        <span
+          id="updater-release-status"
+          role="status"
+          aria-live="polite"
+          class="text-body-sm text-on-surface-variant"
+        ></span>
+      </div>
+      <p
+        id="updater-auto-notice"
+        hidden
+        role="status"
+        aria-live="polite"
+        class="rounded-xl border border-glass-specular/60 glass-tint [--glass-tint-o:35%]
+          px-gutter-md py-gutter-sm text-body-sm text-on-surface"
+      ></p>
+      <div id="updater-auto-block" hidden class="border-t border-glass-specular/60 pt-gutter-sm">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <Toggle id="updater-auto" label="Actualizar automáticamente" checked={true} />
+          <label for="updater-auto" class="font-title text-title-md text-on-surface">
+            Actualizar automáticamente
+          </label>
+        </div>
+        <p id="updater-auto-hint" class="mt-gutter-xs text-body-sm text-on-surface-variant"></p>
+      </div>
+      <div id="updater-startup-block" class="border-t border-glass-specular/60 pt-gutter-sm">
         <div class="flex flex-wrap items-center gap-gutter-sm">
           <Toggle id="updater-check-startup" label="Buscar al iniciar" checked={true} />
           <label for="updater-check-startup" class="font-title text-title-md text-on-surface">
             Buscar al iniciar
           </label>
         </div>
-        <p class="mt-gutter-xs text-body-sm text-on-surface-variant">
-          Comprueba una vez al día, 30 s después de abrir la app. No hace consultas periódicas.
+        <p id="updater-startup-hint" class="mt-gutter-xs text-body-sm text-on-surface-variant">
+          Busca 30 s después de abrir la app, cada 24 h mientras siga abierta y, si ya toca, al volver
+          de suspensión o desbloquear.
         </p>
       </div>
     </div>

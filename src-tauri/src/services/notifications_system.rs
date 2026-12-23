@@ -206,6 +206,42 @@ pub(crate) fn show(app: &AppHandle, notification: &SystemNotification) -> Result
     }
 }
 
+/// Entrega un aviso que luego se podrá retirar con [`withdraw`]. En Linux el
+/// plugin no permite retirarlo: lo gestiona el escritorio.
+pub(crate) fn show_identified(
+    app: &AppHandle,
+    notification: &SystemNotification,
+    id: &str,
+) -> Result<(), ()> {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app;
+        crate::platform::macos_notifications::show_identified(notification, id)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = id;
+        show(app, notification)
+    }
+}
+
+/// Retira un aviso identificado, donde la plataforma lo permite.
+pub(crate) fn withdraw(id: &str) {
+    #[cfg(target_os = "macos")]
+    crate::platform::macos_notifications::withdraw(id);
+    #[cfg(not(target_os = "macos"))]
+    let _ = id;
+}
+
+/// Suena sin banner, para cuando el aviso ya está en pantalla. El plugin de Linux
+/// no permite sonar sin mostrar otra notificación.
+pub(crate) fn play_sound(id: &str) {
+    #[cfg(target_os = "macos")]
+    crate::platform::macos_notifications::play_sound(id);
+    #[cfg(not(target_os = "macos"))]
+    let _ = id;
+}
+
 /// Envía un aviso neutro para comprobar permiso, banner y sonido.
 pub fn send_test(app: &AppHandle, sound: bool) -> AppResult<()> {
     let failed = || AppError::Internal("No se pudo enviar el aviso de prueba".into());

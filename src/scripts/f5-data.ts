@@ -3,6 +3,7 @@ import { isTauriRuntime } from '../lib/platform';
 import { shellReady } from './data-state';
 import {
   waCallReject,
+  waCallsChat,
   waCallsList,
   waCommunitiesList,
   waMediaOpen,
@@ -20,6 +21,8 @@ import {
 } from '../lib/tauri/wa';
 import type {
   WaCall,
+  WaCallEnded,
+  WaCallLog,
   WaCommunity,
   WaIncomingCall,
   WaProfile,
@@ -152,6 +155,12 @@ export async function loadCalls(force = false): Promise<WaCall[]> {
   return waCallsList({ before: null, limit: 100 });
 }
 
+/** Llamadas de una conversación; fixture local en demo. */
+export async function loadChatCalls(jid: string): Promise<WaCall[]> {
+  if (!isTauriRuntime()) return (await demoCallsFixture()).filter((call) => call.chat_jid === jid);
+  return waCallsChat(jid);
+}
+
 /** Abre WhatsApp oficial para llamar; false si se cancela la confirmación. */
 export async function openOfficialCall(): Promise<boolean> {
   if (!isTauriRuntime()) return true;
@@ -163,13 +172,12 @@ export async function rejectCall(callId: string): Promise<void> {
   await waCallReject(callId);
 }
 
-/** Avisos de llamada entrante; el contrato no incluye call_id en el evento. */
-export function onIncomingCall(callback: (call: WaIncomingCall) => void): () => void {
+function listenCall<T>(event: string, callback: (payload: T) => void): () => void {
   if (!isTauriRuntime()) return () => {};
   let active = true;
   let unlisten: UnlistenFn | undefined;
-  void listen<WaIncomingCall>('wa://call-incoming', ({ payload }) => {
-    if (payload && typeof payload.chat_jid === 'string' && typeof payload.name === 'string') {
+  void listen<T>(event, ({ payload }) => {
+    if (payload && typeof (payload as { chat_jid?: unknown }).chat_jid === 'string') {
       callback(payload);
     }
   })
@@ -183,6 +191,16 @@ export function onIncomingCall(callback: (call: WaIncomingCall) => void): () => 
     unlisten?.();
   };
 }
+
+/** Avisos de llamada entrante. */
+export const onIncomingCall = (callback: (call: WaIncomingCall) => void): (() => void) =>
+  listenCall('wa://call-incoming', callback);
+/** La llamada dejó de sonar. */
+export const onCallEnded = (callback: (call: WaCallEnded) => void): (() => void) =>
+  listenCall('wa://call-ended', callback);
+/** Cambió el registro de llamadas de un chat. */
+export const onCallLog = (callback: (change: WaCallLog) => void): (() => void) =>
+  listenCall('wa://call-log', callback);
 
 let demoStatuses: WaStatusGroup[] | null = null;
 

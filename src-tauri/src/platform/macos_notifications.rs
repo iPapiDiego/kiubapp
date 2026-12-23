@@ -11,7 +11,7 @@ use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, AnyThread, DefinedClass};
-use objc2_foundation::{NSBundle, NSDictionary, NSError, NSString};
+use objc2_foundation::{NSArray, NSBundle, NSDictionary, NSError, NSString};
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
     UNNotificationDefaultActionIdentifier, UNNotificationPresentationOptions,
@@ -26,6 +26,9 @@ use tauri::AppHandle;
 
 /// Espera máxima de la consulta de ajustes; el sistema responde en milisegundos.
 const SETTINGS_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Hilo de los avisos que solo deben sonar con la app delante.
+const SOUND_THREAD: &str = "solo-sonido";
 
 /// El último aviso o petición de permiso fue rechazado por el sistema.
 static FAILED: AtomicBool = AtomicBool::new(false);
@@ -54,13 +57,19 @@ define_class!(
         fn will_present(
             &self,
             _center: &UNUserNotificationCenter,
-            _notification: &UNNotification,
+            notification: &UNNotification,
             completion: &DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
         ) {
             // Las reglas ya descartaron el chat abierto: con la app delante también se muestra.
-            completion.call((UNNotificationPresentationOptions::Banner
-                | UNNotificationPresentationOptions::List
-                | UNNotificationPresentationOptions::Sound,));
+            let thread = notification.request().content().threadIdentifier();
+            let options = if thread.to_string() == SOUND_THREAD {
+                UNNotificationPresentationOptions::Sound
+            } else {
+                UNNotificationPresentationOptions::Banner
+                    | UNNotificationPresentationOptions::List
+                    | UNNotificationPresentationOptions::Sound
+            };
+            completion.call((options,));
         }
 
         #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
@@ -161,6 +170,11 @@ pub(crate) fn request_if_undetermined(changed: impl Fn() + Clone + Send + 'stati
 
 /// Entrega el aviso al sistema; el resultado queda disponible en [`delivery_failed`].
 pub(crate) fn show(notification: &SystemNotification) -> Result<(), ()> {
+    show_identified(notification, &uuid::Uuid::new_v4().to_string())
+}
+
+/// Como [`show`], con un identificador que permite retirar el aviso después.
+pub(crate) fn show_identified(notification: &SystemNotification, id: &str) -> Result<(), ()> {
     let center = center().ok_or(())?;
     let content = UNMutableNotificationContent::new();
     content.setTitle(&NSString::from_str(&notification.title));
@@ -176,13 +190,39 @@ pub(crate) fn show(notification: &SystemNotification) -> Result<(), ()> {
         // SAFETY: claves y valores son NSString, válidos para una lista de propiedades.
         unsafe { content.setUserInfo(info.cast_unchecked::<AnyObject, AnyObject>()) };
     }
-    let id = NSString::from_str(&uuid::Uuid::new_v4().to_string());
+    let id = NSString::from_str(id);
     let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
     let block = RcBlock::new(|error: *mut NSError| {
         FAILED.store(!error.is_null(), Ordering::Release);
     });
     center.addNotificationRequest_withCompletionHandler(&request, Some(&block));
     Ok(())
+}
+
+/// Hace sonar el aviso del sistema sin banner ni entrada en el Centro de avisos.
+pub(crate) fn play_sound(id: &str) {
+    let Some(center) = center() else {
+        return;
+    };
+    let content = UNMutableNotificationContent::new();
+    // Si la app dejara de estar delante, se vería este texto genérico.
+    content.setTitle(&NSString::from_str("WhatsApp"));
+    content.setBody(&NSString::from_str("Llamada entrante"));
+    content.setThreadIdentifier(&NSString::from_str(SOUND_THREAD));
+    content.setSound(Some(&UNNotificationSound::defaultSound()));
+    let id = NSString::from_str(id);
+    let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
+    center.addNotificationRequest_withCompletionHandler(&request, None);
+}
+
+/// Retira del Centro de notificaciones un aviso ya entregado o todavía pendiente.
+pub(crate) fn withdraw(id: &str) {
+    let Some(center) = center() else {
+        return;
+    };
+    let ids = NSArray::from_retained_slice(&[NSString::from_str(id)]);
+    center.removePendingNotificationRequestsWithIdentifiers(&ids);
+    center.removeDeliveredNotificationsWithIdentifiers(&ids);
 }
 
 /// El sistema rechazó el último aviso o la petición de permiso.

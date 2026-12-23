@@ -8,6 +8,7 @@
     filterStarred,
     starredTarget,
   } from '../../../scripts/starred-logic';
+  import { isTauriRuntime } from '../../../lib/platform';
   import { SEARCH_DEBOUNCE_MS, initialsFor } from '../../../scripts/chats-logic';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import {
@@ -18,6 +19,7 @@
     openChatInShell,
     setMessageStarred,
   } from '../../../scripts/media-data';
+  import { watchSectionData } from '../../../scripts/section-lifecycle';
   import {
     EMPTY_MEDIA_PAGE,
     MediaPager,
@@ -119,7 +121,16 @@
       status = '';
     }
 
-    function loadData(force: boolean): void {
+    function release(): void {
+      loadSeq += 1;
+      pager.reset();
+      chats = {};
+      removingIds = [];
+      removedIds = [];
+      status = '';
+    }
+
+    function loadData(force: boolean, keep = false): Promise<unknown> | void {
       if (!active) return;
       const generation = accountGeneration();
       const seq = ++loadSeq;
@@ -128,9 +139,27 @@
         if (!isShellReady()) return;
         chats = meta;
       });
-      void pager.loadFirst();
+      if (!keep) return pager.loadFirst();
+      // Las estrellas quitadas antes de releer ya no vienen; las de ahora siguen ocultas.
+      const before = removedIds;
+      return pager.refresh().then((updated) => {
+        // La demo no guarda el cambio: su fixture volvería a traer el mensaje.
+        if (updated && isTauriRuntime()) removedIds = removedIds.filter((id) => !before.includes(id));
+      });
     }
 
+    const life = watchSectionData({
+      section: 'starred',
+      release,
+      unload: () => {
+        loadSeq += 1;
+        pager.reset();
+        chats = {};
+      },
+      busy: () => removingIds.length > 0,
+      restore: () => loadData(false),
+      revalidate: () => loadData(false, true),
+    });
     const stopAccount = onAccountChange((change) => {
       if (!active) return;
       if (change.type === 'reset') {
@@ -138,21 +167,13 @@
         clearView();
         return;
       }
-      if (isShellReady()) loadData(true);
+      if (isShellReady() && !life.isReleased()) void loadData(true, true);
     });
-    const onLock = (event: Event): void => {
-      if (!active) return;
-      const locked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
-      if (!locked) return;
-      pager.reset();
-      status = '';
-    };
-    window.addEventListener('shell-lock-changed', onLock);
     if (isShellReady()) loadData(false);
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       active = false;
-      window.removeEventListener('shell-lock-changed', onLock);
+      life.stop();
       stopAccount();
       stopClock();
       pager.dispose();

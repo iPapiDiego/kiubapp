@@ -1,0 +1,20 @@
+/* Color del nombre de cada persona en grupos: 6 por tema, sin rojo (error) ni verde (enlaces).
+   Contraste >= 4,5:1 sobre la burbuja entrante, comprobado en tests/unit/group-authors.test.ts. */
+html[data-theme='light'] {
+  --color-author-0: #1a56a8;
+  --color-author-1: #6b37a8;
+  --color-author-2: #8a5200;
+  --color-author-3: #00646e;
+  --color-author-4: #a0176a;
+  --color-author-5: #5c5a00;
+}
+
+html:is([data-theme='dark'], [data-theme='macos'], [data-theme='oled'], [data-theme='grafito-oscuro'],
+  [data-theme='cristal-oscuro'], [data-theme='cristal-puro']) {
+  --color-author-0: #8ec5ff;
+  --color-author-1: #d3b4ff;
+  --color-author-2: #ffc266;
+  --color-author-3: #5fd8e8;
+  --color-author-4: #ff9ed2;
+  --color-author-5: #d9d27a;
+}

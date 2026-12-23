@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { WaCall, WaIncomingCall } from '../../../types/wa';
+  import type { WaCall } from '../../../types/wa';
+  import { officialCallError } from '../../../scripts/call-log';
   import { startVisibleClock } from '../../../scripts/background-saver';
   import {
     filterCalls,
@@ -13,9 +14,8 @@
   import { selectConversation } from '../../../scripts/conversation-bus';
   import {
     loadCalls,
-    onIncomingCall,
+    onCallLog,
     openOfficialCall,
-    rejectCall,
   } from '../../../scripts/f5-data';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import {
@@ -23,11 +23,9 @@
     isShellReady,
   } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
+  import { watchSectionData } from '../../../scripts/section-lifecycle';
   import CallsListPane from './CallsListPane.svelte';
   import CallDetail from './CallDetail.svelte';
-  import CallAvatar from './CallAvatar.svelte';
-
-  type Incoming = WaIncomingCall & { callId: string | null };
 
   let calls = $state<WaCall[]>([]);
   let loading = $state(true);
@@ -38,8 +36,6 @@
   let query = $state('');
   let selectedJid = $state<string | null>(null);
   let now = $state(Math.floor(Date.now() / 1000));
-  let incoming = $state<Incoming | null>(null);
-  let rejecting = $state(false);
   let alive = false;
   let loadSeq = 0;
 
@@ -56,6 +52,8 @@
   });
 
   $effect(() => {
+    // Mientras se relee, la llamada elegida se conserva.
+    if (loading) return;
     if (groups.length === 0) {
       selectedJid = null;
       return;
@@ -82,17 +80,13 @@
     inputQuery = '';
     query = '';
     selectedJid = null;
-    incoming = null;
-    rejecting = false;
   }
 
-  function loadList(force: boolean): void {
-    if (!alive) return;
+  function loadList(force: boolean): Promise<void> {
+    if (!alive) return Promise.resolve();
     const generation = accountGeneration();
     const seq = ++loadSeq;
-    const hadData = calls.length > 0;
-    if (!hadData) loading = true;
-    void retryUntil(() => loadCalls(force), {
+    return retryUntil(() => loadCalls(force), {
       isCancelled: () => !alive || seq !== loadSeq || generation !== accountGeneration()
         || !isShellReady(),
     })
@@ -113,24 +107,41 @@
       });
   }
 
-  function handleIncoming(payload: WaIncomingCall): void {
+  /** Si esta lectura invalidó la carga inicial y falló, se repite con reintentos. */
+  function recoverList(seq: number): void {
+    if (alive && seq === loadSeq && loading && isShellReady()) void loadList(false);
+  }
+
+  /** Una llamada nueva o actualizada: se relee la lista. El aviso es global. */
+  function refreshCalls(): void {
     if (!alive || document.documentElement.dataset.waState !== 'connected') return;
     const generation = accountGeneration();
-    incoming = { ...payload, callId: null };
+    // Numerada como las demás: una lista pedida antes no puede pisar esta.
+    const seq = ++loadSeq;
     void loadCalls(true)
       .then((list) => {
-        if (!alive || generation !== accountGeneration()) return;
-        calls = list;
-        const match = groupCallsByChat(list).find((g) => g.chatJid === payload.chat_jid)?.latest;
-        if (incoming && incoming.chat_jid === payload.chat_jid && match) {
-          incoming = { ...incoming, callId: match.id };
+        if (!alive || generation !== accountGeneration() || !isShellReady()) return;
+        if (seq === loadSeq) {
+          calls = list;
+          loading = false;
         }
       })
-      .catch(() => {});
+      .catch(() => recoverList(seq));
   }
 
   onMount(() => {
     alive = true;
+    const life = watchSectionData({
+      section: 'calls',
+      release: clearView,
+      unload: () => {
+        loadSeq += 1;
+        calls = [];
+        loading = true;
+      },
+      restore: () => loadList(false),
+      revalidate: () => (loading ? undefined : loadList(false)),
+    });
     const stopAccount = onAccountChange((change) => {
       if (!alive) return;
       if (change.type === 'reset') {
@@ -138,15 +149,18 @@
         clearView();
         return;
       }
-      if (isShellReady()) loadList(true);
+      if (isShellReady() && !life.isReleased()) void loadList(true);
     });
-    if (isShellReady()) loadList(false);
-    const stopIncoming = onIncomingCall(handleIncoming);
+    if (isShellReady()) void loadList(false);
+    const stopLog = onCallLog(() => {
+      if (!life.isReleased()) refreshCalls();
+    });
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       alive = false;
+      life.stop();
       stopAccount();
-      stopIncoming();
+      stopLog();
       stopClock();
     };
   });
@@ -159,9 +173,9 @@
       const opened = await openOfficialCall();
       if (!alive || generation !== accountGeneration()) return;
       status = opened ? 'Se abrió WhatsApp oficial para llamar.' : 'Llamada cancelada.';
-    } catch {
+    } catch (reason) {
       if (!alive || generation !== accountGeneration()) return;
-      error = 'No se pudo abrir WhatsApp oficial.';
+      error = officialCallError(reason);
     }
   }
 
@@ -173,35 +187,6 @@
       name: selected.name,
       kind: isGroupCall(selected.latest) ? 'group' : 'direct',
     });
-  }
-
-  async function reject(): Promise<void> {
-    if (!incoming || rejecting) return;
-    const generation = accountGeneration();
-    let callId = incoming.callId;
-    rejecting = true;
-    try {
-      if (!callId) {
-        const list = await loadCalls(true);
-        if (!alive || generation !== accountGeneration()) return;
-        calls = list;
-        callId =
-          groupCallsByChat(list).find((g) => g.chatJid === incoming?.chat_jid)?.latest?.id ?? null;
-      }
-      if (!callId) {
-        error = 'No se pudo rechazar la llamada.';
-        return;
-      }
-      await rejectCall(callId);
-      if (!alive || generation !== accountGeneration()) return;
-      incoming = null;
-      status = 'Llamada rechazada.';
-    } catch {
-      if (!alive || generation !== accountGeneration()) return;
-      error = 'No se pudo rechazar la llamada.';
-    } finally {
-      if (alive && generation === accountGeneration()) rejecting = false;
-    }
   }
 
   function setFilter(next: CallFilter): void {
@@ -247,40 +232,3 @@
     </main>
   {/if}
 </div>
-
-{#if incoming}
-  <div
-    role="alertdialog"
-    aria-labelledby="incoming-call-title"
-    aria-describedby="incoming-call-desc"
-    class="glass-menu fixed inset-x-0 top-gutter-lg z-40 mx-auto flex w-full max-w-md items-center
-      justify-between gap-gutter-md rounded-2xl p-gutter-lg"
-  >
-    <div class="flex min-w-0 items-center gap-gutter-md">
-      <CallAvatar
-        jid={incoming.chat_jid}
-        name={incoming.name}
-        group={incoming.chat_jid.endsWith('@g.us')}
-        size="sm"
-      />
-      <div class="min-w-0">
-        <p id="incoming-call-title" class="truncate font-title text-title-md text-on-surface">
-          {incoming.name}
-        </p>
-        <p id="incoming-call-desc" class="text-body-sm text-primary">
-          {incoming.kind === 'video' ? 'Videollamada entrante' : 'Llamada de voz entrante'}
-        </p>
-      </div>
-    </div>
-    <button
-      type="button"
-      onclick={reject}
-      disabled={rejecting}
-      class="inline-flex min-h-9 shrink-0 items-center rounded-full bg-error px-gutter-lg
-        py-gutter-xs font-label text-label-md text-on-error shadow-sm hover:opacity-95
-        disabled:opacity-50"
-    >
-      {rejecting ? 'Rechazando…' : 'Rechazar'}
-    </button>
-  </div>
-{/if}

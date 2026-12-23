@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"strings"
 	"time"
 
 	"go.mau.fi/whatsmeow/types"
@@ -12,6 +13,7 @@ type presenceState struct {
 	lastSeen   int64 // 0 = WhatsApp no la informó
 	timer      *time.Timer
 	generation uint64
+	people     []*typist // solo grupos
 }
 
 // setPresence fusiona actualizaciones parciales y renueva el plazo de escritura.
@@ -76,7 +78,15 @@ func (e *Engine) emitPresence(jid string, p *presenceState) {
 			online, lastSeen = nil, nil
 		}
 	}
-	e.Emit("presence", map[string]any{"jid": jid, "typing": p.typing, "online": online, "last_seen": lastSeen})
+	data := map[string]any{"jid": jid, "typing": p.typing || len(p.people) > 0, "online": online, "last_seen": lastSeen}
+	if strings.HasSuffix(jid, "@"+types.GroupServer) {
+		by := make([]map[string]string, 0, len(p.people))
+		for _, who := range p.people {
+			by = append(by, map[string]string{"jid": who.jid, "name": who.name})
+		}
+		data["typing_by"] = by
+	}
+	e.Emit("presence", data)
 }
 func (e *Engine) expireTyping(jid string, original *presenceState, generation uint64) {
 	e.presenceMu.Lock()
@@ -87,6 +97,24 @@ func (e *Engine) expireTyping(jid string, original *presenceState, generation ui
 	}
 	p.typing = false
 	p.timer = nil
+	e.emitPresence(jid, p)
+}
+
+// stopTyping retira «escribiendo» cuando ya llegó el mensaje: WhatsApp no siempre
+// avisa de la pausa. Cancela el plazo para que nada lo vuelva a publicar.
+func (e *Engine) stopTyping(jid string) {
+	e.presenceMu.Lock()
+	defer e.presenceMu.Unlock()
+	p := e.presence[jid]
+	if p == nil || !p.typing {
+		return
+	}
+	p.typing = false
+	p.generation++
+	if p.timer != nil {
+		p.timer.Stop()
+		p.timer = nil
+	}
 	e.emitPresence(jid, p)
 }
 
@@ -109,6 +137,11 @@ func (e *Engine) ClearPresence() {
 	for _, p := range e.presence {
 		if p.timer != nil {
 			p.timer.Stop()
+		}
+		for _, who := range p.people {
+			if who.timer != nil {
+				who.timer.Stop()
+			}
 		}
 	}
 	e.presence = nil

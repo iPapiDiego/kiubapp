@@ -5,6 +5,7 @@
   import { MUTE_OPTIONS, runChatAction } from '../../../scripts/chat-actions';
   import { getChatsStore } from '../../../scripts/chats-store.svelte';
   import { conversationHeaderActions } from '../../../scripts/conversation-header';
+  import { officialCallError } from '../../../scripts/call-log';
   import { openOfficialCall } from '../../../scripts/f5-data';
   import type { Chat } from '../../../types/wa';
   import Icon from '../../ui/Icon.svelte';
@@ -45,8 +46,8 @@
     error = '';
     try {
       await openOfficialCall();
-    } catch {
-      error = 'No se pudo abrir WhatsApp oficial.';
+    } catch (reason) {
+      error = officialCallError(reason);
     }
   }
 </script>

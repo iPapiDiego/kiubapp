@@ -8,6 +8,10 @@ on:
         description: 'Probar solo Linux: sin macOS ni borrador'
         type: boolean
         default: false
+      solo_firma:
+        description: 'Probar solo la firma del actualizador: no construye ni publica'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -48,14 +52,47 @@ jobs:
           pubkey="$(jq -r '.plugins.updater.pubkey // ""' src-tauri/tauri.conf.json)"
           if [[ -n "$TAURI_SIGNING_PRIVATE_KEY" && -n "$pubkey" ]]; then
             echo "enabled=true" >>"$GITHUB_OUTPUT"
+          elif [[ -n "$pubkey" ]]; then
+            echo '::error::Hay clave pública pero falta el secreto TAURI_SIGNING_PRIVATE_KEY: no se publica una versión sin actualizador.'
+            exit 1
           else
             echo "enabled=false" >>"$GITHUB_OUTPUT"
-            echo '::warning::Faltan TAURI_SIGNING_PRIVATE_KEY o plugins.updater.pubkey; se crearán instaladores sin actualizador.'
+            echo '::warning::Falta plugins.updater.pubkey; se crearán instaladores sin actualizador.'
           fi
 
-  macos:
+  # Antes de compilar: firma un archivo pequeño y lo verifica con la clave pública
+  # del repositorio. Así una contraseña o clave equivocada detiene todo pronto.
+  signing:
     needs: version
-    if: ${{ !inputs.solo_linux }}
+    # minisign no está en los repositorios de 22.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.x
+
+      - name: Install signing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends minisign
+          bun install --frozen-lockfile
+
+      - name: Sign and verify a test file
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: scripts/release/check-signing.sh
+
+  macos:
+    needs: [version, signing]
+    if: ${{ !inputs.solo_linux && !inputs.solo_firma }}
     runs-on: macos-15
     permissions:
       contents: read
@@ -130,7 +167,8 @@ jobs:
           if-no-files-found: error
 
   linux:
-    needs: version
+    needs: [version, signing]
+    if: ${{ !inputs.solo_firma }}
     runs-on: ubuntu-22.04
     permissions:
       contents: read

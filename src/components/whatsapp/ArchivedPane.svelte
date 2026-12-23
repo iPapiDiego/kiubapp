@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Chat } from '../../types/wa';
+  import type { Chat, TypingPerson } from '../../types/wa';
   import {
     CHAT_OVERSCAN, computeVirtualWindow, paintedIndex, supportsOnlinePresence,
   } from '../../scripts/chats-logic';
@@ -8,7 +8,7 @@
   import Icon from '../ui/Icon.svelte';
   import { rowMotion } from '../../scripts/list-motion';
 
-  type PresenceMap = Record<string, { typing: boolean; online: boolean | null }>;
+  type PresenceMap = Record<string, { typing: boolean; typing_by?: TypingPerson[]; online: boolean | null }>;
 
   interface Props {
     chats: Chat[];
@@ -156,6 +156,7 @@
                 active={openJid === chat.jid}
                 focused={focusedJid === chat.jid}
                 typing={presence[chat.jid]?.typing ?? false}
+                typingBy={presence[chat.jid]?.typing_by}
                 online={supportsOnlinePresence(chat.kind)
                   ? (presence[chat.jid]?.online ?? null)
                   : null}

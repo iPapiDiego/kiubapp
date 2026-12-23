@@ -47,6 +47,7 @@ func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, 
 	out.Text = classified.Text
 	out.Caption = classified.Caption
 	out.Media = classified.Media
+	out.Link = classified.Link
 	if ctx := classified.Context; ctx != nil && ctx.GetStanzaID() != "" {
 		name := "Contacto sin nombre"
 		if jid, err := types.ParseJID(ctx.GetParticipant()); err == nil {
@@ -197,8 +198,11 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 			old.Text = updated.Text
 			old.Caption = updated.Caption
 			old.Kind = updated.Kind
+			had := hasLinkThumb(old)
+			old.Link = updated.Link
 			old.Edited = true
 			if e.Store.PutMessage(old) == nil {
+				e.syncLinkThumb(old, had, classifyMessage(protocol.GetEditedMessage()).Core)
 				e.updateLastPreview(info.Chat, id, editedPreview)
 				e.emitMessage(old, false)
 			}
@@ -247,7 +251,14 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 			out.Status = old.Status
 		}
 	}
+	if skip {
+		out.Link = nil
+	}
 	if e.Store.PutMessage(out) != nil {
+		return false
+	}
+	// Un borrado manda sobre la reentrega: no vuelve a guardar su miniatura.
+	if (oldErr != nil || old.Kind != "deleted") && !e.syncLinkThumb(out, oldErr == nil && hasLinkThumb(old), core) {
 		return false
 	}
 	// El eco o el historial de un envío propio también puede avanzar su fila.
@@ -274,6 +285,7 @@ func (e *Engine) applyRevoke(jid types.JID, id string) {
 	old.Text = nil
 	old.Caption = nil
 	old.Media = nil
+	old.Link = nil
 	old.Quoted = nil
 	if err = e.Store.DeleteMedia(chat, id); err != nil {
 		return

@@ -2,6 +2,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, ChatPresenceState, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
 import { isTauriRuntime } from '../lib/platform';
 import {
+  answeredTyping,
   emptyChatBuckets,
   isDirectPresenceJid,
   placeChatInBuckets,
@@ -246,6 +247,11 @@ export function createChatsStore(native: boolean) {
   }
 
   function applyUpsert(chat: Chat): void {
+    const typing = presence[chat.jid];
+    // En grupos el sidecar quita solo a quien escribió.
+    if (typing?.typing && !typing.typing_by && answeredTyping(findChat(chat.jid), chat)) {
+      presence = { ...presence, [chat.jid]: { ...typing, typing: false } };
+    }
     journal.record((value) => placeChatInBuckets(value, chat), chat.jid);
     buckets = placeChatInBuckets(buckets, chat);
   }
@@ -275,7 +281,7 @@ export function createChatsStore(native: boolean) {
     const online = isDirectPresenceJid(event.jid) ? (event.online ?? null) : null;
     presence = {
       ...presence,
-      [event.jid]: { typing: event.typing === true, online },
+      [event.jid]: { typing: event.typing === true, typing_by: event.typing_by, online },
     };
   }
 

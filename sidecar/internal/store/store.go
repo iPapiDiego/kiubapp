@@ -50,6 +50,8 @@ type Chat struct {
 	// LocalActivity marca la última actividad propia (mensaje en vivo o lectura)
 	// para no restaurar estado más viejo desde HistorySync.
 	LocalActivity int64 `json:"local_activity,omitempty"`
+	// Call es la llamada más reciente; se deriva de la tabla calls al leer.
+	Call *ChatCall `json:"call,omitempty"`
 }
 type Query struct {
 	Filter   string  `json:"filter"`
@@ -112,6 +114,10 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = s.migrateCalls(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if e = s.migratePinned(); e != nil {
 		db.Close()
 		return nil, e
@@ -152,6 +158,10 @@ func (s *Store) get(jid string) (Chat, error) {
 	e = json.Unmarshal(b, &c)
 	c.clamp()
 	c.expireMute(time.Now())
+	var call []byte
+	if s.db.QueryRow(lastCallSQL, jid).Scan(&call) == nil {
+		c.Call = chatCall(call)
+	}
 	if e == nil && c.Last != nil {
 		e = s.db.QueryRow("SELECT id FROM last_message WHERE jid=?", jid).Scan(&c.Last.ID)
 		if e == nil && s.repairLast(&c) {
@@ -162,6 +172,7 @@ func (s *Store) get(jid string) (Chat, error) {
 }
 func (s *Store) Get(jid string) (Chat, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.get(jid) }
 func (s *Store) put(c Chat) error {
+	c.Call = nil
 	b, e := json.Marshal(c)
 	if e != nil {
 		return e
@@ -326,20 +337,14 @@ func IsRealChat(c Chat) bool {
 	if c.Kind == "channel" || c.Kind == "broadcast" {
 		return c.Last != nil
 	}
-	return c.Last != nil || c.Kind == "group" || c.Pinned || c.Archived || c.Muted ||
+	return c.Last != nil || c.Call != nil || c.Kind == "group" || c.Pinned || c.Archived || c.Muted ||
 		c.Favorite || c.Unread > 0
 }
 
 func isEmptyNormalGroup(c Chat) bool {
-	return c.Kind == "group" && c.Last == nil && !IsCommunityChat(c)
+	return c.Kind == "group" && c.Last == nil && c.Call == nil && !IsCommunityChat(c)
 }
 
-func stamp(c Chat) int64 {
-	if c.Last != nil {
-		return c.Last.Timestamp
-	}
-	return 0
-}
 func before(a, b Chat) bool {
 	if a.ContactOnly != b.ContactOnly {
 		return !a.ContactOnly
@@ -369,7 +374,7 @@ func (s *Store) List(q Query) (Page, error) {
 			return result, errors.New("invalid cursor")
 		}
 	}
-	rows, e := s.readDB.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),'') FROM chats c`)
+	rows, e := s.readDB.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),''), (SELECT k.data FROM calls k WHERE k.chat_jid=c.jid ORDER BY k.ts DESC,k.id DESC LIMIT 1) FROM chats c`)
 	if e != nil {
 		return result, e
 	}
@@ -380,7 +385,8 @@ func (s *Store) List(q Query) (Page, error) {
 		var hasMessages int
 		var lastID string
 		var c Chat
-		if e = rows.Scan(&b, &hasMessages, &lastID); e == nil {
+		var call []byte
+		if e = rows.Scan(&b, &hasMessages, &lastID, &call); e == nil {
 			e = json.Unmarshal(b, &c)
 		}
 		if e != nil {
@@ -390,6 +396,7 @@ func (s *Store) List(q Query) (Page, error) {
 		if c.Last != nil {
 			c.Last.ID = lastID
 		}
+		c.Call = chatCall(call)
 		c.expireMute(time.Now())
 		c.ContactOnly = false
 		c.clamp()

@@ -11,7 +11,7 @@ use std::{
     path::PathBuf,
     process::{ChildStdin, Command, Stdio},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{self, Sender},
         Arc, Condvar, Mutex,
     },
@@ -38,6 +38,21 @@ pub struct WaBridge {
     active: Mutex<bool>,
     control: Mutex<Option<Sender<Control>>>,
     finished: Condvar,
+    sending: AtomicUsize,
+}
+
+/// Cuenta un envío mientras su petición sigue viva.
+struct SendGuard<'a>(&'a AtomicUsize);
+impl<'a> SendGuard<'a> {
+    fn new(count: &'a AtomicUsize) -> Self {
+        count.fetch_add(1, Ordering::AcqRel);
+        Self(count)
+    }
+}
+impl Drop for SendGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 impl WaBridge {
@@ -199,8 +214,23 @@ impl WaBridge {
         self.state.pending_count()
     }
 
+    /// Hay un mensaje, archivo, nota de voz o estado saliendo.
+    pub fn sending(&self) -> bool {
+        self.sending.load(Ordering::Acquire) > 0
+    }
+
+    /// Hay una llamada entrante sonando.
+    pub fn ringing(&self) -> bool {
+        self.state.ringing()
+    }
+
     /// Sends a command and waits for its matching response with a deadline.
     pub fn request(&self, cmd: &str, args: Value) -> Result<Value, BridgeError> {
+        let _sending = matches!(
+            cmd,
+            "send_text" | "send_media" | "send_voice" | "status_post_text" | "status_reply"
+        )
+        .then(|| SendGuard::new(&self.sending));
         let id = uuid::Uuid::new_v4().to_string();
         let mut bytes = serde_json::to_vec(&Request {
             v: 1,

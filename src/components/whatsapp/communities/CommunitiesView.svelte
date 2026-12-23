@@ -13,6 +13,7 @@
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
+  import { watchSectionData } from '../../../scripts/section-lifecycle';
   import CommunitiesList from './CommunitiesList.svelte';
 
   const native = isTauriRuntime();
@@ -64,6 +65,8 @@
       selectConversation({ jid: current.jid, name: current.name, kind: 'group' });
       return;
     }
+    // Mientras se relee, el grupo elegido se conserva.
+    if (selectedGroupJid && loading) return;
     if (selectedGroupJid) selectedGroupJid = null;
     const first = !native ? firstGroupChat() : null;
     if (first) {
@@ -74,7 +77,7 @@
   }
 
   $effect(() => {
-    if (selectedGroupJid && !findGroup(selectedGroupJid)) selectedGroupJid = null;
+    if (!loading && selectedGroupJid && !findGroup(selectedGroupJid)) selectedGroupJid = null;
   });
 
   $effect(() => {
@@ -108,13 +111,11 @@
       selectedGroupJid = null;
     }
 
-    function loadData(force: boolean): void {
-      if (!active) return;
+    function loadData(force: boolean): Promise<void> {
+      if (!active) return Promise.resolve();
       const generation = accountGeneration();
       const seq = ++loadSeq;
-      const hadData = communities.length > 0;
-      if (!hadData) loading = true;
-      void retryUntil(() => loadCommunities(force), {
+      return retryUntil(() => loadCommunities(force), {
         isCancelled: () => !active || seq !== loadSeq || generation !== accountGeneration()
           || !isShellReady(),
       })
@@ -133,6 +134,18 @@
         });
     }
 
+    const life = watchSectionData({
+      section: 'communities',
+      release: clearView,
+      unload: () => {
+        loadSeq += 1;
+        communities = [];
+        loading = true;
+        error = '';
+      },
+      restore: () => loadData(false),
+      revalidate: () => (loading ? undefined : loadData(false)),
+    });
     const stopAccount = onAccountChange((change) => {
       if (!active) return;
       if (change.type === 'reset') {
@@ -140,9 +153,9 @@
         clearView();
         return;
       }
-      if (isShellReady()) loadData(true);
+      if (isShellReady() && !life.isReleased()) void loadData(true);
     });
-    if (isShellReady()) loadData(false);
+    if (isShellReady()) void loadData(false);
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
@@ -168,6 +181,7 @@
     return () => {
       active = false;
       stopStore();
+      life.stop();
       stopAccount();
       stopClock();
       window.removeEventListener('shell-view-changed', onView);

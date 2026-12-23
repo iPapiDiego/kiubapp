@@ -1,6 +1,8 @@
 import { listen } from '@tauri-apps/api/event';
 import { clearAppCache, storageUsage } from '../lib/tauri/app';
 import type { StorageUsage } from '../types';
+import { onSaverChange } from './background-saver';
+import { createStaleValue } from './stale-value';
 
 export type StorageKindId = 'photos' | 'videos' | 'audios' | 'documents' | 'others';
 export type StorageViewState = 'loading' | 'error' | 'empty' | 'ready';
@@ -238,6 +240,9 @@ export function setupStorageUsage(native: boolean): void {
     }
   }
 
+  const latest = createStaleValue(fetchUsage);
+
+  /** Enseña el último uso conocido mientras lo vuelve a medir. */
   async function load(keepMessage = false): Promise<void> {
     const id = ++requestId;
     if (!keepMessage) {
@@ -245,16 +250,17 @@ export function setupStorageUsage(native: boolean): void {
       messageError = false;
     }
     busy = false;
-    status = 'loading';
+    usage = latest.peek();
+    status = usage ? (usage.usedBytes > 0 ? 'ready' : 'empty') : 'loading';
     render();
     try {
-      const next = await fetchUsage();
-      if (id !== requestId) return;
+      const next = await latest.refresh();
+      if (id !== requestId || !next) return;
       usage = next;
       status = next.usedBytes > 0 ? 'ready' : 'empty';
       render();
     } catch {
-      if (id !== requestId) return;
+      if (id !== requestId || latest.peek()) return;
       usage = null;
       status = 'error';
       render();
@@ -307,13 +313,15 @@ export function setupStorageUsage(native: boolean): void {
     }
     busy = false;
     const id = ++requestId;
+    // Lo medido antes del borrado ya no vale.
+    latest.clear();
     status = 'loading';
     message = '';
     messageError = false;
     render();
     try {
-      const next = await fetchUsage();
-      if (id !== requestId) return;
+      const next = await latest.refresh();
+      if (id !== requestId || !next) return;
       usage = next;
       status = next.usedBytes > 0 ? 'ready' : 'empty';
       const freed = Math.max(0, before - next.usedBytes);
@@ -349,6 +357,14 @@ export function setupStorageUsage(native: boolean): void {
     if (event.target === dialog) closeDialog();
   });
   if (typeof window !== 'undefined') {
+    window.addEventListener('shell-lock-changed', (event) => {
+      if ((event as CustomEvent<{ locked?: boolean }>).detail?.locked === false) return;
+      requestId += 1;
+      latest.clear();
+      usage = null;
+      status = 'loading';
+    });
+    onSaverChange((saving) => { if (saving) latest.clear(); });
     window.addEventListener('shell-view-changed', (event) => {
       const panel = (event as CustomEvent<{ panel?: string }>).detail?.panel;
       const locked = document.documentElement.dataset.locked === 'true';
@@ -356,6 +372,7 @@ export function setupStorageUsage(native: boolean): void {
     });
     if (native) {
       void listen('wa://media-cache-cleared', () => {
+        latest.clear();
         if (!section.hidden) void load(true);
       }).catch(() => {});
     }

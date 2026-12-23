@@ -1,3 +1,4 @@
+import { typingText } from './group-authors';
 import type {
   Chat, ChatPresenceState, Message, MessageStatusEvent, PresenceEvent, Reaction,
 } from '../types/wa';
@@ -47,7 +48,7 @@ export function conversationStatusText(
   now: Date = new Date(),
 ): string {
   if (kind === 'channel') return '';
-  if (presence.typing) return 'Escribiendo…';
+  if (presence.typing) return presence.typing_by?.length ? typingText(presence.typing_by) : 'Escribiendo…';
   if (kind === 'direct' && presence.online) return 'En línea · Cifrado de extremo a extremo';
   if (kind === 'direct' && presence.online === false && presence.last_seen) {
     return lastSeenText(presence.last_seen, now);
@@ -101,6 +102,7 @@ export function presenceFromEvent(kind: Chat['kind'] | undefined, event: Presenc
   const direct = kind === 'direct';
   return {
     typing: event.typing === true,
+    ...(kind === 'group' && event.typing_by ? { typing_by: event.typing_by } : {}),
     online: direct ? event.online : null,
     last_seen: direct ? (event.last_seen ?? null) : null,
   };

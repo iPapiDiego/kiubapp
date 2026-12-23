@@ -63,6 +63,7 @@ func (m *Message) Clamp() {
 	clipText(m.Text)
 	clipText(m.Caption)
 	m.Media.clamp()
+	m.Link.clamp()
 	if q := m.Quoted; q != nil {
 		q.ID = ClipRunes(q.ID, MaxIDRunes)
 		q.SenderName = ClipRunes(q.SenderName, MaxNameRunes)

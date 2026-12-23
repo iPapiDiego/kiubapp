@@ -1,7 +1,7 @@
 //! Clasificación de errores del plugin y utilidades de bloqueo/ocupación.
 use crate::utils::error::AppError;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 pub(super) struct BusyGuard<'a>(pub(super) &'a AtomicBool);
 impl Drop for BusyGuard<'_> {
@@ -10,7 +10,11 @@ impl Drop for BusyGuard<'_> {
     }
 }
 
-pub(super) fn app_is_locked(app: &AppHandle) -> bool {
+pub(super) fn app_is_locked<R: Runtime>(app: &AppHandle<R>) -> bool {
+    #[cfg(test)]
+    if let Some(lock) = app.try_state::<super::TestLock>() {
+        return lock.0.load(Ordering::Acquire);
+    }
     app.try_state::<crate::services::lock::LockService>()
         .and_then(|lock| lock.status().ok())
         .map(|status| status.locked)

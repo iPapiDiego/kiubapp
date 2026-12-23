@@ -30,12 +30,16 @@ export interface ChatLast {
   sender_name?: string;
 }
 
+/** Llamada más reciente de un chat; se deriva del registro, no es un mensaje. */
+export type ChatCall = Pick<WaCall, 'direction' | 'kind' | 'timestamp' | 'duration_s'>;
+
 /** Chat data received from the sidecar; timestamps are Unix seconds. */
 export interface Chat {
   jid: string;
   name: string;
   kind: ChatKind;
   last: ChatLast | null;
+  call?: ChatCall;
   unread: number;
   pinned: boolean;
   archived: boolean;
@@ -60,9 +64,13 @@ export interface ChatsListParams {
   cursor: string | null;
 }
 export interface ChatsListResult { chats: Chat[]; next_cursor: string | null }
+/** Persona que está escribiendo en un grupo. */
+export interface TypingPerson { jid: string; name: string }
 export interface PresenceEvent {
   jid: string;
   typing: boolean;
+  /** Solo grupos: quién escribe, en orden de llegada. */
+  typing_by?: TypingPerson[];
   online: boolean | null;
   /** Segundos Unix; ausente con el sidecar anterior o si WhatsApp no lo informa. */
   last_seen?: number | null;
@@ -84,10 +92,13 @@ export interface Message {
   kind: MessageKind;
   text: string | null; caption: string | null;
   media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number } | null;
+  /** Vista previa que ya traía el mensaje; nunca se descarga nada. */
+  link?: LinkPreview | null;
   quoted: { id: string; sender_name: string; preview: string; kind?: MessageKind; has_thumb?: boolean; available?: boolean } | null;
   reactions: Reaction[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
   edited: boolean; starred: boolean;
 }
+export interface LinkPreview { url: string; domain: string; title: string; description: string; has_thumb: boolean }
 export interface Reaction { emoji: string; count: number; from_me: boolean }
 /** Mensaje fijado visible en la conversación. */
 export interface PinnedMessage { id: string; preview: string }
@@ -129,7 +140,11 @@ export interface WaCommunityGroup { jid: string; name: string; last: Chat['last'
 export interface WaCommunity { jid: string; name: string; avatar_available: boolean; groups: WaCommunityGroup[]; member_count: number }
 export interface WaCall { id: string; chat_jid: string; name: string; direction: 'in' | 'out' | 'missed'; kind: 'voice' | 'video'; timestamp: number; duration_s: number | null }
 export interface WaCallsParams { before: string | null; limit: number }
-export interface WaIncomingCall { chat_jid: string; name: string; kind: 'voice' | 'video' }
+export interface WaIncomingCall { call_id: string; chat_jid: string; name: string; kind: 'voice' | 'video'; muted: boolean }
+/** La llamada dejó de sonar: colgaron, se contestó o rechazó en otro dispositivo o llegó su registro. */
+export interface WaCallEnded { call_id: string; chat_jid: string; reason: 'terminated' | 'accepted_elsewhere' | 'rejected' | 'logged' }
+/** Cambió el registro de llamadas de un chat. */
+export interface WaCallLog { chat_jid: string }
 
 /** Adjunto en espera de envío; la ruta permanece en Rust. */
 export interface Attachment {

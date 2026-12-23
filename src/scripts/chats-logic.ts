@@ -1,4 +1,5 @@
 import type { Chat } from '../types/wa';
+import { lastActivity } from './call-log';
 
 /** Filtros disponibles en la cabecera de la lista de chats. */
 export type ChatFilter = 'all' | 'unread' | 'favorites' | 'groups';
@@ -154,11 +155,11 @@ export function matchesView(chat: Chat, view: ChatsViewParams): boolean {
 }
 
 function lastTimestamp(chat: Chat): number {
-  return chat.last?.timestamp ?? 0;
+  return lastActivity(chat)?.timestamp ?? 0;
 }
 
 function isEmptyGroup(chat: Chat): boolean {
-  return chat.kind === 'group' && !chat.last;
+  return chat.kind === 'group' && !lastActivity(chat);
 }
 
 /** Fijados primero y, dentro de cada grupo, por último mensaje más reciente.
@@ -306,4 +307,15 @@ export function paintedIndex(
   window: Pick<VirtualWindow, 'start' | 'end'>,
 ): number | null {
   return index < 0 || index < window.start || index >= window.end ? null : index;
+}
+
+/**
+ * `true` si la fila trae un mensaje ajeno nuevo: quien «escribía» ya escribió, aunque
+ * WhatsApp no avise de que paró y el sidecar tarde hasta 10 s en caducarlo.
+ */
+export function answeredTyping(previous: Pick<Chat, 'last'> | null, next: Pick<Chat, 'last'>): boolean {
+  const last = next.last;
+  if (!last || last.from_me) return false;
+  return last.timestamp > (previous?.last?.timestamp ?? 0)
+    || (last.timestamp === previous?.last?.timestamp && last.preview !== previous.last.preview);
 }
