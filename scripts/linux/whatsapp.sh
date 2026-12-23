@@ -77,9 +77,10 @@ install_deb() {
   download_verified "$tag" '*_amd64.deb'
   chmod 755 "$WORK"
   chmod 644 "$DOWNLOADED"
-  echo "Voy a instalar el paquete y sus dependencias con: sudo apt-get install $(basename "$DOWNLOADED")"
+  echo "Voy a instalar el paquete y sus dependencias con: sudo apt-get install --reinstall $(basename "$DOWNLOADED")"
   echo 'sudo puede pedir tu contraseña.'
-  sudo apt-get install -y "$DOWNLOADED"
+  # --reinstall: sin él, apt no hace nada si ya está esa versión (update --forzar).
+  sudo apt-get install -y --reinstall "$DOWNLOADED"
 }
 
 install_appimage() {
@@ -89,7 +90,7 @@ install_appimage() {
   mkdir -p "$(dirname "$APPIMAGE")" "$(dirname "$DESKTOP_FILE")" "$(dirname "$ICON_FILE")" "$(dirname "$VERSION_FILE")"
   chmod 755 "$DOWNLOADED"
   (cd "$WORK" && "$DOWNLOADED" --appimage-extract >/dev/null)
-  icon="$(find "$WORK/squashfs-root/usr/share/icons" -name '*.png' -path '*512x512*' | head -n 1)"
+  icon="$(find "$WORK/squashfs-root/usr/share/icons" -name '*.png' -path '*512x512*' 2>/dev/null | head -n 1 || true)"
   cp "${icon:-$WORK/squashfs-root/.DirIcon}" "$ICON_FILE"
   cp "$DOWNLOADED" "$APPIMAGE.nuevo"
   mv -f "$APPIMAGE.nuevo" "$APPIMAGE"
