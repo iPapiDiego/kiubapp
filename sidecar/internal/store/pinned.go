@@ -62,6 +62,7 @@ func pinnedFrom(db *sql.DB, chat string, now time.Time) (*PinnedMessage, error) 
 	if err = json.Unmarshal(data, &m); err != nil || m.Kind == "deleted" {
 		return nil, nil
 	}
+	m.Clamp()
 	return &PinnedMessage{ID: id, Preview: PreviewMessage(m)}, nil
 }
 

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waHistorySync"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -29,6 +31,8 @@ type Client struct {
 	groupAdmins          *groupAdminVerifier
 	mu                   sync.Mutex
 	presenceMu           sync.Mutex
+	watched              types.JID // chat directo abierto; protegido por mu
+	wantAvailable        bool      // última disponibilidad pedida por la app; protegido por mu
 	textFlightsMu        sync.Mutex
 	appStateMu           sync.Mutex
 	mutes                muteTimer
@@ -43,6 +47,11 @@ type Client struct {
 	historyRequested     bool
 	newslettersRequested bool
 	historyMu            sync.Mutex
+	historyDraining      bool
+	historyDrainAgain    bool
+	historyTicking       bool
+	historyDownload      func(context.Context, *waE2E.HistorySyncNotification) (*waHistorySync.HistorySync, error)
+	historyReceipt       func(context.Context, string)
 	historyPending       map[string]*historyFlight
 	historyUserPending   int
 	historyAutoRunning   bool
@@ -61,6 +70,7 @@ type Client struct {
 	container            *sqlstore.Container
 	client               connection
 	loggingOut           bool
+	drainTimeout         time.Duration
 	db                   *sql.DB
 	emitRaw              Emit
 	lastUnread           int
@@ -105,7 +115,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	if err = f.Close(); err != nil {
 		return nil, err
 	}
-	uri := (&url.URL{Scheme: "file", Path: path}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	uri := (&url.URL{Scheme: "file", Path: path}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
 	db, err := sql.Open("sqlite", uri)
 	if err != nil {
 		return nil, err
@@ -148,6 +158,9 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return cli.GetGroupInfo(ctx, group)
 	})
 	c.chats = chats
+	// Aún no hay envíos en curso: repara filas y mensajes atascados en pending.
+	// Un fallo aquí no impide arrancar.
+	_ = chats.RepairPending()
 	c.profileName = device.PushName
 	c.media = mediaCache
 	c.dataDir = dir
@@ -183,11 +196,19 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
+	configureHistoryDownload(cli)
+	configureDelivery(cli)
 	cli.AddEventHandler(func(event any) { c.onConnectionEvent(1, event) })
 	go c.unreadLoop()
 	return c, nil
 }
 func (c *Client) emit(event string, data any) {
+	// Tras un reinicio el avance vuelve a contar desde cero: mostrar lo ya guardado.
+	if progress, ok := data.(map[string]any); ok && event == "sync_progress" && c.chats != nil {
+		if count, _ := progress["chats"].(int); c.chats.ChatTotal() > count {
+			progress["chats"] = c.chats.ChatTotal()
+		}
+	}
 	if c.emitRaw != nil {
 		c.emitRaw(event, data)
 	}
@@ -203,6 +224,9 @@ func (c *Client) emit(event string, data any) {
 func (c *Client) setState(state string) {
 	c.mu.Lock()
 	c.state = state
+	if state == "disconnected" || state == "logged_out" {
+		c.wantAvailable = false
+	}
 	if state == "logged_out" {
 		c.profileName = ""
 		c.recoveryRunning = false
@@ -218,7 +242,7 @@ func (c *Client) setState(state string) {
 	if state == "disconnected" || state == "logged_out" {
 		c.stopAutoHistory()
 	}
-	c.emit("state", map[string]any{"state": state, "history": c.HistoryState()})
+	c.emit("state", c.statusData(state))
 }
 func (c *Client) State() string { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
 
@@ -280,6 +304,10 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 		c.profileName = v.Action.GetName()
 		c.mu.Unlock()
 	}
+	if _, ok := event.(*events.PushNameSetting); ok {
+		// Sin nombre visible SendPresence fallaba; se repite fuera del manejador.
+		c.retryPresence()
+	}
 	if info, ok := event.(*events.GroupInfo); ok && c.groupAdmins != nil {
 		c.groupAdmins.invalidate(info.JID)
 	}
@@ -291,11 +319,18 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 		c.setState("connected")
 		c.refreshMutes()
 		c.startRecovery()
+		c.startHistoryTicker()
+		c.drainHistory()
+	case *events.Message:
+		c.noteHistoryNotification(event.(*events.Message))
 	case *events.HistorySync:
 		c.setState(c.State())
 	case *events.Disconnected:
 		c.setState("disconnected")
 	case *events.PairSuccess:
+		if c.chats != nil {
+			_ = c.chats.MarkHistoryLinked(time.Now())
+		}
 		c.emit("paired", map[string]any{})
 		c.setState("connecting")
 	}
@@ -304,13 +339,18 @@ func (c *Client) emitError(code, message string) {
 	c.emit("error", map[string]any{"code": code, "message": message})
 }
 
-// ErrLogoutTimeout indica que venció el plazo de cierre remoto.
+// ErrLogoutTimeout indica que venció el plazo de cierre remoto; lo local sí se borró.
 var ErrLogoutTimeout = errors.New("logout timeout")
+
+// ErrRemoteLogout indica que WhatsApp no confirmó el cierre; lo local sí se borró.
+var ErrRemoteLogout = errors.New("remote logout unconfirmed")
 var ErrLogoutBusy = errors.New("logout in progress")
 var ErrLocalDelete = errors.New("local session deletion failed")
 
-const logoutTimeout = 15 * time.Second
+// La suma de los plazos queda por debajo de los 30 s que espera Rust.
+const logoutTimeout = 10 * time.Second
 const localDeleteTimeout = 5 * time.Second
+const logoutDrainTimeout = 3 * time.Second
 
 // BeginLogout ejecuta el cierre sin bloquear el lector de órdenes.
 func (c *Client) BeginLogout(done func(error)) error {
@@ -334,98 +374,72 @@ func (c *Client) beginLogoutForEpoch(remote bool, epoch uint64, done func(error)
 	}
 	go func() {
 		defer c.wg.Done()
-		err := c.operations.stop(localDeleteTimeout)
-		if err == nil {
-			c.stopPair()
-			if remote {
-				err = c.remoteLogout()
-			} else {
-				err = c.logout(logoutTimeout)
-			}
+		// Una operación lenta no impide cerrar: purgeLocalData repite el borrado.
+		_ = c.operations.stop(logoutDrainTimeout)
+		c.stopPair()
+		var err error
+		if remote {
+			err = c.remoteLogout()
 		} else {
-			err = ErrLocalDelete
+			err = c.logout(logoutTimeout)
 		}
-		if err == nil || errors.Is(err, ErrLogoutTimeout) {
-			c.operations.reset()
-		}
+		c.operations.reopen()
 		c.mu.Lock()
 		c.loggingOut = false
+		closing := c.closing
 		c.mu.Unlock()
+		if !remote && !closing && errors.Is(err, ErrLocalDelete) {
+			c.resumeAfterFailedLogout()
+		}
 		done(err)
 	}()
 	return nil
 }
 
+// resumeAfterFailedLogout reconecta la sesión que no se pudo borrar.
+func (c *Client) resumeAfterFailedLogout() {
+	if c.client.hasDevice() {
+		c.Start()
+		return
+	}
+	c.setState("disconnected")
+}
+
+// logout cierra en WhatsApp y borra en local; el borrado ocurre aunque la red falle.
 func (c *Client) logout(timeout time.Duration) error {
 	c.stopPair()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()
 	}
-	if !c.client.hasDevice() {
-		c.client.disconnect()
-		if err := c.clearSessionData(); err != nil {
-			return ErrLocalDelete
+	var remoteErr error
+	if c.client.hasDevice() {
+		ctx, cancel := context.WithTimeout(c.ctx, timeout)
+		err := c.client.logout(ctx)
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			remoteErr = ErrLogoutTimeout
+		} else if err != nil {
+			remoteErr = ErrRemoteLogout
 		}
-		if c.chats != nil {
-			if err := c.chats.Clear(); err != nil {
-				return ErrLocalDelete
-			}
-			if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
-				return ErrLocalDelete
-			}
-		}
-		if c.media != nil {
-			if err := c.media.Clear(); err != nil {
-				return ErrLocalDelete
-			}
-		}
-		c.replaceConnection()
-		c.resetAccountMemory()
-		c.setState("logged_out")
-		c.flushUnread()
-		return nil
+		cancel()
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, timeout)
-	err := c.client.logout(ctx)
-	timedOut := errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)
-	cancel()
-	if timedOut {
-		c.client.disconnect()
-		// La eliminación usa otro contexto porque el plazo de red ya ha vencido.
+	c.client.disconnect()
+	if remoteErr != nil {
+		// Otro contexto: el de red puede haber vencido.
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), localDeleteTimeout)
 		cleanupErr := c.client.deleteDevice(cleanupCtx)
 		cleanupCancel()
 		if cleanupErr != nil {
 			return ErrLocalDelete
 		}
-	} else if err != nil {
-		return errors.New("logout failed")
 	}
-	c.client.disconnect()
-	if err := c.clearSessionData(); err != nil {
-		return ErrLocalDelete
-	}
-	if c.chats != nil {
-		if err := c.chats.Clear(); err != nil {
-			return ErrLocalDelete
-		}
-		if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
-			return ErrLocalDelete
-		}
-	}
-	if c.media != nil {
-		if err := c.media.Clear(); err != nil {
-			return ErrLocalDelete
-		}
+	if err := c.purgeLocalData(); err != nil {
+		return err
 	}
 	c.replaceConnection()
 	c.resetAccountMemory()
 	c.setState("logged_out")
 	c.flushUnread()
-	if timedOut {
-		return ErrLogoutTimeout
-	}
-	return nil
+	return remoteErr
 }
 
 // Close cancela las operaciones y espera antes de cerrar SQLite.

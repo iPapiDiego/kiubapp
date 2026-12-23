@@ -1,28 +1,12 @@
 package waclient
 
-import (
-	"os"
-	"path/filepath"
-)
+import "go.mau.fi/whatsmeow/types"
 
 // remoteLogout handles a confirmed revocation without attempting another network logout.
 func (c *Client) remoteLogout() error {
 	c.client.disconnect()
-	if err := c.clearSessionData(); err != nil {
-		return ErrLocalDelete
-	}
-	if c.chats != nil {
-		if err := c.chats.Clear(); err != nil {
-			return ErrLocalDelete
-		}
-	}
-	if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
-		return ErrLocalDelete
-	}
-	if c.media != nil {
-		if err := c.media.Clear(); err != nil {
-			return ErrLocalDelete
-		}
+	if err := c.purgeLocalData(); err != nil {
+		return err
 	}
 	if c.groupAdmins != nil {
 		c.groupAdmins.clear()
@@ -33,6 +17,7 @@ func (c *Client) remoteLogout() error {
 	c.replaceConnection()
 	c.mu.Lock()
 	c.profileName = ""
+	c.watched = types.JID{}
 	c.historyRequested = false
 	c.newslettersRequested = false
 	c.mu.Unlock()
@@ -50,6 +35,7 @@ func (c *Client) resetAccountMemory() {
 	}
 	c.mu.Lock()
 	c.profileName = ""
+	c.watched = types.JID{}
 	c.historyRequested = false
 	c.newslettersRequested = false
 	c.mu.Unlock()

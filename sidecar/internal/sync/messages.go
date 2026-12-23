@@ -79,6 +79,7 @@ func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, 
 	if info.IsFromMe {
 		out.Status = status("sent")
 	}
+	out.Clamp()
 	return out
 }
 func limitText(s string) string {
@@ -237,7 +238,8 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 	if out.ID == "" {
 		return false
 	}
-	if old, err := e.Store.GetMessage(chat, out.ID); err == nil {
+	old, oldErr := e.Store.GetMessage(chat, out.ID)
+	if oldErr == nil {
 		out.ClientID = old.ClientID
 		out.RetryPayload = old.RetryPayload
 		out.Reactions = old.Reactions
@@ -247,6 +249,10 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 	}
 	if e.Store.PutMessage(out) != nil {
 		return false
+	}
+	// El eco o el historial de un envío propio también puede avanzar su fila.
+	if oldErr == nil && out.FromMe {
+		e.Store.SyncLast(chat, out.ID, "", e.emitRow)
 	}
 	if out.Media != nil && !skip {
 		if e.Store.SaveMedia(chat, out.ID, core) != nil {

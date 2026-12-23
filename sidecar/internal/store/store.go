@@ -69,6 +69,8 @@ type Store struct {
 	path   string
 	uri    string
 	mu     sync.Mutex
+	// lastMu serializa la sincronización de Chat.Last.Status y su emisión.
+	lastMu sync.Mutex
 }
 
 // Open crea una base privada y aplica las migraciones idempotentes.
@@ -86,7 +88,7 @@ func Open(dir string) (*Store, error) {
 	if e = f.Close(); e != nil {
 		return nil, e
 	}
-	uri := (&url.URL{Scheme: "file", Path: p}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	uri := (&url.URL{Scheme: "file", Path: p}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
 	db, e := sql.Open("sqlite", uri)
 	if e != nil {
 		return nil, e
@@ -111,6 +113,10 @@ func Open(dir string) (*Store, error) {
 		return nil, e
 	}
 	if e = s.migratePinned(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateHistoryPending(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -144,6 +150,7 @@ func (s *Store) get(jid string) (Chat, error) {
 		return c, e
 	}
 	e = json.Unmarshal(b, &c)
+	c.clamp()
 	c.expireMute(time.Now())
 	if e == nil && c.Last != nil {
 		e = s.db.QueryRow("SELECT id FROM last_message WHERE jid=?", jid).Scan(&c.Last.ID)
@@ -263,7 +270,7 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM pending_history; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
 	if e != nil {
 		return e
 	}
@@ -385,6 +392,7 @@ func (s *Store) List(q Query) (Page, error) {
 		}
 		c.expireMute(time.Now())
 		c.ContactOnly = false
+		c.clamp()
 		c.Name = CleanName(c.Name)
 		if jid, err := types.ParseJID(c.JID); err == nil {
 			if jid == types.StatusBroadcastJID {

@@ -52,16 +52,8 @@ func (c *Client) chatAction(parent context.Context, a protocol.ChatArgs) (any, e
 	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 	defer cancel()
 	receipts := func(ctx context.Context, batches []*readBatch, chat types.JID) {
-		for _, g := range batches {
-			for ids := g.ids; len(ids) > 0; {
-				n := min(len(ids), 100)
-				// La lectura ya está confirmada por app state; un recibo fallido no la revierte.
-				if cli.MarkRead(ctx, ids[:n], g.latest, chat, g.sender) != nil {
-					return
-				}
-				ids = ids[n:]
-			}
-		}
+		// La lectura ya está confirmada por app state; un recibo fallido no la revierte.
+		_ = sendReadBatches(ctx, cli.MarkRead, batches, chat, a.ReadReceipts)
 	}
 	// Dos parches simultáneos de la misma colección entran en conflicto de versión.
 	c.appStateMu.Lock()

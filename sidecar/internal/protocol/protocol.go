@@ -63,7 +63,7 @@ func Parse(line []byte) (Command, *Error) {
 		return c, fault("invalid_args", "Invalid command arguments")
 	}
 	switch c.Cmd {
-	case "status", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage":
+	case "status", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage", "free_memory":
 		if len(args) != 0 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
@@ -122,18 +122,38 @@ func Parse(line []byte) (Command, *Error) {
 // Writer serializes concurrent responses and events to a single NDJSON stream.
 type Writer struct {
 	mu  sync.Mutex
-	enc *json.Encoder
+	out io.Writer
 }
 
-func NewWriter(w io.Writer) *Writer { return &Writer{enc: json.NewEncoder(w)} }
-func (w *Writer) write(v any) error { w.mu.Lock(); defer w.mu.Unlock(); return w.enc.Encode(v) }
+var errLineTooLarge = errors.New("line too large")
+
+func NewWriter(w io.Writer) *Writer { return &Writer{out: w} }
+
+// write no emite líneas que Rust descartaría: dejarían la petición colgada.
+func (w *Writer) write(v any) error {
+	line, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	if len(line) > MaxLine {
+		return errLineTooLarge
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_, err = w.out.Write(append(line, '\n'))
+	return err
+}
 func (w *Writer) Success(id string, data any) error {
-	return w.write(struct {
+	err := w.write(struct {
 		V    int    `json:"v"`
 		ID   string `json:"id"`
 		OK   bool   `json:"ok"`
 		Data any    `json:"data"`
 	}{1, id, true, data})
+	if errors.Is(err, errLineTooLarge) {
+		return w.Failure(id, fault("response_too_large", "Response exceeds size limit"))
+	}
+	return err
 }
 func (w *Writer) Failure(id string, e *Error) error {
 	return w.write(struct {

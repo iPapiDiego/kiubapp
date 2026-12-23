@@ -74,6 +74,23 @@ func (g *operationGate) reset() {
 	g.blocked = false
 }
 
+// idle se cierra cuando no queda ninguna operación en curso.
+func (g *operationGate) idle() <-chan struct{} {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.drained
+}
+
+// reopen admite operaciones nuevas aunque alguna cancelada no haya terminado;
+// las rezagadas conservan su contexto cancelado.
+func (g *operationGate) reopen() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.cancel()
+	g.ctx, g.cancel = context.WithCancel(g.parent)
+	g.blocked = false
+}
+
 // startOperation registers a worker before Close can wait for it.
 func (c *Client) startOperation() (context.Context, func(), bool) {
 	c.mu.Lock()

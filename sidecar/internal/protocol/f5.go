@@ -19,6 +19,8 @@ type F5Args struct {
 	CallID     *string `json:"call_id"`
 	Before     *string `json:"before"`
 	Limit      *int    `json:"limit"`
+	// ReadReceipts solo viaja en status_seen; ausente equivale a activadas.
+	ReadReceipts *bool `json:"read_receipts"`
 }
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -50,7 +52,7 @@ func parseF5(cmd string, raw json.RawMessage) (F5Args, bool) {
 	case "profile_set_about":
 		return a, len(fields) == 1 && a.About != nil && utf8.RuneCountInString(*a.About) <= 139
 	case "status_seen":
-		return a, len(fields) == 2 && jid && id
+		return a, len(fields) == 2+receiptFields(a.ReadReceipts) && jid && id
 	case "status_reply":
 		return a, len(fields) == 4 && writeJid && id && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 65536
 	case "status_post_text":

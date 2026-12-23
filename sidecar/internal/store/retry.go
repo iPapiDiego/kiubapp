@@ -11,6 +11,7 @@ type storedMessage struct {
 }
 
 func marshalStoredMessage(m Message) ([]byte, error) {
+	m.Clamp()
 	stored := storedMessage{
 		Message: m, RetryPayload: m.RetryPayload,
 		OriginalChatJID: m.OriginalChatJID, ServerID: m.ServerID,
@@ -35,6 +36,7 @@ func unmarshalStoredMessage(data []byte, m *Message) error {
 	m.RetryPayload = stored.RetryPayload
 	m.OriginalChatJID = stored.OriginalChatJID
 	m.ServerID = stored.ServerID
+	m.Clamp()
 	return nil
 }
 

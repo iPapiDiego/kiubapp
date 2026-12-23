@@ -16,6 +16,7 @@ func CleanName(name string) string {
 	if cleaned == "" {
 		return ""
 	}
+	cleaned = strings.TrimFunc(ClipRunes(cleaned, MaxNameRunes), invisible)
 	for _, r := range cleaned {
 		if !invisible(r) {
 			return cleaned
@@ -81,6 +82,9 @@ func FallbackName(jid types.JID) string {
 		}
 		return fallbackBroadcast
 	case types.DefaultUserServer:
+		if jid.User == "0" {
+			return OfficialChatName
+		}
 		if jid.User != "" && strings.Trim(jid.User, "0123456789") == "" {
 			raw := "+" + jid.User
 			if n, err := phonenumbers.Parse(raw, ""); err == nil {

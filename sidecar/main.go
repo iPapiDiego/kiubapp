@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	"whatsapp-app/sidecar/internal/protocol"
@@ -35,7 +36,7 @@ func main() {
 		empty := map[string]any{}
 		switch command.Cmd {
 		case "status":
-			_ = w.Success(command.ID, map[string]any{"state": client.State(), "history": client.HistoryState()})
+			_ = w.Success(command.ID, client.StatusData())
 		case "pair_qr", "pair_phone":
 			if client.Pair(command.Phone) != nil {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "pair_unavailable", Message: "Pairing unavailable"})
@@ -116,6 +117,10 @@ func main() {
 			} else {
 				_ = w.Success(command.ID, empty)
 			}
+		case "free_memory":
+			// Solo devuelve al sistema la memoria libre; no cierra ni vacía nada.
+			debug.FreeOSMemory()
+			_ = w.Success(command.ID, empty)
 		case "storage_usage":
 			if usage, err := client.StorageUsage(); err != nil {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "storage_unavailable", Message: "Storage unavailable"})
@@ -124,15 +129,10 @@ func main() {
 			}
 		case "logout":
 			err := client.BeginLogout(func(err error) {
-				switch {
-				case errors.Is(err, waclient.ErrLogoutTimeout):
-					_ = w.Failure(command.ID, &protocol.Error{Code: "logout_timeout", Message: "Logout timed out"})
-				case errors.Is(err, waclient.ErrLocalDelete):
-					_ = w.Failure(command.ID, &protocol.Error{Code: "local_delete_failed", Message: "Local session deletion failed"})
-				case err != nil:
-					_ = w.Failure(command.ID, &protocol.Error{Code: "logout_failed", Message: "Logout failed"})
-				default:
-					_ = w.Success(command.ID, empty)
+				if data, problem := logoutReply(err); problem != nil {
+					_ = w.Failure(command.ID, problem)
+				} else {
+					_ = w.Success(command.ID, data)
 				}
 			})
 			if err != nil {
@@ -146,6 +146,20 @@ func main() {
 	})
 	if err != nil {
 		_ = w.Failure("", &protocol.Error{Code: "line_too_large", Message: "Command exceeds size limit"})
+	}
+}
+
+// logoutReply traduce el cierre: remote=false indica que solo se borró este equipo.
+func logoutReply(err error) (map[string]any, *protocol.Error) {
+	switch {
+	case err == nil:
+		return map[string]any{"remote": true}, nil
+	case errors.Is(err, waclient.ErrLogoutTimeout), errors.Is(err, waclient.ErrRemoteLogout):
+		return map[string]any{"remote": false}, nil
+	case errors.Is(err, waclient.ErrLocalDelete):
+		return nil, &protocol.Error{Code: "local_delete_failed", Message: "Local session deletion failed"}
+	default:
+		return nil, &protocol.Error{Code: "logout_failed", Message: "Logout failed"}
 	}
 }
 func logTechnical(level, message string) {

@@ -6,6 +6,9 @@ import (
 	"go.mau.fi/whatsmeow/proto/waHistorySync"
 )
 
+// HistoryIdleLimit es el tiempo sin bloques tras el cual la carga se da por detenida.
+const HistoryIdleLimit = 30 * time.Minute
+
 type historyProgress struct {
 	active  bool
 	phase   string
@@ -78,7 +81,7 @@ func (e *Engine) updateHistoryProgress(p int, complete bool, chatIDs []string) {
 	}
 	delay := e.historyStall
 	if delay <= 0 {
-		delay = 2 * time.Minute
+		delay = HistoryIdleLimit
 	}
 	e.stallTimer = time.AfterFunc(delay, func() {
 		e.progressMu.Lock()

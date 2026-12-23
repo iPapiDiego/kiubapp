@@ -1,13 +1,63 @@
 package waclient
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 )
+
+// purgeLocalData borra la cuenta. Si quedan operaciones canceladas sin terminar,
+// las espera un plazo y borra otra vez lo que hayan escrito.
+func (c *Client) purgeLocalData() error {
+	drained := c.operations.idle()
+	straggling := false
+	select {
+	case <-drained:
+	default:
+		straggling = true
+	}
+	if err := c.purgeOnce(); err != nil || !straggling {
+		return err
+	}
+	timer := time.NewTimer(logoutDrainTimeout)
+	defer timer.Stop()
+	select {
+	case <-drained:
+		return c.purgeOnce()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func (c *Client) purgeOnce() error {
+	if err := c.clearSessionData(); err != nil {
+		return ErrLocalDelete
+	}
+	if c.chats != nil {
+		if err := c.chats.Clear(); err != nil {
+			return ErrLocalDelete
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
+		return ErrLocalDelete
+	}
+	if c.media != nil {
+		if err := c.media.Clear(); err != nil {
+			return ErrLocalDelete
+		}
+	}
+	return nil
+}
 
 // clearSessionData removes account tables while preserving the schema version.
 func (c *Client) clearSessionData() error {
-	tx, err := c.db.Begin()
+	// Con una sola conexión SQLite, el plazo evita esperar indefinidamente.
+	ctx, cancel := context.WithTimeout(context.Background(), localDeleteTimeout)
+	defer cancel()
+	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -41,5 +91,11 @@ func (c *Client) clearSessionData() error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	// Fuera de la transacción y sin condicionar el cierre: las filas ya están
+	// borradas; VACUUM solo elimina restos anteriores a secure_delete.
+	_, _ = c.db.ExecContext(ctx, "VACUUM")
+	return nil
 }

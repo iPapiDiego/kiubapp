@@ -44,6 +44,8 @@ func (s *Store) PutStatus(jid, name string, item StatusItem, source []byte, now 
 	if item.Timestamp <= now.Add(-24*time.Hour).Unix() || item.Timestamp > now.Add(5*time.Minute).Unix() {
 		return nil
 	}
+	item.clamp()
+	name = ClipRunes(name, MaxNameRunes)
 	b, err := json.Marshal(struct {
 		Item  StatusItem `json:"item"`
 		Media *Media     `json:"media"`
@@ -95,6 +97,8 @@ func (s *Store) Statuses(now time.Time) ([]StatusGroup, error) {
 		}
 		item = record.Item
 		item.Media = record.Media
+		item.clamp()
+		name = ClipRunes(name, MaxNameRunes)
 		item.Viewed = viewed
 		i, ok := index[jid]
 		if !ok {
@@ -137,6 +141,7 @@ func (s *Store) Status(jid, id string) (StatusItem, []byte, error) {
 		err = json.Unmarshal(b, &record)
 		item = record.Item
 		item.Media = record.Media
+		item.clamp()
 		item.Viewed = viewed
 	}
 	return item, src, err
@@ -144,6 +149,7 @@ func (s *Store) Status(jid, id string) (StatusItem, []byte, error) {
 func (s *Store) PutCall(c Call) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	c.Name = ClipRunes(c.Name, MaxNameRunes)
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err

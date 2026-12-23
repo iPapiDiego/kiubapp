@@ -10,6 +10,8 @@ type ChatArgs struct {
 	ChatJID   string  `json:"chat_jid"`
 	Action    string  `json:"action"`
 	DurationS *uint32 `json:"duration_s"`
+	// ReadReceipts solo acompaña a mark_read; ausente equivale a activadas.
+	ReadReceipts *bool `json:"read_receipts"`
 }
 
 // Duraciones de silencio admitidas; nil significa siempre.
@@ -35,7 +37,7 @@ func parseChat(cmd string, raw json.RawMessage) (ChatArgs, bool) {
 	if cmd != "chat_action" {
 		return a, len(fields) == 1 && validJID(a.ChatJID)
 	}
-	if _, ok := fields["duration_s"]; !ok || len(fields) != 3 || !validWritableJID(a.ChatJID) {
+	if _, ok := fields["duration_s"]; !ok || len(fields) != 3+receiptFields(a.ReadReceipts) || a.ReadReceipts != nil && a.Action != "mark_read" || !validWritableJID(a.ChatJID) {
 		return a, false
 	}
 	switch a.Action {

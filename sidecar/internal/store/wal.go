@@ -37,6 +37,9 @@ func (s *Store) resetWAL() (result error) {
 			return err
 		}
 	}
+	// Compacta los restos anteriores a secure_delete. Es limpieza adicional: un
+	// disco lleno o una base ocupada no deben impedir cerrar sesión.
+	_, _ = s.db.Exec("VACUUM")
 	if err := s.db.QueryRow("PRAGMA journal_mode=WAL").Scan(&mode); err != nil {
 		return err
 	}

@@ -51,6 +51,9 @@ func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
 			c.Name = current
 		}
 		f(c)
+		if jid.User == "0" && jid.Server == types.DefaultUserServer {
+			c.Name = store.OfficialChatName
+		}
 	})
 	if err == nil {
 		e.Emit("chat_upsert", map[string]any{"chat": c})
@@ -99,7 +102,7 @@ func (e *Engine) Handle(event any) {
 			})
 		}
 	case *events.HistorySync:
-		e.history(v)
+		e.HistoryBlock(v)
 	case *events.Message:
 		e.message(v)
 	case *events.Receipt:
@@ -179,7 +182,9 @@ func (e *Engine) Handle(event any) {
 			return
 		}
 		online := !v.Unavailable
-		e.setPresence(e.Canonical(v.From).String(), nil, &online)
+		e.setPresence(e.Canonical(v.From).String(), nil, &online, v.LastSeen)
+	case *events.Disconnected:
+		e.ClearPresence()
 	}
 }
 func (e *Engine) message(v *events.Message) {
@@ -347,6 +352,7 @@ func (e *Engine) historyLegacy(v *events.HistorySync) {
 				}
 			}
 			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {
+				store.KeepStatus(candidate, c.Last)
 				c.Last = candidate
 			}
 		}) {

@@ -39,6 +39,8 @@ func newConnection(container *sqlstore.Container, handler func(any)) connection 
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
 	cli.InitialAutoReconnect = true
+	configureHistoryDownload(cli)
+	configureDelivery(cli)
 	cli.AddEventHandler(handler)
 	return &whatsmeowConnection{cli}
 }

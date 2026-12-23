@@ -237,11 +237,11 @@ func (s *Store) ListMessages(chat string, limit int, before *string) (MessagePag
 	// El transporte limita cada línea; se entrega un cursor antes de excederlo.
 	count, size := 0, 0
 	for count < len(list) && count < limit {
-		b, err := json.Marshal(list[count])
+		b, err := encodeForReply(&list[count])
 		if err != nil {
 			return out, err
 		}
-		if count > 0 && size+len(b) > 900000 {
+		if count > 0 && size+len(b) > pageBytes {
 			break
 		}
 		size += len(b)

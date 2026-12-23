@@ -69,6 +69,7 @@ func (s *Store) SearchMessages(chat, query string, limit int, cursor *string) (S
 		if err := json.Unmarshal(b, &m); err != nil {
 			return out, err
 		}
+		m.Clamp()
 		if m.Kind == "deleted" {
 			continue
 		}

@@ -47,6 +47,7 @@ func (c *Client) sendMediaOnce(parent context.Context, jid types.JID, a protocol
 			id := mediaMessageID(*a.ClientID)
 			if failed, updateErr := c.chats.UpdateMessageStatus(jid.String(), id, "failed"); updateErr == nil {
 				c.emit("message_upsert", map[string]any{"message": failed})
+				c.chats.SyncLast(jid.String(), id, "", c.emitRow)
 			}
 		}
 		return result, err
@@ -77,6 +78,7 @@ func (c *Client) reserveMedia(jid types.JID, a protocol.MediaArgs) (*store.Messa
 		}
 		if owned {
 			c.emit("message_upsert", map[string]any{"message": claimed})
+			c.chats.AdoptLast(claimed, c.emitRow)
 		}
 		return &claimed, owned, nil
 	case !errors.Is(err, sql.ErrNoRows):
@@ -96,6 +98,7 @@ func (c *Client) reserveMedia(jid types.JID, a protocol.MediaArgs) (*store.Messa
 		return nil, false, err
 	}
 	c.emit("message_upsert", map[string]any{"message": item})
+	c.chats.AdoptLast(item, c.emitRow)
 	return &item, true, nil
 }
 
@@ -171,16 +174,7 @@ func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.
 		return nil, err
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
-	if chat, e := c.chats.Update(jid.String(), func(chat *store.Chat) {
-		label := map[string]string{"image": "📷 Foto", "video": "📹 Vídeo", "audio": "🎤 Audio", "document": "📄 Documento"}[*a.Kind]
-		last := &store.Last{ID: id, Preview: label, FromMe: true, Timestamp: m.Timestamp, Status: &pending}
-		store.ApplyLastMetadata(last, m, false)
-		if chat.Last == nil || chat.Last.Timestamp <= m.Timestamp {
-			chat.Last = last
-		}
-	}); e == nil {
-		c.emit("chat_upsert", map[string]any{"chat": chat})
-	}
+	c.chats.AdoptLast(m, c.emitRow)
 	resp, err := net.send(ctx, jid, body, whatsmeow.SendRequestExtra{ID: id, Timeout: 20 * time.Second})
 	if err != nil {
 		return nil, err
@@ -193,6 +187,7 @@ func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.
 		return nil, err
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.SyncLast(jid.String(), id, "", c.emitRow)
 	return map[string]any{"message": m}, nil
 }
 

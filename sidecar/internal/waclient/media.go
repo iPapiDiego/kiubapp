@@ -104,7 +104,7 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 			if err != nil {
 				return nil, errors.New("cache unavailable")
 			}
-			return map[string]any{"path": path, "mime": m.Media.MIME, "size": info.Size()}, nil
+			return c.mediaResult(chat, m.ID, m.Media.MIME, path, info.Size()), nil
 		}
 		if conn == nil || !conn.IsConnected() {
 			return nil, errors.New("unavailable")
@@ -177,7 +177,7 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 			return nil, err
 		}
 		c.emit("media_progress", map[string]any{"chat_jid": chat, "message_id": m.ID, "received": size, "total": size})
-		return map[string]any{"path": path, "mime": m.Media.MIME, "size": size}, nil
+		return c.mediaResult(chat, m.ID, m.Media.MIME, path, size), nil
 	}
 	return nil, errors.New("unknown command")
 }

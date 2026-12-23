@@ -83,6 +83,7 @@ func (s *Store) Gallery(kinds []string, chat *string, starred bool, limit int, b
 		if err = json.Unmarshal(b, &m); err != nil {
 			return out, err
 		}
+		m.Clamp()
 		if chat != nil && m.ChatJID != *chat || starred && !m.Starred {
 			continue
 		}
@@ -98,12 +99,15 @@ func (s *Store) Gallery(kinds []string, chat *string, starred bool, limit int, b
 				continue
 			}
 		}
+		if _, e := encodeForReply(&m); e != nil {
+			return out, e
+		}
 		item := GalleryItem{m}
 		encoded, e := json.Marshal(item)
 		if e != nil {
 			return out, e
 		}
-		if len(out.Items) > 0 && (len(out.Items) >= limit || size+len(encoded) > 900000) {
+		if len(out.Items) > 0 && (len(out.Items) >= limit || size+len(encoded) > pageBytes) {
 			last := out.Items[len(out.Items)-1].Message
 			b, _ := json.Marshal(galleryCursor{last.Timestamp, last.ID, last.ChatJID, filter})
 			v := base64.RawURLEncoding.EncodeToString(b)

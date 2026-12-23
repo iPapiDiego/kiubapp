@@ -1,7 +1,12 @@
 package store
 
+import "errors"
+
 // React conserva una reacción por autor y devuelve el agregado actualizado.
 func (s *Store) React(chat, id, actor, emoji string, fromMe bool) ([]Reaction, error) {
+	if len(emoji) > MaxEmojiBytes {
+		return nil, errors.New("invalid reaction")
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m, err := s.getMessage(chat, id)
@@ -39,6 +44,7 @@ func (s *Store) React(chat, id, actor, emoji string, fromMe bool) ([]Reaction, e
 	if err != nil {
 		return nil, err
 	}
+	result = clampReactions(result)
 	m.Reactions = result
 	b, err := marshalStoredMessage(m)
 	if err != nil {

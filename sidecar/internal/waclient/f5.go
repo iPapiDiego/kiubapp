@@ -2,6 +2,7 @@ package waclient
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -100,7 +101,8 @@ func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Ar
 		if err != nil {
 			return nil, err
 		}
-		if err = cli.MarkRead(ctx, []types.MessageID{item.ID}, time.Unix(item.Timestamp, 0), types.StatusBroadcastJID, jid); err != nil {
+		batch := []*readBatch{{sender: jid, ids: []types.MessageID{item.ID}, latest: time.Unix(item.Timestamp, 0)}}
+		if err = sendReadBatches(ctx, cli.MarkRead, batch, types.StatusBroadcastJID, a.ReadReceipts); err != nil {
 			return nil, err
 		}
 		if err = c.chats.MarkStatusSeen(jid.String(), item.ID); err != nil {
@@ -206,27 +208,75 @@ func (c *Client) replyStatus(ctx context.Context, cli *whatsmeow.Client, a proto
 	if err != nil {
 		return nil, err
 	}
-	if old, err := c.chats.FindClient(*a.ClientID); err == nil {
+	return c.withTextFlight(ctx, *a.ClientID, func() (any, error) {
+		return c.replyStatusOnce(ctx, jid, cli.Store.GetJID().ToNonAD(), c.syncer.FallbackName(jid), item, a, cli.SendMessage)
+	})
+}
+
+// replyStatusOnce guarda la respuesta como pending antes de enviarla, para que
+// la fila aparezca al momento y no se pierda un recibo temprano. Si falla queda
+// failed y puede reintentarse con el mismo client_id.
+func (c *Client) replyStatusOnce(ctx context.Context, jid, own types.JID, author string, item store.StatusItem, a protocol.F5Args, send func(context.Context, types.JID, *waE2E.Message, ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)) (any, error) {
+	old, findErr := c.chats.FindClient(*a.ClientID)
+	if findErr == nil && (old.Status == nil || *old.Status != "failed") {
 		return map[string]any{"message": old}, nil
 	}
+	if findErr != nil && !errors.Is(findErr, sql.ErrNoRows) {
+		return nil, findErr
+	}
+	m, body, claimed, err := c.reserveStatusReply(jid, own, author, item, a, old, findErr == nil)
+	if err != nil {
+		return nil, err
+	}
+	if !claimed {
+		return map[string]any{"message": m}, nil
+	}
+	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.AdoptLast(m, c.emitRow)
+	_, sendErr := send(ctx, jid, body, whatsmeow.SendRequestExtra{ID: m.ID, Timeout: 20 * time.Second})
+	result := "sent"
+	if sendErr != nil {
+		result = "failed"
+	}
+	m, err = c.chats.UpdateMessageStatus(jid.String(), m.ID, result)
+	if err != nil {
+		return nil, err
+	}
+	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.SyncLast(jid.String(), m.ID, "", c.emitRow)
+	if sendErr != nil {
+		return nil, sendErr
+	}
+	return map[string]any{"message": m}, nil
+}
+
+func (c *Client) reserveStatusReply(jid, own types.JID, author string, item store.StatusItem, a protocol.F5Args, old store.Message, retry bool) (store.Message, *waE2E.Message, bool, error) {
 	text := ""
 	if item.Text != nil {
 		text = *item.Text
 	}
 	quoted := &waE2E.ContextInfo{StanzaID: &item.ID, Participant: proto.String(jid.String()), RemoteJID: proto.String(types.StatusBroadcastJID.String()), QuotedMessage: &waE2E.Message{Conversation: &text}}
 	body := &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: a.Text, ContextInfo: quoted}}
-	id := strings.ToUpper(strings.ReplaceAll(*a.ClientID, "-", ""))
-	resp, err := cli.SendMessage(ctx, jid, body, whatsmeow.SendRequestExtra{ID: id, Timeout: 20 * time.Second})
+	id := mediaMessageID(*a.ClientID)
+	if retry {
+		if old.ChatJID != jid.String() || old.ID != id {
+			return old, nil, false, errors.New("client id does not match message")
+		}
+		if len(old.RetryPayload) > 0 {
+			if err := proto.Unmarshal(old.RetryPayload, body); err != nil {
+				return old, nil, false, err
+			}
+		}
+		m, claimed, err := c.chats.BeginTextRetry(jid.String(), id)
+		return m, body, claimed, err
+	}
+	payload, err := proto.Marshal(body)
 	if err != nil {
-		return nil, err
+		return old, nil, false, err
 	}
-	state := "sent"
-	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: cli.Store.GetJID().ToNonAD().String(), SenderName: "Tú", FromMe: true, Timestamp: resp.Timestamp.Unix(), Kind: "text", Text: a.Text, Status: &state, ClientID: *a.ClientID, Reactions: []store.Reaction{}, Quoted: &store.Quoted{ID: item.ID, SenderName: c.syncer.FallbackName(jid), Preview: short(text)}}
-	if err = c.chats.PutMessage(m); err != nil {
-		return nil, err
-	}
-	c.emit("message_upsert", map[string]any{"message": m})
-	return map[string]any{"message": m}, nil
+	pending := "pending"
+	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: "text", Text: a.Text, Status: &pending, ClientID: *a.ClientID, RetryPayload: payload, Reactions: []store.Reaction{}, Quoted: &store.Quoted{ID: item.ID, SenderName: author, Preview: short(text)}}
+	return m, body, true, c.chats.PutMessage(m)
 }
 func short(s string) string {
 	r := []rune(s)

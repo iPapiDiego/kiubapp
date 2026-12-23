@@ -16,10 +16,11 @@ import (
 
 const historyBatchSize = 500
 
-// history procesa un bloque de historial: guarda por lotes, actualiza chats y avance.
-func (e *Engine) history(v *events.HistorySync) {
+// HistoryBlock procesa un bloque de historial: guarda por lotes, actualiza chats y
+// avance. Devuelve false si algo no se pudo guardar y conviene reintentar.
+func (e *Engine) HistoryBlock(v *events.HistorySync) bool {
 	if v.Data == nil {
-		return
+		return true
 	}
 	e.historyMu.Lock()
 	defer e.historyMu.Unlock()
@@ -65,10 +66,10 @@ func (e *Engine) history(v *events.HistorySync) {
 		for _, id := range chatIDs {
 			e.notifyOnDemand(id)
 		}
-		return
+		return successful
 	}
 	if !initial {
-		return
+		return successful
 	}
 	if typ == waHistorySync.HistorySync_FULL && !successful {
 		e.historyFailed = true
@@ -87,7 +88,13 @@ func (e *Engine) history(v *events.HistorySync) {
 	if typ == waHistorySync.HistorySync_FULL && p >= 100 {
 		e.historyStarted = false
 	}
+	// El 100 % de una fase intermedia no significa que la carga haya terminado.
+	if !complete && p > 99 {
+		p = 99
+	}
+	_ = e.Store.MarkHistoryBlock(time.Now(), p)
 	e.updateHistoryProgress(p, complete, chatIDs)
+	return successful
 }
 
 func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawChat string, jid types.JID, updateChat bool) bool {
@@ -210,6 +217,7 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 				}
 			}
 			if candidate != nil && (c.Last == nil || candidate.Timestamp > c.Last.Timestamp) {
+				store.KeepStatus(candidate, c.Last)
 				c.Last = candidate
 			}
 		}) {

@@ -20,6 +20,8 @@ type Conversation struct {
 	Emoji     *string `json:"emoji"`
 	Typing    *bool   `json:"typing"`
 	Available *bool   `json:"available"`
+	// ReadReceipts solo viaja en mark_read; ausente equivale a activadas.
+	ReadReceipts *bool `json:"read_receipts"`
 }
 
 func validJIDWith(raw string, writable bool) bool {
@@ -43,6 +45,14 @@ func validJID(raw string) bool { return validJIDWith(raw, false) }
 
 // validWritableJID limits writes to direct, LID and group chats.
 func validWritableJID(raw string) bool { return validJIDWith(raw, true) }
+
+// receiptFields cuenta el campo opcional read_receipts; un null no se admite.
+func receiptFields(readReceipts *bool) int {
+	if readReceipts == nil {
+		return 0
+	}
+	return 1
+}
 
 func validID(s string) bool { return len(s) > 0 && len(s) <= 256 }
 func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
@@ -79,7 +89,7 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	case "messages_older":
 		return v, read && len(fields) == 1
 	case "mark_read":
-		return v, read && len(fields) == 1
+		return v, read && len(fields) == 1+receiptFields(v.ReadReceipts)
 	case "send_text":
 		if !write || len(fields) != 4 || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) {
 			return v, false

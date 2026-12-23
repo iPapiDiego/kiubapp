@@ -43,10 +43,18 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	jid = c.syncer.Canonical(jid)
 	chat := jid.String()
 	if cmd == "mark_read" {
-		return c.markReadChat(parent, jid)
+		return c.markReadChat(parent, jid, a.ReadReceipts)
 	}
 	if cmd == "discard_failed" {
 		return c.discardFailed(chat, *a.ClientID)
+	}
+	// Antes de exigir conexión: el chat elegido se recuerda para suscribirlo después.
+	// Solo suscribe; la disponibilidad propia se publica con set_presence.
+	if cmd == "subscribe_presence" {
+		if err := c.watchPresence(parent, jid); err != nil {
+			return nil, err
+		}
+		return map[string]any{}, nil
 	}
 	c.mu.Lock()
 	current := c.client
@@ -66,11 +74,6 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 			state = types.ChatPresenceComposing
 		}
 		err = conn.client.SendChatPresence(ctx, jid, state, types.ChatPresenceMediaText)
-	case "subscribe_presence":
-		// Solo suscribe: la disponibilidad propia se publica con set_presence.
-		if jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer {
-			err = conn.client.SubscribePresence(ctx, jid)
-		}
 	case "react":
 		m, e := c.chats.GetMessage(chat, *a.MessageID)
 		if e != nil {
@@ -161,6 +164,7 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 		}
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.AdoptLast(m, c.emitRow)
 	resp, err := send(ctx, jid, body, whatsmeow.SendRequestExtra{ID: id, Timeout: 20 * time.Second})
 	result := "sent"
 	if err != nil {
@@ -173,6 +177,7 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 		return nil, updateErr
 	}
 	c.emit("message_upsert", map[string]any{"message": m})
+	c.chats.SyncLast(jid.String(), id, "", c.emitRow)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +201,7 @@ type readBatch struct {
 }
 
 // markReadChat envía recibos solo de los mensajes entrantes no leídos más recientes.
-func (c *Client) markReadChat(parent context.Context, jid types.JID) (any, error) {
+func (c *Client) markReadChat(parent context.Context, jid types.JID, readReceipts *bool) (any, error) {
 	chat, err := c.chats.Get(jid.String())
 	if err != nil || chat.Unread <= 0 {
 		return map[string]any{}, nil
@@ -210,23 +215,14 @@ func (c *Client) markReadChat(parent context.Context, jid types.JID) (any, error
 		c.mu.Lock()
 		current := c.client
 		c.mu.Unlock()
-		conn, ok := current.(*whatsmeowConnection)
-		if !ok || !conn.client.IsConnected() {
+		conn, ok := current.(receiptConnection)
+		if !ok || !conn.isConnected() {
 			return nil, errors.New("unavailable")
 		}
 		ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 		defer cancel()
-		for _, g := range batches {
-			for len(g.ids) > 0 {
-				n := len(g.ids)
-				if n > 100 {
-					n = 100
-				}
-				if err := conn.client.MarkRead(ctx, g.ids[:n], g.latest, jid, g.sender); err != nil {
-					return nil, err
-				}
-				g.ids = g.ids[n:]
-			}
+		if err := sendReadBatches(ctx, conn.markRead, batches, jid, readReceipts); err != nil {
+			return nil, err
 		}
 	}
 	updated, err := c.chats.Update(jid.String(), func(c *store.Chat) {
