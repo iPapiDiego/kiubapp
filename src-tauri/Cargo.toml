@@ -1,9 +1,10 @@
 [package]
 name = "whatsapp-app"
-version = "1.0.1"
+version = "1.0.2"
 description = "Cliente de escritorio ligero, rápido y seguro para WhatsApp en Linux y macOS"
 authors = ["whatsapp-app contributors"]
 edition = "2021"
+license = "GPL-3.0-only"
 rust-version = "1.82"
 
 [lib]

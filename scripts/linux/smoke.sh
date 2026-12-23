@@ -63,6 +63,7 @@ if [[ "$mode" == appimage ]]; then
   root=/tmp/squashfs-root
   LD_LIBRARY_PATH="$root/usr/lib:$root/usr/lib/x86_64-linux-gnu" check_libs "$root/usr/bin/whatsapp-app"
   compgen -G "$root/usr/share/applications/*.desktop" >/dev/null || die 'el AppImage no trae .desktop'
+  compgen -G "$root/usr/share/licenses/*/LICENSE" >/dev/null || die 'el AppImage no trae la licencia'
   app=(env APPIMAGE_EXTRACT_AND_RUN=1 /tmp/app.AppImage)
 else
   case "$family" in
@@ -87,6 +88,7 @@ else
   grep -q '^Categories=.' "$entry" || die 'sin Categories'
   grep -q '/usr/share/icons/.*whatsapp-app\.png$' <<<"$files" || die 'sin iconos'
   grep -q '/usr/share/metainfo/.*\.xml$' <<<"$files" || die 'sin metainfo'
+  grep -q '/usr/share/licenses/.*/LICENSE$' <<<"$files" || die 'sin licencia'
   tools
   app=(/usr/bin/whatsapp-app)
 fi

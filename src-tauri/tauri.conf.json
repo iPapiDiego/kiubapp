@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "WhatsApp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "identifier": "com.whatsapp-app.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -38,12 +38,18 @@
     ],
     "category": "SocialNetworking",
     "shortDescription": "Cliente de escritorio de WhatsApp",
-    "license": "LicenseRef-proprietary",
+    "license": "GPL-3.0-only",
+    "copyright": "Copyright (c) 2026 Diego AP",
     "longDescription": "Cliente de escritorio ligero de WhatsApp para macOS y Linux.",
     "macOS": {
       "signingIdentity": "WhatsApp Dev",
       "entitlements": "./Entitlements.plist",
       "minimumSystemVersion": "13.0",
+      "files": {
+        "Resources/LICENSE": "../LICENSE",
+        "Resources/COPYRIGHT": "../COPYRIGHT",
+        "Resources/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+      },
       "dmg": {
         "windowSize": { "width": 660, "height": 400 },
         "appPosition": { "x": 180, "y": 180 },
@@ -55,7 +61,11 @@
         "section": "net",
         "desktopTemplate": "./resources/linux/app.desktop",
         "files": {
-          "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml"
+          "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
+          "/usr/share/doc/whats-app/copyright": "../COPYRIGHT",
+          "/usr/share/licenses/whats-app/LICENSE": "../LICENSE",
+          "/usr/share/licenses/whats-app/COPYRIGHT": "../COPYRIGHT",
+          "/usr/share/licenses/whats-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
         },
         "depends": [
           "libasound2t64 | libasound2",
@@ -71,6 +81,7 @@
         "files": {
           "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
           "/usr/share/licenses/whats-app/LICENSE": "../LICENSE",
+          "/usr/share/licenses/whats-app/COPYRIGHT": "../COPYRIGHT",
           "/usr/share/licenses/whats-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
         },
         "depends": [
@@ -87,7 +98,10 @@
       "appimage": {
         "bundleMediaFramework": true,
         "files": {
-          "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml"
+          "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
+          "/usr/share/licenses/whats-app/LICENSE": "../LICENSE",
+          "/usr/share/licenses/whats-app/COPYRIGHT": "../COPYRIGHT",
+          "/usr/share/licenses/whats-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
         }
       }
     },

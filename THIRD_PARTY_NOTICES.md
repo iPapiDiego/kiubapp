@@ -1,16 +1,17 @@
 # Avisos de terceros
 
-Componentes que van dentro de la app 1.0.1 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
+Componentes que van dentro de la app 1.0.2 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
 locales de cada dependencia (`node_modules`, caché de módulos Go y metadatos de Cargo). No es asesoramiento legal.
 
-## ⚠️ Antes de repartir la app a otras personas
+## Licencia del proyecto y avisos pendientes
 
-1. **`go.mau.fi/libsignal` es GPL-3.0** (copyleft fuerte) y queda **enlazada dentro del binario del sidecar**
-   (la usa `whatsmeow`). Para uso propio no obliga a nada. Si entregas el `.dmg`, `.deb` o AppImage a otra persona,
-   el sidecar en su conjunto debe entregarse bajo condiciones GPL-3.0, con su código fuente completo. Eso **choca con
-   «Todos los derechos reservados»** para el código de `sidecar/`. Hay que decidirlo antes de repartir.
-2. **Los instaladores no incluyen todavía los textos de licencia** ni los avisos de copyright que piden MIT, BSD,
-   Apache, MPL y GPL al distribuir binarios. Esta lista por sí sola no los sustituye.
+El proyecto se publica con **GPL-3.0-only** ([`LICENSE`](./LICENSE)). Se eligió «solo la versión 3» porque
+`go.mau.fi/libsignal`, enlazada dentro del sidecar, trae el texto de la GPL 3 sin declarar «o posterior».
+
+1. El código fuente de cada versión está en su etiqueta `vX.Y.Z`; los módulos de terceros, en las versiones de
+   `sidecar/go.mod`, `Cargo.lock` y `bun.lock`.
+2. **Los instaladores incluyen la licencia del proyecto y esta lista, pero no los textos completos ni los avisos de
+   copyright** que piden MIT, BSD, Apache y MPL al distribuir binarios. Sigue pendiente.
 3. **AppImage** (`bundleMediaFramework: true`) mete bibliotecas del sistema, entre ellas WebKitGTK, GTK y complementos
    de GStreamer (LGPL y, según el complemento, GPL). **No se ha podido revisar su contenido**: nunca se ha construido
    en un Linux real desde este equipo. El `.deb` usa las bibliotecas del sistema y no las incluye.

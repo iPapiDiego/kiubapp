@@ -81,5 +81,6 @@ audio="$(plutil -extract 'com\.apple\.security\.device\.audio-input' raw -o - - 
 [[ "$audio" == true ]] || die 'la firma no incluye el permiso de micrófono de Entitlements.plist.'
 text="$(plutil -extract NSMicrophoneUsageDescription raw -o - "$app/Contents/Info.plist" || true)"
 [[ -n "$text" ]] || die 'falta el texto de micrófono en Info.plist.'
-echo 'Sidecar firmado, permiso y texto de micrófono: correctos.'
+[[ -f "$app/Contents/Resources/LICENSE" ]] || die 'falta la licencia dentro de la app.'
+echo 'Sidecar firmado, permiso, texto de micrófono y licencia: correctos.'
 echo "Listo: ${dmg#"$root/"} ($(du -h "$dmg" | cut -f1 | tr -d ' '))"
