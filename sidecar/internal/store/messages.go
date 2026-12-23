@@ -10,23 +10,24 @@ import (
 
 // Message contiene solo los metadatos y el texto necesarios para la conversación.
 type Message struct {
-	ID           string     `json:"id"`
-	ChatJID      string     `json:"chat_jid"`
-	SenderJID    string     `json:"sender_jid"`
-	SenderName   string     `json:"sender_name"`
-	FromMe       bool       `json:"from_me"`
-	Timestamp    int64      `json:"timestamp"`
-	Kind         string     `json:"kind"`
-	Text         *string    `json:"text"`
-	Caption      *string    `json:"caption"`
-	Media        *Media     `json:"media"`
-	Quoted       *Quoted    `json:"quoted"`
-	Reactions    []Reaction `json:"reactions"`
-	Status       *string    `json:"status"`
-	Edited       bool       `json:"edited"`
-	Starred      bool       `json:"starred"`
-	ClientID     string     `json:"-"`
-	RetryPayload []byte     `json:"-"`
+	ID           string       `json:"id"`
+	ChatJID      string       `json:"chat_jid"`
+	SenderJID    string       `json:"sender_jid"`
+	SenderName   string       `json:"sender_name"`
+	FromMe       bool         `json:"from_me"`
+	Timestamp    int64        `json:"timestamp"`
+	Kind         string       `json:"kind"`
+	Text         *string      `json:"text"`
+	Caption      *string      `json:"caption"`
+	Media        *Media       `json:"media"`
+	Link         *LinkPreview `json:"link,omitempty"`
+	Quoted       *Quoted      `json:"quoted"`
+	Reactions    []Reaction   `json:"reactions"`
+	Status       *string      `json:"status"`
+	Edited       bool         `json:"edited"`
+	Starred      bool         `json:"starred"`
+	ClientID     string       `json:"-"`
+	RetryPayload []byte       `json:"-"`
 	// Direccionamiento original del chat (p. ej. LID si se guardó bajo número) y server id de canal.
 	OriginalChatJID string `json:"-"`
 	ServerID        int    `json:"-"`

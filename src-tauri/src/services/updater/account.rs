@@ -16,8 +16,10 @@ impl UpdaterService {
         self.cache_token_presence(true);
         {
             let mut inner = self.lock_inner()?;
-            inner.phase = UpdaterPhase::Idle;
-            inner.update = None;
+            if inner.phase != UpdaterPhase::Ready {
+                inner.phase = UpdaterPhase::Idle;
+                inner.update = None;
+            }
             inner.progress = None;
             inner.error = None;
         }
@@ -32,8 +34,10 @@ impl UpdaterService {
         self.cache_token_presence(false);
         {
             let mut inner = self.lock_inner()?;
-            inner.phase = UpdaterPhase::Idle;
-            inner.update = None;
+            if inner.phase != UpdaterPhase::Ready {
+                inner.phase = UpdaterPhase::Idle;
+                inner.update = None;
+            }
             inner.progress = None;
             inner.error = None;
         }

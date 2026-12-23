@@ -216,7 +216,8 @@ export function groupPhotoRuns(messages: readonly Message[]): Message[][] {
     const isPhoto = message.kind === 'image' && message.media !== null;
     if (isPhoto) {
       const last = current[current.length - 1];
-      if (last && last.from_me === message.from_me && current.length < PHOTO_GROUP_MAX) {
+      const sameAuthor = !message.chat_jid.endsWith('@g.us') || last?.sender_jid === message.sender_jid;
+      if (last && sameAuthor && last.from_me === message.from_me && current.length < PHOTO_GROUP_MAX) {
         current.push(message);
         continue;
       }
@@ -431,8 +432,8 @@ onSaverChange((saving) => {
 });
 
 /** Miniatura real (Tauri) o SVG local (demo), con caché en memoria. */
-export function loadThumbnail(native: boolean, message: Message): Promise<string | null> {
-  const cached = thumbCache.get(message.id);
+export function loadThumbnail(native: boolean, message: Message, key = message.id): Promise<string | null> {
+  const cached = thumbCache.get(key);
   if (cached) return cached;
   const task = !native
     ? Promise.resolve(demoThumb(message))
@@ -443,7 +444,7 @@ export function loadThumbnail(native: boolean, message: Message): Promise<string
       })
       .catch(() => null);
   if (thumbCache.size >= 400) thumbCache.clear();
-  thumbCache.set(message.id, task);
+  thumbCache.set(key, task);
   return task;
 }
 

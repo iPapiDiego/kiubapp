@@ -164,7 +164,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	c.profileName = device.PushName
 	c.media = mediaCache
 	c.dataDir = dir
-	c.syncer = &chatsync.Engine{Store: chats, Emit: c.emit, OwnJID: func() types.JID {
+	c.syncer = &chatsync.Engine{Store: chats, Emit: c.emit, Now: time.Now, OwnJID: func() types.JID {
 		if current := c.currentWA(); current != nil {
 			return current.Store.GetJID().ToNonAD()
 		}

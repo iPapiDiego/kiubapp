@@ -72,7 +72,7 @@
 | **CSP** | No se cargan scripts ni imágenes remotas. Los enlaces se abren en tu navegador. |
 | **Visto** | Puedes apagar las confirmaciones de lectura: el visto se sincroniza solo con tus dispositivos. |
 | **Cerrar sesión** | Borra sesión, chats, avatares y caché, sobrescribiendo lo borrado. |
-| **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. Sin clave publicada, queda desactivado. |
+| **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. Descarga sola la versión nueva (se puede apagar) y nunca reinicia por su cuenta. |
 | **Avisos y registros** | Por defecto el aviso no muestra nombre ni texto. No se registran mensajes, números, QR ni tokens. |
 
 **Límites que conviene saber**
@@ -176,20 +176,25 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 ## Actualizar
 
-- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, pulsa **Descargar la nueva versión** (o entra en la página de la versión), descarga el archivo de tu distribución e instálalo como la primera vez.
+- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, abre la página de la versión con el botón **Ver versiones en GitHub** (con la clave de firma ya activada se llama **Descargar la nueva versión**). Descarga el archivo de tu distribución e instálalo como la primera vez.
 - **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash whatsapp.sh update ./archivo.AppImage`).
 
 <details>
 <summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
 
+> Solo funciona en versiones que lleven la clave de firma ([cómo se activa](#2-clave-de-firma-del-actualizador)). Sin ella, **Acerca de** dice «Esta versión no se actualiza sola» y ofrece **Ver versiones en GitHub**: descarga la nueva en el navegador, con tu sesión de GitHub iniciada, e instálala a mano. La primera versión que lleve la clave también se instala así; las siguientes ya pueden llegar desde la app.
+
 La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. Las instalaciones `.deb`, `.rpm` y de Arch no se actualizan solas: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
 
 1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/whatsapp-app`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
 2. En la app abre **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub**, pega el permiso y pulsa **Guardar**. La app lo comprueba contra GitHub y lo guarda en el llavero del sistema; el botón **Quitar** lo borra. La interfaz solo sabe si hay permiso o no, nunca lo muestra de vuelta.
-3. Pulsa **Buscar actualizaciones**. Si hay una versión más nueva y firmada, aparece **Descargar e instalar**; al terminar, **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
-4. El interruptor **Buscar al iniciar** (activado por defecto) hace una sola búsqueda diaria, 30 segundos después de abrir la app. No consulta periódicamente. Con la app bloqueada no se busca ni se instala. Si hay versión nueva, aparece un punto en Ajustes y en «Acerca de».
+3. Pulsa **Buscar actualizaciones** (sin permiso guardado, el botón dice **Configurar permiso** y lleva al paso anterior). Si hay una versión más nueva y firmada, aparece **Descargar e instalar**; al terminar, **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
+4. Con **Buscar al iniciar** (activado) la app mira si hay versión nueva al abrirse, una vez al día mientras siga abierta y, si ya toca, cuando el equipo despierta o la desbloqueas. Si no hay Internet lo reintenta a la hora, hasta tres veces; después, al día siguiente.
+5. Con **Actualizar automáticamente** (activado) la descarga y la instala sola, por detrás. No reinicia ni te interrumpe: aparece «Actualización lista» y entra cuando pulses **Reiniciar para actualizar** o cuando cierres y vuelvas a abrir la app. Si lo apagas, solo avisa. Necesita **Buscar al iniciar**.
 
-La app solo acepta versiones firmadas con la clave pública configurada en `plugins.updater.pubkey` y solo descarga desde HTTPS de la API y los servidores de descargas de GitHub. Mientras nadie haya configurado esa clave, la app arranca igual y muestra «Aún no configurada».
+No empieza con la app bloqueada ni mientras suena una llamada, grabas o envías algo. Tampoco instala sola si la carpeta de la app no permite escribir (pediría la contraseña de administrador) o falta espacio: lo dice y deja el botón **Descargar e instalar**. Los paquetes `.deb`, `.rpm` y de Arch solo avisan.
+
+La app solo acepta versiones firmadas con la clave pública configurada en `plugins.updater.pubkey` y solo descarga desde HTTPS de la API y los servidores de descargas de GitHub.
 
 </details>
 
@@ -225,7 +230,7 @@ En Mac usa <kbd>Cmd</kbd>; en Linux, <kbd>Ctrl</kbd>.
 <details>
 <summary><b>¿Puedo hacer llamadas?</b></summary>
 
-No dentro de la app: se abren en la app oficial de WhatsApp, después de preguntarte.
+No dentro de la app. Las salientes se abren en WhatsApp oficial (en Linux, WhatsApp Web) después de preguntarte. Las entrantes te avisan para que contestes en el teléfono o las rechaces, y quedan registradas en su chat.
 
 </details>
 
@@ -354,11 +359,11 @@ Para generar el `.dmg` en tu Mac hace falta CMake (`brew install cmake`), ademá
 
 ### 2. Clave de firma del actualizador
 
-La clave privada firma `latest.json` y los paquetes que descarga el actualizador; la pública va dentro de la app y sirve para comprobar la firma. Es distinta del certificado de macOS.
+Se hace una sola vez y lo hace el dueño del repositorio en su Terminal, sin pegar la clave privada ni la contraseña en ningún chat. La clave privada firma los paquetes que descarga el actualizador; la pública va dentro de la app y sirve para comprobar la firma. Es distinta del certificado de macOS.
 
 1. Genera el par de claves fuera del repositorio: `bunx tauri signer generate -w ~/.tauri/whatsapp-app.key`. Te pedirá una contraseña para la clave privada. Guarda una copia segura de la clave privada y de la contraseña; si se pierden, las versiones nuevas no podrán actualizar a las instaladas.
-2. Copia **todo el contenido** del archivo público `~/.tauri/whatsapp-app.key.pub` dentro de `src-tauri/tauri.conf.json`, en `plugins.updater.pubkey` (una sola línea entre las comillas). Déjalo vacío solo mientras no se publique ninguna versión.
-3. La clave nunca se sube al repositorio. En la app actual, el archivo `scripts/release/latest-json.ts` prepara `latest.json` con las URLs de la API de GitHub y los artefactos firmados; `release.yml` lo sube al borrador junto con `.app.tar.gz`, `.app.tar.gz.sig` y `.AppImage.sig`.
+2. Copia **todo el contenido** del archivo público `~/.tauri/whatsapp-app.key.pub` dentro de `src-tauri/tauri.conf.json`, en `plugins.updater.pubkey` (una sola línea entre las comillas). El repositorio ya la trae puesta; si generas otra, las apps instaladas con la anterior no podrán actualizarse solas.
+3. La clave privada nunca se sube al repositorio. El archivo `scripts/release/latest-json.ts` prepara `latest.json` con las URLs de la API de GitHub y los artefactos firmados; `release.yml` lo sube al borrador junto con `.app.tar.gz`, `.app.tar.gz.sig` y `.AppImage.sig`.
 
 ### 3. Secretos en GitHub (solo por nombre)
 
@@ -371,16 +376,23 @@ En GitHub, **Settings > Secrets and variables > Actions > New repository secret*
 | `MACOS_CERTIFICATE_P12_BASE64` | No | Certificado «WhatsApp Dev» exportado como `.p12` y codificado en base64. Sin él, el `.dmg` se firma ad hoc. |
 | `MACOS_CERTIFICATE_PASSWORD` | No | Contraseña del `.p12`. |
 
-Si faltan los dos secretos de firma o la clave pública está vacía, el workflow de publicación avisa y crea los instaladores sin actualizador.
+Desde la carpeta del proyecto, con [GitHub CLI](https://cli.github.com/), los dos secretos de firma también se pueden subir así (el segundo comando pide la contraseña sin mostrarla):
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/whatsapp-app.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+```
+
+Antes de compilar, el workflow firma un archivo pequeño y lo comprueba con la clave pública. Si falta un secreto, la contraseña es incorrecta o la clave no corresponde, se detiene con un mensaje y no publica nada. Para probar solo eso, lanza **Actions > Release > Run workflow** con **Probar solo la firma del actualizador**.
 
 ### 4. Permiso de GitHub de solo lectura en la app
 
-Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el repositorio `iPapiDiego/whatsapp-app`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones.
+Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el repositorio `iPapiDiego/whatsapp-app`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones. El apartado solo aparece en versiones construidas con la clave pública: la primera de ellas se instala a mano.
 
 ### 5. Publicar la versión
 
 1. Iguala la versión en `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` y `src-tauri/tauri.conf.json`, y anota los cambios en [`CHANGELOG.md`](./CHANGELOG.md). Comprueba que coinciden con `scripts/check-version.sh vX.Y.Z` (la etiqueta debe ser `vX.Y.Z`).
-2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y, si hay firma, `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch, AppImage y `.AppImage.sig` si hay firma), prueba el arranque en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso) y crea un **borrador** con los instaladores, `whatsapp.sh`, `SHA256SUMS` y `latest.json` si el actualizador está activado. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
+2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch, AppImage con su `.AppImage.sig`), prueba el arranque en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso) y crea un **borrador** con los instaladores, `whatsapp.sh`, `SHA256SUMS` y `latest.json`. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
 3. Revisa el borrador y **publícalo** a mano. La app solo ve versiones publicadas: los borradores no aparecen como última versión.
 
 </details>

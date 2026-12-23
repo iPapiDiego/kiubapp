@@ -51,9 +51,19 @@ fn watch_signal(
     for message in MessageIterator::for_match_rule(rule.build(), &connection, None)? {
         if message?.body().deserialize::<bool>().unwrap_or(false) {
             lock(app);
+        } else if member == "PrepareForSleep" {
+            wake_updater(app);
         }
     }
     Ok(())
+}
+
+/// Tras suspender, el actualizador comprueba si ya tocaba buscar.
+fn wake_updater(app: &AppHandle) {
+    use tauri::Manager;
+    if let Some(updater) = app.try_state::<crate::services::updater::UpdaterService>() {
+        updater.wake();
+    }
 }
 
 fn lock(app: &AppHandle) {

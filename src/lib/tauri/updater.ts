@@ -42,6 +42,11 @@ export function updaterSetCheckOnStartup(enabled: boolean): Promise<UpdaterStatu
   return invoke<UpdaterStatus>('updater_set_check_on_startup', { enabled });
 }
 
+/** Activa o desactiva la descarga e instalación automáticas. */
+export function updaterSetAutoUpdate(enabled: boolean): Promise<UpdaterStatus> {
+  return invoke<UpdaterStatus>('updater_set_auto_update', { enabled });
+}
+
 /** Escucha los cambios de estado y progreso emitidos por Rust. */
 export function onUpdaterState(handler: (status: UpdaterStatus) => void): Promise<UnlistenFn> {
   return listen<UpdaterStatus>('updater://state', (event) => handler(event.payload));

@@ -45,6 +45,7 @@ pub async fn updater_save_token(
     ensure_unlocked(&app)?;
     let status = app.state::<UpdaterService>().save_token(&token).await?;
     emit_status(&app, &status);
+    app.state::<UpdaterService>().wake();
     Ok(status)
 }
 
@@ -71,7 +72,34 @@ pub async fn updater_set_check_on_startup(
         .state::<UpdaterService>()
         .set_check_on_startup(enabled)?;
     emit_status(&app, &status);
+    app.state::<UpdaterService>().wake();
+    install_in_background(&app);
     Ok(status)
+}
+
+/// Activa o desactiva la instalación automática de versiones nuevas.
+#[tauri::command]
+pub async fn updater_set_auto_update(
+    window: Webview,
+    app: AppHandle,
+    enabled: bool,
+) -> AppResult<UpdaterStatus> {
+    super::lock::authorize(&window)?;
+    ensure_unlocked(&app)?;
+    let status = app.state::<UpdaterService>().set_auto_update(enabled)?;
+    emit_status(&app, &status);
+    install_in_background(&app);
+    Ok(status)
+}
+
+/// Si ya hay versión encontrada y está activado, la instala sin bloquear la orden.
+fn install_in_background(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        app.state::<UpdaterService>()
+            .install_in_background(&app)
+            .await;
+    });
 }
 
 /// Busca la última versión publicada y emite el estado final.
@@ -81,6 +109,7 @@ pub async fn updater_check(window: Webview, app: AppHandle) -> AppResult<Updater
     ensure_unlocked(&app)?;
     let service = app.state::<UpdaterService>();
     let status = service.check_and_emit(&app, false).await;
+    install_in_background(&app);
     Ok(status)
 }
 

@@ -80,7 +80,7 @@ pub fn run() {
             );
             app.manage(updater);
             app.state::<services::updater::UpdaterService>()
-                .schedule_startup_check(app.handle().clone());
+                .schedule_checks(app.handle().clone());
             services::window::create_app_menu(app)?;
             services::window::create_main_window(app)?;
             if let Ok(status) = app.state::<services::lock::LockService>().status() {
@@ -114,6 +114,7 @@ pub fn run() {
             commands::wa_f5::wa_status_post_text,
             commands::wa_f5::wa_communities_list,
             commands::wa_f5::wa_calls_list,
+            commands::wa_f5::wa_calls_chat,
             commands::wa_f5::wa_call_reject,
             commands::wa_f5::wa_open_official_call,
             commands::wa_media::wa_message_thumb,
@@ -178,6 +179,7 @@ pub fn run() {
             commands::updater::updater_open_release_page,
             commands::updater::updater_restart,
             commands::updater::updater_set_check_on_startup,
+            commands::updater::updater_set_auto_update,
             commands::whatsapp::get_whatsapp_config,
             commands::whatsapp::is_allowed_whatsapp_url,
         ]);
@@ -185,6 +187,9 @@ pub fn run() {
     match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                app_handle
+                    .state::<services::updater::UpdaterService>()
+                    .wait_for_install(std::time::Duration::from_secs(60));
                 app_handle.state::<services::voice::VoiceService>().cancel();
                 app_handle
                     .state::<commands::wa_media::DroppedFiles>()

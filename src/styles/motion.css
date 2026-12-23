@@ -14,9 +14,11 @@
 }
 .msg-enter-out > * {
   animation: msg-in-up var(--motion-message) var(--ease-surface-enter) both;
+  animation-delay: var(--msg-delay, 0ms);
 }
 .msg-enter-in > * {
   animation: msg-in-left var(--motion-message) var(--ease-surface-enter) both;
+  animation-delay: var(--msg-delay, 0ms);
 }
 
 @keyframes msg-in-up {
@@ -66,7 +68,7 @@
   .motion-popup {
     animation: none;
   }
-  /* Sin animación no hay `animationend`: el recorte no debe quedarse puesto. */
+  /* Sin animación no hay recorte, sin esperar al plazo de `enterRow`. */
   .msg-enter-in,
   .msg-enter-out {
     overflow: visible;

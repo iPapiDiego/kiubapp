@@ -46,6 +46,10 @@ export interface UpdaterStatus {
   canInstall: boolean;
   checkOnStartup: boolean;
   lastCheckedAt: number | null;
+  /** Ausente equivale a activada, como en las preferencias antiguas. */
+  autoUpdate?: boolean;
+  /** Motivo por el que no se instala sola: carpeta sin permiso o sin espacio. */
+  autoBlocked?: string | null;
   phase: UpdaterPhase;
   update: UpdaterUpdateInfo | null;
   progress: UpdaterProgress | null;

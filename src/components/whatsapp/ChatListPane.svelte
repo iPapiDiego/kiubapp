@@ -447,6 +447,7 @@
                 <ChatRow {chat} active={activeJid === chat.jid}
                   focused={focusedJid === chat.jid}
                   typing={store.presence[chat.jid]?.typing ?? false}
+                  typingBy={store.presence[chat.jid]?.typing_by}
                   online={supportsOnlinePresence(chat.kind)
                     ? (store.presence[chat.jid]?.online ?? null)
                     : null} {now}

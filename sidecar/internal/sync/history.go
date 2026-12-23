@@ -157,6 +157,8 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 				var source []byte
 				if out.Media != nil && !classified.ViewOnce {
 					source, _ = proto.Marshal(classified.Core)
+				} else if hasLinkThumb(out) {
+					source = linkThumbBytes(classified.Core)
 				}
 				if len(batch) >= historyBatchSize && !flush() {
 					successful = false
@@ -282,6 +284,8 @@ func (e *Engine) ImportNewsletterMessages(chat types.JID, msgs []*types.Newslett
 		var source []byte
 		if out.Media != nil && !classified.ViewOnce {
 			source, _ = proto.Marshal(classified.Core)
+		} else if hasLinkThumb(out) {
+			source = linkThumbBytes(classified.Core)
 		}
 		batch = append(batch, store.HistoryItem{Message: out, Source: source})
 	}

@@ -1,15 +1,10 @@
-//! Búsqueda al iniciar y estado de reinicio del actualizador.
-use super::{
-    due_for_startup_check, error_info, now_ms, plugin::app_is_locked, UpdaterPhase, UpdaterService,
-    UpdaterStatus,
-};
+//! Condición de la primera búsqueda y estado de reinicio del actualizador.
+use super::{error_info, UpdaterPhase, UpdaterService, UpdaterStatus};
 use crate::utils::error::{AppError, AppResult};
-use std::time::Duration;
-use tauri::{AppHandle, Manager};
 
-const STARTUP_DELAY: Duration = Duration::from_secs(30);
-
+#[cfg(test)]
 pub(super) fn startup_check_due(status: &UpdaterStatus, now_ms: u64) -> bool {
+    use super::due_for_startup_check;
     status.configured
         && status.has_token
         && status.check_on_startup
@@ -18,23 +13,6 @@ pub(super) fn startup_check_due(status: &UpdaterStatus, now_ms: u64) -> bool {
 }
 
 impl UpdaterService {
-    /// Búsqueda automática única 30 s después de arrancar (máximo una al día).
-    pub fn schedule_startup_check(&self, app: AppHandle) {
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(STARTUP_DELAY).await;
-            let service = app.state::<UpdaterService>();
-            if app_is_locked(&app) {
-                return;
-            }
-            let Ok(status) = service.snapshot() else {
-                return;
-            };
-            if !startup_check_due(&status, now_ms()) {
-                return;
-            }
-            let _ = service.check_and_emit(&app, false).await;
-        });
-    }
     /// Marca el reinicio en curso antes de cerrar el sidecar.
     pub fn begin_restart(&self) -> AppResult<UpdaterStatus> {
         let mut inner = self.lock_inner()?;

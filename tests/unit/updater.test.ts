@@ -48,6 +48,18 @@ function baseStatus(overrides: Partial<UpdaterStatus> = {}): UpdaterStatus {
   };
 }
 
+/** Vacía, o el archivo `.pub` de minisign en base64 (nunca una clave privada). */
+function isEmptyOrMinisignPublicKey(value: string): boolean {
+  if (value === '') return true;
+  const [comment = '', key = '', ...rest] = atob(value).trimEnd().split('\n');
+  return (
+    rest.length === 0 &&
+    comment.startsWith('untrusted comment: minisign public key') &&
+    atob(key).length === 42 &&
+    atob(key).startsWith('Ed')
+  );
+}
+
 describe('latest.json para el actualizador', () => {
   test('normaliza versiones y deduce targets de macOS y Linux', () => {
     expect(normalizeVersion('v0.2.0')).toBe('0.2.0');
@@ -276,7 +288,7 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
     expect(about).toContain('Permiso de GitHub');
     expect(about).toContain('Contents: read');
     expect(about).toContain('llavero de este equipo');
-    expect(about).toContain('No hace consultas periódicas');
+    expect(about).toContain('cada 24 h mientras siga abierta');
     expect(about).not.toContain('updater-current-version');
     expect(about).toContain('bg-error-container/40');
     expect(about).not.toContain('gh release');
@@ -313,7 +325,7 @@ describe('Ajustes > Acerca de: textos y estados del actualizador', () => {
     expect(service).not.toContain('println!');
     expect(service).not.toContain('dbg!');
     const config = JSON.parse(read('src-tauri/tauri.conf.json'));
-    expect(config.plugins.updater.pubkey).toBe('');
+    expect(isEmptyOrMinisignPublicKey(config.plugins.updater.pubkey)).toBe(true);
     expect(config.plugins.updater.requireSignedVersion).toBe(true);
     expect(config.bundle.createUpdaterArtifacts).toBe(true);
     const cap = JSON.parse(read('src-tauri/capabilities/default.json'));

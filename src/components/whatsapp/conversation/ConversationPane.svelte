@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
+  import { callsInWindow, officialCallError } from '../../../scripts/call-log';
+  import { showChatCalls } from '../../../scripts/chat-calls';
   import { loadChatAvatar } from '../../../scripts/chat-avatar';
   import { requestMessageJump, requestUnarchive } from '../../../scripts/conversation-bus';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
@@ -9,6 +11,8 @@
   import { openChatMedia } from '../../../scripts/conversation-media-link';
   import { clearDropped, mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { openOfficialCall } from '../../../scripts/f5-data';
+  import { loadChatCalls, onCallLog } from '../../../scripts/f5-data';
+  import type { WaCall } from '../../../types/wa';
   import { supportsOnlinePresence } from '../../../scripts/chats-logic';
   import { createVoiceRecorder } from '../../../scripts/voice-recorder.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -46,8 +50,8 @@
     callError = '';
     try {
       await openOfficialCall();
-    } catch {
-      callError = 'No se pudo abrir WhatsApp oficial.';
+    } catch (reason) {
+      callError = officialCallError(reason);
     } finally {
       calling = false;
     }
@@ -84,6 +88,35 @@
   $effect(() => {
     const empty = document.querySelector<HTMLElement>('#empty-conversation');
     if (empty) empty.hidden = chat !== null;
+  });
+
+  let chatCalls = $state.raw<{ jid: string; calls: WaCall[] } | null>(null);
+  const callsJid = $derived(chat?.jid ?? null);
+  $effect(() => {
+    const jid = callsJid;
+    chatCalls = null;
+    // Con la app bloqueada no hay chat: nada queda en memoria.
+    if (!jid) return;
+    let alive = true;
+    let seq = 0;
+    const load = (): void => {
+      const current = ++seq;
+      void loadChatCalls(jid).then((calls) => {
+        if (alive && current === seq) chatCalls = { jid, calls };
+      }).catch(() => {});
+    };
+    load();
+    const stop = onCallLog((change) => { if (change.chat_jid === jid) load(); });
+    return () => { alive = false; stop(); };
+  });
+  $effect(() => {
+    const loaded = chatCalls?.jid === callsJid ? chatCalls : null;
+    showChatCalls(callsJid, loaded ? callsInWindow(loaded.calls, store.messages, {
+      loading: store.loadingFirst,
+      failed: store.loadError,
+      hasMore: store.nextBefore !== null,
+      historical: store.historical,
+    }) : []);
   });
 
   $effect(() => {
@@ -195,6 +228,7 @@
         messages={store.messages}
         chatName={chat.name}
         typing={store.presence.typing}
+        typingBy={store.presence.typing_by}
         loading={store.loadingFirst}
         loadError={store.loadError}
         loadingOlder={store.loadingOlder}

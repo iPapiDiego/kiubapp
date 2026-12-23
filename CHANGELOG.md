@@ -2,15 +2,63 @@
 
 ## Próxima versión
 
-- Linux se instala como una app normal: se descarga el `.deb` o el AppImage con el navegador, sin GitHub CLI ni terminal.
-- Instalación `.deb`: Ajustes > Acerca de muestra «Descargar la nueva versión», que abre la página de la versión en github.com.
-- `whatsapp.sh` instala y actualiza desde un archivo ya descargado; `gh` queda como opción avanzada.
-- El `.deb` y el AppImage incluyen la ficha AppStream y la categoría de mensajería.
+### Llamadas
+
+La app no contesta llamadas: avisa para que contestes en el teléfono.
+
+- El aviso de llamada entrante se ve en cualquier sección y sobre Ajustes, con «Rechazar» y «Abrir WhatsApp oficial».
+- También sale una notificación del sistema según tus ajustes de avisos. Los chats silenciados no suenan y con la app bloqueada no aparece el nombre. En Mac suena aunque tengas la app delante; en Linux, en ese caso, solo se ve.
+- Si nadie contesta ni rechaza, queda un aviso de «Llamada perdida», sin sonido.
+- Las llamadas aparecen dentro de su chat y en la lista de chats. Las antiguas no crean chats nuevos.
+- Una llamada antigua que llega al reconectar ya no suena, y la contestada en otro dispositivo no queda como perdida.
+- En Mac, «Abrir WhatsApp oficial» abre la app oficial y avisa si no está instalada.
+
+### Enlaces
+
+- Los enlaces que recibes muestran imagen, título, descripción y dominio cuando el mensaje ya los trae. La app no visita la página.
+
+### Grupos
+
+- Cada mensaje de otra persona muestra su nombre, con un color propio, y su foto. En varios seguidos de la misma persona, solo en el primero.
+- Las fotos de personas distintas ya no se juntan en la misma cuadrícula.
+- Los mensajes antiguos que se guardaron sin nombre muestran el del contacto si ya se conoce.
+- «Escribiendo…» dice quién: «Ana está escribiendo…», «Ana y Luis están escribiendo…» o «3 personas están escribiendo…», en el chat y en la lista.
+
+### Chat
+
+- Al llegar un mensaje, «Escribiendo…» desaparece en el momento y la lista lo muestra enseguida (antes podía tardar unos segundos).
+- La animación de un mensaje ya no se repite al volver al chat ni se corta, y al enviar con cita o foto el chat ya no da un segundo salto.
+
+### Velocidad y ventana
+
+- Galería, Destacados, Llamadas y Comunidades muestran al entrar lo último cargado y se actualizan por detrás. Al reconectar, Galería y Destacados ya no se quedan en «Cargando…».
+- Ajustes > Almacenamiento enseña el último uso conocido mientras lo vuelve a medir.
+- Al bloquear, Estados, Llamadas, Comunidades, Perfil y las fotos de avatar se sueltan de la memoria.
+- En Mac, al cambiar de sección la ventana ya no se oscurece un instante en los temas de cristal.
+
+### Actualizaciones
+
+- La app se actualiza sola: descarga la versión nueva, comprueba su firma y la deja lista. Nunca reinicia por su cuenta. Se puede apagar en Ajustes > Acerca de con «Actualizar automáticamente».
+- También busca una vez al día mientras sigue abierta y al volver de suspensión o desbloquear.
+- La primera versión con esto se instala a mano; las siguientes ya llegan solas.
+
+- «Buscar actualizaciones» ya no aparece apagado sin explicación. Si la versión no se puede actualizar sola, lo dice y ofrece «Ver versiones en GitHub».
+- Si falta el permiso de GitHub, el botón dice «Configurar permiso» y te lleva a su campo.
+- Mientras busca, descarga o instala, el botón dice lo que está haciendo.
+
+### Linux
+
+- Se instala como una app normal: se descarga el `.deb` o el AppImage con el navegador, sin terminal.
 - Paquetes nuevos: `.rpm` para Fedora y openSUSE, y `.pkg.tar.zst` para Arch, Manjaro y EndeavourOS. `whatsapp.sh` los instala y desinstala.
-- Los paquetes del sistema muestran «Esta instalación no se actualiza sola» y el botón de descargar la nueva versión; un AppImage ajeno en el entorno ya no confunde esa detección.
-- El `.deb` ya no repite dependencias.
+- `whatsapp.sh` instala y actualiza desde un archivo ya descargado; GitHub CLI queda como opción avanzada.
+- En los paquetes que no se actualizan solos, Ajustes > Acerca de lo avisa y ofrece «Descargar la nueva versión».
+- El `.deb` y el AppImage incluyen la ficha para las tiendas de apps y ya no repiten dependencias.
 - La publicación prueba el arranque de cada paquete en contenedores limpios antes de crear el borrador.
-- Sin comprobar en un equipo Linux real.
+
+### Sin probar todavía
+
+- Llamadas, notificaciones, enlaces y grupos (nombres, fotos y «Escribiendo…») con una cuenta real.
+- Un equipo Linux real.
 
 ## 1.0.0
 

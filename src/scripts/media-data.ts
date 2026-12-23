@@ -41,6 +41,7 @@ const GALLERY_KINDS: MediaKind[] = [
 const THUMB_CACHE_LIMIT = 400;
 
 let chatMetaCache: Promise<Record<string, ChatMeta>> | null = null;
+let chatMetaPending: Promise<Record<string, ChatMeta>> | null = null;
 const thumbCache = new Map<string, string | null>();
 const thumbPending = new Map<string, Promise<string | null>>();
 let cacheGeneration = accountGeneration();
@@ -147,6 +148,7 @@ export function clearMediaCaches(): void {
   mediaEpoch += 1;
   clearStickerCache();
   chatMetaCache = null;
+  chatMetaPending = null;
   photoQueue.clear();
   for (const value of thumbCache.values()) revokeObjectUrl(value);
   thumbCache.clear();
@@ -296,6 +298,8 @@ async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
 export function loadChatMeta(force = false): Promise<Record<string, ChatMeta>> {
   syncAccountCaches();
   if (!force && chatMetaCache) return chatMetaCache;
+  // Galería y Destacados fuerzan a la vez: comparten la petición en vuelo.
+  if (chatMetaPending) return chatMetaPending;
   const generation = accountGeneration();
   const load = (): Promise<Record<string, ChatMeta>> =>
     isTauriRuntime()
@@ -311,6 +315,8 @@ export function loadChatMeta(force = false): Promise<Record<string, ChatMeta>> {
     return {};
   });
   chatMetaCache = request;
+  chatMetaPending = request;
+  void request.finally(() => { if (chatMetaPending === request) chatMetaPending = null; });
   return request;
 }
 

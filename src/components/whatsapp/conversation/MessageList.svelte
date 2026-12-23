@@ -2,7 +2,9 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { startVisibleClock } from '../../../scripts/background-saver';
-  import type { Message } from '../../../types/wa';
+  import type { Message, TypingPerson } from '../../../types/wa';
+  import { createRowSizes } from '../../../scripts/conversation-row-sizes';
+  import { measureKey, stableAnchor, typingText } from '../../../scripts/group-authors';
   import { onMessageJump } from '../../../scripts/conversation-bus';
   import { centeredScrollTop, findMessageRow } from '../../../scripts/conversation-jump';
   import { createJumpFeedback } from '../../../scripts/conversation-jump-feedback.svelte';
@@ -24,8 +26,7 @@
   } from '../../../scripts/text-scale';
   import { mediaMeasureVersion } from '../../../scripts/conversation-media-size.svelte';
   import {
-    OLDER_TEXT, canAskPhoneOlder, canRetryOlder, shouldShowOlderNotice,
-    type OlderPhase,
+    OLDER_TEXT, canAskPhoneOlder, canRetryOlder, shouldShowOlderNotice, type OlderPhase,
   } from '../../../scripts/conversation-older';
   import {
     createMessageMotion, createTypingExit, enterOnce, enterRow, popButton, type TypingPhase,
@@ -33,12 +34,15 @@
   import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
   import TypingRow from './TypingRow.svelte';
+  import CallRow from './CallRow.svelte';
   import MessagesSkeleton from './MessagesSkeleton.svelte';
 
   interface Props {
     messages: Message[];
     chatName: string;
     typing?: boolean;
+    /** Solo grupos: quién escribe. */
+    typingBy?: TypingPerson[];
     loading?: boolean;
     loadError?: boolean;
     loadingOlder?: boolean;
@@ -61,6 +65,7 @@
     messages,
     chatName,
     typing = false,
+    typingBy,
     loading = false,
     loadError = false,
     loadingOlder = false,
@@ -77,7 +82,8 @@
 
   const OVERSCAN = 3;
   const LOAD_OLDER_MARGIN = 1;
-  const typingName = $derived(chatName.split(/\s+/)[0] || chatName);
+  // Se conserva mientras la burbuja se despide, con la lista ya vacía.
+  let typingLabel = $state('');
   let now = $state(Math.floor(Date.now() / 1000));
   let textScale = $state<TextScale>(currentTextScale());
   const scale = $derived(textScaleFactor(textScale));
@@ -87,8 +93,6 @@
   let viewportWidth = $state(720);
   let atBottom = $state(true);
   const measured = new SvelteMap<string, number>();
-  let queuedHeights = new Map<string, number>();
-  let measureFrame: number | null = null;
   let scrollAnchor: ScrollAnchor | null = null;
   let olderPending = false;
   let initialised = false;
@@ -98,23 +102,20 @@
   let typingPhase = $state<TypingPhase>('off');
   const typingExit = createTypingExit((phase) => { typingPhase = phase; });
   let typingChat = '';
+  let incomingAt = 0;
 
-  // Antes de pintar: se marcan las llegadas con la posición previa del scroll.
+  // Antes de pintar: marca llegadas y retira «escribiendo…» en el mismo cuadro que el mensaje.
   $effect.pre(() => {
     const input = { chat: chatName, messages, loading, historical };
-    untrack(() => motion.observe({ ...input, atBottom, nowSeconds: Math.floor(Date.now() / 1000) }));
-  });
-
-  $effect.pre(() => {
     const on = typing && !readOnly;
-    const chat = chatName;
+    const label = typingBy ? typingText(typingBy) : `${chatName.split(/\s+/)[0] || chatName} está escribiendo…`;
     untrack(() => {
-      const switched = chat !== typingChat;
-      typingChat = chat;
-      const last = messages.at(-1);
-      const answered = !on && last?.from_me === false && Date.now() / 1000 - last.timestamp < 3;
-      const instant = answered || (!on && switched)
-        || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (on) typingLabel = label;
+      const incoming = motion.observe({ ...input, atBottom, nowSeconds: Math.floor(Date.now() / 1000) });
+      const switched = input.chat !== typingChat;
+      typingChat = input.chat;
+      if (incoming) incomingAt = Date.now();
+      const instant = (!on && (switched || Date.now() - incomingAt < 300)) || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (typingExit.update(on, instant) && !switched && atBottom) motion.mark('typing');
     });
   });
@@ -126,7 +127,7 @@
   const heights = $derived.by(() => {
     mediaMeasureVersion();
     return rows.map((row) => {
-      const known = measured.get(row.key);
+      const known = measured.get(measureKey(row));
       return known !== undefined ? known : estimateRowHeight(row, viewportWidth, scale);
     });
   });
@@ -162,34 +163,8 @@
   const visibleRows = $derived(rows.slice(range.start, range.end));
   const baseY = $derived(layout.out[range.start] ?? 0);
 
-  function queueHeight(key: string, height: number): void {
-    if (!(height > 0)) return;
-    const known = queuedHeights.get(key) ?? measured.get(key);
-    if (known !== undefined && Math.abs(known - height) <= 0.5) return;
-    queuedHeights.set(key, height);
-    if (measureFrame !== null) return;
-    measureFrame = requestAnimationFrame(() => {
-      measureFrame = null;
-      const entries = [...queuedHeights];
-      queuedHeights.clear();
-      for (const [pendingKey, value] of entries) {
-        const current = measured.get(pendingKey);
-        if (current === undefined || Math.abs(current - value) > 0.5) {
-          measured.set(pendingKey, value);
-        }
-      }
-    });
-  }
-
-  function measure(node: HTMLElement, key: string) {
-    const update = () => {
-      queueHeight(key, node.getBoundingClientRect().height);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(node);
-    return { destroy: () => observer.disconnect() };
-  }
+  const rowSizes = createRowSizes(measured, () => { if (initialised && atBottom) scrollToBottom(); });
+  const measure = rowSizes.measure;
 
   function rowKeys(): string[] {
     return rows.map((row) => row.key);
@@ -235,7 +210,8 @@
 
   function loadOlder(): void {
     if (!canAskPhoneOlder(olderPhase, hasMore) || loadingOlder || olderPending || !scroller) return;
-    scrollAnchor = pickScrollAnchor(rowKeys(), layout.out, scroller.scrollTop) ?? scrollAnchor;
+    const top = scroller.scrollTop;
+    scrollAnchor = stableAnchor(rows, layout.out, top, pickScrollAnchor(rowKeys(), layout.out, top)) ?? scrollAnchor;
     olderPending = true;
     onloadolder?.();
   }
@@ -248,7 +224,7 @@
     atBottom = distance < 64;
     scrollAnchor = atBottom
       ? null
-      : pickScrollAnchor(rowKeys(), layout.out, el.scrollTop);
+      : stableAnchor(rows, layout.out, el.scrollTop, pickScrollAnchor(rowKeys(), layout.out, el.scrollTop));
     const threshold = Math.max(96, el.clientHeight * LOAD_OLDER_MARGIN);
     if (
       canAskPhoneOlder(olderPhase, hasMore) && !loadingOlder && !olderPending &&
@@ -291,6 +267,8 @@
     const total = layout.total;
     if (!el || rows.length === 0 || total <= 0) return;
     if (initialised && !atBottom) return;
+    // Ya, para que entrada y desplazamiento salgan en el mismo cuadro; y otra vez al siguiente.
+    if (initialised) scrollToBottom();
     requestAnimationFrame(() => {
       const node = scroller;
       if (!node) return;
@@ -319,7 +297,7 @@
   });
 
   onDestroy(() => {
-    if (measureFrame !== null) cancelAnimationFrame(measureFrame);
+    rowSizes.dispose();
     jumpFeedback.dispose();
     typingExit.dispose();
   });
@@ -401,7 +379,7 @@
         >
           {#each visibleRows as row (row.key)}
             <div
-              use:measure={row.key}
+              use:measure={measureKey(row)}
               data-jump-target={jumpFeedback.highlightKey === row.key ? 'true' : undefined}
               class="shrink-0 pb-[4px]"
             >
@@ -414,18 +392,21 @@
                 </div>
               {:else if row.kind === 'typing'}
                 <div use:enterRow={{ take: () => motion.take(['typing']), className: 'msg-enter-in' }}>
-                  <TypingRow name={typingName} leaving={typingPhase === 'leaving'} />
+                  <TypingRow text={typingLabel} leaving={typingPhase === 'leaving'} />
                 </div>
+              {:else if row.kind === 'call'}
+                <CallRow call={row.call} />
               {:else}
                 <div
                   use:enterRow={{
-                    take: () => motion.take((row.group ?? [row.message]).map((item) => item.id)),
+                    take: () => motion.enter((row.group ?? [row.message]).map((item) => item.id)),
                     className: row.message.from_me ? 'msg-enter-out' : 'msg-enter-in',
                   }}
                 >
                   <MessageBubble
                     message={row.message}
                     group={row.group}
+                    author={row.author}
                     onreact={(emoji) => onreact(row.message, emoji)}
                     onreply={onreply}
                     {onstar}

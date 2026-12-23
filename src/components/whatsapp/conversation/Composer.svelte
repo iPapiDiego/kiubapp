@@ -84,6 +84,11 @@
     duration: motion(180),
     css: (t: number) => `opacity: ${t}; transform: translateY(${(1 - t) * 10}px)`,
   });
+  // Al enviar, la cita y la bandeja se van en el mismo cuadro en que entra el mensaje: si
+  // duraran su salida, la lista daría un segundo salto al soltar ellas su alto.
+  let sentNow = false;
+  const appear = (node: Element) => { sentNow = false; return slide(node); };
+  const vanish = (node: Element) => (sentNow ? { duration: 0 } : slide(node));
   const pop = (_node: Element) => ({
     duration: motion(120),
     css: (t: number) => `opacity: ${t}; transform: scale(${0.6 + 0.4 * t})`,
@@ -168,12 +173,14 @@
 
   function submit(): void {
     if (hasAttachments) {
+      sentNow = true;
       void sendTray();
       return;
     }
     const value = text;
     if (!value.trim()) return;
     endTyping();
+    sentNow = true;
     onsend(value);
     text = '';
     onchange('');
@@ -288,7 +295,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <footer class="z-20 mx-gutter-lg mb-gutter-sm" onkeydown={handleEscapeKey}>
   {#if droppedFiles.length > 0}
-    <div transition:slide>
+    <div in:appear out:vanish>
       <AttachmentTray
         files={shownFiles}
         busy={mediaBusy}
@@ -299,7 +306,7 @@
   {/if}
   {#if reply && shownReply}
     <div
-      transition:slide
+      in:appear out:vanish
       class="glass-float mb-gutter-xs flex items-center justify-between gap-gutter-sm rounded-2xl
         px-gutter-md py-gutter-xs"
     >

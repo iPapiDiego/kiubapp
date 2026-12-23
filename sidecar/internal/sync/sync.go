@@ -28,13 +28,15 @@ type Engine struct {
 	historyFailed    bool
 	historyStarted   bool
 	FetchGroup       func(types.JID) (*types.GroupInfo, error)
-	onDemandMu       stdsync.Mutex
-	onDemand         map[string]chan struct{}
-	progressMu       stdsync.Mutex
-	progress         historyProgress
-	stallTimer       *time.Timer
-	stallGen         int
-	historyStall     time.Duration
+	// Now fecha las ofertas de llamada; sin reloj no se descartan por antiguas.
+	Now          func() time.Time
+	onDemandMu   stdsync.Mutex
+	onDemand     map[string]chan struct{}
+	progressMu   stdsync.Mutex
+	progress     historyProgress
+	stallTimer   *time.Timer
+	stallGen     int
+	historyStall time.Duration
 }
 
 func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
@@ -91,6 +93,8 @@ func (e *Engine) Handle(event any) {
 		e.callOffer(v.BasicCallMeta, video)
 	case *events.CallOfferNotice:
 		e.callOffer(v.BasicCallMeta, v.Media == "video")
+	case *events.CallTerminate, *events.CallAccept, *events.CallReject:
+		e.handleCall(v)
 	case *events.PushNameSetting, *events.Picture:
 		e.Emit("profile_update", map[string]any{})
 	case *events.NewsletterJoin:
@@ -176,6 +180,12 @@ func (e *Engine) Handle(event any) {
 			return
 		}
 		typing := v.State == types.ChatPresenceComposing
+		if jid.Server == types.GroupServer && !v.Sender.IsEmpty() && v.Sender.ToNonAD() != v.Chat.ToNonAD() {
+			if !v.IsFromMe {
+				e.setGroupTyping(jid.String(), v.Sender, typing)
+			}
+			return
+		}
 		e.setPresence(jid.String(), &typing, nil)
 	case *events.Presence:
 		if v.From.Server != types.DefaultUserServer && v.From.Server != types.HiddenUserServer {
@@ -207,6 +217,16 @@ func (e *Engine) message(v *events.Message) {
 	if classified.Ignored {
 		e.persistMessageOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
 		return
+	}
+	if !v.Info.IsFromMe && !v.IsEdit && jid.Server == types.GroupServer {
+		e.stopTypist(jid.String(), v.Info.Sender)
+	}
+	if !v.Info.IsFromMe && !v.IsEdit && jid.Server != types.GroupServer {
+		// El aviso pudo llegar con el LID antes de conocer el número.
+		e.stopTyping(jid.String())
+		if rawChat != jid.String() {
+			e.stopTyping(rawChat)
+		}
 	}
 	// El contador se actualiza antes de emitir el mensaje para que la UI pueda
 	// pedir el recibo de leído sin una carrera con mark_read.

@@ -189,6 +189,8 @@ func thumbnail(m *waE2E.Message) []byte {
 		return m.GetVideoMessage().GetJPEGThumbnail()
 	case m.GetDocumentMessage() != nil:
 		return m.GetDocumentMessage().GetJPEGThumbnail()
+	case m.GetExtendedTextMessage() != nil:
+		return m.GetExtendedTextMessage().GetJPEGThumbnail()
 	}
 	return nil
 }

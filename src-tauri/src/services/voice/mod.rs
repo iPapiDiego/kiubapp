@@ -291,6 +291,10 @@ impl VoiceService {
             }
         }
     }
+    /// Hay una grabación abierta o una nota de voz enviándose.
+    pub fn in_use(&self) -> bool {
+        self.inner.lock().is_ok_and(|inner| inner.session.is_some())
+    }
     /// Cancel on logout, exit or explicit request, including an in-flight send.
     pub fn cancel(&self) {
         if let Ok(mut inner) = self.inner.lock() {

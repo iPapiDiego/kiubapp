@@ -1,4 +1,5 @@
-import type { Chat } from '../types/wa';
+import type { Chat, TypingPerson } from '../types/wa';
+import { DEMO_GROUP_JID, DEMO_GROUP_TYPING } from './demo-group';
 
 function todayAt(hours: number, minutes: number): number {
   const now = new Date();
@@ -463,7 +464,8 @@ export function demoCommunityChatsFor(): Chat[] {
 }
 
 /** Presencia inicial del modo demo: Sofía escribe; Sofía y Valeria están en línea. */
-export const DEMO_PRESENCE: Record<string, { typing: boolean; online: boolean | null }> = {
+export const DEMO_PRESENCE: Record<string, { typing: boolean; typing_by?: TypingPerson[]; online: boolean | null }> = {
+  [DEMO_GROUP_JID]: { typing: true, typing_by: DEMO_GROUP_TYPING, online: null },
   '34600000001@s.whatsapp.net': { typing: true, online: true },
   '34600000004@s.whatsapp.net': { typing: false, online: true },
 };

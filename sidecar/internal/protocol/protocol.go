@@ -107,7 +107,7 @@ func Parse(line []byte) (Command, *Error) {
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "call_reject":
+	case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "calls_chat", "call_reject":
 		var ok bool
 		c.F5, ok = parseF5(c.Cmd, c.Args)
 		if !ok {

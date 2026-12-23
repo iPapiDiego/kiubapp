@@ -78,6 +78,16 @@ function mediaHeight(message: Message, group: readonly Message[], innerWidth: nu
   return 62;
 }
 
+/** Alto de la tarjeta de enlace; la miniatura reserva 64 px cargada o no. */
+function linkCardHeight(link: NonNullable<Message['link']>, inner: number, scale: number): number {
+  const column = Math.min(320, inner) - 18 - (link.has_thumb ? 72 : 0);
+  const chars = column / (6.5 * scale);
+  const clamped = (text: string) => (text ? Math.min(2, estimateTextLines(text, chars)) : 0);
+  const textHeight = clamped(link.title) * 18
+    + (clamped(link.description) + estimateTextLines(link.domain, chars)) * 16;
+  return Math.max(link.has_thumb ? 64 : 0, textHeight * scale) + 18;
+}
+
 /** Altura estimada para la virtualización antes de medir el DOM real. */
 export function estimateMessageHeight(
   message: Message,
@@ -102,6 +112,7 @@ export function estimateMessageHeight(
     const inner = Math.max(80, bubbleMax - padH - BUBBLE_BORDER - 8);
     const trimmed = body.trim();
     const lines = trimmed ? estimateTextLines(body, inner / charWidth) : 0;
+    const card = message.link ? CHILD_GAP + linkCardHeight(message.link, inner, scale) : 0;
     if (options.inlineMeta) {
       const metaH = META_INLINE_HEIGHT * scale;
       const quoteH = message.quoted ? quotedHeight(message.quoted, scale) : 0;
@@ -112,16 +123,16 @@ export function estimateMessageHeight(
       );
       if (inline) {
         return ROW_PADDING + BUBBLE_PADDING + BUBBLE_BORDER + quoteH + quoteGap
-          + Math.max(lineHeight, metaH) + reactions;
+          + Math.max(lineHeight, metaH) + card + reactions;
       }
       const bodyHeight = lines > 0 ? lines * lineHeight : 0;
       const metaRow = lines > 0 ? CHILD_GAP + metaH : metaH;
       return ROW_PADDING + BUBBLE_PADDING + BUBBLE_BORDER + quoteH + quoteGap
-        + bodyHeight + metaRow + reactions;
+        + bodyHeight + metaRow + card + reactions;
     }
     const bodyHeight = lines > 0 ? CHILD_GAP + lines * lineHeight : 0;
     return ROW_PADDING + BUBBLE_PADDING + BUBBLE_BORDER + metaHeight
-      + quote + bodyHeight + reactions;
+      + quote + bodyHeight + card + reactions;
   }
   const isVoice = message.kind === 'voice' || message.kind === 'audio';
   const isSticker = message.kind === 'sticker';

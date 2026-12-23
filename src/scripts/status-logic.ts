@@ -253,3 +253,14 @@ export function advanceStatusPosition(
     ended: false,
   };
 }
+
+/** Una lista pedida antes de marcar un estado no puede devolverlo a «sin ver». */
+export function keepViewed(groups: WaStatusGroup[], seen: ReadonlySet<string>): WaStatusGroup[] {
+  if (seen.size === 0) return groups;
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) =>
+      !item.viewed && seen.has(`${group.jid}:${item.id}`) ? { ...item, viewed: true } : item,
+    ),
+  }));
+}

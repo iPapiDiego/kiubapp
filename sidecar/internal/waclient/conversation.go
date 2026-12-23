@@ -23,22 +23,35 @@ func (c *Client) Conversation(cmd string, a protocol.Conversation) (any, error) 
 	defer finish()
 	return c.conversation(parent, cmd, a)
 }
+
+// named pone al día los nombres de respaldo de una página sin reescribir la base.
+func (c *Client) named(page store.MessagePage, err error) (any, error) {
+	if err == nil {
+		c.syncer.RefreshSenderNames(page.Messages)
+	}
+	return page, err
+}
+
 func (c *Client) conversation(parent context.Context, cmd string, a protocol.Conversation) (any, error) {
 	jid, err := types.ParseJID(a.ChatJID)
 	if err != nil {
 		return nil, err
 	}
 	if cmd == "messages_list" {
-		return c.chats.ListMessages(jid.ToNonAD().String(), *a.Limit, a.Before)
+		return c.named(c.chats.ListMessages(jid.ToNonAD().String(), *a.Limit, a.Before))
 	}
 	if cmd == "messages_search" {
 		return c.chats.SearchMessages(jid.ToNonAD().String(), *a.Text, *a.Limit, a.Before)
 	}
 	if cmd == "messages_around" {
-		return c.chats.MessagesAround(jid.ToNonAD().String(), *a.MessageID, *a.Limit)
+		return c.named(c.chats.MessagesAround(jid.ToNonAD().String(), *a.MessageID, *a.Limit))
 	}
 	if cmd == "messages_older" {
-		return c.messagesOlder(parent, jid)
+		older, err := c.messagesOlder(parent, jid)
+		if result, ok := older.(OlderResult); ok {
+			c.syncer.RefreshSenderNames(result.Messages)
+		}
+		return older, err
 	}
 	jid = c.syncer.Canonical(jid)
 	chat := jid.String()

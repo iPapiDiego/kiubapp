@@ -27,6 +27,9 @@ pub enum AppError {
     /// Updater: token format or length is invalid.
     #[error("updater_token_invalid")]
     UpdaterTokenInvalid,
+    /// La aplicación oficial de WhatsApp no está instalada en este equipo.
+    #[error("official_app_missing")]
+    OfficialAppMissing,
     /// Updater: GitHub rejected the token (401 or private repo hidden as 404).
     #[error("updater_unauthorized")]
     UpdaterUnauthorized,

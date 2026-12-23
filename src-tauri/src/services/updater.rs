@@ -18,10 +18,13 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 mod account;
+mod auto;
+mod check;
 mod network;
 mod plugin;
 mod release_page;
 mod restart;
+mod scheduler;
 mod service;
 mod store;
 pub use network::version_is_newer;
@@ -109,6 +112,8 @@ pub struct UpdaterStatus {
     pub can_install: bool,
     pub check_on_startup: bool,
     pub last_checked_at: Option<u64>,
+    pub auto_update: bool,
+    pub auto_blocked: Option<String>,
     pub phase: UpdaterPhase,
     pub update: Option<UpdateInfo>,
     pub progress: Option<UpdateProgress>,
@@ -191,6 +196,9 @@ fn error_info(error: &AppError) -> UpdaterErrorInfo {
     }
 }
 
+#[cfg(test)]
+pub(crate) struct TestLock(pub(crate) std::sync::atomic::AtomicBool);
+
 fn detect_install_kind() -> InstallKind {
     if cfg!(debug_assertions) {
         return InstallKind::Development;
@@ -252,7 +260,7 @@ mod install_kind_tests {
 }
 
 /// Clave pública configurada en `plugins.updater.pubkey`.
-pub fn configured_pubkey(app: &AppHandle) -> String {
+pub fn configured_pubkey<R: tauri::Runtime>(app: &AppHandle<R>) -> String {
     app.config()
         .plugins
         .0
@@ -270,6 +278,7 @@ fn now_ms() -> u64 {
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or(0)
 }
+#[cfg(test)]
 pub(crate) fn due_for_startup_check(
     enabled: bool,
     last_checked_at: Option<u64>,
@@ -298,6 +307,9 @@ pub fn shutdown_for_restart(app: &AppHandle) -> AppResult<()> {
     Ok(())
 }
 
+#[cfg(test)]
+#[path = "updater_auto_tests.rs"]
+mod auto_tests;
 #[cfg(test)]
 #[path = "updater_plugin_tests.rs"]
 mod plugin_tests;

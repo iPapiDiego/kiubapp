@@ -146,17 +146,6 @@ func (s *Store) Status(jid, id string) (StatusItem, []byte, error) {
 	}
 	return item, src, err
 }
-func (s *Store) PutCall(c Call) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c.Name = ClipRunes(c.Name, MaxNameRunes)
-	b, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
-	_, err = s.db.Exec(`INSERT INTO calls(id,ts,data,caller,chat_jid) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET ts=excluded.ts,data=excluded.data,caller=CASE WHEN excluded.caller='' THEN calls.caller ELSE excluded.caller END,chat_jid=excluded.chat_jid`, c.ID, c.Timestamp, b, c.CallerJID, c.ChatJID)
-	return err
-}
 func (s *Store) GetCall(id string) (Call, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

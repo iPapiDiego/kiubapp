@@ -235,3 +235,7 @@ En los cinco temas de escritorio, la selección, los estados activos y la burbuj
 
 - Fondo de pantalla claro: lo contiene el velo de ventana de cada tema (ver «Paleta, velo y muestras»).
 - Campos de texto con `.field-outline` (`src/styles/fields.css`, contorno ≥ 3:1); el visor de foto usa `portalToShell` (`src/scripts/portal.ts`) para colgar de `#app-shell`.
+
+## Color de autor en grupos
+
+Cada tema define `--color-author-0` a `--color-author-5` en `src/styles/author-colors.css`. Deben tener contraste ≥ 4,5:1 sobre la burbuja entrante y no usar el color de error ni el de enlaces; un tema nuevo se añade ahí y en `tests/unit/group-authors.test.ts`.

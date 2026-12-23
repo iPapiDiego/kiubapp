@@ -15,8 +15,11 @@
   } from '../../../scripts/receipts-preference';
   import { freshReactions } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
+  import { authorColorIndex, authorName, type AuthorPlace } from '../../../scripts/group-authors';
   import AttachmentStatus from './AttachmentStatus.svelte';
+  import AuthorAvatar from './AuthorAvatar.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
+  import LinkCard from './LinkCard.svelte';
   import MessageMedia from './MessageMedia.svelte';
   import MessageMenu from './MessageMenu.svelte';
   import QuotedPreview from './QuotedPreview.svelte';
@@ -26,6 +29,8 @@
   interface Props {
     message: Message;
     group?: Message[];
+    /** Solo en grupos y en mensajes ajenos. */
+    author?: AuthorPlace;
     onreact: (emoji: string) => void;
     onreply: (message: Message) => void;
     onstar: (message: Message) => void;
@@ -33,7 +38,7 @@
     retrying?: boolean;
     readOnly?: boolean;
   }
-  let { message, group, onreact, onreply, onstar, onretry, retrying = false, readOnly = false }: Props = $props();
+  let { message, group, author, onreact, onreply, onstar, onretry, retrying = false, readOnly = false }: Props = $props();
 
   type StatusIcon = '' | 'schedule' | 'done' | 'done_all' | 'error';
   const STATUS_LABEL: Record<string, string> = {
@@ -83,6 +88,7 @@
   });
 
   const fromMe = $derived(message.from_me);
+  const senderName = $derived(author === 'first' ? authorName(message) : '');
   const isText = $derived(message.kind === 'text');
   const direction = $derived(isText ? textDirection(message.text) : 'ltr');
   const isMedia = $derived(message.kind !== 'text' && message.kind !== 'deleted');
@@ -300,15 +306,27 @@
 <div
   bind:this={rootEl}
   class="group relative flex w-full flex-col gap-gutter-xs
-    {fromMe ? 'items-end' : 'items-start'}"
+    {fromMe ? 'items-end' : 'items-start'} {author ? 'pl-9' : ''}"
   onmouseenter={onMouseEnter}
   onmouseleave={onMouseLeave}
   onfocusin={onFocusIn}
   onfocusout={onFocusOut}
   oncontextmenu={openContext}
 >
+  {#if senderName}
+    <AuthorAvatar jid={message.sender_jid} name={senderName} />
+  {/if}
   <div bind:this={innerEl} class="relative flex max-w-[72%] items-end gap-gutter-sm">
     <div class={bubbleClass} dir={isText ? direction : undefined}>
+      {#if senderName}
+        <p
+          dir="auto"
+          title={senderName}
+          class="msg-author truncate px-gutter-xs font-label {message.kind === 'sticker'
+            ? 'msg-author-chip max-w-full self-start rounded-md' : 'w-full'}"
+          style="color: var(--color-author-{authorColorIndex(message.sender_jid)})"
+        >{senderName}</p>
+      {/if}
       {#if message.quoted}
         <div class="w-full shrink-0">
           <QuotedPreview
@@ -319,6 +337,9 @@
             quotedId={message.quoted.id}
           />
         </div>
+      {/if}
+      {#if isText && message.link}
+        <div class="w-full shrink-0"><LinkCard {message} link={message.link} /></div>
       {/if}
       {#if isMedia}
         <MessageMedia {message} {group} />
@@ -439,6 +460,18 @@
 
   .msg-text :global(p) {
     overflow-wrap: anywhere;
+  }
+
+  .msg-author {
+    min-width: 0;
+    font-size: calc(12px * var(--app-text-scale, 1));
+    line-height: calc(16px * var(--app-text-scale, 1));
+    font-weight: 600;
+  }
+
+  /* El sticker no tiene burbuja: el nombre lleva su propio fondo. */
+  .msg-author-chip {
+    background-color: var(--color-surface-container-highest);
   }
 
   .msg-meta {

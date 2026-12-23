@@ -100,7 +100,7 @@ func main() {
 					_ = w.Success(c.ID, data)
 				}
 			})
-		case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "call_reject":
+		case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "calls_chat", "call_reject":
 			c := command
 			client.BeginF5(c.Cmd, c.F5, func(data any, err error) {
 				if errors.Is(err, waclient.ErrUnsupported) {

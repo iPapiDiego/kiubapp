@@ -7,7 +7,7 @@
     STATUS_ITEM_MS, advanceStatusPosition, clampStatusIndex, countNewStatuses,
     resolveStatusSelection, splitStatusGroups, statusPostError, statusProgress,
     statusReplyError, statusShouldAdvance, statusShouldMarkSeen, statusSlideDurationMs,
-    statusTimerActive, statusViewerCanRun, statusViewerPaused, type StatusContentPhase,
+    statusTimerActive, statusViewerCanRun, statusViewerPaused, keepViewed, type StatusContentPhase,
     type StatusViewerGate,
   } from '../../../scripts/status-logic';
   import {
@@ -20,6 +20,7 @@
   import { observeStatusViewerGate } from '../../../scripts/status-viewer-gate';
   import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
+  import { watchSectionData } from '../../../scripts/section-lifecycle';
   import StatusListPane from './StatusListPane.svelte';
   import StatusViewer from './StatusViewer.svelte';
   import StatusComposer from './StatusComposer.svelte';
@@ -332,19 +333,17 @@
     revokeObjectUrl(lastMediaUrl);
     lastMediaUrl = null;
   }
-  function loadStatusList(force: boolean): void {
-    if (!alive) return;
+  function loadStatusList(force: boolean): Promise<void> {
+    if (!alive) return Promise.resolve();
     const generation = accountGeneration();
     const seq = ++loadSeq;
-    const hadData = groups.length > 0;
-    if (!hadData) loading = true;
-    void retryUntil(() => loadStatuses(force), {
+    return retryUntil(() => loadStatuses(force), {
       isCancelled: () => !alive || seq !== loadSeq || generation !== accountGeneration()
         || !isShellReady(),
     })
       .then((list) => {
         if (!alive || seq !== loadSeq || generation !== accountGeneration()) return;
-        groups = list;
+        groups = keepViewed(list, seen);
         error = '';
       })
       .catch(() => {
@@ -363,6 +362,20 @@
     const stopGate = observeStatusViewerGate((next) => {
       gate = next;
     });
+    const life = watchSectionData({
+      section: 'status',
+      release: resetStatusView,
+      unload: () => {
+        loadSeq += 1;
+        groups = [];
+        loading = true;
+        mediaRequests.clear();
+      },
+      // Un estado elegido es el visor abierto.
+      busy: () => selectedJid !== null || composerOpen || composerBusy || sending
+        || replyText.trim() !== '',
+      restore: () => loadStatusList(false),
+    });
     const stopAccount = onAccountChange((change) => {
       if (!alive) return;
       if (change.type === 'reset') {
@@ -370,19 +383,20 @@
         resetStatusView();
         return;
       }
-      if (isShellReady()) loadStatusList(true);
+      if (isShellReady() && !life.isReleased()) void loadStatusList(true);
     });
-    if (isShellReady()) loadStatusList(false);
+    if (isShellReady()) void loadStatusList(false);
     const stopUpdates = onStatusUpdate(() => {
-      if (!alive) return;
+      if (!alive || life.isReleased()) return;
       const state = document.documentElement.dataset.waState;
       if (state && state !== 'connected') return;
-      loadStatusList(true);
+      void loadStatusList(true);
     });
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       alive = false;
       stopGate();
+      life.stop();
       stopAccount();
       stopUpdates();
       stopClock();

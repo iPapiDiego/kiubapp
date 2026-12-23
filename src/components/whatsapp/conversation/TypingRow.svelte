@@ -1,9 +1,9 @@
 <script lang="ts">
   interface Props {
-    name: string;
+    text: string;
     leaving?: boolean;
   }
-  let { name, leaving = false }: Props = $props();
+  let { text, leaving = false }: Props = $props();
 </script>
 
 <div class="flex justify-start {leaving ? 'typing-leaving' : ''}">
@@ -14,7 +14,7 @@
       <span class="typing-dot h-1.5 w-1.5 rounded-full bg-primary/40"></span>
     </span>
     <span class="font-body text-body-sm text-on-surface-variant">
-      {name} está escribiendo…
+      {text}
     </span>
   </div>
 </div>

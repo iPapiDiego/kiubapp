@@ -7,6 +7,10 @@ const MAX_ARRIVALS = 4;
 /** Pasado este plazo, montar la fila es reciclarla y ya no se anima. */
 const MARK_TTL_MS = 500;
 export const TYPING_EXIT_MS = 150;
+/** Debe coincidir con `--motion-message` (`motion.css`). */
+export const ENTER_MS = 200;
+/** Margen tras `ENTER_MS` para retirar la entrada si el motor no avisa. */
+const ENTER_GRACE_MS = 80;
 const EASE_ENTER = 'cubic-bezier(0.2, 0, 0, 1)';
 /** Debe coincidir con el `@media` del panel de información (`ChatInfoPanel`). */
 const PANEL_OVERLAY_QUERY = '(max-width: 1099.98px)';
@@ -32,7 +36,7 @@ export interface MotionSnapshot {
 export function decideArrivals(
   previous: MotionSnapshot | null,
   input: MotionInput,
-): { animate: string[]; snapshot: MotionSnapshot } {
+): { animate: string[]; incoming: boolean; renamed: [string, string][]; snapshot: MotionSnapshot } {
   const { messages } = input;
   const snapshot: MotionSnapshot = {
     chat: input.chat,
@@ -41,53 +45,89 @@ export function decideArrivals(
     ownIds: messages.filter((message) => message.from_me).map((message) => message.id),
     settled: !input.loading && !input.historical,
   };
-  const none = { animate: [], snapshot };
-  if (!previous?.settled || !snapshot.settled || !input.atBottom) return none;
-  if (previous.chat !== snapshot.chat) return none;
+  const none = { animate: [], incoming: false, renamed: [], snapshot };
+  if (!previous?.settled || !snapshot.settled || previous.chat !== snapshot.chat) return none;
   if (previous.jid && snapshot.jid && previous.jid !== snapshot.jid) return none;
   const added = messages.filter((message) => !previous.ids.has(message.id));
-  if (added.length > MAX_ARRIVALS) return none;
+  const recent = added.filter((message) => input.nowSeconds - message.timestamp <= RECENT_SECONDS);
+  const incoming = recent.some((message) => !message.from_me);
+  if (!input.atBottom || added.length > MAX_ARRIVALS) return { ...none, incoming };
   // Si desaparece un mensaje propio y entra otro, es la confirmación (cambio de id).
-  const replaced = previous.ownIds.some((id) => !snapshot.ids.has(id));
-  const animate = added
-    .filter((message) => input.nowSeconds - message.timestamp <= RECENT_SECONDS)
-    .filter((message) => !(message.from_me && replaced))
+  const gone = previous.ownIds.filter((id) => !snapshot.ids.has(id));
+  const own = added.filter((message) => message.from_me);
+  const renamed = gone.length === own.length
+    ? own.map((message, index): [string, string] => [gone[index] as string, message.id])
+    : [];
+  const animate = recent
+    .filter((message) => !(message.from_me && gone.length > 0))
     .map((message) => message.id);
-  return { animate, snapshot };
+  return { animate, incoming, renamed, snapshot };
 }
 
 /** Guarda las marcas de entrada hasta que la fila se monta; cada una sirve una vez. */
 export function createMessageMotion(clock: () => number = Date.now) {
   let snapshot: MotionSnapshot | null = null;
-  const marks = new Map<string, number>();
-  const mark = (id: string): void => { marks.set(id, clock() + MARK_TTL_MS); };
+  /** `since`: inicio de una entrada ya empezada que la fila nueva debe continuar. */
+  const marks = new Map<string, { until: number; since?: number }>();
+  const started = new Map<string, number>();
+  const mark = (id: string, since?: number): void => { marks.set(id, { until: clock() + MARK_TTL_MS, since }); };
+  /** `false` si la fila no debe entrar; si no, los ms de entrada ya transcurridos. */
+  const enter = (ids: readonly string[]): number | false => {
+    const now = clock();
+    const found = ids.map((id) => marks.get(id));
+    ids.forEach((id) => marks.delete(id));
+    if (ids.length === 0 || !found.every((item) => item && item.until >= now)) return false;
+    const since = found[0]?.since ?? now;
+    for (const [id, at] of started) if (now - at >= ENTER_MS) started.delete(id);
+    ids.forEach((id) => started.set(id, since));
+    return now - since;
+  };
   return {
     mark,
-    observe(input: MotionInput): void {
+    enter,
+    /** Devuelve `true` si en esta actualización entró un mensaje ajeno. */
+    observe(input: MotionInput): boolean {
       const next = decideArrivals(snapshot, input);
       snapshot = next.snapshot;
-      next.animate.forEach(mark);
+      next.animate.forEach((id) => mark(id));
+      // La confirmación remonta la fila con otro id: la entrada sigue donde iba.
+      for (const [from, to] of next.renamed) {
+        const since = started.get(from);
+        if (since !== undefined && clock() - since < ENTER_MS) mark(to, since);
+      }
+      return next.incoming;
     },
     /** `true` solo si todos los ids de la fila acaban de llegar. */
-    take(ids: readonly string[]): boolean {
-      const now = clock();
-      const fresh = ids.length > 0 && ids.every((id) => (marks.get(id) ?? -1) >= now);
-      ids.forEach((id) => marks.delete(id));
-      return fresh;
-    },
+    take: (ids: readonly string[]): boolean => enter(ids) !== false,
   };
 }
 
-/** Acción de fila: aplica la entrada y retira la clase al terminar. */
-export function enterRow(node: HTMLElement, params: { take: () => boolean; className: string }) {
-  if (!params.take()) return;
+/**
+ * Acción de fila: aplica la entrada y la retira pase lo que pase (fin, cancelación
+ * al ocultar la vista, plazo o destrucción), para que nunca se repita.
+ */
+export function enterRow(node: HTMLElement, params: { take: () => boolean | number; className: string }) {
+  const elapsed = params.take();
+  if (elapsed === false) return;
+  const done = typeof elapsed === 'number' ? elapsed : 0;
+  if (done > 0) node.style.setProperty('--msg-delay', `-${done}ms`);
   node.classList.add(params.className);
-  // Los hijos también emiten `animationend`: solo cuenta el de la entrada.
-  const done = (event: AnimationEvent): void => {
-    if (event.animationName.startsWith('msg-in')) node.classList.remove(params.className);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const finish = (): void => {
+    clearTimeout(timer);
+    node.classList.remove(params.className);
+    node.style.removeProperty('--msg-delay');
+    node.removeEventListener('animationend', ended);
+    node.removeEventListener('animationcancel', ended);
   };
-  node.addEventListener('animationend', done);
-  return { destroy: () => node.removeEventListener('animationend', done) };
+  // Los hijos también emiten estos eventos: solo cuenta la entrada.
+  const ended = (event: AnimationEvent): void => {
+    if (event.animationName.startsWith('msg-in')) finish();
+  };
+  node.addEventListener('animationend', ended);
+  node.addEventListener('animationcancel', ended);
+  timer = setTimeout(finish, ENTER_MS - done + ENTER_GRACE_MS);
+  return { destroy: finish };
 }
 
 export type TypingPhase = 'off' | 'on' | 'leaving';
@@ -105,6 +145,8 @@ export function createTypingExit(apply: (phase: TypingPhase) => void) {
     /** `instant` al cambiar de chat, al llegar el mensaje o con movimiento reducido. */
     update(typing: boolean, instant: boolean): boolean {
       const appeared = typing && phase === 'off' && !instant;
+      // Otra actualización durante la salida no debe reiniciar su plazo.
+      if (!typing && !instant && phase === 'leaving') return false;
       if (typing) set('on');
       else if (instant || phase === 'off') set('off');
       else {

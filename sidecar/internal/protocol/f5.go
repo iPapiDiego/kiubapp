@@ -59,6 +59,8 @@ func parseF5(cmd string, raw json.RawMessage) (F5Args, bool) {
 		return a, len(fields) == 3 && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 700 && a.Background != nil && colorPattern.MatchString(*a.Background)
 	case "calls_list":
 		return a, len(fields) == 2 && a.Limit != nil && *a.Limit >= 1 && *a.Limit <= 100 && (a.Before == nil || len(*a.Before) <= 2048)
+	case "calls_chat":
+		return a, len(fields) == 1 && jid
 	case "call_reject":
 		return a, len(fields) == 1 && a.CallID != nil && validID(*a.CallID)
 	}

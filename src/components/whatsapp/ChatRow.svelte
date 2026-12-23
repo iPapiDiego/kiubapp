@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Chat } from '../../types/wa';
+  import type { Chat, TypingPerson } from '../../types/wa';
   import { isTauriRuntime } from '../../lib/platform';
   import { loadChatAvatar } from '../../scripts/chat-avatar';
+  import { typingText } from '../../scripts/group-authors';
   import { openChatMenuFromRow } from '../../scripts/chat-menu.svelte';
   import { chatPreview } from '../../scripts/chat-preview';
+  import { lastActivity } from '../../scripts/call-log';
   import { formatChatTime, formatUnread, initialsFor, supportsOnlinePresence } from '../../scripts/chats-logic';
   import {
     readReadReceipts,
@@ -19,6 +21,8 @@
     active?: boolean;
     focused?: boolean;
     typing?: boolean;
+    /** Solo grupos: quién escribe. */
+    typingBy?: TypingPerson[];
     online?: boolean | null;
     now: number;
     optionId?: string;
@@ -39,6 +43,7 @@
     active = false,
     focused = false,
     typing = false,
+    typingBy,
     online = null,
     now,
     optionId,
@@ -80,9 +85,9 @@
   }
   const showOnline = $derived(online === true && supportsOnlinePresence(chat.kind));
   const initials = $derived(initialsFor(chat.name));
-  const time = $derived(formatChatTime(chat.last?.timestamp ?? 0, now));
+  const last = $derived(lastActivity(chat));
+  const time = $derived(formatChatTime(last?.timestamp ?? 0, now));
   const highlight = $derived(typing || isUnread);
-  const last = $derived(chat.last);
   const preview = $derived(chatPreview(last));
   const previewText = $derived.by(() => {
     if (!last) return 'Sin mensajes';
@@ -93,7 +98,7 @@
     return preview.text;
   });
   const lastStatus = $derived(
-    chat.last?.from_me ? visibleReceiptStatus(chat.last.status, readReceipts) : null,
+    last?.from_me ? visibleReceiptStatus(last.status, readReceipts) : null,
   );
   const statusKind = $derived.by((): StatusIcon => {
     if (!lastStatus) return '';
@@ -179,7 +184,7 @@
       <span class="flex min-w-0 items-center gap-1 font-body text-body-sm {previewClass}">
         {#if typing}
           <Icon name="edit" class="h-4 w-4 {active ? 'text-on-surface' : 'text-primary'}" />
-          <span class="truncate">Escribiendo…</span>
+          <span class="truncate">{typingBy?.length ? typingText(typingBy) : 'Escribiendo…'}</span>
         {:else if last}
           {#if statusKind}
             <Icon

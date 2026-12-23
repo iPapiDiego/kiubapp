@@ -2,6 +2,8 @@
 
 use crate::services::cache::ensure_private_dir;
 use crate::services::lock::LockService;
+use crate::services::notifications_call_delivery::{end_call, show_call};
+use crate::services::notifications_calls::{CallEnd, CallNotice};
 use crate::services::notifications_rules::{
     notification_text, parse_unread_event, should_notify, summary_text, unread_display, Delivery,
     Grouping, Notice, NotificationText, NotifyContext, TextInput,
@@ -93,6 +95,10 @@ struct Shared {
     focused: AtomicBool,
 }
 impl Shared {
+    fn focused(&self) -> bool {
+        self.focused.load(Ordering::Acquire)
+    }
+
     fn snapshot(&self) -> NotificationPreferences {
         self.prefs
             .lock()
@@ -103,6 +109,8 @@ impl Shared {
 
 enum Signal {
     Message { notice: Notice, locked: bool },
+    Call { notice: CallNotice, locked: bool },
+    CallEnded { end: CallEnd, locked: bool },
     Unread { count: u32 },
     State { state: String },
 }
@@ -148,6 +156,14 @@ impl NotificationService {
                     None => return,
                 }
             }
+            "call_incoming" => match CallNotice::from_event(data) {
+                Some(notice) => Signal::Call { notice, locked },
+                None => return,
+            },
+            "call_ended" => match CallEnd::from_event(data) {
+                Some(end) => Signal::CallEnded { end, locked },
+                None => return,
+            },
             "unread" => match parse_unread_event(data) {
                 Some(count) => Signal::Unread { count },
                 None => return,
@@ -177,6 +193,19 @@ impl NotificationService {
 
     pub fn set_focused(&self, focused: bool) {
         self.shared.focused.store(focused, Ordering::Release);
+    }
+
+    /// Aviso de versión instalada, sujeto a los ajustes de avisos.
+    pub fn update_ready(&self, app: &AppHandle) {
+        let prefs = self.preferences();
+        if !prefs.enabled {
+            return;
+        }
+        let text = NotificationText {
+            title: "Actualización lista".into(),
+            body: "Reinicia WhatsApp cuando quieras para aplicarla.".into(),
+        };
+        show_notification(app, &prefs, text, None);
     }
 
     /// Guarda preferencias y pide permiso solo cuando el usuario activa los avisos.
@@ -252,6 +281,12 @@ fn handle_signal(
             *last_state = state;
         }
         Signal::Unread { count } => apply_unread(app, count),
+        Signal::Call { notice, locked } => {
+            show_call(app, &shared.snapshot(), shared.focused(), &notice, locked)
+        }
+        Signal::CallEnded { end, locked } => {
+            end_call(app, &shared.snapshot(), shared.focused(), &end, locked)
+        }
         Signal::Message { notice, locked } => {
             let prefs = shared.snapshot();
             let active = shared

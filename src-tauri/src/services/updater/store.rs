@@ -80,12 +80,18 @@ impl TokenStore for KeyringTokenStore {
 pub(crate) struct Preferences {
     pub(crate) check_on_startup: bool,
     pub(crate) last_checked_at: Option<u64>,
+    /// Descargar e instalar por detrás; solo actúa si la búsqueda está activada.
+    pub(crate) auto_update: bool,
+    /// Última versión de la que ya se avisó.
+    pub(crate) notified_version: Option<String>,
 }
 impl Default for Preferences {
     fn default() -> Self {
         Self {
             check_on_startup: true,
             last_checked_at: None,
+            auto_update: true,
+            notified_version: None,
         }
     }
 }
