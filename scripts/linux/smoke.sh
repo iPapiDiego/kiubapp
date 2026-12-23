@@ -30,7 +30,8 @@ tools() {
   case "$family" in
     deb) apt-get install -y xvfb xauth dbus procps ;;
     rpm-dnf) dnf install -y /usr/bin/xvfb-run /usr/bin/xauth /usr/bin/dbus-run-session /usr/bin/pgrep ;;
-    rpm-zypper) zypper -n install /usr/bin/xvfb-run /usr/bin/xauth /usr/bin/dbus-run-session /usr/bin/pgrep ;;
+    # zypper no resuelve rutas de archivo: aquí van nombres de paquete.
+    rpm-zypper) zypper -n install xvfb-run xauth dbus-1-daemon procps ;;
     arch) pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth dbus procps-ng ;;
   esac
 }
@@ -53,7 +54,8 @@ if [[ "$mode" == appimage ]]; then
   [[ "$family" == deb ]] || die 'el AppImage solo se prueba en Debian o Ubuntu.'
   # Bibliotecas que un escritorio ya trae y el AppImage no incluye a propósito.
   apt-get install -y --no-install-recommends libegl1 libgl1 libgbm1 libfontconfig1 libharfbuzz0b \
-    libfribidi0 libasound2 libx11-6 libx11-xcb1 libgpg-error0 libthai0 libwayland-client0 libcom-err2
+    libfribidi0 libasound2 libx11-6 libx11-xcb1 libgpg-error0 libthai0 libwayland-client0 libcom-err2 \
+    shared-mime-info
   tools
   cp "$(only '*.AppImage')" /tmp/app.AppImage
   chmod 755 /tmp/app.AppImage
