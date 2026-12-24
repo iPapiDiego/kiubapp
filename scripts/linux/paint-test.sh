@@ -63,9 +63,11 @@ run() {
   local first second result
   first="$(green "$work/1.png")"
   second="$(green "$work/2.png")"
+  # La ventana de 1200x800 ocupa 833 por mil de la pantalla. Una franja sin pintar de 72 px
+  # la deja en unos 780: el margen tiene que ser estrecho.
   if [[ "${first:-0}" -lt 200 && "${second:-0}" -lt 200 ]]; then
     result='sin-datos'
-  elif [[ "${first:-0}" -ge 200 && $((second * 10)) -ge $((first * 9)) && "${second:-0}" -ge 200 ]]; then
+  elif [[ "${first:-0}" -ge 815 && "${second:-0}" -ge 815 ]]; then
     result='pinta-bien'
   else
     result='pintado-parcial'
