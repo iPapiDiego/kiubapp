@@ -15,7 +15,7 @@ optdepends=('gnome-keyring: llavero para el PIN' 'kwallet: llavero para el PIN e
 options=('!strip' '!debug')
 source=('app.deb' 'LICENSE' 'COPYRIGHT' 'THIRD_PARTY_NOTICES.md')
 noextract=('app.deb')
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # El .deb ya trae binarios, .desktop, iconos, metainfo y el complemento de GStreamer.

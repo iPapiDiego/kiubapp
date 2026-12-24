@@ -59,7 +59,8 @@ install_old() {
         '%install' 'mkdir -p %{buildroot}/usr/bin' "cp $root/usr/bin/whatsapp-app %{buildroot}/usr/bin/" \
         '%files' '/usr/bin/whatsapp-app' >"$work/old.spec"
       rpmbuild -bb --define "_topdir $work/rpm" --define 'debug_package %{nil}' "$work/old.spec"
-      rpm -i "$work"/rpm/RPMS/x86_64/whats-app-*.rpm ;;
+      # Solo el paquete antiguo de mentira: rpm 6 (Fedora) no instala sin firma uno suelto.
+      rpm -i --nosignature "$work"/rpm/RPMS/x86_64/whats-app-*.rpm ;;
     arch)
       printf '%s\n' 'pkgname = whatsapp-app-nativo' 'pkgver = 1.0.1-1' 'arch = x86_64' >"$root/.PKGINFO"
       bsdtar --zstd -cf "$work/old.pkg.tar.zst" -C "$root" .PKGINFO usr
