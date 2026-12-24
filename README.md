@@ -2,11 +2,13 @@
 
 <img src="docs/capturas/icono.png" alt="Icono de la app" width="112" height="112">
 
-# WhatsApp de escritorio
+# KiubApp
+
+*Cliente de escritorio no oficial para WhatsApp*
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.0.2"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.1.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -19,6 +21,13 @@
 > son de sus dueños. Usa una librería no oficial ([whatsmeow](https://github.com/tulir/whatsmeow)): puede dejar de
 > funcionar en cualquier momento y **usarlo puede tener riesgo para tu cuenta**, incluida su suspensión.
 
+## Nombre e icono a tu gusto
+
+En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 caracteres), elegir uno de los seis iconos incluidos (K-globo, el predeterminado; ¿Quiubo?, Cruce, Voz, Apertura y Q de Quiubo) o un PNG tuyo (16–1024 px, menos de 1 MB) y volver a lo original con **Restaurar**. Cambia el título, los menús, la bandeja, los avisos genéricos y, en macOS, el icono del Dock mientras la app está abierta.
+
+- **macOS:** la app no se modifica ni se vuelve a firmar. Cerrada, en Finder, en la etiqueta del Dock y en el icono de los avisos se ven el nombre y el icono originales.
+- **Linux:** se crea una entrada en el menú de aplicaciones de tu usuario, que **Restaurar** borra.
+
 ## Filosofía
 
 - **Ligero.** No carga la página web de WhatsApp: tiene un motor propio en Go y una interfaz local en Rust, Astro y Svelte.
@@ -27,36 +36,41 @@
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
-## Novedades de la 1.0.2
+## Novedades de la 1.1.0
 
-- **Actualizar sin permiso de GitHub** cuando el repositorio es público.
-- **Aviso de llamada:** «Abrir WhatsApp oficial» solo aparece si la app oficial está instalada.
-- **Licencia GPL-3.0.**
+- **KiubApp:** nombre e icono nuevos, que puedes cambiar a tu gusto.
+- **Notas de voz** con su volumen real: toca o arrastra en las barras.
+- **Fichas de personas e información completa de grupos**, con menciones.
+- **Mensajes:** reenviar, seleccionar varios, editar, eliminar, fijar, ver quién leyó y responder en privado.
+- **Avisos por tipo** con sonido propio, tono de llamada, «No molestar» y responder desde el aviso.
+- **Actualizar sin permiso de GitHub** cuando el repositorio es público. **Licencia GPL-3.0.**
 
-## Novedades de la 1.0.1
-
-- **Llamadas:** aviso de llamada entrante y perdida, y las llamadas dentro de su chat.
-- **Enlaces** con imagen, título y dominio cuando el mensaje los trae.
-- **Grupos:** nombre y foto de quien escribe, y «Escribiendo…» con nombres.
-- **Más fluida:** animaciones sin saltos y secciones que muestran al momento lo último cargado.
-- **Actualización automática** en Mac y AppImage; la 1.0.1 se instala a mano.
-- **Linux:** paquetes nuevos `.rpm` y de Arch.
-
-El detalle está en [`CHANGELOG.md`](./CHANGELOG.md).
+El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Funciones
 
 - **Chats, grupos, canales, comunidades y estados**, cada cosa en su sección. Los canales son de solo lectura.
 - **Conversación completa:** texto, fotos, vídeos, documentos, notas de voz, stickers, encuestas, ubicaciones y contactos; citas, reacciones, mensajes fijados y destacados, búsqueda en el historial y reintento de envíos fallidos.
+- **Acciones de mensaje:** reenvía a hasta 5 chats, como mucho 30 envíos por vez, con pausa entre ellos y opción de cancelar (lo «Reenviado muchas veces», a uno cada vez), selecciona varios (⌘⇧S / Ctrl+Mayús+S), edita durante 15 minutos, elimina para ti (solo en este equipo) o para todos, fija, mira la información de entrega y lectura, copia imágenes, comparte archivos (Mac) y responde en privado desde un grupo.
+- **Personas y grupos:** pulsa la foto, el nombre, una mención o una cita para ver la ficha; la info del grupo muestra descripción, creador, miembros con buscador, permisos, comunidad, fotos, documentos, enlaces y el mensaje fijado.
 - **Adjuntos con vista previa:** arrastra o usa «+», hasta 20 archivos; nada se envía hasta que lo confirmas.
 - **Menú con clic derecho** (o Shift+F10): marcar, fijar, silenciar, archivar y ver información.
 - **Galería y destacados**, y un panel de información de cada chat.
 - **En línea, escribiendo y última vez**, solo cuando WhatsApp lo informa.
-- **Notas de voz** con pausa y cancelación, hasta 15 minutos.
-- **Bloqueo por PIN**, avisos del sistema y control del espacio que ocupa.
+- **Notas de voz:** grábalas con pausa y cancelación, hasta 15 minutos. Al escucharlas, las barras muestran su volumen real: pulsa o arrastra para ir a un punto, se recuerda la velocidad y sigue sola la siguiente de la misma persona.
+- **Avisos por tipo** con sonido propio, del sistema o un archivo tuyo; tono de llamada, sonido por chat, «No molestar», y responder o marcar como leído desde el aviso (en Linux, si el escritorio lo admite).
+- **Bloqueo por PIN** y control del espacio que ocupa.
 - **Ahorro en segundo plano:** a los 3 minutos sin verse, para relojes y descargas de fotos y recorta cachés; los mensajes y avisos siguen llegando. No esperes que baje la memoria.
 
 <table>
+<tr>
+<td width="50%" valign="top"><a href="docs/capturas/grupo.png"><img src="docs/capturas/grupo.png" alt="Conversación de grupo con el nombre y la foto de cada autor" width="100%"></a><br><sub>Grupos con autores</sub></td>
+<td width="50%" valign="top"><a href="docs/capturas/info-grupo.png"><img src="docs/capturas/info-grupo.png" alt="Información de un grupo con descripción, miembros y permisos" width="100%"></a><br><sub>Información del grupo</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="docs/capturas/notas-voz.png"><img src="docs/capturas/notas-voz.png" alt="Conversación con notas de voz y sus barras de volumen" width="100%"></a><br><sub>Notas de voz</sub></td>
+<td width="50%" valign="top"><a href="docs/capturas/notificaciones.png"><img src="docs/capturas/notificaciones.png" alt="Ajustes de notificaciones con tipos de aviso, sonidos y No molestar" width="100%"></a><br><sub>Avisos y sonidos</sub></td>
+</tr>
 <tr>
 <td width="50%" valign="top"><a href="docs/capturas/cristal-puro.png"><img src="docs/capturas/cristal-puro.png" alt="Conversación con el tema Cristal puro, con superficies grises y acento verde" width="100%"></a><br><sub>Tema Cristal puro</sub></td>
 <td width="50%" valign="top"><a href="docs/capturas/claro.png"><img src="docs/capturas/claro.png" alt="Conversación con el tema claro" width="100%"></a><br><sub>Tema Claro</sub></td>
@@ -90,6 +104,7 @@ El detalle está en [`CHANGELOG.md`](./CHANGELOG.md).
 | **Visto** | Puedes apagar las confirmaciones de lectura: el visto se sincroniza solo con tus dispositivos. |
 | **Cerrar sesión** | Borra sesión, chats, avatares y caché, sobrescribiendo lo borrado. |
 | **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. Descarga sola la versión nueva (se puede apagar) y nunca reinicia por su cuenta. |
+| **Sin relación oficial** | Proyecto no oficial: no tiene relación con WhatsApp ni con Meta. |
 | **Avisos y registros** | Por defecto el aviso no muestra nombre ni texto. No se registran mensajes, números, QR ni tokens. |
 
 **Límites que conviene saber**
@@ -128,10 +143,10 @@ No se ha medido en Linux, y estas cifras no son comparables con las de la app in
 Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posterior. No hay versión para Intel.
 
 > [!WARNING]
-> **Si ya tienes el WhatsApp oficial, no arrastres esta app a Aplicaciones.** Las dos se llaman `WhatsApp.app` y la oficial se reemplazaría.
+> Quien ya tenía la app (1.0.1 o anterior) y actualiza desde ella conserva su archivo `WhatsApp.app` y el nombre «WhatsApp», que puede cambiar en **Ajustes > Apariencia**. Una instalación nueva es `KiubApp.app` y convive con la app oficial.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `WhatsApp_1.0.2_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest), ábrelo y arrastra **WhatsApp** a **Aplicaciones** (o a tu carpeta **Apps**, si tienes la oficial).
+1. Descarga `KiubApp_1.1.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -142,31 +157,31 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 > [!IMPORTANT]
 > **Linux todavía no se ha probado en un equipo real.**
 
-Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/whatsapp-app/releases/latest). Si la página da **error 404**, el repositorio no es público: inicia sesión en GitHub con una cuenta que tenga acceso.
+Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest). Si la página da **error 404**, el repositorio no es público: inicia sesión en GitHub con una cuenta que tenga acceso.
 
 #### Qué descargar según tu distribución
 
 | Tu distribución | Archivo | Cómo se instala (desde la carpeta de descargas) | Prueba automática |
 | :--- | :--- | :--- | :--- |
-| Ubuntu 22.04 o posterior, Debian 12 o posterior | `.deb` | `sudo apt install ./WhatsApp_*_amd64.deb` | Ubuntu 22.04 y 24.04, Debian 12 y 13 |
+| Ubuntu 22.04 o posterior, Debian 12 o posterior | `.deb` | `sudo apt install ./KiubApp_*_amd64.deb` | Ubuntu 22.04 y 24.04, Debian 12 y 13 |
 | Linux Mint 21+, Pop!_OS 22.04+, elementary OS 7+, Zorin OS 17+ | `.deb` | La misma línea | No: se apoya en la de Ubuntu |
-| Fedora | `.rpm` | `sudo dnf install ./WhatsApp-*.x86_64.rpm` | Última versión de Fedora |
+| Fedora | `.rpm` | `sudo dnf install ./KiubApp-*.x86_64.rpm` | Última versión de Fedora |
 | RHEL, AlmaLinux y Rocky 10 | `.rpm` | La misma línea; puede pedir repositorios extra (EPEL) | **No probado**; las versiones 9 y anteriores no sirven |
-| openSUSE Tumbleweed | `.rpm` | `sudo zypper install --allow-unsigned-rpm ./WhatsApp-*.x86_64.rpm` | Sí |
+| openSUSE Tumbleweed | `.rpm` | `sudo zypper install --allow-unsigned-rpm ./KiubApp-*.x86_64.rpm` | Sí |
 | openSUSE Leap | `.rpm` | La misma línea | **No probado** |
-| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./whatsapp-app-nativo-*.pkg.tar.zst` | Sí |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./kiubapp-*.pkg.tar.zst` (si ya tenías el paquete antiguo, responde «s» a quitarlo) | Sí |
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.0.2: `WhatsApp_1.0.2_amd64.deb`, `WhatsApp-1.0.2-1.x86_64.rpm`, `whatsapp-app-nativo-1.0.2-1-x86_64.pkg.tar.zst` y `WhatsApp_1.0.2_amd64.AppImage`. La prueba automática instala, abre la app 20 segundos sin vincular ninguna cuenta y desinstala, dentro de un contenedor. Pasó el 23 de diciembre de 2026 en contenedores de GitHub: `.deb` en Ubuntu 22.04 y 24.04 y Debian 12 y 13, AppImage en Ubuntu 22.04, `.rpm` en Fedora y openSUSE Tumbleweed, y el paquete de Arch. Eso no es un equipo real: no se vinculó ninguna cuenta ni se probó un escritorio de verdad, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.1.0: `KiubApp_1.1.0_amd64.deb`, `KiubApp-1.1.0-1.x86_64.rpm`, `kiubapp-1.1.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.1.0_amd64.AppImage`. La columna «Prueba automática» indica dónde instala, abre 20 segundos sin vincular cuenta y desinstala el workflow, dentro de un contenedor. Esa prueba pasó el 23 de diciembre de 2026 con la versión anterior y sus nombres de paquete de entonces; **los paquetes de la 1.1.0 todavía no se han probado**. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
-**AppImage:** descárgalo, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Para verlo en el menú de aplicaciones con su icono, descarga también `whatsapp.sh` y ejecuta `bash whatsapp.sh install ./WhatsApp_*_amd64.AppImage`. Puede hacer falta FUSE 2 (`libfuse2` o `fuse2`). `whatsapp.sh` acepta igual el `.deb`, el `.rpm` y el paquete de Arch.
+**AppImage:** descárgalo, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Para verlo en el menú de aplicaciones con su icono, descarga también `kiubapp.sh` y ejecuta `bash kiubapp.sh install ./KiubApp_*_amd64.AppImage`. Puede hacer falta FUSE 2 (`libfuse2` o `fuse2`). `kiubapp.sh` acepta igual el `.deb`, el `.rpm` y el paquete de Arch.
 
 No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paquete de NixOS.
 
-**Después de instalar:** busca **WhatsApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
+**Después de instalar:** busca **KiubApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
 
 <details>
 <summary><b>Si algo falla en Linux</b></summary>
@@ -176,8 +191,8 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
   ```bash
   WEBKIT_DISABLE_DMABUF_RENDERER=1 whatsapp-app
   # Con el AppImage, desde su carpeta:
-  WEBKIT_DISABLE_DMABUF_RENDERER=1 ./WhatsApp_*_amd64.AppImage
-  # AppImage integrado con whatsapp.sh:
+  WEBKIT_DISABLE_DMABUF_RENDERER=1 ./KiubApp_*_amd64.AppImage
+  # AppImage integrado con kiubapp.sh:
   WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/bin/whatsapp-app.AppImage
   ```
 
@@ -188,13 +203,13 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 </details>
 
 - **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` y el `.rpm` recomiendan uno; en Arch y con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
-- **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre WhatsApp desde el menú de aplicaciones para recuperar la ventana.
-- **Avanzado:** con [GitHub CLI](https://cli.github.com/) y sesión iniciada, `bash whatsapp.sh install` (sin archivo) descarga la última versión y comprueba su SHA-256.
+- **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre KiubApp desde el menú de aplicaciones para recuperar la ventana.
+- **Avanzado:** con [GitHub CLI](https://cli.github.com/) y sesión iniciada, `bash kiubapp.sh install` (sin archivo) descarga la última versión y comprueba su SHA-256.
 
 ## Actualizar
 
 - **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, abre la página de la versión con el botón **Ver versiones en GitHub** (desde la 1.0.1 se llama **Descargar la nueva versión**). Descarga el archivo de tu distribución e instálalo como la primera vez.
-- **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash whatsapp.sh update ./archivo.AppImage`).
+- **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash kiubapp.sh update ./archivo.AppImage`).
 
 <details>
 <summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
@@ -205,7 +220,7 @@ La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app 
 
 **Con el repositorio público no hace falta ningún permiso:** pulsa **Buscar actualizaciones** y ya está. Los pasos 1 y 2 solo son necesarios si el repositorio es privado; en ese caso la búsqueda ofrece **Configurar permiso**.
 
-1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/whatsapp-app`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
+1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/kiubapp`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
 2. En la app abre **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub**, pega el permiso y pulsa **Guardar**. La app lo comprueba contra GitHub y lo guarda en el llavero del sistema; el botón **Quitar** lo borra. La interfaz solo sabe si hay permiso o no, nunca lo muestra de vuelta.
 3. Pulsa **Buscar actualizaciones**. Si hay una versión más nueva y firmada, aparece **Descargar e instalar**; al terminar, **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
 4. Con **Buscar al iniciar** (activado) la app mira si hay versión nueva al abrirse, una vez al día mientras siga abierta y, si ya toca, cuando el equipo despierta o la desbloqueas. Si no hay Internet lo reintenta a la hora, hasta tres veces; después, al día siguiente.
@@ -222,12 +237,12 @@ La app solo acepta versiones firmadas con la clave pública configurada en `plug
 ## Desinstalar
 
 - **Mac:** si quieres borrar también tus datos, usa antes **Cerrar sesión y borrar datos**; después arrastra la app a la Papelera.
-- **Linux con `.deb`:** desinstala **WhatsApp** desde el centro de software, o con `sudo apt remove whats-app` (ese es el nombre del paquete).
-- **Linux con `.rpm`:** `sudo dnf remove whats-app` o `sudo zypper remove whats-app`.
-- **Arch:** `sudo pacman -R whatsapp-app-nativo`.
-- **Linux con AppImage:** borra el archivo `.AppImage`; si lo integraste con el script, `bash whatsapp.sh uninstall`.
+- **Linux con `.deb`:** desinstala **KiubApp** desde el centro de software, o con `sudo apt remove kiub-app` (ese es el nombre del paquete).
+- **Linux con `.rpm`:** `sudo dnf remove kiub-app` o `sudo zypper remove kiub-app`.
+- **Arch:** `sudo pacman -R kiubapp`.
+- **Linux con AppImage:** borra el archivo `.AppImage`; si lo integraste con el script, `bash kiubapp.sh uninstall`.
 
-En Linux tus datos se conservan. Para borrarlos, usa antes en la app **Cerrar sesión y borrar datos**, o después de desinstalar borra estas carpetas (no se puede deshacer): `~/.local/share/com.whatsapp-app.desktop`, `~/.cache/com.whatsapp-app.desktop` y `~/.config/com.whatsapp-app.desktop`. Con el script: `bash whatsapp.sh uninstall --borrar-datos`.
+En Linux tus datos se conservan. Para borrarlos, usa antes en la app **Cerrar sesión y borrar datos**, o después de desinstalar borra estas carpetas (no se puede deshacer): `~/.local/share/com.whatsapp-app.desktop`, `~/.cache/com.whatsapp-app.desktop` y `~/.config/com.whatsapp-app.desktop`. Con el script: `bash kiubapp.sh uninstall --borrar-datos`.
 
 El script comprueba las descargas con `SHA256SUMS` (con un archivo propio, solo si `SHA256SUMS` está en la misma carpeta), que detecta archivos dañados pero no es una firma.
 
@@ -243,6 +258,7 @@ En Mac usa <kbd>Cmd</kbd>; en Linux, <kbd>Ctrl</kbd>.
 | <kbd>Cmd/Ctrl</kbd> + <kbd>4</kbd> | Galería |
 | <kbd>Cmd/Ctrl</kbd> + <kbd>,</kbd> | Ajustes |
 | <kbd>Shift</kbd> + <kbd>F10</kbd> | Menú del chat seleccionado |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Seleccionar varios mensajes |
 | <kbd>Intro</kbd> | Enviar los adjuntos |
 | <kbd>Esc</kbd> | Cerrar menús |
 
@@ -302,7 +318,7 @@ No. Las comunidades existentes solo se muestran.
 ## Lo que no hace y lo que no se ha probado
 
 - **Linux real:** ni la app ni el script de instalación se han usado en un equipo Linux.
-- **Cuenta y teléfono reales:** adjuntos, acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
+- **Cuenta y teléfono reales:** reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
 - **Publicación y actualización reales:** no se ha probado de principio a fin una actualización desde la app.
 - **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
 - Las bases locales todavía no están cifradas. El historial puede llegar incompleto: lo decide WhatsApp.
@@ -408,12 +424,12 @@ Antes de compilar, el workflow firma un archivo pequeño y lo comprueba con la c
 
 ### 4. Permiso de GitHub en la app (solo con el repositorio privado)
 
-Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el repositorio `iPapiDiego/whatsapp-app`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones. El apartado solo aparece en versiones construidas con la clave pública: la primera de ellas se instala a mano.
+Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el repositorio `iPapiDiego/kiubapp`, permiso **Contents: Read-only**) y pégalo una sola vez en **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub > Guardar**. No es un secreto del repositorio: vive en el llavero de cada equipo que vaya a buscar actualizaciones. El apartado solo aparece en versiones construidas con la clave pública: la primera de ellas se instala a mano.
 
 ### 5. Publicar la versión
 
 1. Iguala la versión en `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` y `src-tauri/tauri.conf.json`, y anota los cambios en [`CHANGELOG.md`](./CHANGELOG.md). Comprueba que coinciden con `scripts/check-version.sh vX.Y.Z` (la etiqueta debe ser `vX.Y.Z`).
-2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch, AppImage con su `.AppImage.sig`), prueba el arranque en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso) y crea un **borrador** con los instaladores, `whatsapp.sh`, `SHA256SUMS` y `latest.json`. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
+2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch, AppImage con su `.AppImage.sig`), prueba el arranque en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso) y crea un **borrador** con los instaladores, `kiubapp.sh`, `SHA256SUMS` y `latest.json`. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
 3. Revisa el borrador y **publícalo** a mano. La app solo ve versiones publicadas: los borradores no aparecen como última versión.
 
 </details>
@@ -422,8 +438,6 @@ Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el
 
 Este programa es **software libre con licencia GPL versión 3** (GPL-3.0-only), © 2026 Diego AP: puedes usarlo, estudiarlo, modificarlo y compartirlo. Si entregas a otra persona una copia, modificada o no, tiene que ser con esta misma licencia y dándole acceso al código fuente. Se entrega **sin ninguna garantía**. El texto completo está en [`LICENSE`](./LICENSE) y el titular en [`COPYRIGHT`](./COPYRIGHT).
 
-- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.0.2`).
+- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.1.0`).
 - **Componentes de terceros:** cada uno conserva su licencia; la lista revisada está en [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). El motor de WhatsApp usa `libsignal` (GPL-3.0) y whatsmeow (MPL-2.0).
 - **Proyecto no oficial:** no tiene relación con WhatsApp ni con Meta. «WhatsApp», su logotipo y «Meta» son marcas de sus dueños, y la licencia no da ningún derecho sobre ellas.
-Componentes de terceros y sus condiciones (incluida una parte **GPL-3.0** que importa si la app se reparte):
-[`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

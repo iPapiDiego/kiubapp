@@ -29,6 +29,7 @@ type Client struct {
 	eventEpoch           uint64
 	operations           *operationGate
 	groupAdmins          *groupAdminVerifier
+	groups               groupCache
 	mu                   sync.Mutex
 	presenceMu           sync.Mutex
 	watched              types.JID // chat directo abierto; protegido por mu
@@ -192,6 +193,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return c.contactName(ctx, current, jid)
 	}}
 	c.syncer.VerifyGroupAdmin = c.verifyGroupAdmin
+	c.syncer.Removed = func(chat, id string) { _ = mediaCache.Remove(chat, id) }
 	c.syncer.FetchGroup = c.fetchGroupInfo
 	cli.EmitAppStateEventsOnFullSync = true
 	cli.EnableAutoReconnect = true
@@ -308,9 +310,7 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 		// Sin nombre visible SendPresence fallaba; se repite fuera del manejador.
 		c.retryPresence()
 	}
-	if info, ok := event.(*events.GroupInfo); ok && c.groupAdmins != nil {
-		c.groupAdmins.invalidate(info.JID)
-	}
+	c.forgetGroups(event)
 	if c.syncer != nil {
 		c.syncer.Handle(event)
 	}
@@ -326,6 +326,7 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 	case *events.HistorySync:
 		c.setState(c.State())
 	case *events.Disconnected:
+		cutForwardBatches()
 		c.setState("disconnected")
 	case *events.PairSuccess:
 		if c.chats != nil {

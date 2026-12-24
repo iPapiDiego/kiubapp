@@ -4,8 +4,9 @@
 //! lanza una excepción de Objective-C, así que todo pasa antes por [`available`].
 //! Nunca se registran títulos, textos ni identificadores de chat.
 
+use crate::platform::macos_notification_content as media;
 use crate::services::notifications_system::{
-    is_app_bundle, Permission, SystemNotification, CHAT_KEY,
+    is_app_bundle, Extras, Permission, SystemNotification, CHAT_KEY,
 };
 use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
@@ -15,8 +16,8 @@ use objc2_foundation::{NSArray, NSBundle, NSDictionary, NSError, NSString};
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
     UNNotificationDefaultActionIdentifier, UNNotificationPresentationOptions,
-    UNNotificationRequest, UNNotificationResponse, UNNotificationSettings, UNNotificationSound,
-    UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+    UNNotificationRequest, UNNotificationResponse, UNNotificationSettings,
+    UNTextInputNotificationResponse, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
 };
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,9 +27,6 @@ use tauri::AppHandle;
 
 /// Espera máxima de la consulta de ajustes; el sistema responde en milisegundos.
 const SETTINGS_TIMEOUT: Duration = Duration::from_secs(3);
-
-/// Hilo de los avisos que solo deben sonar con la app delante.
-const SOUND_THREAD: &str = "solo-sonido";
 
 /// El último aviso o petición de permiso fue rechazado por el sistema.
 static FAILED: AtomicBool = AtomicBool::new(false);
@@ -61,14 +59,9 @@ define_class!(
             completion: &DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
         ) {
             // Las reglas ya descartaron el chat abierto: con la app delante también se muestra.
-            let thread = notification.request().content().threadIdentifier();
-            let options = if thread.to_string() == SOUND_THREAD {
-                UNNotificationPresentationOptions::Sound
-            } else {
-                UNNotificationPresentationOptions::Banner
-                    | UNNotificationPresentationOptions::List
-                    | UNNotificationPresentationOptions::Sound
-            };
+            let options = UNNotificationPresentationOptions::Banner
+                | UNNotificationPresentationOptions::List
+                | UNNotificationPresentationOptions::Sound;
             completion.call((options,));
         }
 
@@ -79,18 +72,36 @@ define_class!(
             response: &UNNotificationResponse,
             completion: &DynBlock<dyn Fn()>,
         ) {
-            // SAFETY: constante exportada por el framework UserNotifications.
-            let default_action = unsafe { UNNotificationDefaultActionIdentifier };
-            if *response.actionIdentifier() == *default_action {
-                crate::services::notifications_system::handle_click(
-                    self.ivars(),
-                    chat_of(response),
-                );
-            }
+            handle_response(self.ivars(), response);
             completion.call(());
         }
     }
 );
+
+fn handle_response(app: &AppHandle, response: &UNNotificationResponse) {
+    use crate::services::notification_actions as actions;
+    // SAFETY: constante exportada por el framework UserNotifications.
+    let default_action = unsafe { UNNotificationDefaultActionIdentifier };
+    let action = response.actionIdentifier();
+    if *action == *default_action {
+        crate::services::notifications_system::handle_click(app, chat_of(response));
+        return;
+    }
+    let Some(chat) = chat_of(response) else {
+        return;
+    };
+    match action.to_string().as_str() {
+        media::READ_ACTION => actions::mark_read(app, &chat),
+        media::REPLY_ACTION => {
+            let typed = <UNNotificationResponse as AsRef<AnyObject>>::as_ref(response)
+                .downcast_ref::<UNTextInputNotificationResponse>();
+            if let Some(typed) = typed {
+                actions::reply(app, &chat, &typed.userText().to_string());
+            }
+        }
+        _ => {}
+    }
+}
 
 fn chat_of(response: &UNNotificationResponse) -> Option<String> {
     let info = response.notification().request().content().userInfo();
@@ -108,6 +119,7 @@ pub(crate) fn install(app: AppHandle) {
     let this = Delegate::alloc().set_ivars(app);
     // SAFETY: `init` de NSObject sobre una instancia recién reservada con sus ivars puestas.
     let delegate: Retained<Delegate> = unsafe { msg_send![super(this), init] };
+    media::register_actions(&center);
     center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     // El centro guarda el delegado como referencia débil: vive lo que viva el proceso.
     std::mem::forget(delegate);
@@ -168,21 +180,50 @@ pub(crate) fn request_if_undetermined(changed: impl Fn() + Clone + Send + 'stati
     });
 }
 
-/// Entrega el aviso al sistema; el resultado queda disponible en [`delivery_failed`].
+/// Entrega un aviso simple; el resultado queda disponible en [`delivery_failed`].
+#[cfg(test)]
 pub(crate) fn show(notification: &SystemNotification) -> Result<(), ()> {
-    show_identified(notification, &uuid::Uuid::new_v4().to_string())
+    let extras = Extras {
+        photo: None,
+        actions: false,
+        sound: None,
+    };
+    show_rich(notification, &extras, &uuid::Uuid::new_v4().to_string())
 }
 
-/// Como [`show`], con un identificador que permite retirar el aviso después.
-pub(crate) fn show_identified(notification: &SystemNotification, id: &str) -> Result<(), ()> {
-    let center = center().ok_or(())?;
+/// Como [`show`], con identificador, foto, acciones y sonido elegido.
+pub(crate) fn show_rich(
+    notification: &SystemNotification,
+    extras: &Extras,
+    id: &str,
+) -> Result<(), ()> {
+    let Some(center) = center() else {
+        if let Some(photo) = &extras.photo {
+            let _ = std::fs::remove_file(photo);
+        }
+        return Err(());
+    };
+    let content = content(notification);
+    match &extras.sound {
+        Some(sound) => media::set_sound(&content, &sound.key, &sound.path),
+        None if notification.sound => media::default_sound(&content),
+        None => {}
+    }
+    if let Some(photo) = &extras.photo {
+        media::attach_photo(&content, photo);
+    }
+    if extras.actions {
+        content.setCategoryIdentifier(&NSString::from_str(media::CHAT_CATEGORY));
+    }
+    add(&center, &content, id);
+    Ok(())
+}
+
+fn content(notification: &SystemNotification) -> Retained<UNMutableNotificationContent> {
     let content = UNMutableNotificationContent::new();
     content.setTitle(&NSString::from_str(&notification.title));
     content.setBody(&NSString::from_str(&notification.body));
     content.setThreadIdentifier(&NSString::from_str(notification.thread()));
-    if notification.sound {
-        content.setSound(Some(&UNNotificationSound::defaultSound()));
-    }
     if let Some(chat) = notification.chat_jid.as_deref() {
         let key = NSString::from_str(CHAT_KEY);
         let value = NSString::from_str(chat);
@@ -190,29 +231,16 @@ pub(crate) fn show_identified(notification: &SystemNotification, id: &str) -> Re
         // SAFETY: claves y valores son NSString, válidos para una lista de propiedades.
         unsafe { content.setUserInfo(info.cast_unchecked::<AnyObject, AnyObject>()) };
     }
+    content
+}
+
+fn add(center: &UNUserNotificationCenter, content: &UNMutableNotificationContent, id: &str) {
     let id = NSString::from_str(id);
-    let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
+    let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, content, None);
     let block = RcBlock::new(|error: *mut NSError| {
         FAILED.store(!error.is_null(), Ordering::Release);
     });
     center.addNotificationRequest_withCompletionHandler(&request, Some(&block));
-    Ok(())
-}
-
-/// Hace sonar el aviso del sistema sin banner ni entrada en el Centro de avisos.
-pub(crate) fn play_sound(id: &str) {
-    let Some(center) = center() else {
-        return;
-    };
-    let content = UNMutableNotificationContent::new();
-    // Si la app dejara de estar delante, se vería este texto genérico.
-    content.setTitle(&NSString::from_str("WhatsApp"));
-    content.setBody(&NSString::from_str("Llamada entrante"));
-    content.setThreadIdentifier(&NSString::from_str(SOUND_THREAD));
-    content.setSound(Some(&UNNotificationSound::defaultSound()));
-    let id = NSString::from_str(id);
-    let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
-    center.addNotificationRequest_withCompletionHandler(&request, None);
 }
 
 /// Retira del Centro de notificaciones un aviso ya entregado o todavía pendiente.
@@ -223,6 +251,15 @@ pub(crate) fn withdraw(id: &str) {
     let ids = NSArray::from_retained_slice(&[NSString::from_str(id)]);
     center.removePendingNotificationRequestsWithIdentifiers(&ids);
     center.removeDeliveredNotificationsWithIdentifiers(&ids);
+}
+
+/// Retira todos los avisos de la app, entregados o pendientes.
+pub(crate) fn withdraw_all() {
+    let Some(center) = center() else {
+        return;
+    };
+    center.removeAllPendingNotificationRequests();
+    center.removeAllDeliveredNotifications();
 }
 
 /// El sistema rechazó el último aviso o la petición de permiso.

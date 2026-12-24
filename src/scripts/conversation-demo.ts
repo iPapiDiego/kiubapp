@@ -110,7 +110,8 @@ export function demoConversation(chat: { jid: string; name: string; kind: Chat['
       sender_name: peer,
       timestamp: todayAt(14, 31),
       kind: 'voice',
-      media: { mime: 'audio/ogg', size: 42_000, duration_s: 24, file_name: '', has_thumb: false },
+      media: { mime: 'audio/ogg', size: 42_000, duration_s: 24, file_name: '', has_thumb: false,
+        waveform: [8,22,41,63,55,34,18,12,30,58,82,96,71,49,27,15,9,24,46,68,77,60,39,21,14,33,57,74,88,66,43,25,11,19,36,52,47,31,16,7] },
     }),
     baseMessage({
       id: 'demo-4b',

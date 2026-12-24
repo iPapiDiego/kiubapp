@@ -38,10 +38,10 @@ const file = { duration_s: 0, has_thumb: false, size: 42_000 };
 function sample(): Message[] {
   return [
     message(1, 0, { text: '¿Quién viene el sábado?' }),
-    message(2, 0, { text: 'Hay que reservar antes del jueves.' }),
+    message(2, 0, { text: 'Hay que reservar antes del jueves.', forwarded: 7 }),
     message(3, 1, { text: 'Yo voy. Mira https://example.com/reserva' }),
     message(4, 1, { kind: 'image', media: photo }),
-    message(5, 2, { kind: 'image', media: photo }),
+    message(5, 2, { kind: 'image', media: photo, forwarded: 1 }),
     message(6, 2, { kind: 'voice', media: { ...file, mime: 'audio/ogg', file_name: '', duration_s: 12 } }),
     message(7, 3, { kind: 'document', media: { ...file, mime: 'application/pdf', file_name: 'menu.pdf' } }),
     message(8, 3, { kind: 'sticker', media: { ...file, mime: 'image/webp', file_name: '' } }),
@@ -53,6 +53,13 @@ function sample(): Message[] {
     message(12, 0, {
       text: '¡Genial!', reactions: [{ emoji: '👍', count: 2, from_me: false }],
       quoted: { id: 'demo-group-11', sender_name: 'Tú', preview: 'Me apunto.' },
+    }),
+    message(13, 1, {
+      text: 'Avisa a @34611000001 y a @34611000005, por favor.',
+      quoted: {
+        id: 'demo-group-1', sender_jid: '34611000001@s.whatsapp.net', sender_name: 'Ana Torres',
+        preview: '¿Quién viene el sábado?',
+      },
     }),
   ];
 }

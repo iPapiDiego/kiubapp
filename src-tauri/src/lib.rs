@@ -1,4 +1,4 @@
-//! Backend principal de WhatsApp (Tauri v2).
+//! Backend principal de KiubApp (Tauri v2).
 //!
 //! Configura instancia única, directorios locales seguros, caché en memoria,
 //! ajustes específicos por plataforma (macOS / Linux) y comandos IPC tipados.
@@ -44,10 +44,16 @@ pub fn run() {
                     eprintln!("No se pudo preparar un directorio privado de la aplicación");
                 }
             }
+            // Lo primero que escribe en los datos: distingue una instalación anterior.
+            app.manage(services::identity::IdentityService::load(
+                &app.path().app_data_dir()?,
+            ));
+            app.state::<services::identity::IdentityService>().publish();
             // Antes de arrancar el sidecar: borra copias de adjuntos anteriores.
             if let Ok(cache_dir) = app.path().app_cache_dir() {
                 app.state::<commands::wa_media::DroppedFiles>()
                     .init(&cache_dir);
+                commands::wa_share::purge_shared(&cache_dir);
             }
             let lock_app = app.handle().clone();
             app.listen_any("app-lock-changed", move |event| {
@@ -55,6 +61,9 @@ pub fn run() {
                     .is_ok_and(|status| status["locked"] == true)
                 {
                     lock_app.state::<commands::wa_media::DroppedFiles>().purge();
+                    if let Ok(cache_dir) = lock_app.path().app_cache_dir() {
+                        commands::wa_share::purge_shared(&cache_dir);
+                    }
                 }
             });
             let data_dir = app.path().app_data_dir()?;
@@ -68,6 +77,10 @@ pub fn run() {
                 data_dir.join("notifications.json"),
             );
             let notify_enabled = notifications.preferences().enabled;
+            // Arrancar bloqueada: tampoco deben quedar avisos de la sesión anterior.
+            if lock_status.locked {
+                notifications.retract();
+            }
             app.manage(notifications);
             services::notifications_system::setup(app.handle(), notify_enabled);
             let bridge = services::wa_bridge::WaBridge::new();
@@ -81,18 +94,24 @@ pub fn run() {
             app.manage(updater);
             app.state::<services::updater::UpdaterService>()
                 .schedule_checks(app.handle().clone());
-            services::window::create_app_menu(app)?;
+            services::window::create_app_menu(app.handle())?;
             services::window::create_main_window(app)?;
             if let Ok(status) = app.state::<services::lock::LockService>().status() {
                 let _ = app.emit("app-lock-changed", status);
             }
             services::tray::create_tray(app)?;
+            services::identity_apply::apply(app.handle());
             if !(lock_status.keyring_unavailable && lock_status.locked) {
                 bridge.ensure_started(app.handle().clone(), data_dir.join("wa"));
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::identity::identity_get,
+            commands::identity::identity_set_name,
+            commands::identity::identity_set_icon,
+            commands::identity::identity_pick_icon,
+            commands::identity::identity_reset,
             commands::wa::wa_status,
             commands::wa::wa_pair_qr,
             commands::wa::wa_pair_phone,
@@ -102,6 +121,19 @@ pub fn run() {
             commands::wa_chat::wa_chat_action,
             commands::wa_chat::wa_chat_info,
             commands::wa_chat::wa_chat_avatar_full,
+            commands::wa_people::wa_person_info,
+            commands::wa_actions::wa_edit_message,
+            commands::wa_actions::wa_delete_message,
+            commands::wa_actions::wa_pin_message,
+            commands::wa_actions::wa_message_info,
+            commands::wa_actions::wa_chat_permissions,
+            commands::wa_forward::wa_forward,
+            commands::wa_forward::wa_forward_blocked,
+            commands::wa_forward::wa_send_private_reply,
+            commands::wa_share::wa_copy_image,
+            commands::wa_share::wa_share_media,
+            commands::wa_people::wa_messages_by_sender,
+            commands::wa_people::wa_resolve_mentions,
             commands::wa_f5::wa_profile_get,
             commands::wa_f5::wa_profile_set_name,
             commands::wa_f5::wa_profile_set_about,
@@ -130,6 +162,7 @@ pub fn run() {
             commands::wa_media::drop_files::wa_retry_attachment,
             commands::wa_media::drop_files::wa_discard_attachment,
             commands::wa_media::wa_media_open,
+            commands::wa_waveform::wa_audio_waveform,
             commands::wa_media::wa_media_save_as,
             commands::wa_media::wa_open_document,
             commands::wa_voice::wa_voice_start,
@@ -164,7 +197,14 @@ pub fn run() {
             commands::notifications::set_notification_preferences,
             commands::notifications::wa_set_active_chat,
             commands::notifications::get_notification_status,
-            commands::notifications::send_test_notification,
+            commands::notification_details::send_test_notification,
+            commands::notification_details::get_notification_details,
+            commands::notification_details::set_notification_details,
+            commands::notification_details::set_chat_notification_sound,
+            commands::notification_details::set_notification_read_receipts,
+            commands::notification_details::preview_notification_sound,
+            commands::notification_details::import_notification_sound,
+            commands::notification_details::remove_notification_sound,
             commands::notifications::open_notification_settings,
             commands::notifications::take_notification_chat,
             commands::app::get_app_info,
@@ -201,6 +241,6 @@ pub fn run() {
             }
             platform::handle_run_event(app_handle, &event);
         }),
-        Err(_) => eprintln!("Error al iniciar WhatsApp"),
+        Err(_) => eprintln!("Error al iniciar KiubApp"),
     }
 }

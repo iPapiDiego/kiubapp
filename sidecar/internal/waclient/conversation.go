@@ -147,7 +147,16 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 		return nil, findErr
 	}
 	if a.ReplyTo != nil && len(m.RetryPayload) == 0 {
-		ctxInfo, local := c.loadQuotedContext(jid.String(), *a.ReplyTo)
+		var ctxInfo *waE2E.ContextInfo
+		var local *store.Quoted
+		if a.ReplyChatJID != nil {
+			var err error
+			if ctxInfo, local, err = c.privateQuote(jid, a); err != nil {
+				return nil, err
+			}
+		} else {
+			ctxInfo, local = c.loadQuotedContext(jid.String(), *a.ReplyTo)
+		}
 		if ctxInfo != nil && local != nil {
 			body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*m.Text)}}
 			attachQuotedContext(body, ctxInfo)

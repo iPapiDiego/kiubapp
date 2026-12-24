@@ -1,5 +1,7 @@
 ---
+import { KINDS } from '../../../scripts/notification-details';
 import Toggle from '../../ui/Toggle.astro';
+import NotificationDetails from './NotificationDetails.svelte';
 import SettingsCard from './SettingsCard.astro';
 
 const BUTTON =
@@ -52,6 +54,9 @@ const BUTTON =
           <button id="notifications-system-settings" type="button" class={BUTTON} hidden>
             Abrir Ajustes del Sistema
           </button>
+          <select id="notifications-test-kind" aria-label="Tipo de aviso de prueba" class={`${BUTTON} bg-surface-container`}>
+            {KINDS.map((kind) => <option value={kind.id}>{kind.label}</option>)}
+          </select>
           <button id="notifications-test" type="button" class={BUTTON} disabled>
             Enviar aviso de prueba
           </button>
@@ -65,4 +70,7 @@ const BUTTON =
       class="text-body-md text-on-surface-variant"
     ></p>
   </SettingsCard>
+  <div class="mt-gutter-lg flex flex-col gap-gutter-lg">
+    <NotificationDetails client:only="svelte" />
+  </div>
 </section>

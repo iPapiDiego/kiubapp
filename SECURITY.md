@@ -3,7 +3,7 @@
 ## Cómo avisar de un fallo
 
 El repositorio es **privado**. Si tienes acceso, abre un *issue* en
-[el repositorio de GitHub](https://github.com/iPapiDiego/whatsapp-app/issues/new)
+[el repositorio de GitHub](https://github.com/iPapiDiego/kiubapp/issues/new)
 con el título `[seguridad] …`. Solo lo ven las personas con acceso al repositorio.
 
 - Cuenta qué versión y sistema usas, los pasos para repetirlo y qué podría pasar.

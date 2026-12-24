@@ -91,10 +91,14 @@ export interface Message {
   from_me: boolean; timestamp: number;
   kind: MessageKind;
   text: string | null; caption: string | null;
-  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number } | null;
+  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number; /** Audios: hasta 64 niveles 0–100, si el mensaje los trae. */ waveform?: number[] } | null;
   /** Vista previa que ya traía el mensaje; nunca se descarga nada. */
   link?: LinkPreview | null;
-  quoted: { id: string; sender_name: string; preview: string; kind?: MessageKind; has_thumb?: boolean; available?: boolean } | null;
+  /** Puntuación de reenvío; ausente si no llegó ni salió reenviado. */
+  forwarded?: number;
+  /** Ver una vez: no se reenvía ni se copia. */
+  view_once?: boolean;
+  quoted: { /** Grupo citado cuando la cita viene de otro chat. */ chat_jid?: string; id: string; sender_jid?: string; sender_name: string; preview: string; kind?: MessageKind; has_thumb?: boolean; available?: boolean } | null;
   reactions: Reaction[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
   edited: boolean; starred: boolean;
 }
@@ -111,10 +115,11 @@ export interface MessageSearchResult { id: string; sender_jid: string; sender_na
 export interface MessagesSearchResult { results: MessageSearchResult[]; next_cursor: string | null }
 export interface MessagesAroundParams { chat_jid: string; message_id: string; limit: number }
 export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
-export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string }
+/** `reply_chat_jid`: grupo del mensaje citado al responder en privado. */
+export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string; reply_chat_jid?: string }
 export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }
 export interface MessageStatusEvent { chat_jid: string; ids: string[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' }
-export interface MessageDeletedEvent { chat_jid: string; id: string }
+export interface MessageDeletedEvent { chat_jid: string; id: string; removed?: boolean }
 export interface ReactionEvent { chat_jid: string; message_id: string; reactions: Reaction[] }
 
 /** Filtros y resultados de galería y mensajes destacados. */
@@ -181,4 +186,9 @@ export interface ChatInfo {
   member_count: number | null;
   media_count: number;
   starred_count: number;
+  /** Solo grupos con conexión. */
+  group?: import('./people').GroupDetails;
+  /** Solo chats de dos. */
+  common_groups?: import('./people').CommonGroup[];
+  pinned?: PinnedMessage;
 }

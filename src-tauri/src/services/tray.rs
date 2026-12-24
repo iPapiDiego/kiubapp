@@ -1,10 +1,12 @@
 //! Menú e icono de bandeja de la aplicación.
 
-use crate::services::window::{show_main_window, APP_TITLE};
+use crate::services::identity::app_name;
+use crate::services::window::show_main_window;
+use std::path::Path;
 use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::App;
+use tauri::{App, AppHandle};
 
 /// Identificador de la bandeja del sistema.
 pub const TRAY_ID: &str = "main-tray";
@@ -17,9 +19,21 @@ pub(super) const MENU_ID_LOGOUT: &str = "logout-clear-data";
 /// En macOS es una plantilla que el sistema tiñe.
 #[cfg(not(target_os = "linux"))]
 const ICON: &[u8] = include_bytes!("../../icons/tray/tray@2x.png");
-/// Linux pinta el PNG tal cual: disco verde y glifo blanco, visible en paneles claros y oscuros.
+/// Linux pinta el PNG tal cual: disco de color y glifo blanco, visible en paneles claros y oscuros.
 #[cfg(target_os = "linux")]
 const ICON: &[u8] = include_bytes!("../../icons/tray/tray-linux.png");
+
+/// Pone el nombre en la bandeja y el icono propio; sin él, vuelve el de la app.
+pub(super) fn refresh(app: &AppHandle, custom: Option<&Path>) -> tauri::Result<()> {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return Ok(());
+    };
+    tray.set_tooltip(Some(app_name()))?;
+    match custom {
+        Some(path) => tray.set_icon(Some(Image::from_path(path)?)),
+        None => tray.set_icon_templated(Some(Image::from_bytes(ICON)?)),
+    }
+}
 
 /// Crea la bandeja y sus acciones de navegación y datos locales.
 pub fn create_tray(app: &App) -> tauri::Result<()> {
@@ -35,7 +49,7 @@ pub fn create_tray(app: &App) -> tauri::Result<()> {
     let icon = Image::from_bytes(ICON)?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(icon)
-        .tooltip(APP_TITLE)
+        .tooltip(app_name())
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {

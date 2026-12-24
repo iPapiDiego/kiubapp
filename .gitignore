@@ -29,3 +29,6 @@ pnpm-debug.log*
 
 # generated sidecar binaries
 src-tauri/binaries/
+
+# generated third-party license texts (scripts/release/third-party-licenses.ts)
+THIRD_PARTY_LICENSES.txt

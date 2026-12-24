@@ -1,19 +1,21 @@
-//! Entrega de avisos al sistema: permiso, estado, clic pendiente y aviso de prueba.
+//! Entrega de avisos al sistema: permiso, estado y clic pendiente.
 //!
-//! macOS usa `platform::macos_notifications`; Linux conserva el plugin de Tauri.
+//! macOS usa `platform::macos_notifications` y Linux `platform::linux_notifications`.
 
 use crate::services::lock::LockService;
-#[cfg(any(target_os = "macos", test))]
+use crate::services::notification_player::Player;
+use crate::services::notification_sounds::SoundRef;
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 use crate::services::wa_protocol::valid_chat_jid;
 use crate::utils::error::{AppError, AppResult};
 use serde::Serialize;
-use std::sync::Mutex;
-#[cfg(target_os = "macos")]
+use std::{path::PathBuf, sync::Mutex};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use tauri::Emitter;
 use tauri::{AppHandle, Manager};
 
 /// Aviso a la interfaz de que hay un clic pendiente; no lleva datos.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub const CLICK_EVENT: &str = "notification://open";
 /// Aviso a la interfaz de que cambió el permiso del sistema.
 #[cfg(target_os = "macos")]
@@ -65,11 +67,12 @@ pub(crate) fn is_app_bundle(path: &str) -> bool {
     path.trim_end_matches('/').ends_with(".app")
 }
 
-/// Aviso ya redactado, listo para el sistema. Linux no usa el chat.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+/// Aviso ya redactado, listo para el sistema.
 pub(crate) struct SystemNotification {
     pub title: String,
     pub body: String,
+    /// Linux decide con `Extras::sound`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub sound: bool,
     pub chat_jid: Option<String>,
 }
@@ -88,7 +91,7 @@ pub struct PendingClick(Mutex<Option<String>>);
 
 impl PendingClick {
     /// Guarda el chat pulsado; un identificador inválido o ausente solo abre la ventana.
-    #[cfg(any(target_os = "macos", test))]
+    #[cfg(any(target_os = "macos", target_os = "linux", test))]
     pub(crate) fn set(&self, chat_jid: Option<String>) {
         if let Ok(mut pending) = self.0.lock() {
             *pending = chat_jid.filter(|jid| valid_chat_jid(jid));
@@ -111,7 +114,7 @@ impl PendingClick {
 }
 
 /// Abre la ventana y deja el chat pendiente hasta que la interfaz desbloqueada lo pida.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn handle_click(app: &AppHandle, chat_jid: Option<String>) {
     if let Some(pending) = app.try_state::<PendingClick>() {
         pending.set(chat_jid);
@@ -142,17 +145,9 @@ pub(crate) fn setup(app: &AppHandle, enabled: bool) {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        use tauri_plugin_notification::NotificationExt;
         let _ = enabled;
-        let click_app = app.clone();
-        let registered = app.notification().on_action(move |performed| {
-            if performed.action_id() == "tap" {
-                crate::services::window::show_main_window(&click_app);
-            }
-        });
-        if registered.is_err() {
-            eprintln!("No se pudo registrar la acción de notificaciones");
-        }
+        #[cfg(target_os = "linux")]
+        crate::platform::linux_notifications::install(app.clone());
     }
 }
 
@@ -184,80 +179,55 @@ pub fn status() -> NotificationStatus {
     }
 }
 
-/// Entrega el aviso al sistema.
-pub(crate) fn show(app: &AppHandle, notification: &SystemNotification) -> Result<(), ()> {
-    #[cfg(target_os = "macos")]
-    {
-        let _ = app;
-        crate::platform::macos_notifications::show(notification)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        use tauri_plugin_notification::NotificationExt;
-        let mut builder = app
-            .notification()
-            .builder()
-            .title(&notification.title)
-            .body(&notification.body);
-        if notification.sound {
-            builder = builder.sound("default");
-        }
-        builder.show().map_err(|_| ())
-    }
+/// Acompañamiento de un aviso: foto temporal, acciones y sonido elegido.
+pub(crate) struct Extras {
+    /// Copia privada; el sistema o la app la borran después.
+    pub photo: Option<PathBuf>,
+    /// «Responder» y «Marcar como leído».
+    pub actions: bool,
+    pub sound: Option<SoundRef>,
 }
 
-/// Entrega un aviso que luego se podrá retirar con [`withdraw`]. En Linux el
-/// plugin no permite retirarlo: lo gestiona el escritorio.
-pub(crate) fn show_identified(
+/// Entrega el aviso con un identificador que permite retirarlo después.
+pub(crate) fn show_rich(
     app: &AppHandle,
     notification: &SystemNotification,
+    extras: &Extras,
     id: &str,
+    player: &Player,
 ) -> Result<(), ()> {
     #[cfg(target_os = "macos")]
     {
-        let _ = app;
-        crate::platform::macos_notifications::show_identified(notification, id)
+        let _ = (app, player);
+        crate::platform::macos_notifications::show_rich(notification, extras, id)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
     {
-        let _ = id;
-        show(app, notification)
+        crate::platform::linux_notifications::show(app, notification, extras, id, player)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        let _ = (app, notification, extras, id, player);
+        Err(())
     }
 }
 
-/// Retira un aviso identificado, donde la plataforma lo permite.
+/// Retira un aviso identificado.
 pub(crate) fn withdraw(id: &str) {
     #[cfg(target_os = "macos")]
     crate::platform::macos_notifications::withdraw(id);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_notifications::withdraw(id);
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let _ = id;
 }
 
-/// Suena sin banner, para cuando el aviso ya está en pantalla. El plugin de Linux
-/// no permite sonar sin mostrar otra notificación.
-pub(crate) fn play_sound(id: &str) {
+/// Retira todos los avisos de la app que el sistema permita retirar.
+pub(crate) fn withdraw_all() {
     #[cfg(target_os = "macos")]
-    crate::platform::macos_notifications::play_sound(id);
-    #[cfg(not(target_os = "macos"))]
-    let _ = id;
-}
-
-/// Envía un aviso neutro para comprobar permiso, banner y sonido.
-pub fn send_test(app: &AppHandle, sound: bool) -> AppResult<()> {
-    let failed = || AppError::Internal("No se pudo enviar el aviso de prueba".into());
-    if !matches!(
-        status().permission,
-        Permission::Granted | Permission::System
-    ) {
-        return Err(failed());
-    }
-    let notification = SystemNotification {
-        title: "WhatsApp".into(),
-        body: "Aviso de prueba".into(),
-        sound,
-        chat_jid: None,
-    };
-    show(app, &notification).map_err(|_| failed())
+    crate::platform::macos_notifications::withdraw_all();
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_notifications::withdraw_all();
 }
 
 /// Abre el panel Notificaciones de Ajustes del Sistema (solo macOS).

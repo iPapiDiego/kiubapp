@@ -21,13 +21,15 @@ type Engine struct {
 	ResolveLID       func(types.JID) types.JID
 	OwnJID           func() types.JID
 	VerifyGroupAdmin func(types.MessageInfo, func(bool))
-	presenceMu       stdsync.Mutex
-	presence         map[string]*presenceState
-	presenceTTL      time.Duration
-	historyMu        stdsync.Mutex
-	historyFailed    bool
-	historyStarted   bool
-	FetchGroup       func(types.JID) (*types.GroupInfo, error)
+	// Removed borra los archivos en caché de un mensaje eliminado «para mí».
+	Removed        func(chat, id string)
+	presenceMu     stdsync.Mutex
+	presence       map[string]*presenceState
+	presenceTTL    time.Duration
+	historyMu      stdsync.Mutex
+	historyFailed  bool
+	historyStarted bool
+	FetchGroup     func(types.JID) (*types.GroupInfo, error)
 	// Now fecha las ofertas de llamada; sin reloj no se descartan por antiguas.
 	Now          func() time.Time
 	onDemandMu   stdsync.Mutex
@@ -146,6 +148,8 @@ func (e *Engine) Handle(event any) {
 				}
 			}
 		}
+	case *events.DeleteForMe:
+		e.deletedForMe(v)
 	case *events.DeleteChat:
 		jid := e.Canonical(v.JID)
 		if e.Store.Delete(jid.String()) == nil {
@@ -200,6 +204,11 @@ func (e *Engine) Handle(event any) {
 func (e *Engine) message(v *events.Message) {
 	if v.Info.Chat == types.StatusBroadcastJID {
 		e.statusMessage(v.Info, v.Message, false, v.IsViewOnce)
+		if classified := classifyMessage(v.Message); classified.Kind == "text" || classified.Kind == "image" || classified.Kind == "video" {
+			if !classified.Ignored {
+				e.noticeStatus(v.Info)
+			}
+		}
 		return
 	}
 	if v.Info.Chat.IsBroadcastList() && v.Info.IsIncomingBroadcast() && !v.Info.Sender.IsEmpty() {
@@ -215,6 +224,11 @@ func (e *Engine) message(v *events.Message) {
 	}
 	classified := classifyMessage(v.Message)
 	if classified.Ignored {
+		if classified.Core.GetReactionMessage() != nil {
+			// En vivo para que una reacción a un mensaje mío pueda avisar.
+			e.persistLiveOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
+			return
+		}
 		e.persistMessageOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
 		return
 	}
@@ -336,7 +350,7 @@ func (e *Engine) historyLegacy(v *events.HistorySync) {
 			}
 		}
 		current, _ := e.Store.Get(jid.String())
-		candidate := historyLast(h, current.Last)
+		candidate := historyLast(h, current.Last, e.deletedIn(jid))
 		if candidate != nil {
 			if stored, err := e.Store.GetMessage(jid.String(), candidate.ID); err == nil {
 				candidate.Preview = previewStored(stored, candidate.Preview)

@@ -1,4 +1,5 @@
 //! Contratos y confirmaciones para perfil, estados, comunidades y llamadas.
+use crate::services::notifications::NotificationService;
 use crate::{
     commands::{
         wa::{authorize, request},
@@ -9,7 +10,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Webview};
+use tauri::{AppHandle, Manager, Webview};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 #[cfg(not(target_os = "macos"))]
 use tauri_plugin_opener::OpenerExt;
@@ -228,6 +229,9 @@ pub async fn wa_call_reject(window: Webview, app: AppHandle, call_id: String) ->
     if !valid_id(&call_id) {
         return Err(invalid());
     };
+    if let Some(service) = app.try_state::<NotificationService>() {
+        service.stop_ringing(&call_id);
+    }
     run(&window, &app, "call_reject", json!({"call_id":call_id})).await
 }
 /// Identificador de la app oficial en macOS. La nuestra también se llama

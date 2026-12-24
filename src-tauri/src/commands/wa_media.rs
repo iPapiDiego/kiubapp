@@ -267,7 +267,7 @@ pub(super) fn checked_cache_file(path: &Path, root: &Path) -> AppResult<PathBuf>
     };
     Ok(real)
 }
-async fn downloaded(
+pub(super) async fn downloaded(
     window: &Webview,
     app: &AppHandle,
     chat_jid: String,

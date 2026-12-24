@@ -28,6 +28,9 @@ type Command struct {
 	Media        MediaArgs       `json:"-"`
 	F5           F5Args          `json:"-"`
 	Chat         ChatArgs        `json:"-"`
+	People       PeopleArgs      `json:"-"`
+	Forward      ForwardArgs     `json:"-"`
+	Action       ActionArgs      `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -92,6 +95,24 @@ func Parse(line []byte) (Command, *Error) {
 	case "chat_action", "chat_info", "chat_avatar_full":
 		var ok bool
 		c.Chat, ok = parseChat(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "person_info", "messages_by_sender", "resolve_mentions":
+		var ok bool
+		c.People, ok = parsePeople(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "edit_message", "delete_message", "pin_message", "message_info", "chat_permissions", "forward_limit":
+		var ok bool
+		c.Action, ok = parseAction(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "forward_message", "forward_blocked":
+		var ok bool
+		c.Forward, ok = parseForward(c.Cmd, c.Args)
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}

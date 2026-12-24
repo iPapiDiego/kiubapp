@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Componentes que van dentro de la app 1.0.2 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
+Componentes que van dentro de la app 1.1.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
 locales de cada dependencia (`node_modules`, caché de módulos Go y metadatos de Cargo). No es asesoramiento legal.
 
 ## Licencia del proyecto y avisos pendientes
@@ -10,8 +10,10 @@ El proyecto se publica con **GPL-3.0-only** ([`LICENSE`](./LICENSE)). Se eligió
 
 1. El código fuente de cada versión está en su etiqueta `vX.Y.Z`; los módulos de terceros, en las versiones de
    `sidecar/go.mod`, `Cargo.lock` y `bun.lock`.
-2. **Los instaladores incluyen la licencia del proyecto y esta lista, pero no los textos completos ni los avisos de
-   copyright** que piden MIT, BSD, Apache y MPL al distribuir binarios. Sigue pendiente.
+2. Los textos completos y avisos de copyright los reúne `scripts/release/third-party-licenses.ts` en
+   `THIRD_PARTY_LICENSES.txt` antes de empaquetar (`beforeBundleCommand`) y van dentro de cada instalador; la
+   compilación falla si falta alguno. Varios crates se publican sin archivo de licencia: ahí va el texto estándar de su
+   licencia declarada y sus autores, sin inventar avisos.
 3. **AppImage** (`bundleMediaFramework: true`) mete bibliotecas del sistema, entre ellas WebKitGTK, GTK y complementos
    de GStreamer (LGPL y, según el complemento, GPL). **No se ha podido revisar su contenido**: nunca se ha construido
    en un Linux real desde este equipo. El `.deb` usa las bibliotecas del sistema y no las incluye.

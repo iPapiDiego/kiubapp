@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Instala, actualiza y desinstala WhatsApp en Linux x86_64. Es un solo archivo:
-#   bash whatsapp.sh install ./archivo    (.deb, .rpm, .pkg.tar.zst o .AppImage) ya descargado
-#   bash whatsapp.sh update ./archivo
-#   bash whatsapp.sh uninstall [--borrar-datos]
+# Instala, actualiza y desinstala KiubApp en Linux x86_64. Es un solo archivo:
+#   bash kiubapp.sh install ./archivo    (.deb, .rpm, .pkg.tar.zst o .AppImage) ya descargado
+#   bash kiubapp.sh update ./archivo
+#   bash kiubapp.sh uninstall [--borrar-datos]
 # Avanzado: sin archivo, «install» y «update [--forzar]» descargan con GitHub CLI (gh).
 # Antes de cambiar nada dice qué va a hacer y pide confirmación.
 set -euo pipefail
 
-REPO="${WA_REPO:-iPapiDiego/whatsapp-app}"
+REPO="${WA_REPO:-iPapiDiego/kiubapp}"
 APP_ID='com.whatsapp-app.desktop'
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 APPIMAGE="$HOME/.local/bin/whatsapp-app.AppImage"
@@ -53,7 +53,7 @@ require_gh() {
   if ! command -v gh >/dev/null; then
     cat >&2 <<'AYUDA'
 Falta GitHub CLI («gh»). No hace falta si descargas el instalador con el navegador:
-  bash whatsapp.sh install ./WhatsApp_X.Y.Z_amd64.AppImage   (o el .deb)
+  bash kiubapp.sh install ./WhatsApp_X.Y.Z_amd64.AppImage   (o el .deb)
 Para descargar desde este script (avanzado, el repositorio es privado):
   Instalación: https://github.com/cli/cli/blob/trunk/docs/install_linux.md
   Después: gh auth login
@@ -130,14 +130,14 @@ use_local_file() {
   cp "$source" "$DOWNLOADED"
   verify_local "$(dirname "$source")/SHA256SUMS" "$name"
   if [[ "$name" == *.deb ]] && command -v dpkg-deb >/dev/null; then
-    [[ "$(dpkg-deb -f "$DOWNLOADED" Package)" == whats-app ]] || die 'ese .deb no es el paquete de esta app.'
+    [[ "$(dpkg-deb -f "$DOWNLOADED" Package)" == kiub-app ]] || die 'ese .deb no es el paquete de esta app.'
     [[ "$(dpkg-deb -f "$DOWNLOADED" Architecture)" == amd64 ]] || die 'ese .deb no es para x86_64 (amd64).'
   fi
   if [[ "$name" == *.rpm ]]; then
-    [[ "$(rpm -qp --qf '%{NAME} %{ARCH}' "$DOWNLOADED")" == 'whats-app x86_64' ]] ||
+    [[ "$(rpm -qp --qf '%{NAME} %{ARCH}' "$DOWNLOADED")" == 'kiub-app x86_64' ]] ||
       die 'ese .rpm no es el paquete de esta app para x86_64.'
   elif [[ "$name" == *.pkg.tar.zst ]]; then
-    [[ "$(pacman -Qp "$DOWNLOADED")" == 'whatsapp-app-nativo '* ]] || die 'ese paquete no es el de esta app.'
+    [[ "$(pacman -Qp "$DOWNLOADED")" == 'kiubapp '* ]] || die 'ese paquete no es el de esta app.'
   fi
 }
 
@@ -172,7 +172,7 @@ install_rpm() {
   if command -v dnf >/dev/null; then
     version="$(rpm -qp --qf '%{VERSION}' "$DOWNLOADED")"
     # «install» no hace nada si ya está esa versión.
-    if [[ "$(rpm -q --qf '%{VERSION}' whats-app 2>/dev/null || true)" == "$version" ]]; then
+    if [[ "$(rpm -q --qf '%{VERSION}' kiub-app 2>/dev/null || true)" == "$version" ]]; then
       sudo dnf reinstall -y "$DOWNLOADED"
     else
       sudo dnf install -y "$DOWNLOADED"
@@ -184,11 +184,18 @@ install_rpm() {
 }
 
 install_arch() {
+  # Con --noconfirm pacman responde «No» a quitar el paquete en conflicto y aborta.
+  # --ask=4 invierte solo esa pregunta (ALPM_QUESTION_CONFLICT_PKG), en la misma transacción.
+  local ask=()
+  if [[ "$(pacman -Qq whatsapp-app-nativo 2>/dev/null || true)" == whatsapp-app-nativo ]]; then
+    ask=(--ask=4)
+    echo 'El paquete antiguo whatsapp-app-nativo se quitará y lo sustituye kiubapp. Tus datos se conservan.'
+  fi
   chmod 755 "$WORK"
   chmod 644 "$DOWNLOADED"
   echo "Voy a instalar el paquete y sus dependencias con: sudo pacman -U $(basename "$DOWNLOADED")"
   echo 'sudo puede pedir tu contraseña. Si faltan dependencias, actualiza antes el sistema (sudo pacman -Syu).'
-  sudo pacman -U --noconfirm "$DOWNLOADED"
+  sudo pacman -U --noconfirm ${ask[@]+"${ask[@]}"} "$DOWNLOADED"
 }
 
 install_appimage() {
@@ -204,8 +211,8 @@ install_appimage() {
   cat >"$DESKTOP_FILE" <<ENTRADA
 [Desktop Entry]
 Type=Application
-Name=WhatsApp
-Comment=Cliente de escritorio de WhatsApp
+Name=KiubApp
+Comment=Cliente de escritorio no oficial para WhatsApp
 Exec="$APPIMAGE"
 Icon=$ICON_FILE
 Terminal=false
@@ -220,7 +227,7 @@ ENTRADA
 }
 
 done_message() {
-  echo "WhatsApp${1:+ $1} instalado: búscalo en el menú de aplicaciones."
+  echo "KiubApp${1:+ $1} instalado: búscalo en el menú de aplicaciones."
   echo 'Si estaba abierto, ciérralo del todo y vuelve a abrirlo.'
 }
 
@@ -269,7 +276,7 @@ confirm() {
 
 # Explica lo que hará la instalación de una versión y pide confirmación.
 plan_install() {
-  echo "Voy a descargar WhatsApp ${1#v} de $REPO y comprobar su SHA-256."
+  echo "Voy a descargar KiubApp ${1#v} de $REPO y comprobar su SHA-256."
   case "$(family)" in
     deb) echo 'Después: sudo apt-get install del paquete .deb y sus dependencias (pedirá tu contraseña).' ;;
     rpm) echo 'Después: instalar el paquete .rpm y sus dependencias con sudo dnf o zypper (pedirá tu contraseña).' ;;
@@ -296,13 +303,13 @@ cmd_install() {
 cmd_update() {
   local current tag
   if [[ -n "${1:-}" && "${1:-}" != --forzar ]]; then
-    [[ -n "$(installed_version)" ]] || die 'WhatsApp no está instalado. Usa: bash whatsapp.sh install ./archivo'
+    [[ -n "$(installed_version)" ]] || die 'KiubApp no está instalado. Usa: bash kiubapp.sh install ./archivo'
     install_file "$1"
     return 0
   fi
   require_gh
   current="$(installed_version)"
-  [[ -n "$current" ]] || die 'WhatsApp no está instalado. Usa: bash whatsapp.sh install'
+  [[ -n "$current" ]] || die 'KiubApp no está instalado. Usa: bash kiubapp.sh install'
   tag="$(latest_tag)"
   if [[ "$current" == "${tag#v}" && "${1:-}" != --forzar ]]; then
     echo "Ya tienes la última versión ($current)."
@@ -311,6 +318,16 @@ cmd_update() {
   echo "Versión instalada: $current."
   plan_install "$tag"
   install_tag "$tag"
+}
+
+# Quita la entrada que escribe la app al personalizar nombre o icono, solo si lleva su marca,
+# y devuelve la copia que hubiera antes.
+remove_custom_entry() {
+  local entry="$DATA_HOME/applications/KiubApp.desktop"
+  [[ -f "$entry" ]] && grep -qx 'X-KiubApp-Custom=true' "$entry" || return 0
+  if [[ -f "$entry.original" ]]; then mv -f "$entry.original" "$entry"
+  else rm -f "$entry"
+  fi
 }
 
 cmd_uninstall() {
@@ -331,11 +348,12 @@ cmd_uninstall() {
       fi ;;
     arch) remove=(pacman -R --noconfirm "$package") ;;
   esac
-  echo 'Voy a desinstalar WhatsApp.'
+  echo 'Voy a desinstalar KiubApp.'
   if [[ -n "$installed" ]]; then
     echo "Ejecutaré: sudo ${remove[*]} (puede pedir tu contraseña)."
   fi
   echo "Borraré, si existen: $APPIMAGE, $DESKTOP_FILE y $ICON_FILE"
+  echo 'Si personalizaste el nombre o el icono, también esa entrada de menú.'
   if [[ "${1:-}" == --borrar-datos ]]; then
     echo 'También se borrarán la sesión, los mensajes y la caché. No se puede deshacer:'
     printf '  %s\n' "${dirs[@]}"
@@ -348,6 +366,7 @@ cmd_uninstall() {
   fi
   if [[ -n "$installed" ]]; then sudo "${remove[@]}"; fi
   rm -f "$APPIMAGE" "$DESKTOP_FILE" "$ICON_FILE" "$VERSION_FILE"
+  remove_custom_entry
   rmdir "$(dirname "$VERSION_FILE")" 2>/dev/null || true
   if [[ "$delete_data" == yes ]]; then
     rm -rf -- "${dirs[@]}"
@@ -359,7 +378,7 @@ cmd_uninstall() {
 
 # Todo pasa por main: una descarga cortada no llega a ejecutar nada a medias.
 main() {
-  local usage='uso: bash whatsapp.sh install [archivo] | update [archivo|--forzar] | uninstall [--borrar-datos]'
+  local usage='uso: bash kiubapp.sh install [archivo] | update [archivo|--forzar] | uninstall [--borrar-datos]'
   local command="${1:-}" argument="${2:-}"
   [[ $# -le 2 ]] || die "$usage"
   case "$command" in

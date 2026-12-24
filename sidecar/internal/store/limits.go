@@ -70,7 +70,13 @@ func (m *Message) Clamp() {
 		q.Preview = ClipRunes(q.Preview, maxPreviewRunes)
 	}
 	m.Reactions = clampReactions(m.Reactions)
+	if len(m.Mentions) > maxMentions {
+		m.Mentions = m.Mentions[:maxMentions]
+	}
 }
+
+// maxMentions cubre un grupo entero.
+const maxMentions = 1024
 
 func clampReactions(list []Reaction) []Reaction {
 	if list == nil {

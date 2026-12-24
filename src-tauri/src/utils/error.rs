@@ -39,6 +39,12 @@ pub enum AppError {
     /// Updater: GitHub rate limit; carries the seconds to wait.
     #[error("updater_rate_limited")]
     UpdaterRateLimited(u64),
+    #[error("El nombre debe tener entre 1 y 30 caracteres visibles.")]
+    IdentityName,
+    #[error("Elige una imagen PNG de entre 16 y 1024 píxeles y menos de 1 MB.")]
+    IdentityIcon,
+    #[error("No se pudo guardar el nombre o el icono.")]
+    IdentityStorage,
     /// Updater: release or asset not found.
     #[error("updater_not_found")]
     UpdaterNotFound,

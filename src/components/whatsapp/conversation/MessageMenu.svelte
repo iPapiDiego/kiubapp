@@ -1,15 +1,15 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { copyTextFor } from '../../../scripts/conversation-media';
   import { placeAtPoint, placeNearAnchor } from '../../../scripts/floating-placement';
   import { setMotionOrigin, setMotionOriginFromRect } from '../../../scripts/message-motion';
   import { MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex } from '../../../scripts/menu-navigation';
-  import {
-    groupMessageMenuActions,
-    messageMenuActions,
-    type MenuAnchor,
-    type MessageMenuAction,
-  } from '../../../scripts/message-menu';
+  import { detectPlatform } from '../../../lib/platform';
+  import { chatActions } from '../../../scripts/chat-actions.svelte';
+  import { runExtraAction } from '../../../scripts/message-actions';
+  import type { MenuAnchor } from '../../../scripts/message-menu';
+  import { extendedMenuGroups, type AnyMenuAction } from '../../../scripts/message-menu-extra';
   import Icon from '../../ui/Icon.svelte';
   import QuickReactions from './QuickReactions.svelte';
 
@@ -18,6 +18,9 @@
     anchor: MenuAnchor | null;
     align?: 'start' | 'end';
     message: Message;
+    group?: Message[];
+    /** Foto pulsada dentro de una cuadrícula. */
+    targetId?: string | null;
     onclose: () => void;
     onview: () => void;
     onreply: (message: Message) => void;
@@ -32,6 +35,8 @@
     anchor,
     align = 'start',
     message,
+    group,
+    targetId = null,
     onclose,
     onview,
     onreply,
@@ -43,7 +48,7 @@
   }: Props = $props();
 
   const ITEM = 'flex w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
-    + 'text-left font-label text-label-lg text-on-surface ' + MENU_ITEM_STATE;
+    + 'disabled:opacity-50 text-left font-label text-label-lg text-on-surface ' + MENU_ITEM_STATE;
   /** Tiempo que se ve «Copiado» antes de cerrar el menú. */
   const COPIED_MS = 700;
 
@@ -52,7 +57,31 @@
   let copyFailed = $state(false);
   let menuEl = $state<HTMLElement | null>(null);
 
-  const groups = $derived(groupMessageMenuActions(messageMenuActions(message, { readOnly })));
+  const platform = detectPlatform();
+  /** Permiso de fijar ya sabido al abrir; `null` si aún se estaba consultando. */
+  let pinAtOpen = $state<boolean | null>(null);
+
+  // Los permisos del grupo se piden al abrir el menú, nunca antes.
+  $effect.pre(() => {
+    if (!open || readOnly) return;
+    const jid = message.chat_jid;
+    untrack(() => {
+      void chatActions.loadPermissions(jid);
+      pinAtOpen = chatActions.permissionsPending(jid) ? null : chatActions.permissions.can_pin;
+    });
+  });
+
+  // La hora se toma al abrir: fuera de plazo la acción no aparece.
+  const groups = $derived(extendedMenuGroups(message, {
+    readOnly,
+    platform,
+    chat: open ? {
+      canPin: pinAtOpen ?? (!chatActions.permissionsPending(message.chat_jid) && chatActions.permissions.can_pin),
+      pinReserved: pinAtOpen === null,
+      pinnedId: chatActions.pinnedId,
+      now: Date.now() / 1000,
+    } : undefined,
+  }));
 
   $effect(() => {
     if (!open) {
@@ -167,7 +196,7 @@
     }
   }
 
-  function run(action: MessageMenuAction): void {
+  function run(action: AnyMenuAction): void {
     switch (action.id) {
       case 'view':
         onclose();
@@ -191,6 +220,9 @@
         onclose();
         void onsave(message);
         break;
+      default:
+        onclose();
+        runExtraAction(action.id, { message, group, targetId, anchor });
     }
   }
 
@@ -217,7 +249,7 @@
     aria-label="Opciones del mensaje"
     tabindex="-1"
     onkeydown={onMenuKey}
-    class="glass-menu fixed z-50 flex w-56 flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup"
+    class="message-menu glass-menu fixed z-50 flex w-64 flex-col gap-0.5 overflow-y-auto rounded-xl p-gutter-xs motion-popup"
   >
     {#each groups as group, groupIndex (group.group)}
       {#if groupIndex > 0}
@@ -253,6 +285,7 @@
             type="button"
             role="menuitem"
             class={ITEM}
+            disabled={action.disabled}
             onclick={() => run(action)}
           >
             <Icon
@@ -270,3 +303,14 @@
     {/each}
   </div>
 {/if}
+
+<style>
+  /* Con texto muy grande y ventanas bajas el menú se desplaza por dentro. */
+  .message-menu {
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .message-menu > :global(*) {
+    flex-shrink: 0;
+  }
+</style>

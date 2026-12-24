@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { audioPlayer } from '../../../scripts/audio-player';
+  import { onCallEnded, onIncomingCall } from '../../../scripts/f5-data';
   import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
   import { callsInWindow, officialCallError } from '../../../scripts/call-log';
   import { showChatCalls } from '../../../scripts/chat-calls';
@@ -18,11 +20,16 @@
   import Icon from '../../ui/Icon.svelte';
   import ConversationInfo from '../info/ConversationInfo.svelte';
   import HeaderIdentity from '../info/HeaderIdentity.svelte';
+  import { chatActions } from '../../../scripts/chat-actions.svelte';
   import Composer from './Composer.svelte';
   import ConversationSearch from './ConversationSearch.svelte';
   import DropOverlay from './DropOverlay.svelte';
   import MediaViewer from './MediaViewer.svelte';
+  import { CHAT_SEARCH_EVENT } from '../info/panel-actions';
   import MessageList from './MessageList.svelte';
+  import MessageActionsLayer from './MessageActionsLayer.svelte';
+  import SelectionBar from './SelectionBar.svelte';
+  import { messageSelection } from '../../../scripts/message-selection.svelte';
 
   const ACTION_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
     + 'rounded-full text-on-surface disabled:cursor-default';
@@ -125,14 +132,34 @@
     lastVoiceJid = jid;
     searchOpen = false;
     voice.onChatChange(jid);
+    untrack(() => audioPlayer.stop());
+  });
+  $effect(() => {
+    if (voice.active) untrack(() => audioPlayer.stop());
   });
 
   onMount(() => {
     window.addEventListener('keydown', searchShortcut);
+    window.addEventListener(CHAT_SEARCH_EVENT, openSearch);
     const stopVoice = voice.attach();
     const stopStore = store.start();
+    audioPlayer.setQueue(() => store.messages);
+    // Una llamada entrante calla el audio y corta el encadenado mientras suena.
+    let ringing: ReturnType<typeof setTimeout> | undefined;
+    const quiet = (value: boolean): void => {
+      clearTimeout(ringing);
+      audioPlayer.setAutoNext(!value);
+      if (value) ringing = setTimeout(() => quiet(false), 90_000);
+    };
+    const stopRing = onIncomingCall(() => { quiet(true); audioPlayer.stop(); });
+    const stopEnded = onCallEnded(() => quiet(false));
     return () => {
+      stopRing();
+      stopEnded();
+      clearTimeout(ringing);
+      audioPlayer.stop();
       window.removeEventListener('keydown', searchShortcut);
+      window.removeEventListener(CHAT_SEARCH_EVENT, openSearch);
       stopVoice();
       stopStore();
     };
@@ -268,7 +295,11 @@
           </button>
         </div>
       {/if}
-      {#if readOnly}
+      <MessageActionsLayer chatJid={chat.jid} messages={store.messages} reply={store.replyTo}
+        pinnedId={store.pinned?.id ?? null} />
+      {#if messageSelection.active(chat.jid)}
+        <SelectionBar {readOnly} onstar={(message) => store.toggleStar(message)} />
+      {:else if readOnly}
         <footer class="z-20 mx-gutter-lg mb-gutter-sm">
           <p
             class="glass-field rounded-full px-gutter-lg py-gutter-sm text-center font-body
@@ -280,7 +311,10 @@
       {:else}
         <Composer
           initialDraft={store.getDraft(chat.jid)}
-          reply={store.replyTo}
+          reply={chatActions.editing ? null : store.replyTo}
+          editing={chatActions.editing}
+          onsaveedit={(text) => chatActions.saveEdit(text)}
+          oncanceledit={() => chatActions.cancelEdit()}
           droppedFiles={mediaUi.dropped}
           getDraft={() => store.getDraft(store.chat?.jid ?? '')}
           {voice}

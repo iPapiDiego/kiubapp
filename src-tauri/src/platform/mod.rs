@@ -10,10 +10,34 @@ mod macos;
 pub(crate) mod official_app;
 
 #[cfg(target_os = "macos")]
+mod macos_notification_content;
+#[cfg(target_os = "macos")]
 pub(crate) mod macos_notifications;
+#[cfg(target_os = "macos")]
+pub(crate) use macos_notification_content::prune_unused as prune_notification_sounds;
+
+#[cfg(target_os = "linux")]
+pub(crate) mod linux_notifications;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod linux_clipboard;
+#[cfg(target_os = "linux")]
+pub(crate) use linux_clipboard::copy_image;
+
+#[cfg(target_os = "macos")]
+mod macos_dock;
+#[cfg(target_os = "macos")]
+pub(crate) use macos_dock::set_dock_icon;
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) mod desktop_entry;
+
+#[cfg(target_os = "macos")]
+mod macos_share;
+#[cfg(target_os = "macos")]
+pub(crate) use macos_share::{copy_image, share_file};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::{clear_legacy_store, observe_main_window};

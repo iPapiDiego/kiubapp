@@ -72,7 +72,8 @@ type Store struct {
 	uri    string
 	mu     sync.Mutex
 	// lastMu serializa la sincronización de Chat.Last.Status y su emisión.
-	lastMu sync.Mutex
+	lastMu        sync.Mutex
+	receiptWrites int
 }
 
 // Open crea una base privada y aplica las migraciones idempotentes.
@@ -123,6 +124,10 @@ func Open(dir string) (*Store, error) {
 		return nil, e
 	}
 	if e = s.migrateHistoryPending(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateActions(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -281,7 +286,7 @@ func (s *Store) Delete(jid string) error {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM pending_history; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
 	if e != nil {
 		return e
 	}

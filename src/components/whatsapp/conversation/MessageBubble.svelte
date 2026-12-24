@@ -15,10 +15,13 @@
   } from '../../../scripts/receipts-preference';
   import { freshReactions } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
+  import { openPerson } from '../../../scripts/chat-info-panel.svelte';
   import { authorColorIndex, authorName, type AuthorPlace } from '../../../scripts/group-authors';
   import AttachmentStatus from './AttachmentStatus.svelte';
   import AuthorAvatar from './AuthorAvatar.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
+  import ForwardedLabel from './ForwardedLabel.svelte';
+  import SendFailure from './SendFailure.svelte';
   import LinkCard from './LinkCard.svelte';
   import MessageMedia from './MessageMedia.svelte';
   import MessageMenu from './MessageMenu.svelte';
@@ -68,7 +71,7 @@
   let readReceipts = $state(readReadReceipts());
   let opener: HTMLElement | null = null;
   // Foto de un grupo sobre la que se abrió el menú; null = la del mensaje.
-  let viewId: string | null = null;
+  let viewId = $state<string | null>(null);
   let placeFrame: number | null = null;
 
   onMount(() => subscribeReadReceipts((enabled) => {
@@ -222,6 +225,11 @@
     if (!(next instanceof Node) || !rootEl?.contains(next)) focused = false;
   }
 
+  function openAuthor(): void {
+    // Terminar de seleccionar texto no abre la ficha.
+    if (!window.getSelection()?.toString()) openPerson(message.sender_jid, authorName(message), message.chat_jid);
+  }
+
   function toggleReactions(): void {
     if (!canReact) return;
     reactionOpen = !reactionOpen;
@@ -295,6 +303,7 @@
 
 {#snippet meta(extraClass = '')}
   <span class="{metaClass} {extraClass}">
+    {#if message.edited && message.kind !== 'deleted'}<span>Editado</span>{/if}
     {formatClock(message.timestamp)}
     {#if fromMe && statusKind}
       <Icon name={statusKind} class="h-4 w-4 shrink-0 {statusClass}"
@@ -314,19 +323,21 @@
   oncontextmenu={openContext}
 >
   {#if senderName}
-    <AuthorAvatar jid={message.sender_jid} name={senderName} />
+    <AuthorAvatar jid={message.sender_jid} name={senderName} onopen={openAuthor} />
   {/if}
   <div bind:this={innerEl} class="relative flex max-w-[72%] items-end gap-gutter-sm">
     <div class={bubbleClass} dir={isText ? direction : undefined}>
       {#if senderName}
-        <p
+        <button type="button" onclick={openAuthor}
           dir="auto"
           title={senderName}
-          class="msg-author truncate px-gutter-xs font-label {message.kind === 'sticker'
-            ? 'msg-author-chip max-w-full self-start rounded-md' : 'w-full'}"
+          aria-label={`Ver ficha de ${senderName}`}
+          class="msg-author truncate px-gutter-xs text-start font-label hover:underline focus-visible:outline-2
+            focus-visible:outline-primary {message.kind === 'sticker' ? 'msg-author-chip max-w-full self-start rounded-md' : 'w-full'}"
           style="color: var(--color-author-{authorColorIndex(message.sender_jid)})"
-        >{senderName}</p>
+        >{senderName}</button>
       {/if}
+      <ForwardedLabel score={message.forwarded} {fromMe} />
       {#if message.quoted}
         <div class="w-full shrink-0">
           <QuotedPreview
@@ -334,7 +345,7 @@
             preview={message.quoted.preview}
             quoted={message.quoted}
             chatJid={message.chat_jid}
-            quotedId={message.quoted.id}
+            quotedId={message.quoted.chat_jid ? null : message.quoted.id}
           />
         </div>
       {/if}
@@ -411,14 +422,7 @@
       <EmojiPicker onpick={pickFromPicker} onclose={() => (pickerOpen = false)} />
     {/if}
   </div>
-  {#if fromMe && message.kind === 'text' && (message.status === 'failed' || (message.status === 'pending' && retrying))}
-    <div role="status" class="inline-flex items-center gap-1 rounded-full bg-error-container px-2 text-on-error-container text-body-sm">
-      {#if message.status === 'failed'}<Icon name="error" class="h-4 w-4" /><span>No se envió</span>{/if}
-      {#if clientIdFromMessageId(message.id)}
-        <button type="button" disabled={message.status === 'pending'} onclick={() => onretry(message)} class="min-h-9 rounded-full px-2 font-label underline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60">{message.status === 'pending' ? 'Enviando…' : 'Reintentar'}</button>
-      {/if}
-    </div>
-  {/if}
+  <SendFailure {message} {retrying} {onretry} />
   <AttachmentStatus {message} {onretry} />
   {#if message.reactions.length > 0 || reactionsOpen}
     <div class="-mt-3 z-10 {fromMe ? 'mr-gutter-md' : 'ml-gutter-md'}">
@@ -441,6 +445,8 @@
     anchor={menuAnchor}
     align={fromMe ? 'end' : 'start'}
     {message}
+    {group}
+    targetId={viewId}
     onclose={closeMenu}
     onview={() => void chatMediaViewer.openMedia(message.chat_jid, viewId ?? message.id)}
     onreply={onreply}

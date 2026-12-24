@@ -1,8 +1,8 @@
 [package]
 name = "whatsapp-app"
-version = "1.0.2"
-description = "Cliente de escritorio ligero, rápido y seguro para WhatsApp en Linux y macOS"
-authors = ["whatsapp-app contributors"]
+version = "1.1.0"
+description = "Cliente de escritorio no oficial para WhatsApp (KiubApp), para Linux y macOS"
+authors = ["KiubApp contributors"]
 edition = "2021"
 license = "GPL-3.0-only"
 rust-version = "1.82"
@@ -40,12 +40,12 @@ ogg = "0.9"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSDate", "NSSet", "NSString", "NSUserDefaults", "NSBundle", "NSDictionary", "NSError", "NSNotification", "NSOperation", "NSDistributedNotificationCenter", "block2"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSDate", "NSSet", "NSString", "NSUserDefaults", "NSBundle", "NSDictionary", "NSError", "NSNotification", "NSOperation", "NSDistributedNotificationCenter", "NSURL", "block2", "NSGeometry"] }
 objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore", "WKWebsiteDataRecord"] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSView", "NSVisualEffectView", "NSWorkspace"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSView", "NSVisualEffectView", "NSWorkspace", "NSImage", "NSPasteboard", "NSSharingService"] }
 block2 = "=0.6.2"
 # Avisos con UNUserNotificationCenter: el plugin usa la API obsoleta y oculta los fallos.
-objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger"] }
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNNotificationAction", "UNNotificationCategory", "UNNotificationAttachment"] }
 objc2-av-foundation = { version = "=0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

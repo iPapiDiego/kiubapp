@@ -3,16 +3,16 @@
   <id>com.whatsapp-app.desktop</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
-  <name>WhatsApp</name>
-  <summary>Cliente de escritorio de WhatsApp (no oficial)</summary>
+  <name>KiubApp</name>
+  <summary>Cliente de escritorio no oficial para WhatsApp</summary>
   <developer id="com.whatsapp-app">
     <name>Diego AP</name>
   </developer>
   <description>
-    <p>Cliente personal y no oficial de WhatsApp para el escritorio. No tiene relación con WhatsApp ni con Meta.</p>
+    <p>KiubApp es un cliente personal y no oficial de WhatsApp para el escritorio. No tiene relación con WhatsApp ni con Meta.</p>
     <p>Chats, grupos, comunidades, canales y estados, con los datos guardados en tu equipo.</p>
   </description>
-  <launchable type="desktop-id">WhatsApp.desktop</launchable>
+  <launchable type="desktop-id">KiubApp.desktop</launchable>
   <icon type="stock">whatsapp-app</icon>
   <categories>
     <category>Network</category>

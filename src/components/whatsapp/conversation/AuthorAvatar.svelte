@@ -7,8 +7,9 @@
   interface Props {
     jid: string;
     name: string;
+    onopen: () => void;
   }
-  let { jid, name }: Props = $props();
+  let { jid, name, onopen }: Props = $props();
   let photo = $state('');
 
   onMount(() => {
@@ -17,9 +18,13 @@
   });
 </script>
 
-<!-- Decorativa: el nombre ya se lee dentro de la burbuja. Tamaño fijo: cargar no mueve nada. -->
-<span
+<!-- Atajo de ratón: con teclado y lector de pantalla se usa el nombre. Tamaño fijo: cargar no mueve nada. -->
+<button
+  type="button"
+  tabindex="-1"
   aria-hidden="true"
+  title={`Ver ficha de ${name}`}
+  onclick={onopen}
   class="absolute left-0 top-0 inline-flex h-7 w-7 items-center justify-center overflow-hidden
     rounded-full bg-surface-container-highest font-label text-on-surface"
   style="font-size: 11px"
@@ -29,4 +34,4 @@
   {:else}
     {initialsFor(name)}
   {/if}
-</span>
+</button>

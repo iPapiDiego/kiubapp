@@ -34,7 +34,7 @@ describe("instaladores", () => {
     const scripts = [
       "build-macos.sh",
       "check-version.sh",
-      "linux/whatsapp.sh",
+      "linux/kiubapp.sh",
     ];
     for (const script of scripts) {
       expect(Bun.spawnSync(["bash", "-n", join(root, "scripts", script)]).exitCode).toBe(0);

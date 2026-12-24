@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import type { Attachment, Message } from '../../../types/wa';
   import { closeOneLayer } from '../../../scripts/conversation-escape';
+  import { editableText } from '../../../scripts/action-rules';
   import { messagePreview } from '../../../scripts/conversation-logic';
   import { type SendKind } from '../../../scripts/conversation-media';
   import type { VoiceRecorderController } from '../../../scripts/voice-recorder.svelte';
   import ComposerMenu from './ComposerMenu.svelte';
+  import EditingBar from './EditingBar.svelte';
   import AttachmentTray from './AttachmentTray.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import QuotedPreview from './QuotedPreview.svelte';
@@ -15,6 +17,10 @@
   interface Props {
     initialDraft?: string;
     reply?: Message | null;
+    /** Mensaje propio en edición: el borrador anterior se guarda aparte. */
+    editing?: Message | null;
+    onsaveedit?: (text: string) => Promise<boolean>;
+    oncanceledit?: () => void;
     droppedFiles?: Attachment[];
     getDraft?: () => string;
     voice: VoiceRecorderController;
@@ -30,6 +36,9 @@
   let {
     initialDraft = '',
     reply = null,
+    editing = null,
+    onsaveedit,
+    oncanceledit,
     droppedFiles = [],
     getDraft = () => '',
     voice,
@@ -43,6 +52,7 @@
     oncancelreply,
   }: Props = $props();
 
+  const SAVE_LABELS = { 'aria-label': 'Guardar cambios', title: 'Guardar cambios' };
   const EMOJI_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
     + 'text-on-surface-variant transition-colors duration-state-change '
     + 'hover:bg-surface-container-lowest/70 hover:text-on-surface '
@@ -71,6 +81,28 @@
   const hasText = $derived(text.trim().length > 0);
   const hasAttachments = $derived(droppedFiles.length > 0);
   const showSend = $derived(hasText || hasAttachments);
+
+  let draftBefore = '';
+  let editingId: string | null = null;
+  let saving = $state(false);
+  // Entrar en edición aparta el borrador; salir (guardar o Esc) lo devuelve.
+  $effect(() => {
+    const id = editing?.id ?? null;
+    if (id === editingId) return;
+    untrack(() => {
+      if (editingId === null) draftBefore = text;
+      editingId = id;
+      endTyping();
+      emojiOpen = false;
+      mediaOpen = false;
+      text = editing ? editableText(editing) : draftBefore;
+      void tick().then(() => {
+        autosize();
+        textarea?.focus();
+        textarea?.setSelectionRange(text.length, text.length);
+      });
+    });
+  });
 
   // Última respuesta y bandeja visibles: se pintan mientras dura su salida.
   let lastReply: Message | null = null;
@@ -146,8 +178,10 @@
   }
 
   function handleInput(): void {
-    onchange(text);
     autosize();
+    // Lo que se edita no es un borrador ni se anuncia como «escribiendo».
+    if (editing) return;
+    onchange(text);
     resetTimers();
     if (!text.trim()) {
       if (typingSent) {
@@ -171,7 +205,18 @@
     }, 2000);
   }
 
+  async function saveEdit(): Promise<void> {
+    if (saving || !text.trim()) return;
+    saving = true;
+    await onsaveedit?.(text);
+    saving = false;
+  }
+
   function submit(): void {
+    if (editing) {
+      void saveEdit();
+      return;
+    }
     if (hasAttachments) {
       sentNow = true;
       void sendTray();
@@ -219,6 +264,7 @@
   function handleEscapeKey(event: KeyboardEvent): void {
     closeOneLayer(event, [
       [emojiOpen || mediaOpen, () => { emojiOpen = false; mediaOpen = false; }],
+      [!!editing, () => { oncanceledit?.(); textarea?.focus(); }],
       [!!reply, cancelReply],
       [hasAttachments, () => { ondismissdropped?.(); textarea?.focus(); }],
     ]);
@@ -237,7 +283,7 @@
     const end = area?.selectionEnd ?? text.length;
     text = `${text.slice(0, start)}${emoji}${text.slice(end)}`;
     emojiOpen = false;
-    onchange(text);
+    if (!editing) onchange(text);
     autosize();
     requestAnimationFrame(() => {
       if (!textarea) return;
@@ -268,7 +314,7 @@
   // Al descartar un adjunto fallido su texto vuelve al cuadro, si está vacío.
   $effect(() => {
     const restore = (): void => {
-      if (text) return;
+      if (text || editing) return;
       text = getDraft();
       void tick().then(autosize);
     };
@@ -294,7 +340,10 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <footer class="z-20 mx-gutter-lg mb-gutter-sm" onkeydown={handleEscapeKey}>
-  {#if droppedFiles.length > 0}
+  {#if editing}
+    <EditingBar preview={editableText(editing)} oncancel={() => { oncanceledit?.(); textarea?.focus(); }} />
+  {/if}
+  {#if droppedFiles.length > 0 && !editing}
     <div in:appear out:vanish>
       <AttachmentTray
         files={shownFiles}
@@ -371,6 +420,7 @@
       title="Adjuntar archivo"
       aria-haspopup="menu"
       aria-expanded={mediaOpen}
+      disabled={!!editing}
       onclick={() => { mediaOpen = !mediaOpen; emojiOpen = false; }}
       class={ATTACH_BUTTON}
     >
@@ -393,19 +443,20 @@
         px-gutter-xs py-1 font-body text-on-surface placeholder:text-on-surface-variant
         focus:outline-none focus-visible:outline-none"
     ></textarea>
-    <button type="button" aria-label="Añadir foto" title="Añadir foto" disabled={mediaBusy}
+    <button type="button" aria-label="Añadir foto" title="Añadir foto" disabled={mediaBusy || !!editing}
       onclick={() => void pickKind('image')} class={EMOJI_BUTTON}>
       <Icon name="image" class="h-5 w-5" />
     </button>
     <span class="grid h-10 w-10 shrink-0 place-items-center">
     {#if showSend}
-      <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje" disabled={mediaBusy}
+      <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje" {...editing ? SAVE_LABELS : {}}
+        disabled={mediaBusy || saving}
         transition:pop
         class="{RIGHT_BUTTON} [grid-area:1/1] bg-primary text-on-primary shadow-md ring-1 ring-glass-specular/60
           active:scale-95 disabled:active:scale-100">
-        <Icon name="arrow_upward" class="h-5 w-5" />
+        <Icon name={editing ? 'check' : 'arrow_upward'} class="h-5 w-5" />
       </button>
-    {:else}
+    {:else if !editing}
       <button type="button" aria-label="Grabar nota de voz" title="Grabar nota de voz"
         transition:pop
         onclick={() => void voice.start()}

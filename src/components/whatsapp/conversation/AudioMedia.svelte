@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
-  import { isTauriRuntime } from '../../../lib/platform';
   import { formatClock, formatDuration } from '../../../scripts/conversation-logic';
-  import {
-    audioCoordinator, nextSpeed, openMediaSource, speedLabel,
-  } from '../../../scripts/conversation-media';
+  import { audioPlayer } from '../../../scripts/audio-player';
+  import { speedLabel } from '../../../scripts/conversation-media';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import {
     readReadReceipts,
@@ -13,6 +11,7 @@
     visibleReceiptStatus,
   } from '../../../scripts/receipts-preference';
   import Icon from '../../ui/Icon.svelte';
+  import AudioWave from './AudioWave.svelte';
 
   interface Props {
     message: Message;
@@ -26,10 +25,6 @@
     read: 'Leído',
     failed: 'Error al enviar',
   };
-  const WAVE = [0.45, 0.72, 0.95, 0.55, 0.85, 0.42, 0.7, 0.5, 0.88, 0.6, 0.36, 0.8];
-  const native = isTauriRuntime();
-  const key = `audio:${message.id}`;
-  const duration = $derived(Math.max(1, message.media?.duration_s ?? 0));
   const progress = $derived(mediaUi.progress[message.id] ?? null);
   let readReceipts = $state(readReadReceipts());
   onMount(() => subscribeReadReceipts((enabled) => {
@@ -52,108 +47,24 @@
         : 'text-tick',
   );
 
-  let playing = $state(false);
-  let loading = $state(false);
-  let error = $state(false);
-  let currentTime = $state(0);
-  let speed = $state(1);
+  /** El reproductor avisa con cada cambio de este audio. */
+  let revision = $state(0);
+  const view = $derived.by(() => {
+    void revision;
+    return audioPlayer.snapshot(message);
+  });
+  const playing = $derived(view.playing);
+  const loading = $derived(view.loading);
+  /** Sin empezar o al terminar, la duración total; a medias, por dónde va. */
+  const clock = $derived(formatDuration(view.position > 0 ? view.position : view.duration));
+  $effect(() => audioPlayer.subscribe(message.id, () => { revision += 1; }));
   /** Los efectos de reproducir solo siguen a una pulsación: una fila reciclada no anima. */
   let touched = $state(false);
-  const played = $derived(currentTime > 0 ? currentTime / duration : -1);
-  const head = $derived(playing ? Math.min(WAVE.length - 1, Math.floor(played * WAVE.length)) : -1);
-  let audio: HTMLAudioElement | null = null;
-  let demoTimer: ReturnType<typeof setInterval> | undefined;
 
-  function stop(): void {
-    playing = false;
-    if (audio) audio.pause();
-    if (demoTimer) clearInterval(demoTimer);
-    demoTimer = undefined;
-  }
-
-  function startDemo(): void {
-    playing = true;
-    if (demoTimer) clearInterval(demoTimer);
-    demoTimer = setInterval(() => {
-      currentTime += 0.25 * speed;
-      if (currentTime >= duration) {
-        currentTime = 0;
-        stop();
-      }
-    }, 250);
-  }
-
-  async function toggle(): Promise<void> {
+  function toggle(): void {
     touched = true;
-    if (playing) {
-      stop();
-      return;
-    }
-    if (loading) return;
-    error = false;
-    if (!native) {
-      if (currentTime >= duration) currentTime = 0;
-      audioCoordinator.register(key, stop);
-      audioCoordinator.activate(key);
-      startDemo();
-      return;
-    }
-    if (!audio) {
-      loading = true;
-      try {
-        const source = await openMediaSource(true, message);
-        const element = new Audio(source.url);
-        element.playbackRate = speed;
-        element.ontimeupdate = () => { currentTime = element.currentTime; };
-        element.onended = () => { stop(); currentTime = 0; };
-        element.onerror = () => { error = true; playing = false; };
-        audio = element;
-      } catch {
-        error = true;
-        return;
-      } finally {
-        loading = false;
-      }
-    }
-    try {
-      audioCoordinator.register(key, stop);
-      audioCoordinator.activate(key);
-      audio.playbackRate = speed;
-      await audio.play();
-      playing = true;
-    } catch {
-      error = true;
-      playing = false;
-    }
+    audioPlayer.toggle(message);
   }
-
-  function cycleSpeed(): void {
-    speed = nextSpeed(speed);
-    if (audio) audio.playbackRate = speed;
-  }
-
-  onDestroy(() => {
-    stop();
-    audioCoordinator.release(key);
-    if (audio) {
-      audio.src = '';
-      audio = null;
-    }
-  });
-
-  $effect(() => {
-    if (typeof window === 'undefined') return;
-    const onCleared = (): void => {
-      stop();
-      if (audio) {
-        audio.src = '';
-        audio = null;
-      }
-      error = false;
-    };
-    window.addEventListener('wa-media-cache-cleared', onCleared);
-    return () => window.removeEventListener('wa-media-cache-cleared', onCleared);
-  });
 </script>
 
 <div class="audio-card flex min-w-0 max-w-full flex-col gap-gutter-xs">
@@ -172,29 +83,27 @@
         </span>
       {/key}
     </button>
-    <span class="flex h-6 min-w-0 shrink items-center gap-1 overflow-hidden {playing ? 'audio-playing' : ''}" aria-hidden="true">
-      {#each WAVE as level, index (index)}
-        <span
-          class="audio-bar w-1 rounded-full {index / WAVE.length <= played
-            ? 'bg-primary'
-            : 'bg-outline-variant'} {index === head ? 'audio-head' : ''}"
-          style={`height: ${Math.round(level * 22)}px; --i: ${index}`}
-        ></span>
-      {/each}
-    </span>
+    <AudioWave
+      levels={view.levels}
+      position={view.position}
+      duration={view.duration}
+      {playing}
+      onseek={(seconds) => audioPlayer.seek(message, seconds)}
+      onvisible={() => audioPlayer.watch(message.id)}
+    />
     <button
       type="button"
-      aria-label={`Velocidad ${speedLabel(speed)}`}
+      aria-label={`Velocidad ${speedLabel(view.speed)}`}
       title="Cambiar velocidad"
-      onclick={cycleSpeed}
+      onclick={() => audioPlayer.cycleSpeed()}
       class="audio-speed inline-flex min-h-9 shrink-0 items-center rounded-full border border-white/90 glass-tint [--glass-tint-o:90%] dark:[--glass-tint-o:80%]
         px-gutter-sm text-mono-sm text-on-surface tabular-nums shadow-sm
         hover:bg-white dark:border-glass-specular/80
         dark:hover:bg-surface-container-high"
-    >{speedLabel(speed)}</button>
+    >{speedLabel(view.speed)}</button>
     <div class="audio-meta flex min-w-0 shrink-0 flex-col items-end">
       <span class="audio-time text-mono-sm text-on-surface tabular-nums">
-        {loading ? `${progress?.percent ?? 0}%` : formatDuration(playing ? currentTime : duration)}
+        {loading ? `${progress?.percent ?? 0}%` : clock}
       </span>
       <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums
         {message.from_me ? 'text-on-secondary-container' : 'text-on-surface-variant'}">
@@ -209,7 +118,7 @@
       </span>
     </div>
   </div>
-  {#if error}
+  {#if view.error}
     <div class="flex items-center gap-gutter-sm">
       <span class="font-body text-body-sm text-error">No se pudo reproducir</span>
       <button

@@ -261,7 +261,7 @@ async function navigate(section: string): Promise<void> {
   }
 }
 
-async function openChatFromAnywhere(jid: string): Promise<void> {
+async function openChatFromAnywhere(jid: string, name?: string): Promise<void> {
   if (!jid || locked || !railUsable()) return;
   const store = getChatsStore(native);
   await store.whenReady();
@@ -269,7 +269,7 @@ async function openChatFromAnywhere(jid: string): Promise<void> {
   const chat = store.findChat(jid);
   const section = chatRouteSection(chat, jid);
   await navigate(section);
-  window.dispatchEvent(new CustomEvent('shell-open-chat', { detail: { chatJid: jid, section } }));
+  window.dispatchEvent(new CustomEvent('shell-open-chat', { detail: { chatJid: jid, section, name } }));
 }
 
 installNativeMenuGuard();
@@ -298,8 +298,8 @@ window.addEventListener('shell-navigate', (event) => {
   if (typeof section === 'string') void navigate(section);
 });
 window.addEventListener('wa-chat-open', (event) => {
-  const detail = (event as CustomEvent<{ chatJid?: string }>).detail;
-  if (typeof detail?.chatJid === 'string') void openChatFromAnywhere(detail.chatJid);
+  const detail = (event as CustomEvent<{ chatJid?: string; name?: string }>).detail;
+  if (typeof detail?.chatJid === 'string') void openChatFromAnywhere(detail.chatJid, detail.name);
 });
 rail.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-section]');

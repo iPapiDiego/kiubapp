@@ -11,7 +11,7 @@ pub const BURST_MAX_MS: u64 = 5_000;
 /// Tope visible del contador en Dock, lanzador y bandeja.
 pub const MAX_BADGE: u32 = 999;
 /// Título genérico por defecto.
-pub const GENERIC_TITLE: &str = "WhatsApp";
+pub use crate::services::identity::app_name as generic_title;
 /// Cuerpo genérico para un mensaje suelto.
 pub const GENERIC_BODY: &str = "Mensaje nuevo";
 
@@ -178,7 +178,7 @@ fn generic_body(count: u32) -> String {
 /// Genera título y cuerpo según privacidad local; bloqueado siempre es genérico.
 pub fn notification_text(input: &TextInput<'_>) -> NotificationText {
     let generic = NotificationText {
-        title: GENERIC_TITLE.to_string(),
+        title: generic_title(),
         body: generic_body(input.count),
     };
     if input.locked || !input.show_content {
@@ -186,7 +186,7 @@ pub fn notification_text(input: &TextInput<'_>) -> NotificationText {
     }
     let chat_name = one_line(input.chat_name, 80);
     let title = if chat_name.is_empty() {
-        GENERIC_TITLE.to_string()
+        generic_title()
     } else {
         chat_name
     };
@@ -214,7 +214,7 @@ pub fn notification_text(input: &TextInput<'_>) -> NotificationText {
 /// Resumen de una ráfaga al reconectar, siempre sin contenido.
 pub fn summary_text(count: u32) -> NotificationText {
     NotificationText {
-        title: GENERIC_TITLE.to_string(),
+        title: generic_title(),
         body: generic_body(count),
     }
 }
@@ -231,9 +231,9 @@ pub fn unread_display(count: u32) -> UnreadDisplay {
     UnreadDisplay {
         badge: (shown > 0).then(|| i64::from(shown)),
         tooltip: if shown == 0 {
-            GENERIC_TITLE.to_string()
+            generic_title()
         } else {
-            format!("{GENERIC_TITLE} · {shown} sin leer")
+            format!("{} · {shown} sin leer", generic_title())
         },
     }
 }

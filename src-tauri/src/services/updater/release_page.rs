@@ -52,7 +52,7 @@ fn is_plain_version(version: &str) -> bool {
 mod tests {
     use super::*;
 
-    const BASE: &str = "https://github.com/iPapiDiego/whatsapp-app/releases";
+    const BASE: &str = "https://github.com/iPapiDiego/kiubapp/releases";
 
     #[test]
     fn builds_the_tag_or_latest_page() {
@@ -67,15 +67,15 @@ mod tests {
     #[test]
     fn rejects_anything_but_the_own_release_pages() {
         for bad in [
-            "http://github.com/iPapiDiego/whatsapp-app/releases/latest",
-            "https://github.com.evil.test/iPapiDiego/whatsapp-app/releases/latest",
-            "https://user@github.com/iPapiDiego/whatsapp-app/releases/latest",
-            "https://github.com:8443/iPapiDiego/whatsapp-app/releases/latest",
-            "https://github.com/otro/whatsapp-app/releases/latest",
-            "https://github.com/iPapiDiego/whatsapp-app/releases/latest?x=1",
-            "https://github.com/iPapiDiego/whatsapp-app/releases/latest#x",
-            "https://github.com/iPapiDiego/whatsapp-app/releases/download/v1.0.0/a.deb",
-            "https://github.com/iPapiDiego/whatsapp-app/releases/../../otro",
+            "http://github.com/iPapiDiego/kiubapp/releases/latest",
+            "https://github.com.evil.test/iPapiDiego/kiubapp/releases/latest",
+            "https://user@github.com/iPapiDiego/kiubapp/releases/latest",
+            "https://github.com:8443/iPapiDiego/kiubapp/releases/latest",
+            "https://github.com/otro/kiubapp/releases/latest",
+            "https://github.com/iPapiDiego/kiubapp/releases/latest?x=1",
+            "https://github.com/iPapiDiego/kiubapp/releases/latest#x",
+            "https://github.com/iPapiDiego/kiubapp/releases/download/v1.0.0/a.deb",
+            "https://github.com/iPapiDiego/kiubapp/releases/../../otro",
             "file:///etc/passwd",
         ] {
             assert!(!is_release_page_url(&Url::parse(bad).unwrap()), "{bad}");

@@ -52,7 +52,8 @@ export class ConversationOutbox {
     const pending = { ...message, status: 'pending' as const };
     this.put(pending); changed(pending, '');
     try {
-      const result = await this.sendText({ chat_jid: message.chat_jid, text: message.text, reply_to: message.quoted?.id ?? null, client_id: clientId });
+      const result = await this.sendText({ chat_jid: message.chat_jid, text: message.text, reply_to: message.quoted?.id ?? null, client_id: clientId,
+        ...(message.quoted?.chat_jid ? { reply_chat_jid: message.quoted.chat_jid } : {}) });
       if (epoch !== this.generation || this.flights.get(key) !== flight) return;
       this.put({ ...message, status: 'sent' });
       changed(result.message, '');

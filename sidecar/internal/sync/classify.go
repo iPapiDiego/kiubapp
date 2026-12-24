@@ -228,7 +228,7 @@ func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
 		if x.GetPTT() {
 			out.Kind = "voice"
 		}
-		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds()}
+		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Duration: x.GetSeconds(), Waveform: store.NormalizeWaveform(x.GetWaveform())}
 		out.Context = x.GetContextInfo()
 		return true
 	case core.GetDocumentMessage() != nil:

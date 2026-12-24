@@ -1,0 +1,29 @@
+{
+  "default": "k-globo",
+  "icons": [
+    {
+      "id": "k-globo",
+      "label": "K-globo"
+    },
+    {
+      "id": "quiubo",
+      "label": "¿Quiubo?"
+    },
+    {
+      "id": "cruce",
+      "label": "Cruce"
+    },
+    {
+      "id": "voz",
+      "label": "Voz"
+    },
+    {
+      "id": "apertura",
+      "label": "Apertura"
+    },
+    {
+      "id": "q",
+      "label": "Q de Quiubo"
+    }
+  ]
+}

@@ -12,7 +12,7 @@ export const GLASS_TONE_STORAGE_KEY = 'glass-tone';
 
 export const ACCENTS = [
   { id: 'theme', label: 'Original del tema', swatch: null },
-  { id: 'green', label: 'Verde WhatsApp', swatch: '#25d366' },
+  { id: 'green', label: 'Verde', swatch: '#25d366' },
   { id: 'blue', label: 'Azul', swatch: '#2f86e8' },
   { id: 'teal', label: 'Turquesa', swatch: '#17b3bd' },
   { id: 'purple', label: 'Morado', swatch: '#8b5cf6' },

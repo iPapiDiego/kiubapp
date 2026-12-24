@@ -19,6 +19,7 @@ func (e *Engine) receipt(v *events.Receipt) {
 		return
 	}
 	jid := e.Canonical(v.Chat)
+	e.recordReceipts(jid, v)
 	state := e.receiptState(jid, v.Type)
 	if state != "" {
 		ids := []string{}

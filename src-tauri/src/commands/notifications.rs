@@ -79,16 +79,6 @@ pub async fn get_notification_status(
         .map_err(|_| worker_error())
 }
 
-/// Envía un aviso neutro respetando la preferencia de sonido.
-#[tauri::command]
-pub async fn send_test_notification(window: Webview, app: AppHandle) -> AppResult<()> {
-    super::wa::authorize(&window, &app)?;
-    let sound = app.state::<NotificationService>().preferences().sound;
-    tauri::async_runtime::spawn_blocking(move || notifications_system::send_test(&app, sound))
-        .await
-        .map_err(|_| worker_error())?
-}
-
 /// Abre Ajustes del Sistema en el panel de Notificaciones (macOS).
 #[tauri::command]
 pub fn open_notification_settings(window: Webview, app: AppHandle) -> AppResult<()> {

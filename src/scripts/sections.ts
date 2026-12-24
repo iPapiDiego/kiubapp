@@ -22,7 +22,7 @@ export const sectionLabels: Record<ShellSection, string> = {
   archived: 'Archivados',
   starred: 'Destacados',
   profile: 'Perfil',
-  'whatsapp-settings': 'Ajustes de WhatsApp',
+  'whatsapp-settings': 'Ajustes',
   settings: 'Ajustes',
 };
 

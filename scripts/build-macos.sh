@@ -11,7 +11,7 @@ mount="$work/volumen"
 tmp_sidecar=''
 
 cleanup() {
-  if [[ -d "$mount/WhatsApp.app" ]]; then
+  if [[ -d "$mount/KiubApp.app" ]]; then
     hdiutil detach "$mount" -quiet || echo "Aviso: no se pudo desmontar $mount" >&2
   fi
   if [[ -n "$tmp_sidecar" ]]; then rm -f "$tmp_sidecar"; fi
@@ -64,14 +64,14 @@ overrides="{\"bundle\":{\"externalBin\":[\"$sidecar_dir/wa-sidecar\"],\"macOS\":
 (cd "$root" && bun run tauri build --bundles app,dmg --config "$overrides")
 
 version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$root/src-tauri/tauri.conf.json" | head -n 1)"
-dmg="$root/src-tauri/target/release/bundle/dmg/WhatsApp_${version}_aarch64.dmg"
+dmg="$root/src-tauri/target/release/bundle/dmg/KiubApp_${version}_aarch64.dmg"
 [[ -f "$dmg" ]] || die 'no se generó el .dmg esperado.'
 
 echo '== Comprobaciones =='
 hdiutil verify "$dmg"
 mkdir -p "$mount"
 hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount" -quiet
-app="$mount/WhatsApp.app"
+app="$mount/KiubApp.app"
 [[ -L "$mount/Applications" ]] || die 'el .dmg no trae el acceso a Aplicaciones.'
 codesign --verify --deep --strict --verbose=2 "$app"
 [[ -x "$app/Contents/MacOS/wa-sidecar" ]] || die 'falta el sidecar dentro de la app.'
@@ -82,5 +82,6 @@ audio="$(plutil -extract 'com\.apple\.security\.device\.audio-input' raw -o - - 
 text="$(plutil -extract NSMicrophoneUsageDescription raw -o - "$app/Contents/Info.plist" || true)"
 [[ -n "$text" ]] || die 'falta el texto de micrófono en Info.plist.'
 [[ -f "$app/Contents/Resources/LICENSE" ]] || die 'falta la licencia dentro de la app.'
+[[ -s "$app/Contents/Resources/THIRD_PARTY_LICENSES.txt" ]] || die 'faltan las licencias de terceros dentro de la app.'
 echo 'Sidecar firmado, permiso, texto de micrófono y licencia: correctos.'
 echo "Listo: ${dmg#"$root/"} ($(du -h "$dmg" | cut -f1 | tr -d ' '))"

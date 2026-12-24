@@ -1,6 +1,7 @@
 //! Cliente HTTP de solo lectura para la API de GitHub y latest.json.
 use super::{
-    SecretToken, UpdateInfo, ALLOWED_HOSTS, API_BASE, MAX_DOCUMENT_BYTES, MAX_NOTES_CHARS, REPO,
+    SecretToken, UpdateInfo, ALLOWED_HOSTS, API_BASE, LEGACY_REPO, MAX_DOCUMENT_BYTES,
+    MAX_NOTES_CHARS, REPO,
 };
 use crate::utils::error::{AppError, AppResult};
 use reqwest::redirect::Policy;
@@ -46,13 +47,12 @@ pub(super) fn check_url(url: &reqwest::Url, net: &NetworkConfig) -> AppResult<()
 }
 
 pub(super) fn validate_manifest_url(raw: &str, net: &NetworkConfig) -> AppResult<()> {
-    let prefix = format!(
-        "{}/repos/{}/releases/assets/",
-        net.api_base.trim_end_matches('/'),
-        net.repo
-    );
-    let id = raw
-        .strip_prefix(&prefix)
+    let id = [net.repo.as_str(), LEGACY_REPO]
+        .iter()
+        .find_map(|repo| {
+            let base = net.api_base.trim_end_matches('/');
+            raw.strip_prefix(&format!("{base}/repos/{repo}/releases/assets/"))
+        })
         .ok_or(AppError::UpdaterInvalidData)?;
     if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(AppError::UpdaterInvalidData);
@@ -161,7 +161,7 @@ pub(super) async fn github_get(
     let response = request
         .header(reqwest::header::ACCEPT, accept)
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .header(reqwest::header::USER_AGENT, "whatsapp-app-updater")
+        .header(reqwest::header::USER_AGENT, "kiubapp-updater")
         .send()
         .await
         .map_err(|_| AppError::UpdaterOffline)?;

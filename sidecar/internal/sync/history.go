@@ -185,7 +185,7 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 	}
 	if updateChat {
 		current, _ := e.Store.Get(chatStr)
-		candidate := historyLast(h, current.Last)
+		candidate := historyLast(h, current.Last, e.deletedIn(jid))
 		if candidate != nil {
 			if stored, err := e.Store.GetMessage(chatStr, candidate.ID); err == nil {
 				candidate.Preview = previewStored(stored, candidate.Preview)
@@ -318,7 +318,8 @@ func historyNewest(h *waHistorySync.Conversation) int64 {
 }
 
 // historyLast elige el último mensaje real del historial más reciente que el actual.
-func historyLast(h *waHistorySync.Conversation, current *store.Last) *store.Last {
+// deleted descarta lo borrado «para mí», que no debe volver ni como vista previa.
+func historyLast(h *waHistorySync.Conversation, current *store.Last, deleted func(string) bool) *store.Last {
 	var candidate *store.Last
 	latest := current
 	for _, hm := range h.GetMessages() {
@@ -327,7 +328,7 @@ func historyLast(h *waHistorySync.Conversation, current *store.Last) *store.Last
 			continue
 		}
 		key := m.GetKey()
-		if key.GetID() == "" {
+		if key.GetID() == "" || deleted(key.GetID()) {
 			continue
 		}
 		t := int64(m.GetMessageTimestamp())

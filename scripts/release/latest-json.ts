@@ -6,6 +6,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// A propósito el nombre antiguo del repositorio (ahora `kiubapp`): la 1.0.1 solo admite
+// descargas con esta ruta y GitHub la redirige al nuevo.
 export const REPO = 'iPapiDiego/whatsapp-app';
 export const API_BASE = 'https://api.github.com';
 

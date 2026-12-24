@@ -11,6 +11,8 @@ func (c *Client) remoteLogout() error {
 	if c.groupAdmins != nil {
 		c.groupAdmins.clear()
 	}
+	c.groups.clear()
+	cutForwardBatches()
 	if c.syncer != nil {
 		c.syncer.ResetAccount()
 	}
@@ -30,6 +32,8 @@ func (c *Client) resetAccountMemory() {
 	if c.groupAdmins != nil {
 		c.groupAdmins.clear()
 	}
+	c.groups.clear()
+	cutForwardBatches()
 	if c.syncer != nil {
 		c.syncer.ResetAccount()
 	}
