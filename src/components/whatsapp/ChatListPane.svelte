@@ -4,6 +4,7 @@
   import { startVisibleClock } from '../../scripts/background-saver';
   import { isTauriRuntime } from '../../lib/platform';
   import type { Chat } from '../../types/wa';
+  import { isLinux, perFrame } from '../../scripts/linux-lite';
   import { applyChatsView, CHAT_OVERSCAN, computeVirtualWindow, formatUnread, SEARCH_DEBOUNCE_MS,
     supportsOnlinePresence, unreadTotalFor, type ChatFilter, type ChatsViewParams,
   } from '../../scripts/chats-logic';
@@ -59,7 +60,7 @@
   const visible = $derived(applyChatsView(lists.active, viewParams));
   const rowHeight = $derived(chatRowHeight(textScale));
   const win = $derived(computeVirtualWindow({
-    scrollTop, viewportHeight, count: visible.length, rowHeight, overscan: CHAT_OVERSCAN,
+    scrollTop, viewportHeight, count: visible.length, rowHeight, overscan: isLinux() ? CHAT_OVERSCAN * 2 : CHAT_OVERSCAN,
   }));
   const visibleSlice = $derived(visible.slice(win.start, win.end));
   const focusedIndex = $derived(focusedJid ? visible.findIndex((chat) => chat.jid === focusedJid) : -1);
@@ -79,6 +80,7 @@
       : null,
   );
 
+  const syncScroll = perFrame(() => { if (scroller) scrollTop = scroller.scrollTop; });
   function resetScroll(): void {
     if (scroller) scroller.scrollTop = 0;
     scrollTop = 0;
@@ -439,7 +441,7 @@
 
     <div bind:this={scroller} role="listbox" aria-label="Conversaciones" tabindex="0"
       aria-activedescendant={focusedIndex >= 0 ? `chat-option-${focusedIndex}` : undefined}
-      onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
+      onscroll={syncScroll}
       onkeydown={handleListKey}
       class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 outline-none">
       {#if !store.loaded && visible.length === 0}

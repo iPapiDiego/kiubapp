@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLinux, perFrame } from '../../../scripts/linux-lite';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { startVisibleClock } from '../../../scripts/background-saver';
@@ -80,7 +81,8 @@
     readOnly = false,
   }: Props = $props();
 
-  const OVERSCAN = 3;
+  const OVERSCAN = isLinux() ? 6 : 3;
+  const onScroll = perFrame(() => handleScroll());
   const LOAD_OLDER_MARGIN = 1;
   // Se conserva mientras la burbuja se despide, con la lista ya vacía.
   let typingLabel = $state('');
@@ -321,7 +323,7 @@
     aria-label="Mensajes"
     aria-live="polite"
     aria-busy={loading}
-    onscroll={handleScroll}
+    onscroll={onScroll}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto px-gutter-xl py-[6px]"
   >
     {#if rows.length === 0 && loading}

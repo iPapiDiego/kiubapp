@@ -5,6 +5,7 @@
 
 import type { Chat } from '../types/wa';
 import { lastActivity } from './call-log';
+import { isLinux } from './linux-lite';
 
 const RISE_MS = 240;
 const GLIDE_MS = 220;
@@ -159,7 +160,8 @@ const ghosts = new WeakMap<HTMLElement, () => void>();
  */
 export function glide(host: HTMLElement, from: HTMLElement, to: HTMLElement): void {
   ghosts.get(host)?.();
-  if (reducedMotion() || from === to || typeof to.animate !== 'function') return;
+  // En Linux la pastilla salta sin deslizarse: evita medir y animar en cada cambio.
+  if (isLinux() || reducedMotion() || from === to || typeof to.animate !== 'function') return;
   const a = from.getBoundingClientRect();
   const b = to.getBoundingClientRect();
   if (a.width === 0 || b.width === 0) return;

@@ -43,7 +43,7 @@ pub struct WaylandBlur {
     compositor: WlCompositor,
     manager: Manager,
     /// Superficie (puntero), zona y efecto vigentes: evita repetir peticiones.
-    current: Option<(usize, Rect, Effect, WlSurface)>,
+    current: Option<(usize, Vec<Rect>, Effect, WlSurface)>,
 }
 
 impl WaylandBlur {
@@ -85,13 +85,13 @@ impl WaylandBlur {
         })
     }
 
-    /// Desenfoca `rect` detrás de la superficie. Se aplica con el siguiente commit de GTK.
+    /// Desenfoca `rects` detrás de la superficie. Se aplica con el siguiente commit de GTK.
     ///
     /// # Safety
     /// `surface` debe ser un `wl_surface` vivo de la misma conexión.
-    pub unsafe fn apply(&mut self, surface: *mut c_void, rect: Rect) -> bool {
+    pub unsafe fn apply(&mut self, surface: *mut c_void, rects: &[Rect]) -> bool {
         let key = surface as usize;
-        if matches!(&self.current, Some((s, r, ..)) if *s == key && *r == rect) {
+        if matches!(&self.current, Some((s, r, ..)) if *s == key && r == rects) {
             return false;
         }
         let _ = self.queue.dispatch_pending(&mut self.state);
@@ -109,13 +109,15 @@ impl WaylandBlur {
                 }
                 Manager::Kde(m) => Effect::Kde(m.create(&surface, &handle, ())),
             };
-            self.current = Some((key, rect, effect, surface));
+            self.current = Some((key, Vec::new(), effect, surface));
         }
         let handle = self.queue.handle();
         let region = self.compositor.create_region(&handle, ());
-        region.add(rect[0], rect[1], rect[2], rect[3]);
+        for rect in rects {
+            region.add(rect[0], rect[1], rect[2], rect[3]);
+        }
         if let Some((_, current, effect, _)) = &mut self.current {
-            *current = rect;
+            *current = rects.to_vec();
             match effect {
                 Effect::Standard(effect) => effect.set_blur_region(Some(&region)),
                 Effect::Kde(effect) => {

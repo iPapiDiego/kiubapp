@@ -271,6 +271,10 @@
     if (graphics && graphics.windowTransparent === true && readStored('linux-transparency') !== 'off') {
       root.classList.add('linux-transparent');
     }
+    if (graphics && graphics.titlebar === true) {
+      root.classList.add('linux-titlebar');
+      if (graphics.windowTransparent === true) root.classList.add('linux-rounded');
+    }
     // Velo más ligero solo si el escritorio desenfoca (lo anuncia o lo dice la persona).
     if (graphics && graphics.windowTransparent === true && (graphics.blur === true || readStored('linux-own-blur') === 'on')) {
       root.classList.add('linux-blur');

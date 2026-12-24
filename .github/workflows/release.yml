@@ -208,6 +208,23 @@ jobs:
       - name: Build sidecar
         run: scripts/build-sidecar.sh
 
+      # Solo al probar Linux: desplazamiento en WebKitGTK por software, antes y después.
+      # Sirve para comparar entre sí; no representa una GPU real. No bloquea.
+      - name: Compare scroll performance
+        if: ${{ inputs.solo_linux }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xauth python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0
+          bun run build
+          cp -r dist "$RUNNER_TEMP/dist-rama"
+          git fetch --depth=2 origin "$GITHUB_SHA"
+          git worktree add "$RUNNER_TEMP/anterior" "$GITHUB_SHA~1"
+          (cd "$RUNNER_TEMP/anterior" && bun install --frozen-lockfile && bun run build)
+          mkdir -p "$RUNNER_TEMP/perf"
+          xvfb-run -a -s "-screen 0 1280x900x24" /usr/bin/python3 scripts/linux/perf-webkit.py \
+            "$RUNNER_TEMP/dist-rama" "$RUNNER_TEMP/perf" "$RUNNER_TEMP/anterior/dist"
+
       - name: Build .deb and AppImage
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

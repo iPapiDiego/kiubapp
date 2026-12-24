@@ -190,6 +190,8 @@ pub fn run() {
             commands::shell::set_window_material,
             commands::graphics::graphics_status,
             commands::graphics::set_graphics_mode,
+            commands::graphics::set_titlebar_style,
+            commands::graphics::set_graphics_test,
             commands::graphics::set_window_blur,
             commands::graphics::quit_app,
             commands::lock::lock_status,

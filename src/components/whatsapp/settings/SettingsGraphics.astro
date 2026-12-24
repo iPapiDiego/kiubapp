@@ -43,6 +43,16 @@ const modes = [
           ))
         }
       </div>
+      <div class="flex flex-col gap-gutter-sm">
+        <p class="font-title text-title-md text-on-surface">Barra de la ventana</p>
+        <div class="flex flex-wrap gap-gutter-sm" role="group" aria-label="Barra de la ventana">
+          <button type="button" data-titlebar="integrated" aria-pressed="false" class="settings-choice inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg">Integrada</button>
+          <button type="button" data-titlebar="system" aria-pressed="false" class="settings-choice inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg">Del sistema</button>
+        </div>
+        <p id="linux-titlebar-note" role="status" aria-live="polite" class="text-body-sm text-on-surface-variant">
+          En Sway, Hyprland, niri e i3 la integrada no muestra barra. Se aplica al reiniciar.
+        </p>
+      </div>
       <p id="linux-graphics-note" role="status" class="text-body-sm text-on-surface-variant">
         Usa «Compatible» si la ventana parpadea, sale en blanco o va a tirones. Se aplica al reiniciar.
       </p>

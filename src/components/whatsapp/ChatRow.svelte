@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLinux } from '../../scripts/linux-lite';
   import { onMount } from 'svelte';
   import type { Chat, TypingPerson } from '../../types/wa';
   import { isTauriRuntime } from '../../lib/platform';
@@ -160,7 +161,7 @@
         border-2 border-glass-specular/90 shadow-sm {avatarClass}"
     >
       {#if avatar}
-        <img src={avatar} alt="" class="h-full w-full object-cover" />
+        <img src={avatar} alt="" decoding={isLinux() ? 'async' : 'auto'} class="h-full w-full object-cover" />
       {:else}
         <span class="font-title text-title-md">{initials}</span>
       {/if}

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { GraphicsMode, GraphicsStatus } from '../../types/graphics';
+import type { GraphicsMode, GraphicsStatus, GraphicsTest, TitlebarStyle } from '../../types/graphics';
 
 /** Estado gráfico; `null` fuera de Linux. */
 export function graphicsStatus(): Promise<GraphicsStatus | null> {
@@ -9,6 +9,16 @@ export function graphicsStatus(): Promise<GraphicsStatus | null> {
 /** Enciende o apaga el desenfoque del escritorio. */
 export function setWindowBlur(enabled: boolean): Promise<void> {
   return invoke<void>('set_window_blur', { enabled });
+}
+
+/** Barra integrada o del sistema; se aplica al reiniciar. */
+export function setTitlebarStyle(style: TitlebarStyle): Promise<void> {
+  return invoke<void>('set_titlebar_style', { style });
+}
+
+/** Deja preparada una variante gráfica para el próximo arranque. */
+export function setGraphicsTest(test: GraphicsTest): Promise<void> {
+  return invoke<void>('set_graphics_test', { test });
 }
 
 /** Sale de la app (en Linux puede no haber bandeja). */

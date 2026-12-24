@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "shell-linux",
+  "description": "Botones y bordes de la barra de ventana propia (solo Linux).",
+  "platforms": [
+    "linux"
+  ],
+  "webviews": [
+    "shell"
+  ],
+  "permissions": [
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-resize-dragging"
+  ]
+}

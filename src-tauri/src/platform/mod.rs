@@ -30,6 +30,8 @@ mod linux_clipboard;
 #[cfg(target_os = "linux")]
 pub(crate) mod linux_graphics;
 #[cfg(target_os = "linux")]
+pub(crate) mod linux_window;
+#[cfg(target_os = "linux")]
 pub(crate) use linux_clipboard::copy_image;
 
 #[cfg(target_os = "macos")]

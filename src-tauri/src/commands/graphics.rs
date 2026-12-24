@@ -1,6 +1,6 @@
 //! Comandos del rendimiento gráfico (solo tienen datos en Linux).
 
-use crate::services::graphics::GraphicsMode;
+use crate::services::graphics::{GraphicsMode, GraphicsTest, TitlebarStyle};
 #[cfg(not(target_os = "linux"))]
 use crate::utils::error::AppError;
 use crate::utils::error::AppResult;
@@ -22,6 +22,12 @@ pub struct GraphicsStatus {
     pub backend: &'static str,
     /// El escritorio ofrece desenfoque a la app.
     pub blur: bool,
+    pub titlebar: TitlebarStyle,
+    pub dmabuf: bool,
+    /// Skia pinta con la CPU (variable puesta o sin aceleración).
+    pub cpu_painting: bool,
+    /// Commit de la compilación, o `local`.
+    pub build: &'static str,
 }
 
 /// Devuelve el estado gráfico, o `None` fuera de Linux. Síncrono: GDK exige el hilo principal.
@@ -35,7 +41,28 @@ pub fn graphics_status(webview: tauri::Webview) -> AppResult<Option<GraphicsStat
 #[tauri::command]
 pub fn set_graphics_mode(webview: tauri::Webview, mode: GraphicsMode) -> AppResult<()> {
     super::lock::authorize(&webview)?;
-    store(mode)
+    store(Change::Mode(mode))
+}
+
+/// Guarda «Integrada» o «Del sistema»; se aplica al reiniciar.
+#[tauri::command]
+pub fn set_titlebar_style(webview: tauri::Webview, style: TitlebarStyle) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    store(Change::Titlebar(style))
+}
+
+/// Prepara una variante gráfica para el próximo arranque, y solo para ese.
+#[tauri::command]
+pub fn set_graphics_test(webview: tauri::Webview, test: GraphicsTest) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    store(Change::Test(test))
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+enum Change {
+    Mode(GraphicsMode),
+    Titlebar(TitlebarStyle),
+    Test(GraphicsTest),
 }
 
 /// Enciende o apaga el desenfoque con la ventana transparente. Síncrono: usa GTK.
@@ -70,13 +97,18 @@ fn current() -> Option<GraphicsStatus> {
 }
 
 #[cfg(target_os = "linux")]
-fn store(mode: GraphicsMode) -> AppResult<()> {
-    crate::platform::linux_graphics::save_mode(mode).map_err(|_| {
+fn store(change: Change) -> AppResult<()> {
+    crate::platform::linux_graphics::save(|preferences| match change {
+        Change::Mode(mode) => preferences.mode = mode,
+        Change::Titlebar(style) => preferences.titlebar = style,
+        Change::Test(test) => preferences.test = Some(test),
+    })
+    .map_err(|_| {
         crate::utils::error::AppError::Internal("No se pudo guardar el ajuste gráfico".into())
     })
 }
 
 #[cfg(not(target_os = "linux"))]
-fn store(_mode: GraphicsMode) -> AppResult<()> {
+fn store(_change: Change) -> AppResult<()> {
     Err(AppError::InvalidInput("Ajuste solo para Linux".into()))
 }

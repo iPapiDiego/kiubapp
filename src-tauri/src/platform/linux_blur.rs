@@ -43,12 +43,13 @@ extern "C" {
 enum Blur {
     Wayland(WaylandBlur),
     /// Última zona pedida (píxeles), para no repetir la propiedad.
-    X11(Option<Rect>),
+    X11(Vec<c_long>),
 }
 
 thread_local! {
     static BLUR: RefCell<Option<Blur>> = const { RefCell::new(None) };
     static ENABLED: Cell<bool> = const { Cell::new(true) };
+    static RADIUS: Cell<i32> = const { Cell::new(0) };
 }
 
 /// Backend real de GDK: `Wayland nativo`, `XWayland` o `X11`.
@@ -100,7 +101,7 @@ fn connect() -> Option<Blur> {
         let blur = unsafe { WaylandBlur::connect(gdk_wayland_display_get_wl_display(raw.cast())) };
         return blur.map(Blur::Wayland);
     }
-    x11_offers_blur().then_some(Blur::X11(None))
+    x11_offers_blur().then(|| Blur::X11(Vec::new()))
 }
 
 /// Parte visible de la ventana: excluye las sombras de la decoración propia de GTK.
@@ -118,6 +119,23 @@ fn content_rect(window: &gtk::ApplicationWindow) -> Option<Rect> {
     (right - x > 1 && bottom - y > 1).then_some([x, y, right - x, bottom - y])
 }
 
+/// Zona con las esquinas redondeadas: un centro y una franja por cada línea curva.
+fn rounded(rect: Rect, radius: i32) -> Vec<Rect> {
+    let [x, y, width, height] = rect;
+    if radius <= 0 || width <= radius * 2 || height <= radius * 2 {
+        return vec![rect];
+    }
+    let mut rects = vec![[x, y + radius, width, height - radius * 2]];
+    for line in 0..radius {
+        let dy = f64::from(radius - line) - 0.5;
+        let r = f64::from(radius);
+        let inset = (r - (r * r - dy * dy).sqrt()).ceil() as i32;
+        rects.push([x + inset, y + line, width - inset * 2, 1]);
+        rects.push([x + inset, y + height - 1 - line, width - inset * 2, 1]);
+    }
+    rects
+}
+
 fn update(window: &gtk::ApplicationWindow) {
     if !ENABLED.get() || !window.is_mapped() {
         return;
@@ -126,20 +144,22 @@ fn update(window: &gtk::ApplicationWindow) {
         return;
     };
     let raw: *mut gtk::gdk::ffi::GdkWindow = native.to_glib_none().0;
+    let rects = rounded(rect, RADIUS.get());
     let changed = BLUR.with_borrow_mut(|blur| match blur {
         // SAFETY: la ventana está mapeada, así que GDK devuelve su superficie viva o nulo.
         Some(Blur::Wayland(wayland)) => unsafe {
             let surface = gdk_wayland_window_get_wl_surface(raw.cast());
-            !surface.is_null() && wayland.apply(surface, rect)
+            !surface.is_null() && wayland.apply(surface, &rects)
         },
         Some(Blur::X11(last)) => {
             let scale = window.scale_factor();
-            let scaled = rect.map(|value| value * scale);
-            if *last == Some(scaled) {
+            let region: Vec<c_long> = rects
+                .iter()
+                .flat_map(|rect| rect.map(|value| c_long::from(value * scale)))
+                .collect();
+            if *last == region {
                 return false;
             }
-            *last = Some(scaled);
-            let region = scaled.map(c_long::from);
             // SAFETY: propiedad CARDINAL de 32 bits: GDK espera un array de `long`.
             unsafe {
                 gdk_property_change(
@@ -149,9 +169,10 @@ fn update(window: &gtk::ApplicationWindow) {
                     32,
                     0,
                     region.as_ptr().cast(),
-                    4,
+                    region.len() as c_int,
                 );
             }
+            *last = region;
             true
         }
         None => false,
@@ -184,6 +205,17 @@ pub fn setup(window: &gtk::ApplicationWindow) -> bool {
     available
 }
 
+/// Radio de las esquinas de la interfaz (`linux.css`).
+const CORNER: i32 = 12;
+
+/// Redondea la zona desenfocada igual que la ventana.
+pub fn set_rounded(window: &gtk::ApplicationWindow, on: bool) {
+    let radius = if on { CORNER } else { 0 };
+    if RADIUS.replace(radius) != radius {
+        update(window);
+    }
+}
+
 /// Enciende o apaga el desenfoque en caliente (ajuste de ventana transparente).
 pub fn set_enabled(window: &gtk::ApplicationWindow, enabled: bool) {
     ENABLED.set(enabled);
@@ -195,7 +227,7 @@ pub fn set_enabled(window: &gtk::ApplicationWindow, enabled: bool) {
     BLUR.with_borrow_mut(|blur| match blur {
         Some(Blur::Wayland(wayland)) => wayland.disable(),
         Some(Blur::X11(last)) => {
-            *last = None;
+            last.clear();
             if let Some(native) = &native {
                 let raw: *mut gtk::gdk::ffi::GdkWindow = native.to_glib_none().0;
                 // SAFETY: ventana GDK viva.

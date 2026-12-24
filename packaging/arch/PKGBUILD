@@ -2,7 +2,7 @@
 # misma ejecución, no compila nada. Se construye con packaging/arch/build.sh.
 pkgname=kiubapp
 pkgver=${WA_VERSION:?falta WA_VERSION}
-pkgrel=1
+pkgrel=2
 pkgdesc='Cliente de escritorio no oficial para WhatsApp'
 provides=('whatsapp-app-nativo')
 conflicts=('whatsapp-app-nativo')

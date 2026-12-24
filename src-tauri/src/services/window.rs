@@ -65,12 +65,20 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     let transparent = crate::platform::linux_graphics::window_transparency();
     #[cfg(target_os = "linux")]
-    let window_builder = window_builder.transparent(transparent);
+    let own_frame = crate::platform::linux_graphics::own_frame();
+    #[cfg(target_os = "linux")]
+    let window_builder = window_builder
+        .transparent(transparent)
+        .decorations(!own_frame);
     let window = window_builder.build()?;
     #[cfg(target_os = "linux")]
     crate::platform::observe_main_window(&window)?;
     #[cfg(target_os = "linux")]
     let blur = crate::platform::linux_graphics::setup_blur(&window);
+    #[cfg(target_os = "linux")]
+    if own_frame {
+        crate::platform::linux_window::setup(&window);
+    }
     let shown = Arc::new(AtomicBool::new(false));
     let page_shown = Arc::clone(&shown);
     let shell_builder =
@@ -85,9 +93,7 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     let shell_builder = shell_builder
         .transparent(transparent)
-        .initialization_script(format!(
-            "window.__KIUB_GRAPHICS__={{windowTransparent:{transparent},blur:{blur}}};"
-        ));
+        .initialization_script(crate::platform::linux_graphics::bootstrap(blur));
     window.add_child(
         shell_builder,
         LogicalPosition::new(0.0, 0.0),

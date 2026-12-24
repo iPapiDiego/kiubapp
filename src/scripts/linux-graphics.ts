@@ -1,5 +1,6 @@
-import { graphicsStatus, quitApp, setGraphicsMode, setWindowBlur } from '../lib/tauri/graphics';
-import type { GraphicsMode, GraphicsStatus } from '../types/graphics';
+import { graphicsStatus, quitApp, setGraphicsMode, setTitlebarStyle, setWindowBlur } from '../lib/tauri/graphics';
+import type { GraphicsMode, GraphicsStatus, TitlebarStyle } from '../types/graphics';
+import { setupPerfTest } from './linux-perf/setup';
 
 export const TRANSPARENCY_KEY = 'linux-transparency';
 export const OWN_BLUR_KEY = 'linux-own-blur';
@@ -16,6 +17,7 @@ function remember(key: string, on: boolean): void {
 export function graphicsReport(status: GraphicsStatus, version: string): string {
   return [
     `KiubApp ${version}`.trim(),
+    `Compilación: ${status.build ?? 'local'}`,
     `Sesión: ${status.session}`,
     `Escritorio: ${status.desktop}`,
     `Ventanas: ${status.backend}`,
@@ -99,6 +101,28 @@ function setupMode(status: GraphicsStatus): void {
   }
 }
 
+function setupTitlebar(status: GraphicsStatus): void {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-titlebar]')];
+  const note = document.getElementById('linux-titlebar-note');
+  const select = (style: string | undefined): void => {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.titlebar === style));
+  };
+  select(status.titlebar);
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const style = button.dataset.titlebar as TitlebarStyle;
+      void setTitlebarStyle(style)
+        .then(() => {
+          select(style);
+          if (note) note.textContent = 'Guardado. Sal de la app y vuelve a abrirla para aplicarlo.';
+        })
+        .catch(() => {
+          if (note) note.textContent = 'No se pudo guardar el ajuste.';
+        });
+    });
+  }
+}
+
 function setupReport(status: GraphicsStatus, version: string): void {
   const text = graphicsReport(status, version);
   const output = document.getElementById('linux-graphics-report');
@@ -128,4 +152,6 @@ export async function setupLinuxGraphics(version: string): Promise<void> {
   });
   setupMode(status);
   setupReport(status, version);
+  setupTitlebar(status);
+  setupPerfTest(status);
 }

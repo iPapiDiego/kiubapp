@@ -183,6 +183,8 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 **Después de instalar:** busca **KiubApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
 
+En Linux la barra de la ventana va integrada en la app; en **Ajustes > Apariencia** puedes volver a la del sistema. Si algo va a tirones, **Ajustes > Acerca de > Prueba de rendimiento** mide con datos inventados y deja el resultado listo para copiar.
+
 **Aspecto según el escritorio.** Nada de esto está probado todavía en un equipo real: la columna dice lo que la app intenta hacer.
 
 | Escritorio | Transparencia | Desenfoque detrás | Probado |

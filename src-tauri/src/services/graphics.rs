@@ -17,10 +17,51 @@ pub enum GraphicsMode {
     Compatible,
 }
 
+/// Ajuste «Barra de la ventana».
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TitlebarStyle {
+    #[default]
+    Integrated,
+    System,
+}
+
+/// Variante de la prueba de rendimiento, para un solo arranque.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GraphicsTest {
+    Compatible,
+    Cpu,
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct Preferences {
+pub struct Preferences {
     #[serde(default)]
-    mode: GraphicsMode,
+    pub mode: GraphicsMode,
+    #[serde(default)]
+    pub titlebar: TitlebarStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test: Option<GraphicsTest>,
+}
+
+/// En los escritorios en mosaico la barra integrada no se dibuja.
+pub fn is_tiling(desktop: &str) -> bool {
+    matches!(desktop, "Sway" | "Hyprland" | "niri" | "i3")
+}
+
+/// Orden de botones de GTK reducido a nombres conocidos: va dentro de un script.
+pub fn button_layout(value: &str) -> String {
+    value
+        .split(':')
+        .take(2)
+        .map(|side| {
+            side.split(',')
+                .filter(|name| matches!(*name, "minimize" | "maximize" | "close"))
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 /// Lo que se sabe del equipo antes de crear la webview.
@@ -64,17 +105,18 @@ pub fn data_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> Option
         .map(|base| base.join(APP_IDENTIFIER))
 }
 
-pub fn load_mode(dir: &Path) -> GraphicsMode {
+pub fn load(dir: &Path) -> Preferences {
     std::fs::read(dir.join(FILE))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Preferences>(&bytes).ok())
         .unwrap_or_default()
-        .mode
 }
 
-pub fn save_mode(dir: &Path, mode: GraphicsMode) -> std::io::Result<()> {
-    let bytes = serde_json::to_vec(&Preferences { mode })?;
-    std::fs::write(dir.join(FILE), bytes)
+/// Cambia un ajuste sin perder los demás.
+pub fn update(dir: &Path, change: impl FnOnce(&mut Preferences)) -> std::io::Result<()> {
+    let mut preferences = load(dir);
+    change(&mut preferences);
+    std::fs::write(dir.join(FILE), serde_json::to_vec(&preferences)?)
 }
 
 /// Nombre de escritorio de una lista cerrada: nunca se devuelve texto del entorno.
@@ -157,6 +199,20 @@ mod tests {
         assert!(!can_be_transparent(GraphicsMode::Automatic, true, true));
         assert!(!can_be_transparent(GraphicsMode::Automatic, false, false));
         assert!(can_be_transparent(GraphicsMode::Automatic, false, true));
+    }
+
+    #[test]
+    fn los_ajustes_no_se_pisan_y_la_barra_se_sanea() {
+        let dir = std::env::temp_dir().join(format!("kiub-graphics-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        update(&dir, |p| p.titlebar = TitlebarStyle::System).unwrap();
+        update(&dir, |p| p.mode = GraphicsMode::Compatible).unwrap();
+        assert_eq!(load(&dir).titlebar, TitlebarStyle::System);
+        assert_eq!(load(&dir).mode, GraphicsMode::Compatible);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(button_layout("icon:minimize,close"), ":minimize,close");
+        assert_eq!(button_layout("close'};alert(1)//:"), ":");
+        assert!(is_tiling("Sway") && !is_tiling("KDE Plasma"));
     }
 
     #[test]

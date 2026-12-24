@@ -4,9 +4,26 @@
  * WebKitGTK dibuja backdrop-filter muy despacio (sobre todo sin GPU) y, sin material
  * nativo detrás, el desenfoque no aporta nada: se quita en toda la app.
  */
-html.platform-linux *,
-html.platform-linux *::before,
-html.platform-linux *::after {
+/* Solo las superficies que llevan cristal: un selector universal encarece cada fila nueva. */
+html.platform-linux:root:root:root:root:root :is(
+  .glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-card, .glass-chip,
+  .glass-button, .glass-field, .glass-bar, .glass-row, .glass-row-active, .glass-bubble-in, .glass-bubble-out,
+  .glass-tint, .glass-segmented, .macos-glass, .prism-backdrop, .backdrop-blur-sm, .backdrop-blur-md,
+  header, footer, aside, dialog, [role='dialog'], [role='menu']
+),
+html.platform-linux:root:root:root:root:root :is(
+  .glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-card, .glass-chip,
+  .glass-button, .glass-field, .glass-bar, .glass-row, .glass-row-active, .glass-bubble-in, .glass-bubble-out,
+  .glass-tint, .glass-segmented, .macos-glass, .prism-backdrop, .backdrop-blur-sm, .backdrop-blur-md,
+  header, footer, aside, dialog, [role='dialog'], [role='menu']
+)::before,
+html.platform-linux:root:root:root:root:root :is(
+  .glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-card, .glass-chip,
+  .glass-button, .glass-field, .glass-bar, .glass-row, .glass-row-active, .glass-bubble-in, .glass-bubble-out,
+  .glass-tint, .glass-segmented, .macos-glass, .prism-backdrop, .backdrop-blur-sm, .backdrop-blur-md,
+  header, footer, aside, dialog, [role='dialog'], [role='menu']
+)::after,
+html.platform-linux dialog::backdrop {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   text-shadow: none !important;
@@ -110,6 +127,118 @@ html.platform-linux.linux-transparent.linux-blur:root #lock-screen .prism-backdr
   html.platform-linux:root #settings-panel [aria-label='Estilo de ventana'] {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* El hueco de los botones de Mac no tiene sentido aquí, con ningún tema. */
+html.platform-linux:root:root:root:root #nav-rail .mac-title-space {
+  display: none;
+}
+
+/* Filas y burbujas planas: sin sombras ni degradados que repintar al desplazar. */
+html.platform-linux[data-theme]:root:root:root:root:root :is(.chat-row:not(.glass-row-active), .glass-bubble-in, .glass-bubble-out) {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+html.platform-linux .chat-row {
+  contain: layout paint style;
+}
+/* Cambio de sección sin entrada: es un repintado completo de la ventana. */
+html.platform-linux .motion-section-enter {
+  animation: none;
+}
+
+/*
+ * Barra integrada. La barra lleva .glass-window para tener el mismo velo que la ventana.
+ */
+html.platform-linux.linux-titlebar {
+  --linux-titlebar: 34px;
+}
+html.platform-linux.linux-titlebar body {
+  padding-top: var(--linux-titlebar);
+}
+html.platform-linux.linux-titlebar .fixed.inset-0:not(.prism-backdrop) {
+  top: var(--linux-titlebar);
+}
+html.platform-linux #linux-titlebar {
+  position: fixed;
+  z-index: 2147483000;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  height: var(--linux-titlebar);
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.platform-linux #linux-titlebar > div {
+  display: flex;
+  gap: 4px;
+}
+html.platform-linux #linux-titlebar button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--color-on-surface);
+}
+html.platform-linux #linux-titlebar button:hover {
+  background-color: color-mix(in srgb, var(--color-on-surface) 14%, transparent);
+}
+html.platform-linux #linux-titlebar button[data-window-action='close']:hover {
+  background-color: var(--color-error);
+  color: var(--color-on-error);
+}
+html.platform-linux [data-resize-edge] {
+  position: fixed;
+  z-index: 2147483001;
+}
+html.platform-linux.linux-maximized [data-resize-edge] {
+  display: none;
+}
+html.platform-linux.linux-rounded #linux-titlebar {
+  border-radius: 12px 12px 0 0;
+}
+html.platform-linux.linux-rounded[data-theme]:root:root:root:root .glass-window#app-shell {
+  border-radius: 0 0 12px 12px;
+}
+html.platform-linux.linux-rounded[data-theme]:root:root:root:root #linux-titlebar.glass-window {
+  border-radius: 12px 12px 0 0;
+}
+html.platform-linux.linux-rounded .prism-backdrop {
+  border-radius: 12px;
+}
+
+/* Variantes de la prueba de rendimiento (se ponen y quitan mientras mide). */
+html.platform-linux.perf-no-borders :is(#linux-perf, #linux-perf *) {
+  border-color: transparent !important;
+  background-image: none !important;
+}
+html.platform-linux.perf-no-shadows :is(#linux-perf, #linux-perf *) {
+  box-shadow: none !important;
+}
+html.platform-linux.perf-no-corners :is(#linux-perf, #linux-perf *) {
+  border-radius: 0 !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+}
+html.platform-linux.perf-no-motion :is(#linux-perf, #linux-perf *) {
+  animation: none !important;
+  transition: none !important;
+}
+html.platform-linux.perf-running #app-shell {
+  visibility: hidden;
+}
+html.platform-linux #linux-perf {
+  position: fixed;
+  z-index: 2147482000;
+  inset: var(--linux-titlebar, 0px) 0 0;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
 }
 
 @media (prefers-reduced-transparency: reduce) {

@@ -370,7 +370,10 @@ En la conversación, `MessageBubble.svelte` muestra una única cápsula de crist
 - **Velo**: sin desenfoque, mínimo 84 %; con él, mínimo por tema (76 a 84 %) manteniendo AA sobre blanco. «Mi escritorio ya desenfoca el fondo» (apagado por defecto) usa el velo ligero en Hyprland, SwayFX o picom, que la app no puede detectar.
 - **Mosaicos y bandeja**: tamaño mínimo 640×420 en Linux, con columnas más estrechas por debajo de 760 px. Un mosaico puede dar menos y ahí la interfaz se aprieta. Sin icono de bandeja, abrir la app otra vez muestra la ventana (instancia única) y «Salir de la app» está en Ajustes > Apariencia.
 - **Dependencias** (solo Linux, MIT): `wayland-client`, `wayland-backend` (`dlopen`), `wayland-protocols`, `wayland-protocols-plasma`.
-- **IPC**: `graphics_status` (`null` fuera de Linux), `set_graphics_mode`, `set_window_blur`, `quit_app`.
+- **IPC**: `graphics_status` (`null` fuera de Linux), `set_graphics_mode`, `set_titlebar_style`, `set_graphics_test`, `set_window_blur`, `quit_app`.
+- **Barra de la ventana** (`platform/linux_window.rs`, `scripts/linux-titlebar.ts`): «Integrada» (por defecto) crea la ventana sin decoración y la interfaz pinta la barra: arrastre, doble clic, botones en el orden de `gtk-decoration-layout` y bordes para redimensionar (permisos en `capabilities/linux.json`). Sin menú de clic derecho. Esquinas de 12 px, también en la zona desenfocada, salvo maximizada o en mosaico. En Sway, Hyprland, niri e i3 no se pinta barra. «Del sistema» vuelve a la del gestor; se aplica al reiniciar.
+- **Fluidez**: listas repintadas como mucho una vez por fotograma y con más margen, sin animación de cambio de sección, filas y burbujas sin sombras ni degradados, reglas CSS sobre clases concretas. La aceleración de WebKitGTK ya es `ALWAYS` por defecto en GTK3 (2.54 no tiene `ON_DEMAND`).
+- **Prueba de rendimiento** (Ajustes > Acerca de, `scripts/linux-perf/`): escena inventada con las mismas clases, no los componentes reales. Mide mediana, p95 y fotogramas perdidos por variante (máximo 60 s, cancelable). «Compatible» y «pintado por CPU» (`WEBKIT_SKIA_ENABLE_CPU_RENDERING`) valen para un solo arranque.
 - **Medición**: workflow manual `linux-perf.yml` (`scripts/linux/perf-webkit.py`, WebKitGTK con Xvfb, sin GPU).
 
 ## Sidecar de WhatsApp y protocolo NDJSON v1
