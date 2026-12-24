@@ -309,6 +309,12 @@ const GLASS_NOTES: Record<GlassStyle, string> = {
   translucent: 'Desenfoque medio',
   arctic: 'Alta claridad',
 };
+/** En Linux el desenfoque lo decide el escritorio: estos estilos solo cambian el velo. */
+const LINUX_GLASS_NOTES: Record<GlassStyle, string> = {
+  satin: 'Menos transparente',
+  translucent: 'Equilibrado',
+  arctic: 'Más transparente',
+};
 
 function activeThemeFromStorage(): string {
   const preference = parseTheme(read('theme'));
@@ -360,7 +366,8 @@ export function setupGlassPreferences(options: GlassPreferencesOptions = {}): Gl
       const active = option === resolved.style;
       button.setAttribute('aria-pressed', String(active));
       const caption = button.querySelector<HTMLElement>('[data-glass-caption]');
-      if (caption) caption.textContent = active ? 'Activo' : GLASS_NOTES[option];
+      const notes = root.classList?.contains('platform-linux') ? LINUX_GLASS_NOTES : GLASS_NOTES;
+      if (caption) caption.textContent = active ? 'Activo' : notes[option];
     });
     if (badge) badge.textContent = GLASS_BADGES[resolved.style];
   };

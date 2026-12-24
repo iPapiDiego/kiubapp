@@ -13,6 +13,7 @@
 @import "./motion-chat.css";
 @import "./motion-panels.css";
 @import "./accent.css";
+@import "./linux.css";
 
 :root {
   --color-storage-photos: #0b2e66;

@@ -134,6 +134,7 @@ whatsapp-app/
 │   ├── styles/
 │   │   ├── global.css          # Tailwind, tokens, cristal y reglas de diálogos
 │   │   ├── desktop-glass.css   # Cristal de los temas de escritorio
+│   │   ├── linux.css           # Fluidez y transparencia solo en Linux
 │   │   ├── app-text-scale.css  # Escala de texto y altura de filas
 │   │   ├── motion.css          # Animaciones del chat
 │   │   └── themes/             # 7 temas (light, dark, macos, oled…) y _template.css

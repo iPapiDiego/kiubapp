@@ -264,6 +264,18 @@
   if (window.__TAURI_INTERNALS__ && window.navigator && /mac/i.test(window.navigator.userAgent)) {
     root.classList.add('platform-macos');
   }
+  if (window.__TAURI_INTERNALS__ && window.navigator && /linux/i.test(window.navigator.userAgent)) {
+    root.classList.add('platform-linux');
+    // Rust indica si la ventana nació transparente; el ajuste la apaga en caliente.
+    var graphics = window.__KIUB_GRAPHICS__;
+    if (graphics && graphics.windowTransparent === true && readStored('linux-transparency') !== 'off') {
+      root.classList.add('linux-transparent');
+    }
+    // Velo más ligero solo si el escritorio desenfoca (lo anuncia o lo dice la persona).
+    if (graphics && graphics.windowTransparent === true && (graphics.blur === true || readStored('linux-own-blur') === 'on')) {
+      root.classList.add('linux-blur');
+    }
+  }
   var stored = readStored();
   var initialPrefersDark = Boolean(darkQuery && darkQuery.matches);
   applyTextScale(readStored(TEXT_SCALE_KEY));

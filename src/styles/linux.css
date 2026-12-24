@@ -1,0 +1,120 @@
+/*
+ * Linux (WebKitGTK). Todo va acotado a .platform-linux: macOS no cambia.
+ *
+ * WebKitGTK dibuja backdrop-filter muy despacio (sobre todo sin GPU) y, sin material
+ * nativo detrás, el desenfoque no aporta nada: se quita en toda la app.
+ */
+html.platform-linux *,
+html.platform-linux *::before,
+html.platform-linux *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+
+/* Grano del prisma (SVG + mix-blend) y bisel con máscara: capas caras a toda ventana. */
+html.platform-linux:root .prism-backdrop::after {
+  content: none;
+}
+html.platform-linux:root:root:root[data-theme] :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: none;
+}
+/* Los degradados del prisma se pintan una vez en su propia capa. */
+html.platform-linux .prism-backdrop {
+  transform: translateZ(0);
+}
+
+/* Sin desenfoque, las superficies de los temas con prisma se mezclan casi opacas. */
+html.platform-linux[data-window-backdrop='prism'] {
+  --glass-float-o: 96%;
+  --glass-card-o: 92%;
+  --glass-bubble-in-o: 96%;
+  --glass-bubble-out-o: 96%;
+  --glass-shadow-soft: 0 1px 2px color-mix(in srgb, var(--color-shadow) 10%, transparent);
+  --glass-shadow-float: 0 2px 8px color-mix(in srgb, var(--color-shadow) 16%, transparent);
+}
+
+/* Menús y diálogos: fondo opaco. */
+html.platform-linux[data-theme]:root:root:root:root :is(.glass-menu, dialog.glass-float) {
+  background-color: var(--theme-glass-menu-c, var(--color-surface-container)) !important;
+  background-image: none !important;
+}
+
+/* Las esquinas y el borde los pone el gestor de ventanas, no el tema. */
+html.platform-linux[data-theme]:root:root:root:root .glass-window {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Sin material nativo no hay selector de efecto. */
+html.platform-linux:root [data-glass-native] {
+  display: none;
+}
+
+/* Ventana transparente (compositor con visual RGBA y aceleración por GPU). */
+html.platform-linux.linux-transparent:root,
+html.platform-linux.linux-transparent:root body {
+  background-color: transparent;
+}
+/* Velo más denso que en Mac: sin desenfoque, lo de detrás se ve nítido. Nunca baja de 84 %
+   (88 % al 60): texto, secundario y acento siguen en AA con un escritorio blanco. */
+html.platform-linux.linux-transparent[data-window-backdrop='desktop']:root:root .glass-window {
+  background-color: color-mix(in srgb, var(--window-veil-color, var(--window-fallback, #0f1510)) clamp(84%, calc(100% - var(--desktop-effective-transparency, 0.6) * 20%), 100%), transparent);
+}
+html.platform-linux.linux-transparent:root .prism-backdrop {
+  opacity: 0.92;
+}
+/* El bloqueo nunca deja ver el escritorio ni la app. */
+html.platform-linux.linux-transparent:root #lock-screen .prism-backdrop {
+  opacity: 1;
+}
+html.platform-linux.linux-transparent:root [data-glass-solid-note] {
+  display: none;
+}
+
+/*
+ * Con desenfoque del escritorio el velo baja hasta un mínimo por tema, calculado para
+ * que texto, secundario y acento sigan en AA sobre blanco (el caso peor, aun desenfocado).
+ */
+html.platform-linux[data-theme] {
+  --linux-blur-floor: 82%;
+}
+html.platform-linux[data-theme='oled'] {
+  --linux-blur-floor: 76%;
+}
+html.platform-linux[data-theme='cristal-oscuro'] {
+  --linux-blur-floor: 77%;
+}
+html.platform-linux[data-theme='macos'] {
+  --linux-blur-floor: 80%;
+}
+html.platform-linux[data-theme='cristal-puro'] {
+  --linux-blur-floor: 84%;
+}
+html.platform-linux.linux-transparent.linux-blur[data-window-backdrop='desktop']:root:root .glass-window {
+  background-color: color-mix(in srgb, var(--window-veil-color, var(--window-fallback, #0f1510)) calc(var(--linux-blur-floor) + (100% - var(--linux-blur-floor)) * (1 - var(--desktop-effective-transparency, 0.6))), transparent);
+}
+html.platform-linux.linux-transparent.linux-blur:root .prism-backdrop {
+  opacity: 0.85;
+}
+html.platform-linux.linux-transparent.linux-blur:root #lock-screen .prism-backdrop {
+  opacity: 1;
+}
+
+/* Mosaicos (Hyprland, Sway, i3): media pantalla puede bajar de 760 px. */
+@media (max-width: 760px) {
+  html.platform-linux:root #settings-panel {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  html.platform-linux:root #settings-panel [aria-label='Estilo de ventana'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.platform-linux.linux-transparent.linux-blur[data-window-backdrop='desktop']:root:root .glass-window,
+  html.platform-linux.linux-transparent[data-window-backdrop='desktop']:root:root .glass-window {
+    background-color: var(--window-fallback, #0f1510);
+  }
+}

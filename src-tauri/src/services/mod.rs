@@ -1,6 +1,7 @@
 //! Servicios de negocio, estado en memoria, caché y notificaciones.
 
 pub mod cache;
+pub mod graphics;
 pub mod identity;
 pub mod identity_apply;
 pub mod lock;

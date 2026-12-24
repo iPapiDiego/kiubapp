@@ -1,0 +1,20 @@
+---
+import SettingsCard from './SettingsCard.astro';
+---
+
+<div data-linux-only hidden>
+  <SettingsCard title="Gráficos" description="Datos técnicos, sin información personal">
+    <div class="flex flex-col gap-gutter-sm">
+      <p id="linux-graphics-report" class="select-text whitespace-pre-line text-body-sm text-on-surface-variant"></p>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button
+          id="linux-graphics-copy"
+          type="button"
+          class="glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm font-label text-label-lg text-on-surface focus-visible:outline-primary"
+          >Copiar</button
+        >
+        <span id="linux-graphics-copied" role="status" aria-live="polite" class="text-body-sm text-on-surface-variant"></span>
+      </div>
+    </div>
+  </SettingsCard>
+</div>

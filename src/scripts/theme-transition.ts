@@ -10,6 +10,8 @@ export function withThemeTransition(apply: () => void): void {
     typeof document === 'undefined' ||
     typeof document.startViewTransition !== 'function' ||
     document.visibilityState !== 'visible' ||
+    // WebKitGTK sin DMABUF puede fallar con View Transitions, y ahí van lentas.
+    document.documentElement.classList?.contains('platform-linux') ||
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   ) {
     apply();

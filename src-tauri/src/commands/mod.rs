@@ -1,6 +1,7 @@
 //! Comandos IPC expuestos al frontend mediante `#[tauri::command]`.
 
 pub mod app;
+pub mod graphics;
 pub mod identity;
 pub mod lock;
 pub mod notification_details;

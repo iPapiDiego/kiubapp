@@ -183,6 +183,17 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 **Después de instalar:** busca **KiubApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
 
+**Aspecto según el escritorio.** Nada de esto está probado todavía en un equipo real: la columna dice lo que la app intenta hacer.
+
+| Escritorio | Transparencia | Desenfoque detrás | Probado |
+|---|---|---|---|
+| KDE Plasma (Wayland o X11) | Sí | Sí, lo pide la app a KWin | No |
+| Hyprland, SwayFX, X11 con picom | Sí | Solo si tu escritorio desenfoca; activa **Mi escritorio ya desenfoca el fondo** | No |
+| GNOME, Cinnamon, Xfce, MATE, LXQt, Sway, COSMIC, niri, i3 | Sí, si hay compositor | Solo si el compositor lo anuncia (`ext-background-effect-v1`) | No |
+| Sin compositor o sin aceleración por GPU | No, fondo sólido | No | No |
+
+En los escritorios en mosaico y sin bandeja, cerrar la ventana no sale de la app: ábrela otra vez para verla, o sal desde **Ajustes > Apariencia**. Para reglas de ventana, la clase esperada es `whatsapp-app` (sin comprobar; en Hyprland míralo con `hyprctl clients`).
+
 <details>
 <summary><b>Si algo falla en Linux</b></summary>
 

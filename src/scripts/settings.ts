@@ -1,4 +1,5 @@
 import { getAppInfo, logoutAndClearData } from '../lib/tauri/app';
+import { setupLinuxGraphics } from './linux-graphics';
 import { changePin, disablePin, enablePin, lockNow, setLockTimeout } from '../lib/tauri/lock';
 import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
@@ -383,6 +384,7 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
   void getAppInfo()
     .then((info) => {
       get('app-version').textContent = `${info.name} · ${info.version}`;
+      if (info.platform === 'linux') void setupLinuxGraphics(info.version).catch(() => {});
     })
     .catch(() => {
       get('app-version').textContent = 'Versión no disponible';

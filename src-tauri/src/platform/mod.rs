@@ -22,7 +22,13 @@ pub(crate) mod linux_notifications;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
+pub(crate) mod linux_blur;
+#[cfg(target_os = "linux")]
+mod linux_blur_wayland;
+#[cfg(target_os = "linux")]
 mod linux_clipboard;
+#[cfg(target_os = "linux")]
+pub(crate) mod linux_graphics;
 #[cfg(target_os = "linux")]
 pub(crate) use linux_clipboard::copy_image;
 

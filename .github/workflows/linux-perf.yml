@@ -1,0 +1,33 @@
+name: Rendimiento Linux (manual)
+
+# Compara la interfaz de demo en WebKitGTK real (Xvfb, sin GPU) con y sin las reglas de Linux.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install WebKitGTK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth python3-gi gir1.2-webkit2-4.1 fonts-noto-core
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.x
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Measure
+        run: |
+          mkdir -p perf
+          xvfb-run -a -s "-screen 0 1280x900x24" python3 scripts/linux/perf-webkit.py dist perf | tee perf/resultados.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: linux-perf
+          path: perf/
+          retention-days: 14
