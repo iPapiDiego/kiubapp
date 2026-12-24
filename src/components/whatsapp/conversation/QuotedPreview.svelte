@@ -2,6 +2,9 @@
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
   import { requestMessageJump } from '../../../scripts/conversation-bus';
+  import { openPerson } from '../../../scripts/chat-info-panel.svelte';
+  import { mentionPerson } from '../../../scripts/mentions.svelte';
+  import { mentionText } from '../../../scripts/mentions-logic';
   import { loadThumbnail } from '../../../scripts/conversation-media';
   import {
     QUOTED_UNAVAILABLE_TEXT,
@@ -44,7 +47,7 @@
   }
 
   const content = $derived.by((): QuotedView => {
-    const sender = senderName.trim() || 'Mensaje';
+    const sender = mentionText(senderName.trim() || 'Mensaje', mentionPerson);
     if (message) {
       const base = quotedPreviewContent(message, preview);
       const text = base.text.trim();
@@ -60,6 +63,9 @@
     const source = quoted ?? { id: quotedId ?? '', sender_name: senderName, preview };
     return { sender, ...quotedBubbleContent(source) };
   });
+
+  const shownText = $derived(mentionText(content.text, mentionPerson));
+  const author = $derived(quotedId && quoted?.sender_jid ? quoted.sender_jid : '');
 
   const thumbTarget = $derived.by((): Message | null => {
     if (!content.thumbnail) return null;
@@ -117,27 +123,38 @@
         <Icon name={content.type.icon} class="h-3.5 w-3.5 shrink-0 text-primary" />
         <span class="shrink-0">{content.type.label}</span>
         {#if content.text}
-          <span class="min-w-0 truncate font-body">· {content.text}</span>
+          <span class="min-w-0 truncate font-body">· {shownText}</span>
         {/if}
       </span>
     {:else}
       <span class="quote-line truncate font-body {content.unavailable ? 'italic' : ''}">
-        {content.text}
+        {shownText}
       </span>
     {/if}
   </span>
 {/snippet}
 
-{#if quotedId}
+{#snippet jump()}
   <button
     type="button"
     aria-label="Ir al mensaje citado"
     title="Ir al mensaje citado"
-    onclick={() => requestMessageJump(quotedId)}
+    onclick={() => quotedId && requestMessageJump(quotedId)}
     class="quote-frame quote-button"
   >
     {@render body()}
   </button>
+{/snippet}
+
+{#if quotedId && author}
+  <!-- El nombre lleva su propio botón encima: no se pueden anidar. -->
+  <div class="relative">
+    {@render jump()}
+    <button type="button" class="quote-author {thumb ? 'with-thumb' : ''}" aria-label={`Ver ficha de ${content.sender}`}
+      onclick={() => openPerson(author, content.sender, chatJid)}>{content.sender}</button>
+  </div>
+{:else if quotedId}
+  {@render jump()}
 {:else}
   <div class="quote-frame">
     {@render body()}
@@ -185,6 +202,33 @@
   .quote-button:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+
+  /* Invisible: solo recoge el clic y el foco sobre el nombre ya pintado. */
+  .quote-author {
+    position: absolute;
+    inset-block-start: 5px;
+    inset-inline-start: 12px;
+    max-width: calc(100% - 22px);
+    overflow: hidden;
+    white-space: nowrap;
+    color: transparent;
+    cursor: pointer;
+    font-size: calc(12px * var(--app-text-scale, 1));
+    line-height: calc(14px * var(--app-text-scale, 1));
+  }
+
+  .quote-author.with-thumb {
+    inset-inline-start: 60px;
+  }
+
+  .quote-author:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-primary);
+  }
+
+  .quote-author:focus-visible {
+    outline: 2px solid var(--color-primary);
   }
 
   .quote-thumb {

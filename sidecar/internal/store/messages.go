@@ -10,24 +10,30 @@ import (
 
 // Message contiene solo los metadatos y el texto necesarios para la conversación.
 type Message struct {
-	ID           string       `json:"id"`
-	ChatJID      string       `json:"chat_jid"`
-	SenderJID    string       `json:"sender_jid"`
-	SenderName   string       `json:"sender_name"`
-	FromMe       bool         `json:"from_me"`
-	Timestamp    int64        `json:"timestamp"`
-	Kind         string       `json:"kind"`
-	Text         *string      `json:"text"`
-	Caption      *string      `json:"caption"`
-	Media        *Media       `json:"media"`
-	Link         *LinkPreview `json:"link,omitempty"`
-	Quoted       *Quoted      `json:"quoted"`
-	Reactions    []Reaction   `json:"reactions"`
-	Status       *string      `json:"status"`
-	Edited       bool         `json:"edited"`
-	Starred      bool         `json:"starred"`
-	ClientID     string       `json:"-"`
-	RetryPayload []byte       `json:"-"`
+	ID         string       `json:"id"`
+	ChatJID    string       `json:"chat_jid"`
+	SenderJID  string       `json:"sender_jid"`
+	SenderName string       `json:"sender_name"`
+	FromMe     bool         `json:"from_me"`
+	Timestamp  int64        `json:"timestamp"`
+	Kind       string       `json:"kind"`
+	Text       *string      `json:"text"`
+	Caption    *string      `json:"caption"`
+	Media      *Media       `json:"media"`
+	Link       *LinkPreview `json:"link,omitempty"`
+	Quoted     *Quoted      `json:"quoted"`
+	Reactions  []Reaction   `json:"reactions"`
+	Status     *string      `json:"status"`
+	Edited     bool         `json:"edited"`
+	Starred    bool         `json:"starred"`
+	// Forwarded es la puntuación de reenvío (1 o más); 0 si no llegó reenviado.
+	Forwarded uint32 `json:"forwarded,omitempty"`
+	// Mentions son los JID mencionados, para conservarlos al editar.
+	Mentions []string `json:"mentions,omitempty"`
+	// ViewOnce marca un mensaje de ver una vez: no se reenvía ni se copia.
+	ViewOnce     bool   `json:"view_once,omitempty"`
+	ClientID     string `json:"-"`
+	RetryPayload []byte `json:"-"`
 	// Direccionamiento original del chat (p. ej. LID si se guardó bajo número) y server id de canal.
 	OriginalChatJID string `json:"-"`
 	ServerID        int    `json:"-"`
@@ -40,6 +46,8 @@ type Media struct {
 	HasThumb bool   `json:"has_thumb"`
 	Width    uint32 `json:"width,omitempty"`
 	Height   uint32 `json:"height,omitempty"`
+	// Waveform: niveles 0–100 de un audio (máximo 64), si el mensaje los trae.
+	Waveform []int `json:"waveform,omitempty"`
 }
 
 // MediaDimensions valida las medidas opcionales: descarta cero o valores absurdos (>20000).
@@ -53,10 +61,13 @@ func MediaDimensions(width, height uint32) (uint32, uint32) {
 type Quoted struct {
 	ID         string `json:"id"`
 	SenderName string `json:"sender_name"`
-	Preview    string `json:"preview"`
-	Kind       string `json:"kind,omitempty"`
-	HasThumb   *bool  `json:"has_thumb,omitempty"`
-	Available  *bool  `json:"available,omitempty"`
+	SenderJID  string `json:"sender_jid,omitempty"`
+	// ChatJID es el grupo citado cuando la cita viene de otro chat (responder en privado).
+	ChatJID   string `json:"chat_jid,omitempty"`
+	Preview   string `json:"preview"`
+	Kind      string `json:"kind,omitempty"`
+	HasThumb  *bool  `json:"has_thumb,omitempty"`
+	Available *bool  `json:"available,omitempty"`
 }
 type Reaction struct {
 	Emoji  string `json:"emoji"`
@@ -235,6 +246,7 @@ func (s *Store) ListMessages(chat string, limit int, before *string) (MessagePag
 	if err = s.resolveQuotes(chat, list); err != nil {
 		return out, err
 	}
+	s.fillWaveforms(list)
 	// El transporte limita cada línea; se entrega un cursor antes de excederlo.
 	count, size := 0, 0
 	for count < len(list) && count < limit {

@@ -16,7 +16,7 @@
 
   let { open, busy, error, feedback, onpost, onclose }: Props = $props();
 
-  const COLOR_NAMES = ['Verde bosque', 'Verde WhatsApp', 'Verde salvia', 'Terracota', 'Pino', 'Granate'];
+  const COLOR_NAMES = ['Verde bosque', 'Verde vivo', 'Verde salvia', 'Terracota', 'Pino', 'Granate'];
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let previousFocus: HTMLElement | null = null;

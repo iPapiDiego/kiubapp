@@ -1,58 +1,68 @@
-//! Entrega de los avisos de llamada: entrante, solo sonido, perdida y retirada.
+//! Avisos de llamada: entrante con tono repetido, perdida y retirada.
 
-use crate::services::notifications::NotificationPreferences;
+use crate::services::notification_delivery::{allowed, send, Outgoing};
+use crate::services::notification_details::Kind;
+use crate::services::notification_player::RING_LIMIT;
+use crate::services::notification_state::Shared;
 use crate::services::notifications_calls::{self as calls, CallContext, CallEnd, CallNotice};
-use crate::services::notifications_rules::NotificationText;
-use crate::services::notifications_system::{self, SystemNotification};
+use crate::services::notifications_system;
 use tauri::AppHandle;
 
-fn context(prefs: &NotificationPreferences, window_focused: bool, locked: bool) -> CallContext {
+fn context(shared: &Shared, locked: bool) -> CallContext {
+    let prefs = shared.prefs();
     CallContext {
         enabled: prefs.enabled,
         show_content: prefs.show_content,
         locked,
-        window_focused,
+        window_focused: shared.focused(),
     }
 }
 
-fn deliver(app: &AppHandle, text: NotificationText, chat: &str, sound: bool, id: &str) {
-    let notification = SystemNotification {
-        title: text.title,
-        body: text.body,
-        sound,
-        chat_jid: Some(chat.to_string()),
-    };
-    if notifications_system::show_identified(app, &notification, id).is_err() {
-        eprintln!("No se pudo mostrar la notificación");
+/// El tono lo pone la app en bucle; el aviso va mudo para no sonar dos veces.
+fn ring(shared: &Shared, notice: &CallNotice, id: &str) {
+    let details = shared.details();
+    if !shared.prefs().sound {
+        return;
+    }
+    let choice = details.sound_for(Kind::Calls, Some(&notice.chat_jid));
+    if let Some(sound) = shared.library.resolve(choice, Kind::Calls, &details.custom) {
+        shared.ringer.ring(id, &sound.path, RING_LIMIT);
     }
 }
 
-/// El aviso de llamada no se agrupa ni espera: suena al momento.
-pub(crate) fn show_call(
-    app: &AppHandle,
-    prefs: &NotificationPreferences,
-    focused: bool,
-    notice: &CallNotice,
-    locked: bool,
-) {
-    let ctx = context(prefs, focused, locked);
+/// El aviso de llamada no se agrupa ni espera.
+pub(crate) fn show_call(app: &AppHandle, shared: &Shared, notice: &CallNotice, locked: bool) {
+    let ctx = context(shared, locked);
     let id = calls::notification_id(&notice.call_id);
-    if let Some(text) = calls::call_text(notice, &ctx) {
-        deliver(app, text, &notice.chat_jid, prefs.sound, &id);
-    } else if prefs.sound && calls::sound_only(notice, &ctx) {
-        notifications_system::play_sound(&id);
+    if notice.muted || !allowed(shared, Kind::Calls) {
+        return;
+    }
+    let text = calls::call_text(notice, &ctx);
+    if text.is_some() || calls::sound_only(notice, &ctx) {
+        ring(shared, notice, &id);
+    }
+    if let Some(text) = text {
+        send(
+            app,
+            shared,
+            Outgoing {
+                kind: Kind::Calls,
+                text,
+                chat_jid: Some(notice.chat_jid.clone()),
+                avatars: &[],
+                actions: false,
+                silent: true,
+                id: Some(id),
+            },
+        );
     }
 }
 
-/// Retira la entrante y, si nadie contestó ni rechazó, deja la perdida sin sonido.
-pub(crate) fn end_call(
-    app: &AppHandle,
-    prefs: &NotificationPreferences,
-    focused: bool,
-    end: &CallEnd,
-    locked: bool,
-) {
-    notifications_system::withdraw(&calls::notification_id(&end.call_id));
+/// Para el tono, retira la entrante y, si nadie contestó, deja la perdida.
+pub(crate) fn end_call(app: &AppHandle, shared: &Shared, end: &CallEnd, locked: bool) {
+    let ringing = calls::notification_id(&end.call_id);
+    shared.ringer.stop(&ringing);
+    notifications_system::withdraw(&ringing);
     let id = calls::missed_id(&end.call_id);
     if end.retract_missed {
         notifications_system::withdraw(&id);
@@ -60,8 +70,20 @@ pub(crate) fn end_call(
     let Some(notice) = &end.missed else {
         return;
     };
-    if let Some(text) = calls::missed_text(notice, &context(prefs, focused, locked)) {
+    if let Some(text) = calls::missed_text(notice, &context(shared, locked)) {
         // El mismo identificador hace que un segundo final no la duplique.
-        deliver(app, text, &notice.chat_jid, false, &id);
+        send(
+            app,
+            shared,
+            Outgoing {
+                kind: Kind::Missed,
+                text,
+                chat_jid: Some(notice.chat_jid.clone()),
+                avatars: &[],
+                actions: false,
+                silent: false,
+                id: Some(id),
+            },
+        );
     }
 }

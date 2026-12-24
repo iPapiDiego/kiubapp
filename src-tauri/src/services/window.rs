@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "linux")]
 use crate::services::cache;
+use crate::services::identity::app_name;
 use crate::services::navigation::{
     navigation_action, new_window_action, webview_user_agent, LinkAction,
 };
@@ -25,9 +26,6 @@ use tauri_plugin_opener::OpenerExt;
 pub const MAIN_WINDOW_LABEL: &str = "main";
 /// Ancho lógico reservado a la barra lateral.
 pub const SIDEBAR_WIDTH: f64 = 72.0;
-
-/// Nombre visible de la aplicación en ventana, bandeja y avisos.
-pub(crate) const APP_TITLE: &str = "WhatsApp";
 
 /// Espera máxima antes de mostrar la ventana si la carga de la página no termina.
 const FIRST_SHOW_FALLBACK: Duration = Duration::from_secs(4);
@@ -53,7 +51,7 @@ fn open_external(app: &AppHandle, url: &tauri::Url) {
 /// Crea la ventana principal y el shell local de tamaño completo.
 pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let window_builder = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
-        .title(APP_TITLE)
+        .title(app_name())
         .inner_size(1200.0, 800.0)
         .min_inner_size(800.0, 560.0)
         .visible(false);
@@ -152,9 +150,10 @@ fn create_remote_view(app: &App, window: Window) -> Result<(), Box<dyn std::erro
 
 /// Registra el menú de la aplicación en macOS: app, edición y atajos nativos.
 #[cfg(target_os = "macos")]
-pub fn create_app_menu(app: &App) -> tauri::Result<()> {
-    let about = PredefinedMenuItem::about(app, Some("Acerca de WhatsApp"), None)?;
-    let hide_app = PredefinedMenuItem::hide(app, Some("Ocultar WhatsApp"))?;
+pub fn create_app_menu(app: &AppHandle) -> tauri::Result<()> {
+    let name = app_name();
+    let about = PredefinedMenuItem::about(app, Some(&format!("Acerca de {name}")), None)?;
+    let hide_app = PredefinedMenuItem::hide(app, Some(&format!("Ocultar {name}")))?;
     let hide_others = PredefinedMenuItem::hide_others(app, Some("Ocultar otras"))?;
     let show_all = PredefinedMenuItem::show_all(app, Some("Mostrar todas"))?;
     let reload = MenuItemBuilder::with_id(MENU_ID_RELOAD, "Recargar")
@@ -166,7 +165,7 @@ pub fn create_app_menu(app: &App) -> tauri::Result<()> {
     let quit = MenuItemBuilder::with_id(MENU_ID_QUIT, "Salir")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
-    let app_menu = SubmenuBuilder::new(app, APP_TITLE)
+    let app_menu = SubmenuBuilder::new(app, &name)
         .item(&about)
         .separator()
         .item(&hide_app)
@@ -204,7 +203,7 @@ pub fn create_app_menu(app: &App) -> tauri::Result<()> {
 
 /// En Linux no se instala barra de menú; los atajos quedan en la bandeja.
 #[cfg(not(target_os = "macos"))]
-pub fn create_app_menu(_app: &App) -> tauri::Result<()> {
+pub fn create_app_menu(_app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 

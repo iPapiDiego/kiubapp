@@ -24,6 +24,10 @@ type chatInfo struct {
 	MemberCount    *int    `json:"member_count"`
 	MediaCount     int     `json:"media_count"`
 	StarredCount   int     `json:"starred_count"`
+	// Group solo llega en grupos con conexión; CommonGroups, en chats de dos.
+	Group        *groupDetails        `json:"group,omitempty"`
+	CommonGroups []store.CommonGroup  `json:"common_groups,omitempty"`
+	Pinned       *store.PinnedMessage `json:"pinned,omitempty"`
 }
 
 // chatInfo combina datos locales con about y miembros, que quedan en nil sin conexión.
@@ -46,6 +50,13 @@ func (c *Client) chatInfo(parent context.Context, raw string) (chatInfo, error) 
 		if phone := c.syncer.FallbackName(jid); strings.HasPrefix(phone, "+") {
 			info.PhoneFormatted = &phone
 		}
+		pn, lid := c.people(parent, nil).ids(jid)
+		if info.CommonGroups, err = c.chats.SenderGroups(senderIDs(jid, pn, lid)); err != nil {
+			return info, err
+		}
+	}
+	if info.Pinned, err = c.chats.Pinned(info.JID, time.Now()); err != nil {
+		return info, err
 	}
 	cli := c.currentWA()
 	ctx, cancel := context.WithTimeout(parent, infoTimeout)
@@ -62,6 +73,18 @@ func (c *Client) chatInfo(parent context.Context, raw string) (chatInfo, error) 
 	return info, nil
 }
 
+// communityRef nombra la comunidad del grupo con lo que ya está guardado.
+func (c *Client) communityRef(parent types.JID) *store.CommonGroup {
+	if parent.IsEmpty() {
+		return nil
+	}
+	chat, err := c.chats.Get(parent.String())
+	if err != nil || store.CleanName(chat.Name) == "" {
+		return nil
+	}
+	return &store.CommonGroup{JID: chat.JID, Name: store.CleanName(chat.Name)}
+}
+
 func (c *Client) remoteChatInfo(ctx context.Context, cli *whatsmeow.Client, jid types.JID, info *chatInfo) {
 	switch info.Kind {
 	case "direct":
@@ -70,7 +93,7 @@ func (c *Client) remoteChatInfo(ctx context.Context, cli *whatsmeow.Client, jid 
 			return
 		}
 		for _, user := range users {
-			if about := user.Status; about != "" {
+			if about := store.ClipRunes(user.Status, maxAboutRunes); about != "" {
 				info.About = &about
 			}
 		}
@@ -82,5 +105,7 @@ func (c *Client) remoteChatInfo(ctx context.Context, cli *whatsmeow.Client, jid 
 		if count := max(group.ParticipantCount, len(group.Participants)); count > 0 {
 			info.MemberCount = &count
 		}
+		info.Group = c.people(ctx, cli).details(group)
+		info.Group.Community = c.communityRef(group.LinkedParentJID)
 	}
 }

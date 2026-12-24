@@ -1,27 +1,74 @@
 # Cambios
 
-## 1.0.2 — 2026-12-23
+## 1.1.0 — 2026-12-23
 
-### Actualizaciones
+Incluye lo que iba a salir como 1.0.2, que no se publica.
 
-- Con el repositorio público, buscar, descargar e instalar funciona **sin permiso de GitHub**. La búsqueda diaria y la instalación automática tampoco lo piden.
-- Si el repositorio es privado (o todavía no hay versión), aparece «Configurar permiso», sin error en rojo.
-- El «Permiso de GitHub» es opcional y va plegado; solo se muestra si hace falta o si ya hay uno guardado.
-- Si el permiso guardado ha caducado y el repositorio es público, la app sigue sin él, lo avisa y no lo borra.
-- Si GitHub limita las consultas, se explica que no es un problema de permiso y se reintenta más tarde.
+### Nombre e icono
+
+- La app se llama **KiubApp**, cliente de escritorio no oficial para WhatsApp. No tiene relación con WhatsApp ni con Meta.
+- Icono nuevo (K-globo) y otros cinco para elegir: ¿Quiubo?, Cruce, Voz, Apertura y Q de Quiubo.
+- En **Ajustes > Apariencia** puedes cambiar el nombre, elegir icono o una imagen tuya y volver a lo original.
+- Si vienes de la 1.0.1 o anterior, conservas el nombre «WhatsApp» hasta que lo cambies. Tu sesión, chats y PIN siguen donde estaban.
+
+### Notas de voz
+
+- Las barras muestran el volumen real. Puedes pulsar o arrastrar en ellas, o usar las flechas, para ir a un punto.
+- La pausa conserva la posición, se recuerda la velocidad y sigue sola la siguiente nota seguida de la misma persona.
+- El audio no se pierde al desplazarte por el chat; se para al cambiar de chat, grabar, recibir una llamada o bloquear.
+
+### Personas y grupos
+
+- Pulsa la foto o el nombre de alguien (también en menciones, citas y la lista de miembros) para ver su ficha.
+- La información del grupo muestra descripción, creador, miembros con buscador, permisos, comunidad, fotos, documentos, enlaces y el mensaje fijado.
+- Las menciones se ven con nombre.
+
+### Mensajes
+
+- Reenvía a hasta 5 chats, como mucho 30 envíos por vez, con pausa entre ellos y opción de cancelar. Lo «Reenviado muchas veces» va a un chat cada vez.
+- Selecciona varios mensajes (⌘⇧S o Ctrl+Mayús+S) para reenviar, destacar, copiar o eliminar.
+- Edita tus mensajes hasta 15 minutos después de enviarlos; las menciones se conservan.
+- Elimina para ti (solo en este equipo) o para todos; los ajenos, solo si eres administrador del grupo.
+- Fija mensajes 24 horas o 7 días.
+- Consulta cuándo se entregó, leyó o reprodujo un mensaje tuyo.
+- Copia imágenes, comparte archivos (solo en Mac) y responde en privado desde un grupo.
+
+### Avisos y sonidos
+
+- Ajustes por tipo de aviso, cada uno con su sonido: propio, del sistema o un archivo tuyo.
+- Tono de llamada, sonido por chat y «No molestar» (1 hora, 8 horas, hasta mañana o a diario).
+- Responder y marcar como leído desde el aviso (en Linux, si el escritorio lo admite). Nada de esto aparece con la app bloqueada o con «Mostrar nombre y texto» apagado.
+- Botón para enviar un aviso de prueba.
+- Al bloquear, cerrar sesión o apagar «Mostrar nombre y texto» se retiran los avisos ya entregados (en Linux, hasta donde lo permita el escritorio). Si respondes desde un aviso con la app bloqueada, te pide desbloquear en vez de perder la respuesta sin avisar.
 
 ### Llamadas
 
+- La app sigue sin contestar llamadas: avisa para que contestes en el teléfono.
 - En Mac, «Abrir WhatsApp oficial» solo aparece si la app oficial está instalada.
 
-### Licencia
+### Actualizaciones
 
-- El proyecto pasa a publicarse con la licencia GPL-3.0 (GPL-3.0-only). Los paquetes la incluyen.
+- Con el repositorio público, buscar, descargar e instalar funciona **sin permiso de GitHub**.
+- Si el repositorio es privado (o todavía no hay versión), aparece «Configurar permiso», sin error en rojo.
+- El permiso de GitHub es opcional. Si ha caducado y el repositorio es público, la app sigue sin él y lo avisa.
+- Si GitHub limita las consultas, lo explica y reintenta más tarde.
+- El repositorio pasa a llamarse `kiubapp`; quien tenga la 1.0.1 sigue recibiendo actualizaciones por redirección.
+
+### Instalación y licencia
+
+- En Linux los paquetes pasan a llamarse `kiub-app` (`.deb`, `.rpm`) y `kiubapp` (Arch) y reemplazan a los anteriores. El script es `kiubapp.sh`.
+- El proyecto se publica con la licencia GPL-3.0 (GPL-3.0-only).
+- Los instaladores llevan la licencia y los textos de licencia de los componentes de terceros.
 
 ### Sin probar todavía
 
-- Buscar y actualizar contra GitHub con el repositorio ya público.
-- Los paquetes nuevos con la licencia dentro, y un equipo Linux real.
+- Volver a la 1.0.1 conserva los datos, pero al importar historial puede mostrar en la vista previa de la lista un mensaje que borraste «para mí» (el mensaje en sí no vuelve).
+- Contra WhatsApp real: reenvíos, edición, borrados, fijado, confirmaciones por persona y datos de personas y grupos.
+- Avisos y sonidos reales en la app instalada; «Compartir…» y «Copiar imagen».
+- Audio real de las notas de voz en la app de escritorio.
+- Linux en un equipo real: avisos, portapapeles, icono y menú personalizados, y el reemplazo de los paquetes antiguos.
+- Cambio de nombre e icono con la app abierta (menús, bandeja y Dock).
+- Actualizar desde la 1.0.1 contra GitHub, con el repositorio ya público y renombrado.
 
 ## 1.0.1 — 2026-12-23
 

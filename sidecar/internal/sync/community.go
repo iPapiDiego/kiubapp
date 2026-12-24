@@ -31,6 +31,8 @@ func (e *Engine) groupInfo(v *events.GroupInfo) {
 	if jid.IsEmpty() {
 		return
 	}
+	// La interfaz tira la información que tenga en caché de este grupo.
+	e.Emit("group_changed", map[string]any{"jid": jid.String()})
 	if v.Link != nil {
 		e.linkCommunity(jid, v.Link)
 	}

@@ -112,11 +112,19 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
     if let Some(files) = app.try_state::<crate::commands::wa_media::DroppedFiles>() {
         files.purge();
     }
+    if let Ok(cache) = app.path().app_cache_dir() {
+        crate::commands::wa_share::purge_shared(&cache);
+    }
     let bridge = app.state::<Arc<WaBridge>>().inner().clone();
     let data = tauri::async_runtime::spawn_blocking(move || bridge.request("logout", json!({})))
         .await
         .map_err(|_| AppError::LogoutUnconfirmed)?
         .map_err(failure)?;
+    if let Some(notifications) =
+        app.try_state::<crate::services::notifications::NotificationService>()
+    {
+        notifications.retract();
+    }
     // La sesión ya está cerrada: un fallo del almacén antiguo no la deshace.
     if crate::services::session::clear_legacy_session(&app)
         .await

@@ -36,6 +36,54 @@ tools() {
   esac
 }
 
+# Paquete mínimo con el nombre de la 1.0.x y su mismo /usr/bin/whatsapp-app, para probar que
+# «kiubapp.sh update» lo sustituye. Se deja instalado.
+install_old() {
+  local work root
+  work="$(mktemp -d)"
+  root="$work/root"
+  mkdir -p "$root/usr/bin"
+  printf '#!/bin/sh\n' >"$root/usr/bin/whatsapp-app"
+  chmod 755 "$root/usr/bin/whatsapp-app"
+  case "$family" in
+    deb)
+      mkdir "$root/DEBIAN"
+      printf '%s\n' 'Package: whats-app' 'Version: 1.0.1' 'Architecture: amd64' \
+        'Maintainer: smoke' 'Description: paquete antiguo de prueba' >"$root/DEBIAN/control"
+      dpkg-deb --build --root-owner-group "$root" "$work/old.deb"
+      dpkg -i "$work/old.deb" ;;
+    rpm-*)
+      if [[ "$family" == rpm-dnf ]]; then dnf install -y rpm-build; else zypper -n install rpm-build; fi
+      printf '%s\n' 'Name: whats-app' 'Version: 1.0.1' 'Release: 1' 'Summary: antiguo' \
+        'License: GPL-3.0-only' 'BuildArch: x86_64' 'AutoReqProv: no' '%description' 'antiguo' \
+        '%install' 'mkdir -p %{buildroot}/usr/bin' "cp $root/usr/bin/whatsapp-app %{buildroot}/usr/bin/" \
+        '%files' '/usr/bin/whatsapp-app' >"$work/old.spec"
+      rpmbuild -bb --define "_topdir $work/rpm" --define 'debug_package %{nil}' "$work/old.spec"
+      rpm -i "$work"/rpm/RPMS/x86_64/whats-app-*.rpm ;;
+    arch)
+      printf '%s\n' 'pkgname = whatsapp-app-nativo' 'pkgver = 1.0.1-1' 'arch = x86_64' >"$root/.PKGINFO"
+      bsdtar --zstd -cf "$work/old.pkg.tar.zst" -C "$root" .PKGINFO usr
+      pacman -U --noconfirm "$work/old.pkg.tar.zst" ;;
+  esac
+}
+
+# Actualiza desde el paquete antiguo con el instalador real y comprueba que ya no está.
+upgrade_from_old() {
+  local file="$1" old=whats-app fake
+  [[ "$family" == arch ]] && old=whatsapp-app-nativo
+  install_old
+  # El contenedor ya es root y no trae sudo.
+  fake="$(mktemp -d)"
+  printf '#!/bin/sh\nexec "$@"\n' >"$fake/sudo"
+  chmod 755 "$fake/sudo"
+  printf 's\n' | PATH="$fake:$PATH" bash "$(dirname "${BASH_SOURCE[0]}")/kiubapp.sh" update "$file"
+  case "$family" in
+    deb) [[ "$(dpkg-query -W -f='${db:Status-Status}' "$old" 2>/dev/null || true)" != installed ]] ;;
+    rpm-*) ! rpm -q "$old" >/dev/null ;;
+    arch) [[ "$(pacman -Qq "$old" 2>/dev/null || true)" != "$old" ]] ;;
+  esac || die "sigue instalado $old tras actualizar"
+}
+
 # Sin errores de ldd ni bibliotecas sin resolver.
 check_libs() {
   local out
@@ -64,21 +112,22 @@ if [[ "$mode" == appimage ]]; then
   LD_LIBRARY_PATH="$root/usr/lib:$root/usr/lib/x86_64-linux-gnu" check_libs "$root/usr/bin/whatsapp-app"
   compgen -G "$root/usr/share/applications/*.desktop" >/dev/null || die 'el AppImage no trae .desktop'
   compgen -G "$root/usr/share/licenses/*/LICENSE" >/dev/null || die 'el AppImage no trae la licencia'
+  compgen -G "$root/usr/share/licenses/*/THIRD_PARTY_LICENSES.txt" >/dev/null || die 'el AppImage no trae las licencias de terceros'
   app=(env APPIMAGE_EXTRACT_AND_RUN=1 /tmp/app.AppImage)
 else
   case "$family" in
     deb)
-      apt-get install -y "$(only '*.deb')"
-      package=whats-app; files="$(dpkg -L "$package")" ;;
+      upgrade_from_old "$(only '*.deb')"
+      package=kiub-app; files="$(dpkg -L "$package")" ;;
     rpm-dnf)
-      dnf install -y "$(only '*.rpm')"
-      package=whats-app; files="$(rpm -ql "$package")" ;;
+      upgrade_from_old "$(only '*.rpm')"
+      package=kiub-app; files="$(rpm -ql "$package")" ;;
     rpm-zypper)
-      zypper -n install --allow-unsigned-rpm "$(only '*.rpm')"
-      package=whats-app; files="$(rpm -ql "$package")" ;;
+      upgrade_from_old "$(only '*.rpm')"
+      package=kiub-app; files="$(rpm -ql "$package")" ;;
     arch)
-      pacman -U --noconfirm "$(only '*.pkg.tar.zst')"
-      package=whatsapp-app-nativo; files="$(pacman -Qlq "$package")" ;;
+      upgrade_from_old "$(only '*.pkg.tar.zst')"
+      package=kiubapp; files="$(pacman -Qlq "$package")" ;;
   esac
   check_libs /usr/bin/whatsapp-app
   [[ -x /usr/bin/wa-sidecar ]] || die 'falta /usr/bin/wa-sidecar'
@@ -89,6 +138,7 @@ else
   grep -q '/usr/share/icons/.*whatsapp-app\.png$' <<<"$files" || die 'sin iconos'
   grep -q '/usr/share/metainfo/.*\.xml$' <<<"$files" || die 'sin metainfo'
   grep -q '/usr/share/licenses/.*/LICENSE$' <<<"$files" || die 'sin licencia'
+  grep -q '/usr/share/licenses/.*/THIRD_PARTY_LICENSES\.txt$' <<<"$files" || die 'sin licencias de terceros'
   tools
   app=(/usr/bin/whatsapp-app)
 fi

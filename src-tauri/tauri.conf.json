@@ -1,12 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "WhatsApp",
-  "version": "1.0.2",
+  "productName": "KiubApp",
+  "version": "1.1.0",
   "identifier": "com.whatsapp-app.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:4321",
     "beforeBuildCommand": "bun run build",
+    "beforeBundleCommand": "bun scripts/release/third-party-licenses.ts",
     "frontendDist": "../dist"
   },
   "app": {
@@ -37,10 +38,10 @@
       "binaries/wa-sidecar"
     ],
     "category": "SocialNetworking",
-    "shortDescription": "Cliente de escritorio de WhatsApp",
+    "shortDescription": "Cliente de escritorio no oficial para WhatsApp",
     "license": "GPL-3.0-only",
     "copyright": "Copyright (c) 2026 Diego AP",
-    "longDescription": "Cliente de escritorio ligero de WhatsApp para macOS y Linux.",
+    "longDescription": "Cliente de escritorio no oficial para WhatsApp, ligero, para macOS y Linux.",
     "macOS": {
       "signingIdentity": "WhatsApp Dev",
       "entitlements": "./Entitlements.plist",
@@ -48,7 +49,8 @@
       "files": {
         "Resources/LICENSE": "../LICENSE",
         "Resources/COPYRIGHT": "../COPYRIGHT",
-        "Resources/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+        "Resources/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+        "Resources/THIRD_PARTY_LICENSES.txt": "../THIRD_PARTY_LICENSES.txt"
       },
       "dmg": {
         "windowSize": { "width": 660, "height": 400 },
@@ -60,12 +62,16 @@
       "deb": {
         "section": "net",
         "desktopTemplate": "./resources/linux/app.desktop",
+        "provides": ["whats-app"],
+        "conflicts": ["whats-app"],
+        "replaces": ["whats-app"],
         "files": {
           "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
-          "/usr/share/doc/whats-app/copyright": "../COPYRIGHT",
-          "/usr/share/licenses/whats-app/LICENSE": "../LICENSE",
-          "/usr/share/licenses/whats-app/COPYRIGHT": "../COPYRIGHT",
-          "/usr/share/licenses/whats-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+          "/usr/share/doc/kiub-app/copyright": "../COPYRIGHT",
+          "/usr/share/licenses/kiub-app/LICENSE": "../LICENSE",
+          "/usr/share/licenses/kiub-app/COPYRIGHT": "../COPYRIGHT",
+          "/usr/share/licenses/kiub-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/licenses/kiub-app/THIRD_PARTY_LICENSES.txt": "../THIRD_PARTY_LICENSES.txt"
         },
         "depends": [
           "libasound2t64 | libasound2",
@@ -78,11 +84,15 @@
       },
       "rpm": {
         "desktopTemplate": "./resources/linux/app.desktop",
+        "provides": ["whats-app"],
+        "conflicts": ["whats-app"],
+        "obsoletes": ["whats-app"],
         "files": {
           "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
-          "/usr/share/licenses/whats-app/LICENSE": "../LICENSE",
-          "/usr/share/licenses/whats-app/COPYRIGHT": "../COPYRIGHT",
-          "/usr/share/licenses/whats-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+          "/usr/share/licenses/kiub-app/LICENSE": "../LICENSE",
+          "/usr/share/licenses/kiub-app/COPYRIGHT": "../COPYRIGHT",
+          "/usr/share/licenses/kiub-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/licenses/kiub-app/THIRD_PARTY_LICENSES.txt": "../THIRD_PARTY_LICENSES.txt"
         },
         "depends": [
           "libasound.so.2()(64bit)",
@@ -99,9 +109,10 @@
         "bundleMediaFramework": true,
         "files": {
           "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
-          "/usr/share/licenses/whats-app/LICENSE": "../LICENSE",
-          "/usr/share/licenses/whats-app/COPYRIGHT": "../COPYRIGHT",
-          "/usr/share/licenses/whats-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md"
+          "/usr/share/licenses/kiub-app/LICENSE": "../LICENSE",
+          "/usr/share/licenses/kiub-app/COPYRIGHT": "../COPYRIGHT",
+          "/usr/share/licenses/kiub-app/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/licenses/kiub-app/THIRD_PARTY_LICENSES.txt": "../THIRD_PARTY_LICENSES.txt"
         }
       }
     },

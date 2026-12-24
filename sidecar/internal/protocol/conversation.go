@@ -20,6 +20,8 @@ type Conversation struct {
 	Emoji     *string `json:"emoji"`
 	Typing    *bool   `json:"typing"`
 	Available *bool   `json:"available"`
+	// ReplyChatJID es el grupo del mensaje citado al responder en privado (send_text).
+	ReplyChatJID *string `json:"reply_chat_jid"`
 	// ReadReceipts solo viaja en mark_read; ausente equivale a activadas.
 	ReadReceipts *bool `json:"read_receipts"`
 }
@@ -49,6 +51,16 @@ func validWritableJID(raw string) bool { return validJIDWith(raw, true) }
 // receiptFields cuenta el campo opcional read_receipts; un null no se admite.
 func receiptFields(readReceipts *bool) int {
 	if readReceipts == nil {
+		return 0
+	}
+	return 1
+}
+
+// replyChatFields cuenta reply_chat_jid solo si es una cita privada bien formada:
+// un grupo citado desde el chat de una persona. Cualquier otra forma sobra.
+func replyChatFields(v Conversation) int {
+	if v.ReplyChatJID == nil || v.ReplyTo == nil || !validWritableJID(*v.ReplyChatJID) ||
+		!strings.HasSuffix(*v.ReplyChatJID, "@g.us") || !personJID(v.ChatJID) {
 		return 0
 	}
 	return 1
@@ -91,7 +103,7 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	case "mark_read":
 		return v, read && len(fields) == 1+receiptFields(v.ReadReceipts)
 	case "send_text":
-		if !write || len(fields) != 4 || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) {
+		if !write || len(fields) != 4+replyChatFields(v) || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) {
 			return v, false
 		}
 		id, err := uuid.Parse(*v.ClientID)

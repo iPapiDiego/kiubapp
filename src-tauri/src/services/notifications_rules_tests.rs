@@ -142,7 +142,7 @@ fn generic_texts_by_default_and_with_content() {
     assert_eq!(
         notification_text(&input),
         NotificationText {
-            title: "WhatsApp".into(),
+            title: "KiubApp".into(),
             body: "Mensaje nuevo".into()
         }
     );
@@ -184,7 +184,7 @@ fn generic_texts_by_default_and_with_content() {
     assert_eq!(
         notification_text(&locked),
         NotificationText {
-            title: "WhatsApp".into(),
+            title: "KiubApp".into(),
             body: "Mensaje nuevo".into()
         }
     );
@@ -192,11 +192,11 @@ fn generic_texts_by_default_and_with_content() {
         chat_name: "   ",
         ..content
     };
-    assert_eq!(notification_text(&no_name).title, "WhatsApp");
+    assert_eq!(notification_text(&no_name).title, "KiubApp");
     assert_eq!(
         summary_text(4),
         NotificationText {
-            title: "WhatsApp".into(),
+            title: "KiubApp".into(),
             body: "4 mensajes nuevos".into()
         }
     );
@@ -294,18 +294,18 @@ fn unread_counter_caps_and_parses_events() {
         unread_display(0),
         UnreadDisplay {
             badge: None,
-            tooltip: "WhatsApp".into()
+            tooltip: "KiubApp".into()
         }
     );
     assert_eq!(
         unread_display(7),
         UnreadDisplay {
             badge: Some(7),
-            tooltip: "WhatsApp · 7 sin leer".into()
+            tooltip: "KiubApp · 7 sin leer".into()
         }
     );
     assert_eq!(unread_display(5000).badge, Some(999));
-    assert_eq!(unread_display(5000).tooltip, "WhatsApp · 999 sin leer");
+    assert_eq!(unread_display(5000).tooltip, "KiubApp · 999 sin leer");
     assert_eq!(parse_unread_event(&json!({"count": 12})), Some(12));
     assert_eq!(
         parse_unread_event(&json!({"count": 5000000000u64})),
@@ -313,4 +313,12 @@ fn unread_counter_caps_and_parses_events() {
     );
     assert_eq!(parse_unread_event(&json!({"count": -1})), None);
     assert_eq!(parse_unread_event(&json!({})), None);
+}
+
+#[test]
+fn generic_texts_use_the_name_chosen_by_the_user() {
+    crate::services::identity::TEST_NAME.set(Some("Mi chat".into()));
+    assert_eq!(unread_display(0).tooltip, "Mi chat");
+    assert_eq!(unread_display(2).tooltip, "Mi chat · 2 sin leer");
+    crate::services::identity::TEST_NAME.set(None);
 }

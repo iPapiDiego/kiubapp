@@ -31,7 +31,7 @@ fn shows_the_name_only_when_unlocked_and_allowed() {
             ..context()
         };
         let text = call_text(&notice(false), &ctx).expect("aviso");
-        assert_eq!(text.title, "WhatsApp");
+        assert_eq!(text.title, "KiubApp");
         assert!(!text.body.contains("Persona"));
     }
 }
@@ -93,7 +93,7 @@ fn missed_keeps_the_privacy_rules() {
     };
     assert_eq!(
         missed_text(&notice(false), &locked).expect("aviso").title,
-        "WhatsApp"
+        "KiubApp"
     );
 }
 

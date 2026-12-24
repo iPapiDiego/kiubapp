@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
+Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cliente de escritorio no oficial para WhatsApp; el identificador, las carpetas, el llavero, los eventos `wa://*` y el binario conservan `whatsapp-app`, ver `docs/ARCHITECTURE.md`, «Nombre e icono»).
 
 > Mantener este archivo y `CLAUDE.md` sincronizados ante cualquier cambio de reglas o arquitectura.
 
@@ -28,9 +28,9 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 - **Desktop**: Tauri v2 (backend en **Rust**) con sidecar **Go** (`sidecar/`, whatsmeow, SQLite sin CGO, protocolo NDJSON v1) para la sesión de WhatsApp; la ventana no carga WhatsApp Web.
 - **Frontend**: **Astro** + **Tailwind CSS** + **TypeScript/Svelte**.
 - **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; descargas multimedia en caché privada.
-- **Avisos en macOS**: `UNUserNotificationCenter` (`objc2-user-notifications`), solo dentro de un `.app`; en desarrollo lo monta `src-tauri/scripts/macos-dev-run.sh`. Linux usa `tauri-plugin-notification`.
+- **Avisos en macOS**: `UNUserNotificationCenter` (`objc2-user-notifications`), solo dentro de un `.app`; en desarrollo lo monta `src-tauri/scripts/macos-dev-run.sh`. Linux usa D-Bus (`org.freedesktop.Notifications`, con `zbus`).
 - **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
-- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura **opcional** (solo si el repositorio es privado) en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts`; instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux).
+- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura **opcional** (solo si el repositorio es privado) en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts` (textos de licencias de terceros con `scripts/release/third-party-licenses.ts`); instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux).
 - **Package Manager / Runtime / Tests**: **Bun** (ya instalado en el entorno).
   - Usar `bun` en lugar de `npm`, `yarn` o `pnpm` (`bun install`, `bun run`, `bunx`).
   - Tests simples de frontend/TS: `bun test`.
@@ -38,7 +38,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto `whatsapp-app`.
 
 ## 4. UI y Diseño (Skill Obligatoria)
 
-- **Siempre usar la skill `ui-ux-pro-max`** (`/Users/diego/.agents/skills/ui-ux-pro-max/SKILL.md`) al diseñar, crear, revisar o mejorar cualquier interfaz, componente, layout, paleta, tipografía, interacción o ajuste de accesibilidad.
+- **Siempre usar la skill `ui-ux-pro-max`** (`~/.agents/skills/ui-ux-pro-max/SKILL.md`) al diseñar, crear, revisar o mejorar cualquier interfaz, componente, layout, paleta, tipografía, interacción o ajuste de accesibilidad.
 - Priorizar accesibilidad (contraste, estados de foco, navegación por teclado) y atajos nativos por plataforma (`Cmd` en macOS, `Ctrl` en Linux).
 
 ## 5. Plataformas y Rendimiento (Linux + macOS)
@@ -113,11 +113,13 @@ whatsapp-app/
 ├── .github/workflows/          # ci.yml (pruebas y paquetes Linux) y release.yml (borrador)
 ├── public/                     # Assets estáticos (iconos, favicons, theme-init.js)
 ├── packaging/arch/             # PKGBUILD que reempaqueta el .deb para Arch
-├── scripts/                    # build-macos.sh, build-sidecar.sh, check-version.sh
-│   ├── linux/whatsapp.sh       # Instalar/actualizar/desinstalar en Linux (smoke.sh: prueba de arranque)
-│   └── release/latest-json.ts  # Genera latest.json del actualizador
+├── scripts/                    # build-macos.sh, build-sidecar.sh, check-version.sh, icons.ts
+│   ├── sounds/generate.ts      # Sintetiza los sonidos de aviso
+│   ├── linux/kiubapp.sh       # Instalar/actualizar/desinstalar en Linux (smoke.sh: prueba de arranque)
+│   └── release/                # latest-json.ts y third-party-licenses.ts
 ├── src/                        # Frontend (Astro + Tailwind + TypeScript/Svelte)
 │   ├── assets/                 # Imágenes/SVG procesados por Astro
+│   ├── data/                   # app-icons.json (generado por scripts/icons.ts)
 │   ├── components/
 │   │   ├── ui/                 # Botones, modales, inputs, PinPad, Toggle…
 │   │   └── whatsapp/           # Shell y secciones: chats, canales, communities, calls,
@@ -152,7 +154,8 @@ whatsapp-app/
     ├── Cargo.toml
     ├── tauri.conf.json         # Ventana, CSP, assets, bundle y plugins.updater
     ├── capabilities/           # Permisos Tauri v2 (mínimo privilegio)
-    ├── icons/                  # Iconos para macOS (.icns) y Linux (.png)
+    ├── icons/                  # source/ (SVG), builtin/ y los generados por scripts/icons.ts
+    ├── resources/              # Sonidos de aviso y archivos de escritorio de Linux
     └── src/
         ├── main.rs
         ├── lib.rs              # Builder, plugins, setup, UpdaterService y handlers

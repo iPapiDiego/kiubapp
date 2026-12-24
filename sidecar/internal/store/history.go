@@ -193,8 +193,16 @@ ON CONFLICT(chat_jid,id) DO UPDATE SET
 		if err != nil {
 			return out, err
 		}
-		if _, err = insertMessage.Exec(m.ChatJID, m.ID, m.Timestamp, m.ClientID, b); err != nil {
+		inserted, err := insertMessage.Exec(m.ChatJID, m.ID, m.Timestamp, m.ClientID, b)
+		if err != nil {
 			return out, err
+		}
+		// Borrado «para mí»: el disparador lo descarta y no cuenta como último.
+		if n, err := inserted.RowsAffected(); err != nil || n == 0 {
+			if err != nil {
+				return out, err
+			}
+			continue
 		}
 		// La miniatura de un enlace no vuelve si el mensaje local se borró o editó.
 		keep := true

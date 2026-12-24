@@ -1,14 +1,19 @@
 //! Notificaciones nativas en Rust, preferencias privadas y contador de no leídos.
 
 use crate::services::cache::ensure_private_dir;
-use crate::services::lock::LockService;
-use crate::services::notifications_call_delivery::{end_call, show_call};
+use crate::services::notification_delivery as delivery;
+use crate::services::notification_details::{self as details, Kind, NotificationDetails};
+use crate::services::notification_events::{MessageExtras, ReactionNotice, StatusNotice};
+use crate::services::notification_player::Player;
+use crate::services::notification_retract as retraction;
+use crate::services::notification_sounds::SoundLibrary;
+use crate::services::notification_state::Shared;
+use crate::services::notification_worker::{plain, run_worker, Signal};
 use crate::services::notifications_calls::{CallEnd, CallNotice};
 use crate::services::notifications_rules::{
-    notification_text, parse_unread_event, should_notify, summary_text, unread_display, Delivery,
-    Grouping, Notice, NotificationText, NotifyContext, TextInput,
+    parse_unread_event, unread_display, Notice, NotificationText,
 };
-use crate::services::notifications_system::{self, PendingClick, SystemNotification};
+use crate::services::notifications_system;
 use crate::services::tray::TRAY_ID;
 use crate::services::window::MAIN_WINDOW_LABEL;
 use crate::utils::error::{AppError, AppResult};
@@ -19,11 +24,10 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, Sender},
+        mpsc::{self, Sender},
         Arc, Mutex,
     },
     thread,
-    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
 
@@ -89,48 +93,32 @@ fn save_preferences(path: &std::path::Path, prefs: &NotificationPreferences) -> 
         .map_err(|_| AppError::Internal("No se pudo guardar la preferencia".into()))
 }
 
-struct Shared {
-    prefs: Mutex<NotificationPreferences>,
-    active_chat: Mutex<Option<String>>,
-    focused: AtomicBool,
-}
-impl Shared {
-    fn focused(&self) -> bool {
-        self.focused.load(Ordering::Acquire)
-    }
-
-    fn snapshot(&self) -> NotificationPreferences {
-        self.prefs
-            .lock()
-            .map(|prefs| prefs.clone())
-            .unwrap_or_default()
-    }
-}
-
-enum Signal {
-    Message { notice: Notice, locked: bool },
-    Call { notice: CallNotice, locked: bool },
-    CallEnded { end: CallEnd, locked: bool },
-    Unread { count: u32 },
-    State { state: String },
-}
-
 /// Servicio gestionado de notificaciones y contador nativo.
 pub struct NotificationService {
     shared: Arc<Shared>,
     path: PathBuf,
+    details_path: PathBuf,
     tx: Mutex<Sender<Signal>>,
 }
 
 impl NotificationService {
     /// Carga preferencias privadas y arranca el hilo que agrupa y muestra avisos.
     pub fn start(app: AppHandle, path: PathBuf) -> Self {
-        let prefs = load_preferences(&path);
+        let upgraded = path.exists();
+        let data_dir = path.parent().map(PathBuf::from).unwrap_or_default();
+        let details_path = path.with_file_name("notification-details.json");
         let shared = Arc::new(Shared {
-            prefs: Mutex::new(prefs),
+            prefs: Mutex::new(load_preferences(&path)),
+            details: Mutex::new(details::load(&details_path, upgraded)),
             active_chat: Mutex::new(None),
             focused: AtomicBool::new(false),
+            library: SoundLibrary::new(&data_dir),
+            data_dir,
+            ringer: Player::default(),
+            effects: Player::default(),
         });
+        // Fotos que quedaron de una sesión anterior.
+        let _ = fs::remove_dir_all(shared.photo_dir());
         let (tx, rx) = mpsc::channel();
         let worker_app = app.clone();
         let worker_shared = Arc::clone(&shared);
@@ -140,6 +128,7 @@ impl NotificationService {
         Self {
             shared,
             path,
+            details_path,
             tx: Mutex::new(tx),
         }
     }
@@ -152,10 +141,22 @@ impl NotificationService {
                     return;
                 }
                 match Notice::from_event(data) {
-                    Some(notice) => Signal::Message { notice, locked },
+                    Some(notice) => Signal::Message {
+                        notice,
+                        extras: MessageExtras::from_event(data),
+                        locked,
+                    },
                     None => return,
                 }
             }
+            "reaction_notice" => match ReactionNotice::from_event(data) {
+                Some(notice) => Signal::Reaction(notice),
+                None => return,
+            },
+            "status_notice" => match StatusNotice::from_event(data) {
+                Some(notice) => Signal::Status(notice),
+                None => return,
+            },
             "call_incoming" => match CallNotice::from_event(data) {
                 Some(notice) => Signal::Call { notice, locked },
                 None => return,
@@ -182,7 +183,76 @@ impl NotificationService {
     }
 
     pub fn preferences(&self) -> NotificationPreferences {
-        self.shared.snapshot()
+        self.shared.prefs()
+    }
+
+    pub fn details(&self) -> NotificationDetails {
+        self.shared.details()
+    }
+
+    pub(crate) fn shared(&self) -> &Shared {
+        &self.shared
+    }
+
+    /// Cambia los ajustes por tipo, los valida y los guarda.
+    pub fn update_details(
+        &self,
+        change: impl FnOnce(&mut NotificationDetails),
+    ) -> AppResult<NotificationDetails> {
+        let mut current = self
+            .shared
+            .details
+            .lock()
+            .map_err(|_| AppError::Internal("No se pudo guardar la preferencia".into()))?;
+        let mut next = current.clone();
+        change(&mut next);
+        let next = next.sanitized();
+        details::save(&self.details_path, &next)?;
+        *current = next.clone();
+        drop(current);
+        #[cfg(target_os = "macos")]
+        crate::platform::prune_notification_sounds(&self.sounds_in_use(&next));
+        if !delivery::allowed(&self.shared, Kind::Calls) {
+            self.shared.ringer.stop_all();
+        }
+        Ok(next)
+    }
+
+    /// Archivos de los sonidos elegidos en algún ajuste.
+    #[cfg(target_os = "macos")]
+    fn sounds_in_use(&self, current: &NotificationDetails) -> Vec<(String, PathBuf)> {
+        let mut choices: Vec<(&str, Kind)> = Kind::ALL
+            .iter()
+            .map(|kind| (current.setting(*kind).sound.as_str(), *kind))
+            .collect();
+        choices.extend(
+            current
+                .chat_sounds
+                .values()
+                .map(|c| (c.as_str(), Kind::Direct)),
+        );
+        choices
+            .into_iter()
+            .filter_map(|(choice, kind)| self.shared.library.resolve(choice, kind, &current.custom))
+            .map(|sound| (sound.key, sound.path))
+            .collect()
+    }
+
+    /// Corta al momento el tono de una llamada concreta.
+    pub fn stop_ringing(&self, call_id: &str) {
+        self.shared
+            .ringer
+            .stop(&crate::services::notifications_calls::notification_id(
+                call_id,
+            ));
+    }
+
+    /// Retira lo ya entregado. Va por el hilo de avisos, detrás de cualquier entrega en
+    /// curso; no consulta el bloqueo, así que se puede llamar con su cerrojo tomado.
+    pub fn retract(&self) {
+        if let Ok(tx) = self.tx.lock() {
+            let _ = tx.send(Signal::Retract);
+        }
     }
 
     pub fn set_active_chat(&self, jid: Option<String>) {
@@ -197,15 +267,14 @@ impl NotificationService {
 
     /// Aviso de versión instalada, sujeto a los ajustes de avisos.
     pub fn update_ready(&self, app: &AppHandle) {
-        let prefs = self.preferences();
-        if !prefs.enabled {
-            return;
-        }
         let text = NotificationText {
             title: "Actualización lista".into(),
-            body: "Reinicia WhatsApp cuando quieras para aplicarla.".into(),
+            body: format!(
+                "Reinicia {} cuando quieras para aplicarla.",
+                crate::services::identity::app_name()
+            ),
         };
-        show_notification(app, &prefs, text, None);
+        delivery::send(app, &self.shared, plain(Kind::Update, text, None));
     }
 
     /// Guarda preferencias y pide permiso solo cuando el usuario activa los avisos.
@@ -222,136 +291,13 @@ impl NotificationService {
         if let Ok(mut prefs) = self.shared.prefs.lock() {
             *prefs = next.clone();
         }
+        if !next.enabled || !next.sound {
+            self.shared.ringer.stop_all();
+        }
+        if retraction::hides_content(&previous, &next) {
+            self.retract();
+        }
         Ok(next)
-    }
-}
-
-fn now_ms(origin: Instant) -> u64 {
-    origin.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
-}
-
-fn run_worker(app: AppHandle, shared: Arc<Shared>, rx: Receiver<Signal>) {
-    let origin = Instant::now();
-    let mut grouping = Grouping::default();
-    let mut last_state = String::new();
-    loop {
-        let now = now_ms(origin);
-        let timeout = match grouping.next_due_ms() {
-            Some(due) => Duration::from_millis(due.saturating_sub(now)),
-            None => Duration::from_secs(60),
-        };
-        let signal = match rx.recv_timeout(timeout) {
-            Ok(signal) => Some(signal),
-            Err(mpsc::RecvTimeoutError::Timeout) => None,
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-        };
-        let now = now_ms(origin);
-        if let Some(signal) = signal {
-            handle_signal(&app, &shared, &mut grouping, &mut last_state, now, signal);
-        }
-        for delivery in grouping.flush(now) {
-            deliver(&app, &shared, delivery);
-        }
-    }
-}
-
-fn handle_signal(
-    app: &AppHandle,
-    shared: &Shared,
-    grouping: &mut Grouping,
-    last_state: &mut String,
-    now: u64,
-    signal: Signal,
-) {
-    match signal {
-        Signal::State { state } => {
-            if state == "connected" {
-                if last_state.as_str() != "connected" {
-                    grouping.on_reconnected(now);
-                }
-            } else if state == "unpaired" || state == "logged_out" {
-                grouping.reset();
-                if let Some(pending) = app.try_state::<PendingClick>() {
-                    pending.clear();
-                }
-                if let Ok(mut active) = shared.active_chat.lock() {
-                    *active = None;
-                }
-            }
-            *last_state = state;
-        }
-        Signal::Unread { count } => apply_unread(app, count),
-        Signal::Call { notice, locked } => {
-            show_call(app, &shared.snapshot(), shared.focused(), &notice, locked)
-        }
-        Signal::CallEnded { end, locked } => {
-            end_call(app, &shared.snapshot(), shared.focused(), &end, locked)
-        }
-        Signal::Message { notice, locked } => {
-            let prefs = shared.snapshot();
-            let active = shared
-                .active_chat
-                .lock()
-                .ok()
-                .and_then(|value| value.clone());
-            let ctx = NotifyContext {
-                enabled: prefs.enabled,
-                active_chat: active.as_deref(),
-                window_focused: shared.focused.load(Ordering::Acquire),
-                locked,
-            };
-            if !should_notify(&notice, &ctx) {
-                return;
-            }
-            for delivery in grouping.push(now, notice) {
-                deliver(app, shared, delivery);
-            }
-        }
-    }
-}
-
-fn deliver(app: &AppHandle, shared: &Shared, delivery: Delivery) {
-    let prefs = shared.snapshot();
-    if !prefs.enabled {
-        return;
-    }
-    let locked = app
-        .try_state::<LockService>()
-        .and_then(|service| service.status().ok())
-        .map(|status| status.locked)
-        .unwrap_or(true);
-    let (text, chat_jid) = match delivery {
-        Delivery::Chat { notice, count } => (
-            notification_text(&TextInput {
-                show_content: prefs.show_content,
-                locked,
-                chat_name: &notice.chat_name,
-                chat_kind: &notice.chat_kind,
-                sender_name: &notice.sender_name,
-                content: &notice.content,
-                count,
-            }),
-            Some(notice.chat_jid.clone()),
-        ),
-        Delivery::Burst { count } => (summary_text(count), None),
-    };
-    show_notification(app, &prefs, text, chat_jid);
-}
-
-fn show_notification(
-    app: &AppHandle,
-    prefs: &NotificationPreferences,
-    text: NotificationText,
-    chat_jid: Option<String>,
-) {
-    let notification = SystemNotification {
-        title: text.title,
-        body: text.body,
-        sound: prefs.sound,
-        chat_jid,
-    };
-    if notifications_system::show(app, &notification).is_err() {
-        eprintln!("No se pudo mostrar la notificación");
     }
 }
 

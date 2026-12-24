@@ -393,10 +393,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
-          cp scripts/linux/whatsapp.sh assets/
+          cp scripts/linux/kiubapp.sh assets/
           cd assets
           shopt -s nullglob
-          installers=(*.dmg *.deb *.AppImage *.rpm *.pkg.tar.zst whatsapp.sh)
+          installers=(*.dmg *.deb *.AppImage *.rpm *.pkg.tar.zst kiubapp.sh)
           sha256sum -- "${installers[@]}" >SHA256SUMS
           cat SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \

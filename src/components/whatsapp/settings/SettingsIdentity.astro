@@ -1,0 +1,51 @@
+---
+import catalog from '../../../data/app-icons.json';
+import SettingsCard from './SettingsCard.astro';
+
+const { default: initial, icons } = catalog;
+const action = 'settings-choice inline-flex min-h-11 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg';
+---
+
+<SettingsCard title="Nombre e icono" description="Cómo se ve la app en este equipo">
+  <form id="identity-form" class="flex flex-col gap-gutter-xs" novalidate>
+    <label for="identity-name" class="text-body-md text-on-surface">Nombre de la app</label>
+    <div class="flex gap-gutter-sm">
+      <input
+        id="identity-name"
+        type="text"
+        maxlength="30"
+        autocomplete="off"
+        value="KiubApp"
+        aria-describedby="identity-message"
+        class="glass-field min-w-0 flex-1 rounded-lg p-gutter-sm text-on-surface"
+      />
+      <button type="submit" class={action}>Guardar</button>
+    </div>
+  </form>
+  <div class="flex flex-wrap items-stretch gap-gutter-sm" role="group" aria-label="Icono de la app">
+    {
+      icons.map((icon) => (
+        <button
+          type="button"
+          data-identity-icon={icon.id}
+          aria-pressed={icon.id === initial ? 'true' : 'false'}
+          class="settings-option flex w-20 flex-col items-center gap-gutter-xs rounded-xl p-gutter-sm"
+        >
+          <img src={`/app-icons/${icon.id}.png`} alt="" width="48" height="48" />
+          <span class="settings-option-title text-body-sm">{icon.label}</span>
+        </button>
+      ))
+    }
+    <img id="identity-custom" class="self-center" alt="Icono elegido por ti" width="48" height="48" hidden />
+  </div>
+  <div class="flex flex-wrap gap-gutter-sm">
+    <button id="identity-pick" type="button" class={action}>Elegir imagen…</button>
+    <button id="identity-reset" type="button" class={action}>Restaurar</button>
+  </div>
+  <p id="identity-message" role="alert" class="min-h-5 text-body-sm text-error"></p>
+  <p class="text-body-sm text-on-surface-variant">
+    El cambio se ve en el título, los menús, la bandeja y los avisos genéricos. En macOS, el icono del Dock cambia solo
+    mientras la app está abierta: cerrada, en Finder, en la etiqueta del Dock y en el icono de los avisos se ven el
+    nombre y el icono originales. En Linux se crea una entrada propia en el menú de aplicaciones, que «Restaurar» borra.
+  </p>
+</SettingsCard>

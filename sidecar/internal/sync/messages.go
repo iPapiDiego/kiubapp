@@ -27,6 +27,15 @@ func (e *Engine) senderName(info types.MessageInfo) string {
 	return store.FirstValidName(name, info.PushName, e.FallbackName(info.Sender.ToNonAD()))
 }
 
+// quotedSender conserva el autor de la cita solo si es una persona.
+func quotedSender(raw string) string {
+	jid, err := types.ParseJID(raw)
+	if err != nil || jid.User == "" || jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer {
+		return ""
+	}
+	return jid.ToNonAD().String()
+}
+
 // mapMessage convierte protobuf a datos de conversación sin exponer claves multimedia.
 func (e *Engine) mapMessage(info types.MessageInfo, m *waE2E.Message) store.Message {
 	return e.mapMessageClassified(info, m, classifyMessage(m), "")
@@ -48,6 +57,9 @@ func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, 
 	out.Caption = classified.Caption
 	out.Media = classified.Media
 	out.Link = classified.Link
+	out.ViewOnce = classified.ViewOnce || viewOnceMedia(m)
+	out.Forwarded = forwardScore(classified.Context)
+	out.Mentions = classified.Context.GetMentionedJID()
 	if ctx := classified.Context; ctx != nil && ctx.GetStanzaID() != "" {
 		name := "Contacto sin nombre"
 		if jid, err := types.ParseJID(ctx.GetParticipant()); err == nil {
@@ -58,7 +70,7 @@ func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, 
 			name = store.FirstValidName(resolved, e.FallbackName(jid))
 		}
 		quoted := ctx.GetQuotedMessage()
-		out.Quoted = &store.Quoted{ID: ctx.GetStanzaID(), SenderName: name}
+		out.Quoted = &store.Quoted{ID: ctx.GetStanzaID(), SenderName: name, SenderJID: quotedSender(ctx.GetParticipant()), ChatJID: quotedGroup(ctx.GetRemoteJID(), out.ChatJID)}
 		if quoted != nil && proto.Size(quoted) > 0 {
 			parsed := classifyMessage(quoted)
 			out.Quoted.Preview = parsed.Preview
@@ -127,7 +139,8 @@ func previewStored(m store.Message, fallback string) string {
 	return fallback
 }
 
-func (e *Engine) emitMessage(m store.Message, live bool) {
+// emitMessage publica el mensaje; extra añade datos que solo usan los avisos.
+func (e *Engine) emitMessage(m store.Message, live bool, extra ...map[string]any) {
 	data := map[string]any{
 		"message":   m,
 		"live":      live,
@@ -143,6 +156,11 @@ func (e *Engine) emitMessage(m store.Message, live bool) {
 			data["archived"] = chat.Archived
 			data["chat_name"] = chat.Name
 			data["chat_kind"] = chat.Kind
+		}
+	}
+	for _, fields := range extra {
+		for key, value := range fields {
+			data[key] = value
 		}
 	}
 	e.Emit("message_upsert", data)
@@ -200,7 +218,7 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 			old.Kind = updated.Kind
 			had := hasLinkThumb(old)
 			old.Link = updated.Link
-			old.Edited = true
+			old.Edited, old.Mentions = true, updated.Mentions
 			if e.Store.PutMessage(old) == nil {
 				e.syncLinkThumb(old, had, classifyMessage(protocol.GetEditedMessage()).Core)
 				e.updateLastPreview(info.Chat, id, editedPreview)
@@ -232,6 +250,9 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 		actor := info.Sender.ToNonAD().String()
 		if result, err := e.Store.React(chat, id, actor, reaction.GetText(), info.IsFromMe); err == nil {
 			e.Emit("reaction", map[string]any{"chat_jid": chat, "message_id": id, "reactions": result})
+			if live {
+				e.noticeReaction(info, chat, id, reaction.GetText())
+			}
 		}
 		return true
 	}
@@ -241,6 +262,10 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 	out := e.mapMessageClassified(info, core, classified, original)
 	if out.ID == "" {
 		return false
+	}
+	// Lo eliminado «para mí» no vuelve ni se anuncia.
+	if e.Store.DeletedForMe(chat, out.ID) {
+		return true
 	}
 	old, oldErr := e.Store.GetMessage(chat, out.ID)
 	if oldErr == nil {
@@ -270,7 +295,12 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 			return false
 		}
 	}
-	e.emitMessage(out, live)
+	if !live {
+		e.emitMessage(out, false)
+		return true
+	}
+	mention, reply := e.addressedToMe(classified.Context)
+	e.emitMessage(out, true, map[string]any{"mentions_me": mention, "replies_me": reply, "chat_avatar": avatarKey(out.ChatJID), "sender_avatar": avatarKey(out.SenderJID)})
 	return true
 }
 

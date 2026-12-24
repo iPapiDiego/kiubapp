@@ -81,7 +81,9 @@ pub async fn wa_chat_info(window: Webview, app: AppHandle, chat_jid: String) -> 
     if !valid_chat_jid(&chat_jid) {
         return Err(invalid());
     }
-    execute(&window, &app, "chat_info", json!({"chat_jid":chat_jid})).await
+    let mut info = execute(&window, &app, "chat_info", json!({"chat_jid":chat_jid})).await?;
+    crate::commands::wa_people::bound_people(&mut info);
+    Ok(info)
 }
 
 /// Foto de perfil grande desde la caché privada del sidecar.

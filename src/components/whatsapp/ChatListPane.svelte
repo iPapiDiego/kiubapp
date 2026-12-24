@@ -22,6 +22,7 @@
   import { matchContacts } from '../../scripts/contact-matches';
   import HistoryBanner from './HistoryBanner.svelte';
   import SyncBanner from './SyncBanner.svelte';
+  import DndPill from './DndPill.svelte';
   import Icon from '../ui/Icon.svelte';
   import { MENU_ITEM_STATE, menuPointerFocus } from '../../scripts/menu-navigation';
   import { pillGlide, rowMotion } from '../../scripts/list-motion';
@@ -69,9 +70,12 @@
   const contactMatches = $derived(
     panelView === 'list' && filter === 'all' ? matchContacts(store.contactResults, query) : [],
   );
+  /** Persona sin conversación todavía, abierta desde su ficha. */
+  let looseContact = $state<{ jid: string; name: string } | null>(null);
   const selectedContact = $derived(
     selectedContactJid
-      ? contactMatches.find((chat) => chat.jid === selectedContactJid) ?? null
+      ? contactMatches.find((chat) => chat.jid === selectedContactJid)
+        ?? (looseContact?.jid === selectedContactJid ? looseContact : null)
       : null,
   );
 
@@ -289,6 +293,7 @@
       activeJid = null;
       focusedJid = null;
       selectedContactJid = null;
+      looseContact = null;
     };
     const stopTextScale = subscribeTextScale((scale) => { textScale = scale; });
     const pane = document.querySelector<HTMLElement>('#chats-pane');
@@ -298,11 +303,17 @@
       sectionActive = detail?.section === 'chats' && detail?.panel === 'whatsapp';
     };
     const onOpen = (event: Event): void => {
-      const jid = (event as CustomEvent<{ chatJid?: string }>).detail?.chatJid;
+      const { chatJid: jid, name } = (event as CustomEvent<{ chatJid?: string; name?: string }>).detail ?? {};
       if (!jid) return;
       const archived = lists.archived.find((chat) => chat.jid === jid);
       const active = lists.active.find((chat) => chat.jid === jid);
-      if (!archived && !active) return;
+      if (!archived && !active) {
+        if (!name || jid.endsWith('@g.us')) return;
+        looseContact = { jid, name };
+        panelView = 'list';
+        selectContact(jid);
+        return;
+      }
       if (menuOpen) closeMenu(false);
       selectedContactJid = null;
       if (archived) { panelView = 'archived'; activeJid = jid; focusedJid = null; }
@@ -333,6 +344,7 @@
   class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
   <SyncBanner percent={store.syncPercent} />
+  <DndPill />
   {#if store.historyNoticeVisible}
     <HistoryBanner
       chatJids={lists.active.filter((chat) => chat.kind !== 'channel').map((chat) => chat.jid)}

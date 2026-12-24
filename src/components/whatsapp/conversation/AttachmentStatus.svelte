@@ -11,9 +11,12 @@
 
   const BUTTON = 'min-h-9 rounded-full px-2 font-label underline '
     + 'focus-visible:outline-2 focus-visible:outline-primary';
+  // Los reenvíos fallidos se reintentan desde el sidecar, también notas de voz y stickers.
   const attachment = $derived(message.from_me
-    && ['image', 'video', 'audio', 'document'].includes(message.kind));
-  const retryable = $derived(message.status === 'failed' && uploads.has(message.id));
+    && (['image', 'video', 'audio', 'document'].includes(message.kind)
+      || Boolean(message.forwarded) && ['voice', 'sticker'].includes(message.kind)));
+  const resendable = $derived(Boolean(message.forwarded) && !uploads.has(message.id));
+  const retryable = $derived(message.status === 'failed' && (uploads.has(message.id) || resendable));
 
   function discard(): void {
     window.dispatchEvent(new CustomEvent('wa-attachment-discard', { detail: message }));
@@ -29,7 +32,7 @@
     text-body-sm text-on-error-container">
     <Icon name="error" class="h-4 w-4" /><span>No se envió</span>
     <button type="button" class={BUTTON} onclick={() => onretry(message)}>Reintentar</button>
-    <button type="button" class={BUTTON} onclick={discard}>Descartar</button>
+    {#if !resendable}<button type="button" class={BUTTON} onclick={discard}>Descartar</button>{/if}
   </div>
 {/if}
 

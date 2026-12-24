@@ -9,6 +9,7 @@
   import { openOfficialCall } from '../../../scripts/f5-data';
   import type { Chat } from '../../../types/wa';
   import Icon from '../../ui/Icon.svelte';
+  import InfoSound from './InfoSound.svelte';
 
   let { chat }: { chat: Chat } = $props();
   const native = isTauriRuntime();
@@ -79,6 +80,9 @@
           disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary">{option.label}</button>
     {/each}
   </div>
+{/if}
+{#if row && chat.kind !== 'broadcast' && chat.kind !== 'channel'}
+  <InfoSound {chat} />
 {/if}
 {#if error}
   <p role="alert" class="text-center font-body text-body-sm text-error">{error}</p>

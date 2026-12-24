@@ -228,7 +228,15 @@ impl WaBridge {
     pub fn request(&self, cmd: &str, args: Value) -> Result<Value, BridgeError> {
         let _sending = matches!(
             cmd,
-            "send_text" | "send_media" | "send_voice" | "status_post_text" | "status_reply"
+            "send_text"
+                | "send_media"
+                | "send_voice"
+                | "forward_message"
+                | "edit_message"
+                | "delete_message"
+                | "pin_message"
+                | "status_post_text"
+                | "status_reply"
         )
         .then(|| SendGuard::new(&self.sending));
         let id = uuid::Uuid::new_v4().to_string();
@@ -267,7 +275,10 @@ impl WaBridge {
             self.state.wait(
                 &id,
                 recv,
-                if matches!(cmd, "media_download" | "send_media" | "send_voice") {
+                if matches!(
+                    cmd,
+                    "media_download" | "send_media" | "send_voice" | "forward_message"
+                ) {
                     Duration::from_secs(180)
                 } else if cmd == "messages_older" {
                     Duration::from_secs(40)

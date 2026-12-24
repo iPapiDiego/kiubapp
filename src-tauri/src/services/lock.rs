@@ -280,6 +280,7 @@ impl LockService {
                         voice.cancel_capture();
                     }
                     inner.locked = true;
+                    retract_notices(app);
                 }
             }
             Operation::Timeout(minutes) => {
@@ -366,6 +367,7 @@ impl LockService {
                     voice.cancel_capture();
                 }
                 inner.locked = true;
+                retract_notices(&app);
                 let _ = crate::services::shell::sync_visibility(&app, true);
                 let status = state.current_status(&inner);
                 let _ = app.emit("app-lock-changed", status);
@@ -373,6 +375,15 @@ impl LockService {
         }));
     }
 }
+/// Los avisos ya entregados llevan nombre, texto o foto: fuera al bloquear.
+fn retract_notices(app: &AppHandle) {
+    if let Some(notifications) =
+        app.try_state::<crate::services::notifications::NotificationService>()
+    {
+        notifications.retract();
+    }
+}
+
 /// Operaciones admitidas desde ventanas locales confiables.
 pub enum Operation {
     Enable(String),

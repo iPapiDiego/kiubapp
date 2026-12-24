@@ -22,7 +22,7 @@ export const waMessagesSearch = async (params: import('../../types/wa').Messages
 export const waMessagesAround = async (params: import('../../types/wa').MessagesAroundParams): Promise<import('../../types/wa').MessagesListResult> => isTauriRuntime() ? invoke('wa_messages_around', { params }) : (await import('./demo-search')).demoMessagesAround(params);
 /** Pide al teléfono o al canal mensajes anteriores a los más antiguos guardados. */
 export const waMessagesOlder = (chatJid: string): Promise<import('../../types/wa').MessagesOlderResult> => invoke('wa_messages_older', { chatJid });
-export const waSendText = (params: import('../../types/wa').SendTextParams): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_text', { params });
+export const waSendText = (params: import('../../types/wa').SendTextParams): Promise<{ message: import('../../types/wa').Message }> => invoke(params.reply_chat_jid ? 'wa_send_private_reply' : 'wa_send_text', { params });
 export const waReact = (params: import('../../types/wa').ReactionParams): Promise<Record<string, never>> => invoke('wa_react', { params });
 /** Con las confirmaciones apagadas, solo los dispositivos propios se enteran de la lectura. */
 const receipts = (): import('../../types/wa').ReadReceiptsArg => ({ readReceipts: readReadReceipts() });
@@ -38,6 +38,8 @@ export const waMessageThumb = (chatJid: string, messageId: string): Promise<{ pn
 export const waGalleryList = (params: import('../../types/wa').GalleryParams): Promise<import('../../types/wa').GalleryResult> => invoke('wa_gallery_list', { params });
 export const waStarredList = (params: import('../../types/wa').StarredParams): Promise<import('../../types/wa').GalleryResult> => invoke('wa_starred_list', { params });
 export const waStar = (chatJid: string, messageId: string, starred: boolean): Promise<Record<string, never>> => invoke('wa_star', { chatJid, messageId, starred });
+/** Niveles 0–100 de un audio sin forma de onda; `null` si no se pueden calcular. */
+export const waAudioWaveform = (chatJid: string, messageId: string): Promise<number[] | null> => invoke('wa_audio_waveform', { chatJid, messageId });
 export const waMediaOpen = (chatJid: string, messageId: string): Promise<import('../../types/wa').MediaSource> => invoke('wa_media_open', { chatJid, messageId });
 /** Pide al sidecar que devuelva al sistema la memoria libre; no cierra nada. */
 export const waFreeMemory = (): Promise<void> => invoke('wa_free_memory');

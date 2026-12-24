@@ -2,6 +2,7 @@
 mod capture;
 mod encoder;
 pub mod temporary;
+pub mod waveform;
 mod worker;
 
 use encoder::EncodedVoice;

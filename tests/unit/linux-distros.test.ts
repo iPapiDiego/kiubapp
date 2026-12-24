@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const script = join(import.meta.dir, '../../scripts/linux/whatsapp.sh');
+const script = join(import.meta.dir, '../../scripts/linux/kiubapp.sh');
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
@@ -41,44 +41,64 @@ function machine(osRelease: string, commands: Record<string, string>) {
 }
 
 const rpm = `case "$*" in
-  *'%{NAME} %{ARCH}'*) printf 'whats-app x86_64' ;;
+  *'%{NAME} %{ARCH}'*) printf 'kiub-app x86_64' ;;
   -qp*) printf 1.0.1 ;;
-  -qf*) printf whats-app ;;
+  -qf*) printf kiub-app ;;
   *) exit 1 ;;
 esac`;
 const pacman = `case "$1" in
-  -Qp) echo 'whatsapp-app-nativo 1.0.1-1' ;;
-  -Qqo) echo whatsapp-app-nativo ;;
+  -Qp) echo 'kiubapp 1.0.1-1' ;;
+  -Qqo) echo kiubapp ;;
   *) exit 1 ;;
 esac`;
 
-describe('whatsapp.sh en otras distribuciones', () => {
+describe('kiubapp.sh en otras distribuciones', () => {
   test('Fedora instala el .rpm con dnf y lo quita', () => {
     const fedora = machine('ID=fedora\n', { rpm, dnf: 'exit 0' });
-    expect(fedora.run(['install', fedora.file('WhatsApp-1.0.1-1.x86_64.rpm')]).out).toContain('1.0.1 instalado');
+    expect(fedora.run(['install', fedora.file('KiubApp-1.0.1-1.x86_64.rpm')]).out).toContain('1.0.1 instalado');
     expect(fedora.sudo()).toContain('dnf install -y ');
     expect(fedora.run(['uninstall']).code).toBe(0);
-    expect(fedora.sudo()).toContain('dnf remove -y whats-app');
+    expect(fedora.sudo()).toContain('dnf remove -y kiub-app');
   });
 
   test('openSUSE usa zypper', () => {
     const suse = machine('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n', { rpm, zypper: 'exit 0' });
-    expect(suse.run(['install', suse.file('WhatsApp-1.0.1-1.x86_64.rpm')]).code).toBe(0);
+    expect(suse.run(['install', suse.file('KiubApp-1.0.1-1.x86_64.rpm')]).code).toBe(0);
     expect(suse.sudo()).toContain('zypper --non-interactive install --force --allow-unsigned-rpm ');
   });
 
   test('Manjaro instala el paquete de Arch con pacman -U y lo quita', () => {
     const manjaro = machine('ID=manjaro\nID_LIKE=arch\n', { pacman });
-    const name = 'whatsapp-app-nativo-1.0.1-1-x86_64.pkg.tar.zst';
+    const name = 'kiubapp-1.0.1-1-x86_64.pkg.tar.zst';
     expect(manjaro.run(['install', manjaro.file(name)]).out).toContain('1.0.1 instalado');
     expect(manjaro.sudo()).toContain('pacman -U --noconfirm ');
     expect(manjaro.run(['uninstall']).code).toBe(0);
-    expect(manjaro.sudo()).toContain('pacman -R --noconfirm whatsapp-app-nativo');
+    expect(manjaro.sudo()).toContain('pacman -R --noconfirm kiubapp');
+  });
+
+  test('en Arch con el paquete antiguo avisa y deja que pacman lo sustituya', () => {
+    const old = `case "$1 $2" in
+  '-Qq whatsapp-app-nativo') echo whatsapp-app-nativo ;;
+  '-Qp '*) echo 'kiubapp 1.1.0-1' ;;
+  *) exit 1 ;;
+esac`;
+    const arch = machine('ID=arch\n', { pacman: old });
+    const result = arch.run(['install', arch.file('kiubapp-1.1.0-1-x86_64.pkg.tar.zst')]);
+    expect(result.out).toContain('whatsapp-app-nativo');
+    expect(result.out).toContain('Tus datos se conservan');
+    expect(arch.sudo()).toContain('pacman -U --noconfirm --ask=4 ');
+    expect(arch.sudo()).not.toContain('pacman -R');
+  });
+
+  test('en Arch sin el paquete antiguo no responde a los conflictos por su cuenta', () => {
+    const arch = machine('ID=arch\n', { pacman });
+    arch.run(['install', arch.file('kiubapp-1.0.1-1-x86_64.pkg.tar.zst')]);
+    expect(arch.sudo()).not.toContain('--ask');
   });
 
   test('un .rpm no se instala donde no hay dnf ni zypper', () => {
     const arch = machine('ID=arch\n', { pacman });
-    const result = arch.run(['install', arch.file('WhatsApp-1.0.1-1.x86_64.rpm')]);
+    const result = arch.run(['install', arch.file('KiubApp-1.0.1-1.x86_64.rpm')]);
     expect(result.code).not.toBe(0);
     expect(result.out).toContain('no usa dnf ni zypper');
   });

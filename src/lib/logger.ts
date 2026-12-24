@@ -4,12 +4,12 @@
  */
 export const logger = {
   info(message: string): void {
-    console.info(`[whatsapp-app] ${message}`);
+    console.info(`[kiubapp] ${message}`);
   },
   warn(message: string): void {
-    console.warn(`[whatsapp-app] ${message}`);
+    console.warn(`[kiubapp] ${message}`);
   },
   error(message: string): void {
-    console.error(`[whatsapp-app] ${message}`);
+    console.error(`[kiubapp] ${message}`);
   },
 };

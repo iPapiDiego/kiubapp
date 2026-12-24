@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
-  import { waChatInfo } from '../../../lib/tauri/wa';
-  import { closeChatInfo } from '../../../scripts/chat-info-panel.svelte';
-  import { chatMediaViewer, demoChatMedia } from '../../../scripts/chat-media-viewer';
+  import { chatInfoPanel, closeChatInfo, closePerson } from '../../../scripts/chat-info-panel.svelte';
+  import { chatMediaViewer } from '../../../scripts/chat-media-viewer';
+  import { onSaverChange } from '../../../scripts/background-saver';
+  import { chatInfoCache } from '../../../scripts/people-data';
   import { initialsFor } from '../../../scripts/chats-logic';
   import type { Chat, ChatInfo } from '../../../types/wa';
   import { enterOnce } from '../../../scripts/message-motion';
@@ -15,6 +16,12 @@
   import InfoActions from './InfoActions.svelte';
   import InfoMedia from './InfoMedia.svelte';
   import InfoRows from './InfoRows.svelte';
+  import CommonGroups from './CommonGroups.svelte';
+  import GroupSections from './GroupSections.svelte';
+  import InfoFiles from './InfoFiles.svelte';
+  import MemberList from './MemberList.svelte';
+  import PersonCard from './PersonCard.svelte';
+  import { jumpFromPanel, PRESSABLE, ROW, searchInChat } from './panel-actions';
 
   let { chat }: { chat: Chat } = $props();
   let info = $state<ChatInfo | null>(null);
@@ -29,16 +36,6 @@
   const jid = $derived(chat.jid);
   const current = $derived(info?.jid === jid ? info : null);
   const subtitle = $derived(infoSubtitle(current));
-
-  async function loadInfo(target: Chat): Promise<ChatInfo> {
-    if (isTauriRuntime()) return waChatInfo(target.jid);
-    const group = target.kind === 'group' || target.kind === 'channel';
-    return {
-      jid: target.jid, name: target.name, kind: target.kind,
-      phone_formatted: group ? null : '+34 612 849 320', about: null, member_count: group ? 8 : null,
-      media_count: (await demoChatMedia(target.jid)).length, starred_count: 2,
-    };
-  }
 
   $effect(() => {
     const target = jid;
@@ -59,10 +56,20 @@
     void attempt;
     let alive = true;
     failed = false;
-    void untrack(() => loadInfo(chat))
+    void untrack(() => chatInfoCache.get(chat.jid))
       .then((value) => { if (alive) info = value; })
       .catch(() => { if (alive) failed = true; });
     return () => { alive = false; };
+  });
+
+  // Un cambio del grupo recarga; al soltar la caché (bloqueo, sesión o ahorro) no queda nada aquí.
+  onMount(() => {
+    const stopCache = chatInfoCache.subscribe((key) => {
+      if (key === null) info = null;
+      else if (key === jid) attempt += 1;
+    });
+    const stopSaver = onSaverChange((saving) => { if (!saving) attempt += 1; });
+    return () => { stopCache(); stopSaver(); };
   });
 
   // Los contadores se mantienen con los eventos de mensajes, sin repetir chat_info.
@@ -96,7 +103,8 @@
   function onKey(event: KeyboardEvent): void {
     if (!escape.claims(event) || !panel?.getClientRects().length) return;
     event.preventDefault();
-    closeChatInfo();
+    if (chatInfoPanel.person) closePerson();
+    else closeChatInfo();
   }
 
   onMount(() => {
@@ -116,7 +124,12 @@
 <aside bind:this={panel} use:enterOnce={'panel'} aria-label="Información del chat"
   class="chat-info glass-panel flex h-full min-h-0 w-[320px] shrink-0 flex-col gap-gutter-md
     overflow-y-auto border-l p-gutter-md text-on-surface">
-  <section class="glass-card relative flex flex-col items-center gap-gutter-sm rounded-3xl p-gutter-md">
+  {#if chatInfoPanel.person}
+    {#key `${chatInfoPanel.person.chatJid}|${chatInfoPanel.person.jid}`}
+      <PersonCard target={chatInfoPanel.person} />
+    {/key}
+  {:else}
+  <section class="glass-card relative flex shrink-0 flex-col items-center gap-gutter-sm rounded-3xl p-gutter-md">
     <button bind:this={closeButton} type="button" onclick={closeChatInfo} aria-label="Cerrar información"
       title="Cerrar información"
       class="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-full
@@ -150,9 +163,37 @@
   {:else if !current}
     <p role="status" class="text-center font-body text-body-sm text-on-surface-variant">Cargando…</p>
   {/if}
+  {#if current?.about}
+    <section aria-label="Info" class="glass-card rounded-3xl p-gutter-md">
+      <p dir="auto" class="select-text whitespace-pre-wrap break-words font-body text-body-md">{current.about}</p>
+    </section>
+  {/if}
+  {#if current?.group}{#key jid}<GroupSections group={current.group} />{/key}{/if}
+  {#if current || failed}
+    <section aria-label="En este chat" class="glass-card rounded-3xl p-gutter-sm">
+      <button type="button" class={ROW + PRESSABLE} onclick={searchInChat}>
+        <Icon name="search" class="h-5 w-5 shrink-0 text-primary" />Buscar en el chat
+      </button>
+      {#if current?.pinned}
+        {@const pinned = current.pinned}
+        <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(pinned.id)}>
+          <Icon name="push_pin" class="h-5 w-5 shrink-0 text-primary" />
+          <span class="min-w-0 flex-1 truncate">Fijado: {pinned.preview}</span>
+        </button>
+      {/if}
+    </section>
+  {/if}
   {#if counts.media}<InfoMedia {jid} total={counts.media} />{/if}
   {#if current || failed}
+    {#key jid}<InfoFiles {jid} />{/key}
     {#key jid}<InfoRows {jid} kind={chat.kind} starred={counts.starred} />{/key}
+  {/if}
+  {#if current?.group}
+    {#key jid}
+      <MemberList group={current.group} chatJid={jid} total={current.member_count ?? current.group.participants.length} />
+    {/key}
+  {/if}
+  {#if current?.common_groups}<CommonGroups groups={current.common_groups} />{/if}
   {/if}
 </aside>
 

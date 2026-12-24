@@ -1,5 +1,5 @@
 //! Reglas puras del aviso nativo de llamada entrante.
-use crate::services::notifications_rules::{NotificationText, GENERIC_TITLE};
+use crate::services::notifications_rules::{generic_title, NotificationText};
 use crate::services::wa_protocol::valid_chat_jid;
 use serde_json::Value;
 
@@ -67,7 +67,7 @@ pub fn call_text(notice: &CallNotice, ctx: &CallContext) -> Option<NotificationT
     let name = notice.name.trim();
     if ctx.locked || !ctx.show_content || name.is_empty() {
         return Some(NotificationText {
-            title: GENERIC_TITLE.to_string(),
+            title: generic_title(),
             body: format!("{kind}. {ANSWER_HINT}"),
         });
     }

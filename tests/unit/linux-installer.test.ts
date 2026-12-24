@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = join(import.meta.dir, '../..');
-const script = join(root, 'scripts/linux/whatsapp.sh');
+const script = join(root, 'scripts/linux/kiubapp.sh');
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
@@ -32,13 +32,13 @@ function machine(apt: boolean) {
       case "$1" in --dir) out="$2"; shift ;; --pattern) [[ "$2" == SHA256SUMS ]] || pattern="$2"; shift ;; esac
       shift
     done
-    name="WhatsApp_1.0.0\${pattern#\\*}"
+    name="KiubApp_1.0.0\${pattern#\\*}"
     printf '#!/usr/bin/env bash\\nmkdir -p squashfs-root\\n: >squashfs-root/.DirIcon\\n' >"$out/$name"
     echo "abc  $name" >"$out/SHA256SUMS" ;;
 esac`);
   if (apt) {
     fake('apt-get', 'exit 0');
-    fake('dpkg-query', '[[ "$1" == -S ]] && echo "whats-app: $2" || printf 1.0.0');
+    fake('dpkg-query', '[[ "$1" == -S ]] && echo "kiub-app: $2" || printf 1.0.0');
     fake('sudo', 'echo "$@" >>"$HOME/sudo.log"');
   }
   const home = join(dir, 'home');
@@ -50,7 +50,7 @@ esac`);
   return { home, run };
 }
 
-describe('whatsapp.sh con órdenes falsas', () => {
+describe('kiubapp.sh con órdenes falsas', () => {
   test('update --forzar reinstala el .deb aunque sea la misma versión', () => {
     const { home, run } = machine(true);
     expect(run(['update', '--forzar']).exitCode).toBe(0);
@@ -68,6 +68,21 @@ describe('whatsapp.sh con órdenes falsas', () => {
     expect(run(['uninstall']).exitCode).toBe(0);
     expect(existsSync(app)).toBe(false);
     expect(existsSync(entry)).toBe(false);
+  });
+
+  test.each([
+    ['con copia previa la restaura', true, true, 'la del usuario\n'],
+    ['sin copia la borra', true, false, null],
+    ['si no es nuestra no la toca', false, true, 'ajena\n'],
+  ])('al desinstalar, la entrada KiubApp.desktop: %s', (_, ours, backup, expected) => {
+    const { home, run } = machine(false);
+    const apps = join(home, '.local/share/applications');
+    mkdirSync(apps, { recursive: true });
+    const entry = join(apps, 'KiubApp.desktop');
+    writeFileSync(entry, ours ? '[Desktop Entry]\nX-KiubApp-Custom=true\n' : 'ajena\n');
+    if (backup) writeFileSync(`${entry}.original`, 'la del usuario\n');
+    expect(run(['uninstall']).exitCode).toBe(0);
+    expect(existsSync(entry) ? readFileSync(entry, 'utf8') : null).toBe(expected);
   });
 
   test('sin confirmación no cambia nada', () => {

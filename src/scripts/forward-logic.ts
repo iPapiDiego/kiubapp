@@ -1,0 +1,102 @@
+import type { Chat, Message, MessageKind } from '../types/wa';
+
+export const MAX_TARGETS = 5;
+/** Envíos (mensajes × chats) que admite una confirmación. */
+export const MAX_SENDS = 30;
+/** A partir de aquí WhatsApp lo rotula como reenviado muchas veces. */
+const FREQUENT_SCORE = 5;
+const FORWARDABLE: readonly MessageKind[] = ['text', 'image', 'video', 'audio', 'voice', 'document', 'sticker'];
+
+/**
+ * Chats elegibles: hasta 5, sin pasar de 30 envíos; lo «reenviado muchas veces»
+ * solo va a uno. Con más de 30 mensajes no queda ninguno.
+ */
+export function maxTargets(messages: readonly Message[]): number {
+  const room = Math.min(MAX_TARGETS, Math.floor(MAX_SENDS / Math.max(1, messages.length)));
+  return messages.some((message) => (message.forwarded ?? 0) >= FREQUENT_SCORE) ? Math.min(1, room) : room;
+}
+
+/** Pausa variable entre envíos: de 400 a 900 ms. */
+export const forwardDelay = (random = Math.random()): number => 400 + Math.round(random * 500);
+
+export interface ForwardRun<T> {
+  /** Devuelve falso si no llegó a salir porque ya se había cortado. */
+  send: (item: T) => Promise<boolean>;
+  stopped: () => boolean;
+  pause: () => Promise<void>;
+  progress: (done: number) => void;
+}
+
+/** Envía de uno en uno con pausa; al cortarse, lo que falta no se toca. */
+export async function runForward<T>(items: readonly T[], run: ForwardRun<T>): Promise<number> {
+  let done = 0;
+  for (const item of items) {
+    if (done > 0) await run.pause();
+    if (run.stopped() || !(await run.send(item))) break;
+    run.progress(++done);
+  }
+  return done;
+}
+
+export function forwardedLabel(score: number | undefined): string {
+  if (!score) return '';
+  return score >= FREQUENT_SCORE ? 'Reenviado muchas veces' : 'Reenviado';
+}
+
+/** Nunca ver una vez, eliminados, llamadas, no compatibles ni envíos sin terminar. */
+export function canForward(message: Message): boolean {
+  if (message.view_once || message.status === 'pending' || message.status === 'failed') return false;
+  if (!FORWARDABLE.includes(message.kind)) return false;
+  return message.kind === 'text' ? Boolean(message.text) : message.media !== null;
+}
+
+/** Solo personas y grupos: nunca canales, difusión ni estados. */
+function writableJid(jid: string): boolean {
+  return /^[0-9]+@(s\.whatsapp\.net|lid)$/.test(jid) || /^[0-9]+(-[0-9]+)?@g\.us$/.test(jid);
+}
+
+function canReceive(chat: Chat, blocked: ReadonlySet<string> | null): boolean {
+  if (!writableJid(chat.jid) || chat.is_community || blocked?.has(chat.jid)) return false;
+  // Sin la lista de permisos, los grupos de avisos se dan por cerrados.
+  return blocked !== null || !chat.is_announcement;
+}
+
+const normalize = (value: string): string =>
+  value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+export interface Destinations { recent: Chat[]; groups: Chat[]; contacts: Chat[] }
+
+/** Recientes por actividad, demás grupos escribibles y contactos sin conversación. */
+export function destinations(
+  chats: readonly Chat[],
+  contacts: readonly Chat[],
+  query: string,
+  blocked: ReadonlySet<string> | null,
+  recentLimit = 8,
+): Destinations {
+  const needle = normalize(query);
+  const seen = new Set<string>();
+  const usable = [...chats, ...contacts].filter((chat) => {
+    if (seen.has(chat.jid) || !canReceive(chat, blocked)) return false;
+    seen.add(chat.jid);
+    return !needle || normalize(chat.name).includes(needle);
+  });
+  const recent = usable
+    .filter((chat) => chat.last && !chat.contact_only)
+    .sort((a, b) => (b.last?.timestamp ?? 0) - (a.last?.timestamp ?? 0))
+    .slice(0, needle ? usable.length : recentLimit);
+  const shown = new Set(recent.map((chat) => chat.jid));
+  const rest = usable.filter((chat) => !shown.has(chat.jid))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return {
+    recent,
+    groups: rest.filter((chat) => chat.jid.endsWith('@g.us')),
+    contacts: rest.filter((chat) => !chat.jid.endsWith('@g.us')),
+  };
+}
+
+/** Marca o desmarca un destino sin pasar del máximo. */
+export function toggleTarget(selected: readonly Chat[], chat: Chat, max = MAX_TARGETS): Chat[] {
+  if (selected.some((item) => item.jid === chat.jid)) return selected.filter((item) => item.jid !== chat.jid);
+  return selected.length >= max ? [...selected] : [...selected, chat];
+}

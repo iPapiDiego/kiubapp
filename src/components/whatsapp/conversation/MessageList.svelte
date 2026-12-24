@@ -32,7 +32,7 @@
     createMessageMotion, createTypingExit, enterOnce, enterRow, popButton, type TypingPhase,
   } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
-  import MessageBubble from './MessageBubble.svelte';
+  import MessageRow from './MessageRow.svelte';
   import TypingRow from './TypingRow.svelte';
   import CallRow from './CallRow.svelte';
   import MessagesSkeleton from './MessagesSkeleton.svelte';
@@ -397,24 +397,16 @@
               {:else if row.kind === 'call'}
                 <CallRow call={row.call} />
               {:else}
-                <div
-                  use:enterRow={{
-                    take: () => motion.enter((row.group ?? [row.message]).map((item) => item.id)),
-                    className: row.message.from_me ? 'msg-enter-out' : 'msg-enter-in',
-                  }}
-                >
-                  <MessageBubble
-                    message={row.message}
-                    group={row.group}
-                    author={row.author}
-                    onreact={(emoji) => onreact(row.message, emoji)}
-                    onreply={onreply}
-                    {onstar}
-                    onretry={onretrymessage}
-                    retrying={isRetrying(row.message)}
-                    {readOnly}
-                  />
-                </div>
+                <MessageRow
+                  {row}
+                  take={() => motion.enter((row.group ?? [row.message]).map((item) => item.id))}
+                  {onreact}
+                  {onreply}
+                  {onstar}
+                  onretry={onretrymessage}
+                  retrying={isRetrying(row.message)}
+                  {readOnly}
+                />
               {/if}
             </div>
           {/each}

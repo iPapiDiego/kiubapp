@@ -3,6 +3,7 @@ import type {
   ChatPinnedEvent, Message, MessageDeletedEvent, MessageStatusEvent, PinnedMessage,
   PresenceEvent, ReactionEvent,
 } from '../types/wa';
+import type { DemoChange } from '../types/message-actions';
 import type { ChatSelection } from './conversation-bus';
 
 export interface ConversationEventHandlers {
@@ -11,10 +12,24 @@ export interface ConversationEventHandlers {
   /** Cambio de un mensaje ya cargado (edición, destacado): no añade filas. */
   applyEdit: (message: Message) => void;
   applyStatus: (event: MessageStatusEvent) => void;
-  removeMessage: (jid: string, id: string) => void;
+  /** `removed` es «para mí»: la fila desaparece en vez de quedar como eliminada. */
+  removeMessage: (jid: string, id: string, removed?: boolean) => void;
   applyReaction: (messageId: string, reactions: ReactionEvent['reactions']) => void;
   applyPinned: (pinned: PinnedMessage | null) => void;
   applyPresence: (event: PresenceEvent) => void;
+}
+
+/** En la demo las acciones de mensaje simulan aquí lo que anunciaría el sidecar. */
+function demoEvents(handlers: ConversationEventHandlers): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onChange = (event: Event): void => {
+    const change = (event as CustomEvent<DemoChange>).detail;
+    if (change.type === 'edit') handlers.applyEdit(change.message);
+    else if (change.type === 'pinned') handlers.applyPinned(change.pinned);
+    else handlers.removeMessage(change.chat_jid, change.id, change.removed);
+  };
+  window.addEventListener('wa-demo-change', onChange);
+  return () => window.removeEventListener('wa-demo-change', onChange);
 }
 
 /** Registra los eventos wa:// de la conversación activa (solo Tauri). */
@@ -22,7 +37,7 @@ export function startConversationEvents(
   native: boolean,
   handlers: ConversationEventHandlers,
 ): () => void {
-  if (!native) return () => {};
+  if (!native) return demoEvents(handlers);
   let disposed = false;
   const listeners: UnlistenFn[] = [];
   const addListener = (fn: UnlistenFn): void => {
@@ -46,7 +61,7 @@ export function startConversationEvents(
     }),
     listen<MessageDeletedEvent>('wa://message-deleted', ({ payload }) => {
       if (!payload || typeof payload.chat_jid !== 'string' || typeof payload.id !== 'string') return;
-      handlers.removeMessage(payload.chat_jid, payload.id);
+      handlers.removeMessage(payload.chat_jid, payload.id, payload.removed === true);
     }),
     listen<ReactionEvent>('wa://reaction', ({ payload }) => {
       const active = handlers.activeChat();

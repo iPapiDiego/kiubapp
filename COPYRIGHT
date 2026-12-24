@@ -1,4 +1,4 @@
-WhatsApp de escritorio (cliente no oficial)
+KiubApp — cliente de escritorio no oficial para WhatsApp
 Copyright (c) 2026 Diego AP
 
 SPDX-License-Identifier: GPL-3.0-only
@@ -17,7 +17,7 @@ Cada componente de terceros conserva su propia licencia: ver
 THIRD_PARTY_NOTICES.md.
 
 El código fuente de cada versión está en su etiqueta vX.Y.Z de
-https://github.com/iPapiDiego/whatsapp-app
+https://github.com/iPapiDiego/kiubapp
 
 Proyecto no oficial, sin relación con WhatsApp ni con Meta. "WhatsApp", su
 logotipo y "Meta" son marcas de sus propietarios, y esta licencia no concede

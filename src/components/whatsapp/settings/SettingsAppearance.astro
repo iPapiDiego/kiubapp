@@ -3,6 +3,7 @@ import Toggle from '../../ui/Toggle.astro';
 import GlassExtremeToggle from './GlassExtremeToggle.astro';
 import SettingsAccent from './SettingsAccent.astro';
 import SettingsCard from './SettingsCard.astro';
+import SettingsIdentity from './SettingsIdentity.astro';
 import { listThemes } from '../../../scripts/themes';
 import { ACRYLIC_MATERIAL, GLASS_MATERIALS } from '../../../scripts/glass-preferences';
 import { TEXT_SCALE_OPTIONS } from '../../../scripts/text-scale';
@@ -60,6 +61,7 @@ const glasses = [
     </div>
   </SettingsCard>
   <SettingsAccent />
+  <SettingsIdentity />
   <div id="desktop-glass-controls" hidden>
     <SettingsCard title="Transparencia" description="Cuánto se ve el fondo a través de la ventana">
       <div class="flex flex-col gap-gutter-md">

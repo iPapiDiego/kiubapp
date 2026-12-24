@@ -1,9 +1,12 @@
 # Empaqueta para Arch, Manjaro y EndeavourOS lo ya compilado: reutiliza el .deb de la
 # misma ejecución, no compila nada. Se construye con packaging/arch/build.sh.
-pkgname=whatsapp-app-nativo
+pkgname=kiubapp
 pkgver=${WA_VERSION:?falta WA_VERSION}
 pkgrel=1
-pkgdesc='Cliente de escritorio ligero de WhatsApp (no oficial)'
+pkgdesc='Cliente de escritorio no oficial para WhatsApp'
+provides=('whatsapp-app-nativo')
+conflicts=('whatsapp-app-nativo')
+replaces=('whatsapp-app-nativo')
 arch=('x86_64')
 license=('GPL-3.0-only')
 depends=('glibc' 'gcc-libs' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'alsa-lib' 'dbus'
@@ -18,4 +21,6 @@ package() {
   # El .deb ya trae binarios, .desktop, iconos, metainfo y el complemento de GStreamer.
   bsdtar -xOf "$srcdir/app.deb" 'data.tar*' | bsdtar -xf - -C "$pkgdir"
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir/LICENSE" "$srcdir/COPYRIGHT" "$srcdir/THIRD_PARTY_NOTICES.md"
+  # Los textos de terceros los genera la compilación y ya vienen en el .deb.
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$pkgdir/usr/share/licenses/kiub-app/THIRD_PARTY_LICENSES.txt"
 }

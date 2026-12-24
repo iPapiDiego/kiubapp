@@ -68,6 +68,33 @@ func main() {
 					_ = w.Success(c.ID, data)
 				}
 			})
+		case "person_info", "messages_by_sender", "resolve_mentions":
+			c := command
+			client.BeginPeople(c.Cmd, c.People, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
+		case "edit_message", "delete_message", "pin_message", "message_info", "chat_permissions", "forward_limit":
+			c := command
+			client.BeginAction(c.Cmd, c.Action, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
+		case "forward_message", "forward_blocked":
+			c := command
+			client.BeginForward(c.Cmd, c.Forward, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
 		case "set_presence":
 			c := command
 			available := c.Conversation.Available != nil && *c.Conversation.Available

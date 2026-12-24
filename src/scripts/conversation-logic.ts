@@ -241,6 +241,8 @@ export function createPendingMessage(input: PendingInput): Message {
     media: null,
     quoted: input.replyTo
       ? {
+          // Responder en privado: la cita es de otro chat (el grupo).
+          ...(input.replyTo.chat_jid !== input.chatJid ? { chat_jid: input.replyTo.chat_jid } : {}),
           id: input.replyTo.id,
           sender_name: input.replyTo.from_me ? 'Tú' : input.replyTo.sender_name,
           preview: messagePreview(input.replyTo),

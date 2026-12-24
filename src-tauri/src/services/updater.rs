@@ -33,7 +33,10 @@ pub use network::version_is_newer;
 pub use release_page::release_page_url;
 pub use service::UpdaterService;
 
-const REPO: &str = "iPapiDiego/whatsapp-app";
+const REPO: &str = "iPapiDiego/kiubapp";
+/// Nombre anterior del repositorio. La 1.0.1 solo admite descargas con esta ruta, así que
+/// `latest.json` la sigue usando y GitHub la redirige.
+const LEGACY_REPO: &str = "iPapiDiego/whatsapp-app";
 const API_BASE: &str = "https://api.github.com";
 const KEYRING_SERVICE: &str = "com.whatsapp-app.desktop";
 const KEYRING_ACCOUNT: &str = "github-updater-token";
@@ -331,6 +334,10 @@ mod plugin_tests;
 #[cfg(test)]
 #[path = "updater_public_tests.rs"]
 mod public_tests;
+#[cfg(test)]
+#[path = "updater_rename_tests.rs"]
+mod rename_tests;
+
 #[cfg(test)]
 #[path = "updater_state_tests.rs"]
 mod state_tests;

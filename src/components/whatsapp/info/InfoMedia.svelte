@@ -22,7 +22,7 @@
 
 <section aria-labelledby="chat-info-media" class="glass-card rounded-3xl p-gutter-md">
   <div class="flex items-center justify-between gap-gutter-sm">
-    <h3 id="chat-info-media" class="font-title text-title-md text-on-surface">Multimedia</h3>
+    <h3 id="chat-info-media" class="font-title text-title-md text-on-surface">Fotos y vídeos</h3>
     <button type="button" onclick={() => openChatMedia(jid)}
       class="min-h-11 rounded-full px-gutter-sm font-label text-label-md text-primary hover:underline
         focus-visible:outline-2 focus-visible:outline-primary">Ver todo ({total})</button>

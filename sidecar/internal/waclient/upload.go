@@ -92,7 +92,7 @@ func (c *Client) reserveMedia(jid types.JID, a protocol.MediaArgs) (*store.Messa
 	}
 	pending := "pending"
 	item := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own, SenderName: "Tú", FromMe: true,
-		Timestamp: time.Now().Unix(), Kind: "voice", Media: &store.Media{MIME: "audio/ogg; codecs=opus", Duration: *a.Seconds, FileName: "Nota de voz.ogg"},
+		Timestamp: time.Now().Unix(), Kind: "voice", Media: &store.Media{MIME: "audio/ogg; codecs=opus", Duration: *a.Seconds, FileName: "Nota de voz.ogg", Waveform: store.NormalizeWaveform(a.Waveform)},
 		Reactions: []store.Reaction{}, ClientID: *a.ClientID, Status: &pending}
 	if err := c.chats.PutMessage(item); err != nil {
 		return nil, false, err
@@ -145,6 +145,7 @@ func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.
 		m.Kind = "voice"
 		m.Media.FileName = "Nota de voz.ogg"
 		m.Media.Duration = *a.Seconds
+		m.Media.Waveform = store.NormalizeWaveform(a.Waveform)
 	}
 	pending := "pending"
 	m.Status = &pending

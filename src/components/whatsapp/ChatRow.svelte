@@ -6,6 +6,8 @@
   import { typingText } from '../../scripts/group-authors';
   import { openChatMenuFromRow } from '../../scripts/chat-menu.svelte';
   import { chatPreview } from '../../scripts/chat-preview';
+  import { mentionPerson } from '../../scripts/mentions.svelte';
+  import { mentionText } from '../../scripts/mentions-logic';
   import { lastActivity } from '../../scripts/call-log';
   import { formatChatTime, formatUnread, initialsFor, supportsOnlinePresence } from '../../scripts/chats-logic';
   import {
@@ -199,7 +201,7 @@
               class="h-4 w-4 shrink-0 {active ? 'text-on-surface' : 'text-on-surface-variant'}"
             />
           {/if}
-          <span class="truncate">{previewText}</span>
+          <span class="truncate">{mentionText(previewText, mentionPerson)}</span>
         {:else}
           <span class="truncate">Sin mensajes</span>
         {/if}

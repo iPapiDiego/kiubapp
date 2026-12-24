@@ -5,7 +5,8 @@ import {
 import type { ChatPresenceState, Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
 import { ConversationCache, trimWhileSaving } from './conversation-cache';
-import { ConversationOutbox } from './conversation-outbox';
+import { clientIdFromMessageId, ConversationOutbox } from './conversation-outbox';
+import { retryForward } from './forward.svelte'; import { takePrivateReply } from './private-reply';
 import { receiveInWindow } from './conversation-history';
 import { clearStickerCache } from './conversation-media';
 import {
@@ -13,18 +14,20 @@ import {
 } from './conversation-bus';
 import { demoConversation } from './conversation-demo';
 import { startConversationEvents } from './conversation-events';
+import { watchPendingRead } from './conversation-read-watch';
 import { createMediaCommands, sendTurn, uploads, type MediaActionHost } from './conversation-media-actions';
 import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import { createReactions } from './conversation-reactions';
 import { startPresence } from './presence'; import { presenceAfterMessage } from './group-authors';
 import {
   applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, createLiveJournal,
-  createPendingMessage, DraftStore, isReadOnlyKind, presenceFromEvent, removeMessage, sortMessages, upsertMessage,
+  createPendingMessage, DraftStore, isReadOnlyKind, presenceFromEvent, sortMessages, upsertMessage,
 } from './conversation-logic';
 import { retryUntil } from './retry';
 import {
   canRetryOlder, mergeOlderMessages, runLoadOlder, type OlderPhase,
 } from './conversation-older';
+import { applyDeletion } from './action-rules';
 import { readDemoHistory } from './demo-history';
 const FIRST_PAGE_ATTEMPTS = 4;
 /** Estado y efectos de la conversación activa, separado de la vista Svelte. */
@@ -143,6 +146,7 @@ export function createConversationController(native: boolean) {
     }
     chat = { ...selection };
     clearConversation();
+    replyTo = takePrivateReply(selection.jid);
     reportActiveChat();
     if (!native) {
       const demo = demoConversation(selection);
@@ -245,6 +249,7 @@ export function createConversationController(native: boolean) {
   }
   function retryMessage(message: Message): void {
     if (uploads.has(message.id)) return media.retry(message);
+    if (message.forwarded && message.kind !== 'text') return void retryForward(message, clientIdFromMessageId(message.id) ?? '');
     sendQueued(message);
   }
   function sendQueued(message: Message): Promise<void> {
@@ -317,9 +322,7 @@ export function createConversationController(native: boolean) {
     setError: (message) => { actionError = message; },
     clearError: () => { actionError = ''; },
   });
-  function react(message: Message, emoji: string): void {
-    reactions.react(message, emoji);
-  }
+  function react(message: Message, emoji: string): void { reactions.react(message, emoji); }
   function setReply(message: Message | null): void {
     if (isReadOnly()) return;
     replyTo = message;
@@ -364,17 +367,7 @@ export function createConversationController(native: boolean) {
       reportActiveChat();
     };
     const onDiscard = (event: Event): void => media.discard((event as CustomEvent<Message>).detail);
-    const onFocus = (): void => {
-      if (pendingRead) markReadIfVisible();
-    };
-    const onScroll = (event: Event): void => {
-      if (!pendingRead) return;
-      const target = event.target;
-      if (!(target instanceof HTMLElement) || !target.matches('#conversation-slot [role="log"]')) {
-        return;
-      }
-      if (atConversationBottom()) markReadIfVisible();
-    };
+    const stopReading = watchPendingRead(() => pendingRead, markReadIfVisible);
     const stopPresence = startPresence(); const stopSaver = trimWhileSaving(cache, () => chat?.jid);
     const onViewChange = (): void => {
       clearDropped();
@@ -409,10 +402,7 @@ export function createConversationController(native: boolean) {
     window.addEventListener('shell-lock-changed', onLock);
     window.addEventListener('shell-view-changed', onViewChange);
     window.addEventListener('wa-state-change', onState);
-    window.addEventListener('focus', onFocus);
     window.addEventListener('wa-attachment-discard', onDiscard);
-    document.addEventListener('visibilitychange', onFocus);
-    document.addEventListener('scroll', onScroll, true);
     const stopEvents = startConversationEvents(native, {
       activeChat: () => (locked ? null : chat),
       upsertIncoming: (message) => {
@@ -424,11 +414,11 @@ export function createConversationController(native: boolean) {
           if (atConversationBottom()) markReadIfVisible();
         }
       },
-      applyEdit: (message) => apply((list) => (list.some((item) => item.id === message.id) ? upsertMessage(list, message) : list)),
+      applyEdit: (message) => { if (message.edited) outbox.remove(message.chat_jid, message.id); apply((list) => (list.some((item) => item.id === message.id) ? upsertMessage(list, message) : list)); },
       applyStatus: (event) => { apply((list) => applyStatusEvent(list, event)); messages.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); },
-      removeMessage: (jid, id) => {
+      removeMessage: (jid, id, removed) => {
         outbox.remove(jid, id); uploads.remove(id); cache.delete(jid);
-        if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; apply((list) => removeMessage(list, id)); }
+        if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; apply((list) => applyDeletion(list, id, removed)); }
       },
       applyReaction: (id, next) => {
         reactions.applyEvent(id, next);
@@ -448,11 +438,8 @@ export function createConversationController(native: boolean) {
       window.removeEventListener('wa-state-change', onState);
       stopAccount();
       if (native) void waSetActiveChat(null).catch(() => {});
-      window.removeEventListener('focus', onFocus);
       window.removeEventListener('wa-attachment-discard', onDiscard);
-      document.removeEventListener('visibilitychange', onFocus);
-      document.removeEventListener('scroll', onScroll, true);
-      stopPresence(); stopSaver();
+      stopPresence(); stopSaver(); stopReading();
       stopEvents();
       stopMedia();
       demoTimers.forEach((timer) => clearTimeout(timer));

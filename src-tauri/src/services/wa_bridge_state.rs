@@ -237,6 +237,15 @@ impl BridgeState {
             {
                 Some(("wa://chat-pinned", data))
             }
+            "group_changed"
+                if !locked
+                    && data
+                        .get("jid")
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://group-changed", data))
+            }
             "message_status" => Some(("wa://message-status", data)),
             "message_deleted" => Some(("wa://message-deleted", data)),
             "sync_progress" => Some(("wa://sync-progress", data)),
@@ -295,6 +304,10 @@ mod wa_bridge_lock_tests;
 #[cfg(test)]
 #[path = "wa_bridge_chat_pinned_tests.rs"]
 mod wa_bridge_chat_pinned_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_group_tests.rs"]
+mod wa_bridge_group_tests;
 
 #[cfg(test)]
 #[path = "wa_bridge_media_tests.rs"]

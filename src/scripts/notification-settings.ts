@@ -5,9 +5,12 @@ import {
   openNotificationSettings,
   sendTestNotification,
   setNotificationPreferences,
+  setNotificationReadReceipts,
 } from '../lib/tauri/notifications';
+import { subscribeReadReceipts } from './receipts-preference';
 import { permissionView } from './notification-status';
 import type { LockStatus, NotificationPreferences } from '../types';
+import type { NotificationKind } from '../types/notifications';
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   enabled: false,
@@ -73,7 +76,8 @@ function setupPermissionRow(): () => void {
     );
   });
   test.addEventListener('click', () => {
-    void sendTestNotification()
+    const kind = get<HTMLSelectElement>('notifications-test-kind').value as NotificationKind;
+    void sendTestNotification(kind)
       .then(() => setNotificationMessage('Aviso de prueba enviado.'))
       .catch(() => setNotificationMessage('No se pudo enviar el aviso de prueba.', true))
       .finally(refresh);
@@ -100,6 +104,14 @@ export function setupNotificationSettings(native: boolean): void {
     .then(({ setupNotificationOpen }) => setupNotificationOpen())
     .catch(() => {});
   const refreshPermission = setupPermissionRow();
+  // Rust necesita saber si «Marcar como leído» desde un aviso envía el recibo.
+  let receipts = true;
+  const syncReceipts = (): void => void setNotificationReadReceipts(receipts).catch(() => {});
+  const unsubscribe = subscribeReadReceipts((enabled) => {
+    receipts = enabled;
+    syncReceipts();
+  });
+  window.addEventListener('pagehide', unsubscribe, { once: true });
   const load = (): void => {
     refreshPermission();
     void getNotificationPreferences()
@@ -114,7 +126,9 @@ export function setupNotificationSettings(native: boolean): void {
   };
   const onLock = (event: Event): void => {
     const status = (event as CustomEvent<LockStatus>).detail;
-    if (!status?.locked) load();
+    if (status?.locked) return;
+    syncReceipts();
+    load();
   };
   window.addEventListener('shell-lock-changed', onLock);
   window.addEventListener('pagehide', () => window.removeEventListener('shell-lock-changed', onLock), {

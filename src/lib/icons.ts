@@ -13,6 +13,7 @@ import campaign from '../assets/icons/campaign.svg?raw';
 import chat from '../assets/icons/chat.svg?raw';
 import chat_bubble_fill from '../assets/icons/chat_bubble_fill.svg?raw';
 import check from '../assets/icons/check.svg?raw';
+import forward from '../assets/icons/forward.svg?raw';
 import check_box from '../assets/icons/check_box.svg?raw';
 import check_circle from '../assets/icons/check_circle.svg?raw';
 import chevron_right from '../assets/icons/chevron_right.svg?raw';
@@ -100,6 +101,7 @@ export const ICONS = {
   chat_bubble_fill,
   check,
   check_box,
+  forward,
   check_circle,
   chevron_right,
   close,
