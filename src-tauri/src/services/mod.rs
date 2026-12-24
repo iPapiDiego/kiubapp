@@ -2,6 +2,7 @@
 
 pub mod cache;
 pub mod graphics;
+pub mod graphics_plan;
 pub mod identity;
 pub mod identity_apply;
 pub mod lock;
@@ -25,6 +26,7 @@ mod notifications_rules;
 pub mod notifications_system;
 pub mod session;
 pub mod shell;
+pub mod startup;
 pub mod tray;
 #[cfg(test)]
 pub mod unread;

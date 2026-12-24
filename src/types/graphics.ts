@@ -14,6 +14,12 @@ export interface GraphicsBootstrap {
   titlebar: boolean;
   /** `gtk-decoration-layout` del escritorio. */
   buttons: string;
+  /** Por qué se abrió en modo seguro; vacío si no. */
+  safeMode: '' | 'manual' | 'auto';
+  /** `false` quita `contain` de las filas (variante de diagnóstico). */
+  contain: boolean;
+  /** Prueba de pintado de CI. */
+  paintTest: boolean;
 }
 
 declare global {
@@ -37,6 +43,13 @@ export interface GraphicsStatus {
   /** El escritorio ofrece desenfoque a la app. */
   blur: boolean;
   titlebar: TitlebarStyle;
+  /** «Ventana transparente» puede encenderse en este equipo. */
+  transparencyAvailable: boolean;
+  /** Lo guardado, o lo que toca por defecto. */
+  transparencyWanted: boolean;
+  safeMode: boolean;
+  /** WebKit propaga los daños. */
+  damage: boolean;
   dmabuf: boolean;
   cpuPainting: boolean;
   /** Identificador de la compilación (commit). */

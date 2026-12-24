@@ -131,6 +131,7 @@ else
       package=kiubapp; files="$(pacman -Qlq "$package")" ;;
   esac
   check_libs /usr/bin/whatsapp-app
+  [[ -x /usr/bin/kiubapp-diagnostico ]] || die 'falta /usr/bin/kiubapp-diagnostico'
   [[ -x /usr/bin/wa-sidecar ]] || die 'falta /usr/bin/wa-sidecar'
   entry="$(grep '\.desktop$' <<<"$files" | head -n 1)"
   cat "$entry"

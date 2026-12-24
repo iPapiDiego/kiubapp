@@ -193,6 +193,8 @@ pub fn run() {
             commands::graphics::set_titlebar_style,
             commands::graphics::set_graphics_test,
             commands::graphics::set_window_blur,
+            commands::graphics::set_window_transparency,
+            commands::graphics::confirm_startup,
             commands::graphics::quit_app,
             commands::lock::lock_status,
             commands::lock::enable_pin,

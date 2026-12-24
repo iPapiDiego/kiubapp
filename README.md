@@ -183,7 +183,9 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 **Después de instalar:** busca **KiubApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
 
-En Linux la barra de la ventana va integrada en la app; en **Ajustes > Apariencia** puedes volver a la del sistema. Si algo va a tirones, **Ajustes > Acerca de > Prueba de rendimiento** mide con datos inventados y deja el resultado listo para copiar.
+En Linux se usa la barra de la ventana del sistema; en **Ajustes > Apariencia** puedes probar la integrada (experimental). Con el controlador de NVIDIA la ventana transparente viene apagada.
+
+**Si la ventana sale en blanco o solo se pinta a trozos:** sal de la app y ábrela con «Abrir en modo seguro» (clic derecho en su icono del menú) o con `whatsapp-app --modo-seguro`. Para averiguar qué combinación va bien en tu equipo, ejecuta `kiubapp-diagnostico` en una terminal y copia el resumen. Si algo va a tirones, **Ajustes > Acerca de > Prueba de rendimiento** mide con datos inventados y deja el resultado listo para copiar.
 
 **Aspecto según el escritorio.** Nada de esto está probado todavía en un equipo real: la columna dice lo que la app intenta hacer.
 

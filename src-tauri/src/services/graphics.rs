@@ -21,8 +21,9 @@ pub enum GraphicsMode {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TitlebarStyle {
-    #[default]
+    /// La pinta la interfaz. Experimental, apagada por defecto.
     Integrated,
+    #[default]
     System,
 }
 
@@ -38,8 +39,13 @@ pub enum GraphicsTest {
 pub struct Preferences {
     #[serde(default)]
     pub mode: GraphicsMode,
-    #[serde(default)]
+    /// Se guarda como `bar`: la clave antigua `titlebar` se escribía siempre con el valor
+    /// por defecto de entonces (integrada), así que no dice que nadie la eligiera.
+    #[serde(default, rename = "bar")]
     pub titlebar: TitlebarStyle,
+    /// `None`: lo que convenga al equipo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transparency: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test: Option<GraphicsTest>,
 }

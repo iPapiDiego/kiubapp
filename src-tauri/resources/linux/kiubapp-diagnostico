@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Prueba la ventana con distintas combinaciones gráficas y guarda un resumen sin datos
+# personales. Usa la sesión normal y no cambia ningún ajuste.
+#   kiubapp-diagnostico          todas las variantes
+#   kiubapp-diagnostico 2 4      solo esas
+set -u
+
+app="${KIUB_APP:-whatsapp-app}"
+out="$HOME/kiubapp-diagnostico.txt"
+
+variants=(
+  "Modo seguro (barra del sistema, opaca, sin DMABUF)|KIUB_MODO_SEGURO=1"
+  "Opaca, barra del sistema|KIUB_BARRA=sistema KIUB_TRANSPARENCIA=0 KIUB_DMABUF=1"
+  "Transparente, sin repintado parcial, sin desenfoque|KIUB_BARRA=sistema KIUB_TRANSPARENCIA=1 KIUB_DMABUF=1 KIUB_DANOS=0 KIUB_DESENFOQUE=0"
+  "Transparente, sin repintado parcial, con desenfoque|KIUB_BARRA=sistema KIUB_TRANSPARENCIA=1 KIUB_DMABUF=1 KIUB_DANOS=0"
+  "Transparente, con repintado parcial|KIUB_BARRA=sistema KIUB_TRANSPARENCIA=1 KIUB_DMABUF=1 KIUB_DANOS=1"
+  "Barra integrada, opaca|KIUB_BARRA=integrada KIUB_TRANSPARENCIA=0 KIUB_DMABUF=1"
+  "Barra integrada, transparente|KIUB_BARRA=integrada KIUB_TRANSPARENCIA=1 KIUB_DMABUF=1 KIUB_DANOS=0"
+  "Opaca, dibujando con la CPU|KIUB_BARRA=sistema KIUB_TRANSPARENCIA=0 KIUB_CPU=1"
+  "Opaca, filas sin contain|KIUB_BARRA=sistema KIUB_TRANSPARENCIA=0 KIUB_CONTAIN=0"
+)
+
+if ! command -v "$app" >/dev/null; then
+  echo "No encuentro $app." >&2
+  exit 1
+fi
+if pgrep -x whatsapp-app >/dev/null; then
+  echo 'KiubApp está abierta. Sal del todo (bandeja > Salir, o Ajustes > Salir de la app) y repite.' >&2
+  exit 1
+fi
+
+ask() {
+  local answer
+  read -r -p "$1 (s/n) " answer
+  [[ "$answer" == [sS]* ]] && echo sí || echo no
+}
+
+chosen=("$@")
+[[ ${#chosen[@]} -gt 0 ]] || chosen=($(seq 1 ${#variants[@]}))
+
+{
+  echo "Diagnóstico de KiubApp, $(date +%F)"
+  version="$(pkg-config --modversion webkit2gtk-4.1 2>/dev/null)" && echo "WebKitGTK: $version"
+} >"$out"
+
+for number in "${chosen[@]}"; do
+  [[ "$number" =~ ^[0-9]+$ && "$number" -ge 1 && "$number" -le ${#variants[@]} ]] || continue
+  entry="${variants[number - 1]}"
+  name="${entry%%|*}"
+  read -r -a settings <<<"${entry#*|}"
+  echo
+  echo "[$number] $name"
+  env KIUB_DIAGNOSTICO=1 "${settings[@]}" "$app" >/dev/null 2>&1 &
+  pid=$!
+  echo 'Espera a que abra, desplázate por los chats y pasa el ratón por encima.'
+  seen="$(ask '¿Se ve bien?')"
+  smooth="$(ask '¿Va fluida?')"
+  alive=sí
+  kill -0 "$pid" 2>/dev/null || alive=no
+  kill "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  echo "[$number] $name: se ve bien=$seen, fluida=$smooth, seguía abierta=$alive" >>"$out"
+  sleep 2
+done
+
+echo
+echo "Resumen (guardado en $out):"
+cat "$out"

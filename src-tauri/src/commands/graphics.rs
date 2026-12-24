@@ -23,6 +23,13 @@ pub struct GraphicsStatus {
     /// El escritorio ofrece desenfoque a la app.
     pub blur: bool,
     pub titlebar: TitlebarStyle,
+    /// El ajuste «Ventana transparente» puede encenderse.
+    pub transparency_available: bool,
+    /// Lo que dice el ajuste guardado (o lo que toca por defecto).
+    pub transparency_wanted: bool,
+    pub safe_mode: bool,
+    /// WebKit propaga los daños (repinta solo lo que cambia).
+    pub damage: bool,
     pub dmabuf: bool,
     /// Skia pinta con la CPU (variable puesta o sin aceleración).
     pub cpu_painting: bool,
@@ -51,6 +58,24 @@ pub fn set_titlebar_style(webview: tauri::Webview, style: TitlebarStyle) -> AppR
     store(Change::Titlebar(style))
 }
 
+/// Guarda «Ventana transparente»; si la ventana nació opaca se aplica al reiniciar.
+#[tauri::command]
+pub fn set_window_transparency(webview: tauri::Webview, enabled: bool) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    store(Change::Transparency(enabled))
+}
+
+/// La interfaz se pintó y sigue viva: borra la marca del vigía de arranque.
+#[tauri::command]
+pub fn confirm_startup(webview: tauri::Webview) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::confirm_started().map_err(|_| {
+        crate::utils::error::AppError::Internal("No se pudo confirmar el arranque".into())
+    })?;
+    Ok(())
+}
+
 /// Prepara una variante gráfica para el próximo arranque, y solo para ese.
 #[tauri::command]
 pub fn set_graphics_test(webview: tauri::Webview, test: GraphicsTest) -> AppResult<()> {
@@ -63,6 +88,7 @@ enum Change {
     Mode(GraphicsMode),
     Titlebar(TitlebarStyle),
     Test(GraphicsTest),
+    Transparency(bool),
 }
 
 /// Enciende o apaga el desenfoque con la ventana transparente. Síncrono: usa GTK.
@@ -102,6 +128,7 @@ fn store(change: Change) -> AppResult<()> {
         Change::Mode(mode) => preferences.mode = mode,
         Change::Titlebar(style) => preferences.titlebar = style,
         Change::Test(test) => preferences.test = Some(test),
+        Change::Transparency(on) => preferences.transparency = Some(on),
     })
     .map_err(|_| {
         crate::utils::error::AppError::Internal("No se pudo guardar el ajuste gráfico".into())

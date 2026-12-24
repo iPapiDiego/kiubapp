@@ -28,6 +28,8 @@ mod linux_blur_wayland;
 #[cfg(target_os = "linux")]
 mod linux_clipboard;
 #[cfg(target_os = "linux")]
+mod linux_damage;
+#[cfg(target_os = "linux")]
 pub(crate) mod linux_graphics;
 #[cfg(target_os = "linux")]
 pub(crate) mod linux_window;

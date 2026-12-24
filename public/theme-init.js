@@ -271,6 +271,7 @@
     if (graphics && graphics.windowTransparent === true && readStored('linux-transparency') !== 'off') {
       root.classList.add('linux-transparent');
     }
+    if (graphics && graphics.contain === false) root.classList.add('linux-no-contain');
     if (graphics && graphics.titlebar === true) {
       root.classList.add('linux-titlebar');
       if (graphics.windowTransparent === true) root.classList.add('linux-rounded');

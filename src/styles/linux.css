@@ -142,6 +142,9 @@ html.platform-linux[data-theme]:root:root:root:root:root :is(.chat-row:not(.glas
 html.platform-linux .chat-row {
   contain: layout paint style;
 }
+html.platform-linux.linux-no-contain .chat-row {
+  contain: none;
+}
 /* Cambio de sección sin entrada: es un repintado completo de la ventana. */
 html.platform-linux .motion-section-enter {
   animation: none;
@@ -211,6 +214,31 @@ html.platform-linux.linux-rounded[data-theme]:root:root:root:root #linux-titleba
 }
 html.platform-linux.linux-rounded .prism-backdrop {
   border-radius: 12px;
+}
+
+/* Aviso de modo seguro. */
+html.platform-linux #linux-safe-notice {
+  position: fixed;
+  z-index: 2147481000;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  max-width: min(520px, calc(100vw - 32px));
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-outline);
+  border-radius: 12px;
+  background-color: var(--color-surface-container);
+  color: var(--color-on-surface);
+}
+html.platform-linux #linux-safe-notice button {
+  min-height: 44px;
+  flex: none;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 /* Variantes de la prueba de rendimiento (se ponen y quitan mientras mide). */

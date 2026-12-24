@@ -179,7 +179,8 @@ fn update(window: &gtk::ApplicationWindow) {
     });
     // El estado de Wayland se aplica con el siguiente fotograma de GTK.
     if changed {
-        window.queue_draw();
+        // Basta un píxel para que GTK entregue un fotograma: no se repinta la ventana entera.
+        window.queue_draw_area(rect[0], rect[1], 1, 1);
     }
 }
 
@@ -238,5 +239,5 @@ pub fn set_enabled(window: &gtk::ApplicationWindow, enabled: bool) {
         }
         None => {}
     });
-    window.queue_draw();
+    window.queue_draw_area(0, 0, 1, 1);
 }

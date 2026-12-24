@@ -21,6 +21,16 @@ export function setGraphicsTest(test: GraphicsTest): Promise<void> {
   return invoke<void>('set_graphics_test', { test });
 }
 
+/** Guarda «Ventana transparente»; desde una ventana opaca se aplica al reiniciar. */
+export function setWindowTransparency(enabled: boolean): Promise<void> {
+  return invoke<void>('set_window_transparency', { enabled });
+}
+
+/** Avisa de que la interfaz se pintó y sigue viva. */
+export function confirmStartup(): Promise<void> {
+  return invoke<void>('confirm_startup');
+}
+
 /** Sale de la app (en Linux puede no haber bandeja). */
 export function quitApp(): Promise<void> {
   return invoke<void>('quit_app');

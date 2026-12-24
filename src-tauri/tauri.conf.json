@@ -66,6 +66,7 @@
         "conflicts": ["whats-app"],
         "replaces": ["whats-app"],
         "files": {
+          "/usr/bin/kiubapp-diagnostico": "./resources/linux/kiubapp-diagnostico",
           "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
           "/usr/share/doc/kiub-app/copyright": "../COPYRIGHT",
           "/usr/share/licenses/kiub-app/LICENSE": "../LICENSE",
@@ -88,6 +89,7 @@
         "conflicts": ["whats-app"],
         "obsoletes": ["whats-app"],
         "files": {
+          "/usr/bin/kiubapp-diagnostico": "./resources/linux/kiubapp-diagnostico",
           "/usr/share/metainfo/com.whatsapp-app.desktop.metainfo.xml": "./resources/linux/com.whatsapp-app.desktop.metainfo.xml",
           "/usr/share/licenses/kiub-app/LICENSE": "../LICENSE",
           "/usr/share/licenses/kiub-app/COPYRIGHT": "../COPYRIGHT",

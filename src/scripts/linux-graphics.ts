@@ -1,4 +1,4 @@
-import { graphicsStatus, quitApp, setGraphicsMode, setTitlebarStyle, setWindowBlur } from '../lib/tauri/graphics';
+import { graphicsStatus, quitApp, setGraphicsMode, setTitlebarStyle, setWindowBlur, setWindowTransparency } from '../lib/tauri/graphics';
 import type { GraphicsMode, GraphicsStatus, TitlebarStyle } from '../types/graphics';
 import { setupPerfTest } from './linux-perf/setup';
 
@@ -27,36 +27,59 @@ export function graphicsReport(status: GraphicsStatus, version: string): string 
     `Paquete: ${status.appImage ? 'AppImage' : 'del sistema'}`,
     `Rendimiento gráfico: ${status.mode === 'compatible' ? 'Compatible' : 'Automático'}`,
     `Ventana transparente: ${status.windowTransparent ? 'sí' : 'no'}`,
+    `Barra: ${status.titlebar === 'integrated' ? 'integrada' : 'del sistema'}`,
+    `DMABUF: ${status.dmabuf ? 'sí' : 'no'}`,
+    `Repintado parcial: ${status.damage ? 'sí' : 'no'}`,
+    `Modo seguro: ${status.safeMode ? 'sí' : 'no'}`,
     `Desenfoque del escritorio: ${status.blur ? 'sí' : 'no'}`,
   ].join('\n');
 }
 
-function transparencyNote(status: GraphicsStatus): string {
+const RESTART = 'Guardado. Sal de la app y vuelve a abrirla para aplicarlo.';
+const NVIDIA_NOTE =
+  'Apagada por defecto con el controlador NVIDIA: puede dejar la ventana en blanco. Puedes encenderla; si falla, abre con «Abrir en modo seguro».';
+
+export function transparencyNote(status: GraphicsStatus): string {
   if (status.windowTransparent) {
     return `Deja ver el escritorio detrás de la ventana, ${status.blur ? 'desenfocado' : 'sin desenfoque'}.`;
   }
+  if (status.safeMode) return 'No disponible en modo seguro.';
   if (!status.accelerated) return 'No disponible: este equipo dibuja sin aceleración por GPU.';
   if (status.mode === 'compatible') return 'No disponible en modo Compatible.';
-  return 'No disponible: el escritorio no tiene un compositor activo.';
+  if (!status.dmabuf) return 'No disponible sin DMABUF: la ventana puede quedar en blanco.';
+  if (!status.transparencyAvailable) return 'No disponible: el escritorio no tiene un compositor activo.';
+  if (status.nvidia) return NVIDIA_NOTE;
+  return 'Apagada. Se aplica al reiniciar.';
 }
 
 function setupTransparency(status: GraphicsStatus): void {
   const toggle = document.getElementById('linux-transparency') as HTMLButtonElement | null;
   const note = document.getElementById('linux-transparency-note');
   if (note) note.textContent = transparencyNote(status);
-  if (!toggle) return;
   const root = document.documentElement;
-  toggle.disabled = !status.windowTransparent;
   // Sin ventana transparente el control de transparencia no tiene nada que mostrar.
   const slider = document.getElementById('glass-transparency') as HTMLInputElement | null;
   if (slider) slider.disabled = !status.windowTransparent;
-  toggle.setAttribute('aria-checked', String(root.classList.contains('linux-transparent')));
+  if (!toggle) return;
+  toggle.disabled = !status.windowTransparent && !status.transparencyAvailable;
+  const shown = status.windowTransparent ? root.classList.contains('linux-transparent') : status.transparencyWanted;
+  toggle.setAttribute('aria-checked', String(shown));
   toggle.addEventListener('click', () => {
-    const on = !root.classList.contains('linux-transparent');
-    root.classList.toggle('linux-transparent', on);
+    const on = toggle.getAttribute('aria-checked') !== 'true';
     toggle.setAttribute('aria-checked', String(on));
     remember(TRANSPARENCY_KEY, on);
-    if (status.blur) void setWindowBlur(on).catch(() => {});
+    if (status.windowTransparent) {
+      // Se ve al momento; el ajuste guardado decide cómo nace la próxima ventana.
+      root.classList.toggle('linux-transparent', on);
+      if (status.blur) void setWindowBlur(on).catch(() => {});
+    }
+    void setWindowTransparency(on)
+      .then(() => {
+        if (note && !status.windowTransparent) note.textContent = RESTART;
+      })
+      .catch(() => {
+        if (note) note.textContent = 'No se pudo guardar el ajuste.';
+      });
   });
   // Apagada de antes: que el compositor no desenfoque una ventana opaca.
   if (status.blur && !root.classList.contains('linux-transparent')) void setWindowBlur(false).catch(() => {});

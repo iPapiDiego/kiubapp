@@ -3,13 +3,35 @@
 use crate::services::graphics::{
     self, GraphicsMode, GraphicsTest, Hardware, Preferences, TitlebarStyle,
 };
+use crate::services::graphics_plan::{self, Overrides, Plan};
+use crate::services::startup;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-static STARTUP: OnceLock<(GraphicsMode, Hardware)> = OnceLock::new();
+static STARTUP: OnceLock<Startup> = OnceLock::new();
 static TRANSPARENT: OnceLock<bool> = OnceLock::new();
 static BLUR: OnceLock<bool> = OnceLock::new();
-static TITLEBAR: OnceLock<TitlebarStyle> = OnceLock::new();
+
+#[derive(Default)]
+struct Startup {
+    hardware: Hardware,
+    plan: Plan,
+    /// Por qué se abrió en modo seguro: `manual`, `auto` o nada.
+    safe: &'static str,
+}
+
+fn startup() -> Option<&'static Startup> {
+    STARTUP.get()
+}
+
+fn titlebar() -> TitlebarStyle {
+    startup().map(|s| s.plan.titlebar).unwrap_or_default()
+}
+
+/// Variantes de diagnóstico y prueba: no cuentan para el vigía de arranque.
+fn diagnosing() -> bool {
+    env_on("KIUB_DIAGNOSTICO")
+}
 const CPU_PAINTING: &str = "WEBKIT_SKIA_ENABLE_CPU_RENDERING";
 
 fn saved_preferences() -> Preferences {
@@ -18,7 +40,7 @@ fn saved_preferences() -> Preferences {
 
 /// La app crea la ventana sin decoración del sistema.
 pub fn own_frame() -> bool {
-    TITLEBAR.get().copied().unwrap_or_default() == TitlebarStyle::Integrated
+    titlebar() == TitlebarStyle::Integrated
 }
 
 /// La interfaz pinta la barra (en mosaico no hay ninguna).
@@ -62,38 +84,79 @@ fn detect() -> Hardware {
     }
 }
 
+fn safe_reason() -> &'static str {
+    if std::env::args().any(|arg| arg == "--modo-seguro") || env_on("KIUB_MODO_SEGURO") {
+        "manual"
+    } else if !diagnosing() && data_dir().is_some_and(|dir| startup::previous_failed(&dir)) {
+        "auto"
+    } else {
+        ""
+    }
+}
+
 /// Fija las variables de WebKitGTK. Se llama lo primero, antes de crear hilos,
 /// y respeta lo que la persona ya haya puesto.
 pub fn prepare() {
-    let saved = saved_preferences();
-    let mut mode = saved.mode;
+    let mut saved = saved_preferences();
+    let mut cpu_test = false;
     // La variante de la prueba vale un solo arranque: se borra antes de aplicarla.
     if let (Some(test), Some(dir)) = (saved.test, data_dir()) {
         if graphics::update(&dir, |p| p.test = None).is_ok() {
             match test {
-                GraphicsTest::Compatible => mode = GraphicsMode::Compatible,
-                GraphicsTest::Cpu => std::env::set_var(CPU_PAINTING, "1"),
+                GraphicsTest::Compatible => saved.mode = GraphicsMode::Compatible,
+                GraphicsTest::Cpu => cpu_test = true,
             }
         }
     }
-    let _ = TITLEBAR.set(saved.titlebar);
     let hardware = detect();
-    for name in graphics::environment(mode, hardware) {
+    let safe = safe_reason();
+    let webkit_off = env_on(graphics_plan::DMABUF_VAR) || env_on("WEBKIT_DISABLE_COMPOSITING_MODE");
+    let overrides = Overrides::read(|name| std::env::var(name).ok());
+    let plan = graphics_plan::plan(&saved, hardware, overrides, !safe.is_empty(), webkit_off);
+    if plan.cpu || cpu_test {
+        std::env::set_var(CPU_PAINTING, "1");
+    }
+    for name in &plan.variables {
         if std::env::var_os(name).is_none() {
             std::env::set_var(name, "1");
         }
     }
-    let _ = STARTUP.set((mode, hardware));
+    let _ = STARTUP.set(Startup {
+        hardware,
+        plan,
+        safe,
+    });
+}
+
+/// Deja la marca del vigía. Solo llega aquí la instancia principal.
+pub fn mark_starting() {
+    if let (false, Some(dir)) = (diagnosing(), data_dir()) {
+        if startup::begin(&dir).is_err() {
+            eprintln!("No se pudo preparar el vigía de arranque");
+        }
+    }
+}
+
+/// La interfaz se pintó y sigue viva.
+pub fn confirm_started() -> std::io::Result<()> {
+    data_dir().map_or(Ok(()), |dir| startup::confirm(&dir))
 }
 
 /// Decide (una vez, con GTK ya iniciado) si la ventana puede ser transparente.
 pub fn window_transparency() -> bool {
-    *TRANSPARENT.get_or_init(|| {
-        let composited_rgba = gtk::gdk::Screen::default()
-            .is_some_and(|screen| screen.is_composited() && screen.rgba_visual().is_some());
-        let (mode, hardware) = STARTUP.get().copied().unwrap_or_default();
-        graphics::can_be_transparent(mode, hardware.software, composited_rgba)
-    })
+    *TRANSPARENT.get_or_init(|| startup().is_some_and(|s| s.plan.transparent) && composited())
+}
+
+fn composited() -> bool {
+    gtk::gdk::Screen::default()
+        .is_some_and(|screen| screen.is_composited() && screen.rgba_visual().is_some())
+}
+
+/// Aplica a la vista recién creada lo que no se puede fijar con variables.
+pub fn tune_webview(webview: &tauri::Webview) {
+    if startup().is_some_and(|s| !s.plan.damage) {
+        let _ = webview.with_webview(|platform| super::linux_damage::disable(&platform.inner()));
+    }
 }
 
 fn webkit_version() -> (u32, u32, u32) {
@@ -110,11 +173,16 @@ fn webkit_version() -> (u32, u32, u32) {
 /// Datos técnicos sin nada personal, para «Acerca de».
 pub fn report() -> crate::commands::graphics::GraphicsStatus {
     let (major, minor, micro) = webkit_version();
-    let (_, hardware) = STARTUP.get().copied().unwrap_or_default();
+    let hardware = startup().map(|s| s.hardware).unwrap_or_default();
     let saved = saved_preferences();
     crate::commands::graphics::GraphicsStatus {
         mode: saved.mode,
         titlebar: saved.titlebar,
+        transparency_available: composited()
+            && startup().is_some_and(|s| s.plan.transparency_allowed),
+        transparency_wanted: saved.transparency.unwrap_or(!hardware.nvidia_proprietary),
+        safe_mode: startup().is_some_and(|s| !s.safe.is_empty()),
+        damage: startup().is_none_or(|s| s.plan.damage),
         dmabuf: !env_on("WEBKIT_DISABLE_DMABUF_RENDERER"),
         cpu_painting: env_on(CPU_PAINTING) || hardware.software,
         build: option_env!("GITHUB_SHA")
@@ -135,7 +203,8 @@ pub fn report() -> crate::commands::graphics::GraphicsStatus {
 /// Pide el desenfoque del escritorio si la ventana es transparente («Compatible» no lo es).
 pub fn setup_blur(window: &tauri::Window) -> bool {
     *BLUR.get_or_init(|| {
-        window_transparency()
+        startup().is_some_and(|s| s.plan.blur)
+            && window_transparency()
             && window
                 .gtk_window()
                 .is_ok_and(|gtk| super::linux_blur::setup(&gtk))
@@ -147,8 +216,11 @@ pub fn bootstrap(blur: bool) -> String {
     let transparent = window_transparency();
     let titlebar = web_titlebar();
     let buttons = super::linux_window::button_layout();
+    let safe = startup().map_or("", |s| s.safe);
+    let contain = startup().is_none_or(|s| s.plan.contain);
+    let paint_test = env_on("KIUB_PRUEBA_PINTADO");
     format!(
-        "window.__KIUB_GRAPHICS__={{windowTransparent:{transparent},blur:{blur},titlebar:{titlebar},buttons:'{buttons}'}};"
+        "window.__KIUB_GRAPHICS__={{windowTransparent:{transparent},blur:{blur},titlebar:{titlebar},buttons:'{buttons}',safeMode:'{safe}',contain:{contain},paintTest:{paint_test}}};"
     )
 }
 

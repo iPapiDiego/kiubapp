@@ -63,6 +63,8 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let window_builder = crate::platform::macos_window_builder(window_builder);
     #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::mark_starting();
+    #[cfg(target_os = "linux")]
     let transparent = crate::platform::linux_graphics::window_transparency();
     #[cfg(target_os = "linux")]
     let own_frame = crate::platform::linux_graphics::own_frame();
@@ -94,11 +96,15 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let shell_builder = shell_builder
         .transparent(transparent)
         .initialization_script(crate::platform::linux_graphics::bootstrap(blur));
-    window.add_child(
+    let shell = window.add_child(
         shell_builder,
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(1200.0, 800.0),
     )?;
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::tune_webview(&shell);
+    #[cfg(not(target_os = "linux"))]
+    let _ = shell;
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_SHOW_FALLBACK);
         show_once(&window, &shown);
