@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import { publishRailTotal } from '../../../scripts/rail-totals';
   import { onMount, tick } from 'svelte';
   import { startVisibleClock } from '../../../scripts/background-saver';
@@ -202,7 +203,7 @@
   aria-label="Lista de canales"
   class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
-  <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <h1 class="font-headline text-headline-lg text-on-surface">Canales</h1>
       {#if store.channelsUnreadTotal > 0}
@@ -234,7 +235,7 @@
     {/each}
   </div>
 
-  <div bind:this={scroller} role="listbox" aria-label="Canales" tabindex="0"
+  <div use:smoothWheel bind:this={scroller} role="listbox" aria-label="Canales" tabindex="0"
     aria-activedescendant={focusedIndex >= 0 ? `channel-option-${focusedIndex}` : undefined}
     onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
     onkeydown={handleListKey}

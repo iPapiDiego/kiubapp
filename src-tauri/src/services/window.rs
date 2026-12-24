@@ -65,6 +65,8 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     crate::platform::linux_graphics::mark_starting();
     #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::arm_fluidity();
+    #[cfg(target_os = "linux")]
     let transparent = crate::platform::linux_graphics::window_transparency();
     #[cfg(target_os = "linux")]
     let own_frame = crate::platform::linux_graphics::own_frame();

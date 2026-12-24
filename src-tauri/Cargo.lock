@@ -4985,6 +4985,7 @@ dependencies = [
  "block2",
  "cpal",
  "gtk",
+ "javascriptcore-rs",
  "keyring",
  "objc2",
  "objc2-app-kit",

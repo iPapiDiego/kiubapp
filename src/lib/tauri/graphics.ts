@@ -26,6 +26,11 @@ export function setWindowTransparency(enabled: boolean): Promise<void> {
   return invoke<void>('set_window_transparency', { enabled });
 }
 
+/** Guarda «Fluidez alta» (experimental); se aplica al reiniciar. */
+export function setFluidScrolling(enabled: boolean): Promise<void> {
+  return invoke<void>('set_fluid_scrolling', { enabled });
+}
+
 /** Avisa de que la interfaz se pintó y sigue viva. */
 export function confirmStartup(): Promise<void> {
   return invoke<void>('confirm_startup');

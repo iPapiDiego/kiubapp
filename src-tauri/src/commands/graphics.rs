@@ -14,7 +14,10 @@ pub struct GraphicsStatus {
     pub window_transparent: bool,
     pub session: &'static str,
     pub desktop: &'static str,
+    /// WebKit compone con la GPU (lo dice el motor, no las variables).
     pub accelerated: bool,
+    /// Variables gráficas del entorno: nombre y, solo si es `0` o `1`, el valor.
+    pub environment: Vec<String>,
     pub nvidia: bool,
     pub webkit_version: String,
     pub app_image: bool,
@@ -30,6 +33,10 @@ pub struct GraphicsStatus {
     pub safe_mode: bool,
     /// WebKit propaga los daños (repinta solo lo que cambia).
     pub damage: bool,
+    /// Lo guardado en «Fluidez alta».
+    pub fluid_wanted: bool,
+    /// Se cumplen todas las condiciones y está puesta en esta ejecución.
+    pub fluid_active: bool,
     pub dmabuf: bool,
     /// Skia pinta con la CPU (variable puesta o sin aceleración).
     pub cpu_painting: bool,
@@ -65,6 +72,13 @@ pub fn set_window_transparency(webview: tauri::Webview, enabled: bool) -> AppRes
     store(Change::Transparency(enabled))
 }
 
+/// Guarda «Fluidez alta» (experimental); se aplica al reiniciar.
+#[tauri::command]
+pub fn set_fluid_scrolling(webview: tauri::Webview, enabled: bool) -> AppResult<()> {
+    super::lock::authorize(&webview)?;
+    store(Change::Fluid(enabled))
+}
+
 /// La interfaz se pintó y sigue viva: borra la marca del vigía de arranque.
 #[tauri::command]
 pub fn confirm_startup(webview: tauri::Webview) -> AppResult<()> {
@@ -89,6 +103,7 @@ enum Change {
     Titlebar(TitlebarStyle),
     Test(GraphicsTest),
     Transparency(bool),
+    Fluid(bool),
 }
 
 /// Enciende o apaga el desenfoque con la ventana transparente. Síncrono: usa GTK.
@@ -129,6 +144,7 @@ fn store(change: Change) -> AppResult<()> {
         Change::Titlebar(style) => preferences.titlebar = style,
         Change::Test(test) => preferences.test = Some(test),
         Change::Transparency(on) => preferences.transparency = Some(on),
+        Change::Fluid(on) => preferences.fluid = on,
     })
     .map_err(|_| {
         crate::utils::error::AppError::Internal("No se pudo guardar el ajuste gráfico".into())

@@ -22,6 +22,7 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
   </aside>
   <main class="glass-main flex min-h-0 min-w-0 flex-col">
     <header
+      data-window-corner
       class="glass-bar flex items-center justify-between gap-gutter-md border-b
         border-glass-specular/60 px-gutter-xl py-gutter-lg"
     >
@@ -36,6 +37,7 @@ import SettingsPinDialog from './settings/SettingsPinDialog.astro';
     </header>
     <div
       id="settings-scroll"
+      data-smooth-wheel
       class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xl overflow-y-auto p-gutter-xl"
     >
       <SettingsAppearance />

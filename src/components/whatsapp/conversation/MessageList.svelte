@@ -1,10 +1,14 @@
 <script lang="ts">
+  import { cancelSmoothWheel, shiftSmoothWheel, smoothWheel, smoothWheelTarget } from '../../../scripts/smooth-wheel';
   import { isLinux, perFrame } from '../../../scripts/linux-lite';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { startVisibleClock } from '../../../scripts/background-saver';
   import type { Message, TypingPerson } from '../../../types/wa';
   import { createRowSizes } from '../../../scripts/conversation-row-sizes';
+  import {
+    lastViewport, rememberViewport, saveHeights, savedHeights,
+  } from '../../../scripts/conversation-heights';
   import { measureKey, stableAnchor, typingText } from '../../../scripts/group-authors';
   import { onMessageJump } from '../../../scripts/conversation-bus';
   import { centeredScrollTop, findMessageRow } from '../../../scripts/conversation-jump';
@@ -39,6 +43,7 @@
   import MessagesSkeleton from './MessagesSkeleton.svelte';
 
   interface Props {
+    chatJid: string;
     messages: Message[];
     chatName: string;
     typing?: boolean;
@@ -63,6 +68,7 @@
     readOnly?: boolean;
   }
   let {
+    chatJid,
     messages,
     chatName,
     typing = false,
@@ -81,7 +87,9 @@
     readOnly = false,
   }: Props = $props();
 
-  const OVERSCAN = isLinux() ? 6 : 3;
+  // Apertura abajo, margen diferido y alturas recordadas: solo Linux; macOS abre como siempre.
+  const LINUX = isLinux();
+  const OVERSCAN = LINUX ? 6 : 3;
   const onScroll = perFrame(() => handleScroll());
   const LOAD_OLDER_MARGIN = 1;
   // Se conserva mientras la burbuja se despide, con la lista ya vacía.
@@ -91,10 +99,18 @@
   const scale = $derived(textScaleFactor(textScale));
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollTop = $state(0);
-  let viewportHeight = $state(600);
-  let viewportWidth = $state(720);
+  // Hasta colocar el desplazamiento se pintan las filas del final, que es donde se abre.
+  let positioned = $state(!LINUX);
+  const start = LINUX ? lastViewport() : { width: 720, height: 600 };
+  let viewportHeight = $state(start.height);
+  let viewportWidth = $state(start.width);
+  // El primer fotograma del chat lleva solo lo visible; el margen llega en el siguiente hueco.
+  let overscan = $state(LINUX ? 0 : OVERSCAN);
   let atBottom = $state(true);
-  const measured = new SvelteMap<string, number>();
+  // Cada lista es de un solo chat (`{#key}`): sus alturas se recuperan y se guardan al salir.
+  const jid = untrack(() => chatJid);
+  const openScale = textScaleFactor(currentTextScale());
+  const measured = new SvelteMap<string, number>(LINUX ? savedHeights(jid, start.width, openScale) : []);
   let scrollAnchor: ScrollAnchor | null = null;
   let olderPending = false;
   let initialised = false;
@@ -158,8 +174,9 @@
   const range = $derived.by(() => {
     const count = rows.length;
     if (count === 0) return { start: 0, end: 0 };
-    const start = Math.max(0, findRow(layout.out, scrollTop) - OVERSCAN);
-    const end = Math.min(count, findRow(layout.out, scrollTop + viewportHeight) + 1 + OVERSCAN);
+    const top = positioned ? scrollTop : Math.max(0, layout.total - viewportHeight);
+    const start = Math.max(0, findRow(layout.out, top) - overscan);
+    const end = Math.min(count, findRow(layout.out, top + viewportHeight) + 1 + overscan);
     return { start, end: Math.max(start, end) };
   });
   const visibleRows = $derived(rows.slice(range.start, range.end));
@@ -193,6 +210,7 @@
     const offset = layout.out[index] ?? 0;
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
     const target = centeredScrollTop(offset + OLDER_SLOT_PX, height, el.clientHeight, maxScroll);
+    cancelSmoothWheel(el);
     el.scrollTop = target;
     const actual = el.scrollTop;
     scrollTop = actual;
@@ -205,6 +223,7 @@
     const el = scroller;
     if (!el) return;
     scrollAnchor = null;
+    cancelSmoothWheel(el);
     el.scrollTop = el.scrollHeight;
     scrollTop = el.scrollTop;
     atBottom = true;
@@ -222,7 +241,7 @@
     const el = scroller;
     if (!el) return;
     scrollTop = el.scrollTop;
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const distance = el.scrollHeight - (smoothWheelTarget(el) ?? el.scrollTop) - el.clientHeight;
     atBottom = distance < 64;
     scrollAnchor = atBottom
       ? null
@@ -255,6 +274,7 @@
       return;
     }
     if (Math.abs(target - el.scrollTop) > 0.5) {
+      shiftSmoothWheel(el, target - el.scrollTop);
       el.scrollTop = target;
       scrollTop = target;
     }
@@ -271,12 +291,15 @@
     if (initialised && !atBottom) return;
     // Ya, para que entrada y desplazamiento salgan en el mismo cuadro; y otra vez al siguiente.
     if (initialised) scrollToBottom();
+    // Primer pintado ya abajo, sin leer el diseño: el navegador recorta al máximo.
+    else if (LINUX) el.scrollTop = 1e7;
     requestAnimationFrame(() => {
       const node = scroller;
       if (!node) return;
       node.scrollTop = node.scrollHeight;
       scrollTop = node.scrollTop;
       initialised = true;
+      positioned = true;
     });
   });
 
@@ -288,6 +311,7 @@
     const observer = new ResizeObserver(() => {
       viewportHeight = el.clientHeight;
       viewportWidth = el.clientWidth;
+      rememberViewport(viewportWidth, viewportHeight);
       // La bandeja o la respuesta encogen el área: quien estaba al final sigue al final.
       if (initialised && atBottom) {
         el.scrollTop = el.scrollHeight;
@@ -299,16 +323,21 @@
   });
 
   onDestroy(() => {
+    if (LINUX) saveHeights(jid, viewportWidth, textScaleFactor(textScale), measured);
     rowSizes.dispose();
     jumpFeedback.dispose();
     typingExit.dispose();
   });
 
   onMount(() => {
+    let fill: ReturnType<typeof setTimeout> | undefined;
+    const frame = LINUX ? requestAnimationFrame(() => { fill = setTimeout(() => { overscan = OVERSCAN; }, 0); }) : 0;
     const offJump = onMessageJump((id) => void jumpToMessage(id));
     const stopScale = subscribeTextScale((value) => { textScale = value; });
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(fill);
       offJump();
       stopScale();
       stopClock();
@@ -317,7 +346,7 @@
 </script>
 
 <div use:enterOnce={'chat'} class="relative flex min-h-0 flex-1 flex-col">
-  <div
+  <div use:smoothWheel
     bind:this={scroller}
     role="log"
     aria-label="Mensajes"

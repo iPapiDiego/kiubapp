@@ -21,6 +21,7 @@
 > son de sus dueños. Usa una librería no oficial ([whatsmeow](https://github.com/tulir/whatsmeow)): puede dejar de
 > funcionar en cualquier momento y **usarlo puede tener riesgo para tu cuenta**, incluida su suspensión.
 
+
 ## Nombre e icono a tu gusto
 
 En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 caracteres), elegir uno de los seis iconos incluidos (K-globo, el predeterminado; ¿Quiubo?, Cruce, Voz, Apertura y Q de Quiubo) o un PNG tuyo (16–1024 px, menos de 1 MB) y volver a lo original con **Restaurar**. Cambia el título, los menús, la bandeja, los avisos genéricos y, en macOS, el icono del Dock mientras la app está abierta.
@@ -173,7 +174,7 @@ Solo x86_64. Descarga con el navegador desde la [página de la última versión]
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.1.0: `KiubApp_1.1.0_amd64.deb`, `KiubApp-1.1.0-1.x86_64.rpm`, `kiubapp-1.1.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.1.0_amd64.AppImage`. La columna «Prueba automática» indica dónde instala, abre 20 segundos sin vincular cuenta y desinstala el workflow, dentro de un contenedor. Esa prueba pasó el 23 de diciembre de 2026 con la versión anterior y sus nombres de paquete de entonces; **los paquetes de la 1.1.0 todavía no se han probado**. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.1.0: `KiubApp_1.1.0_amd64.deb`, `KiubApp-1.1.0-1.x86_64.rpm`, `kiubapp-1.1.0-4-x86_64.pkg.tar.zst` y `KiubApp_1.1.0_amd64.AppImage`. La columna «Prueba automática» indica dónde instala, abre 20 segundos sin vincular cuenta y desinstala el workflow, dentro de un contenedor. Esa prueba pasó el 23 de diciembre de 2026 con la versión anterior y sus nombres de paquete de entonces; **los paquetes de la 1.1.0 todavía no se han probado**. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -183,9 +184,11 @@ No hay versión para Linux ARM (Raspberry Pi incluida), ni Flatpak, Snap o paque
 
 **Después de instalar:** busca **KiubApp** en el menú de aplicaciones (con el AppImage sin integrar, ábrelo con doble clic) y vincula tu cuenta con el QR. En el teléfono: **WhatsApp > Dispositivos vinculados > Vincular dispositivo**.
 
-En Linux se usa la barra de la ventana del sistema; en **Ajustes > Apariencia** puedes probar la integrada (experimental). Con el controlador de NVIDIA la ventana transparente viene apagada.
+En Linux los botones de la ventana van integrados en la esquina de la app, sin barra aparte, si hay aceleración por GPU; en **Ajustes > Apariencia** puedes cambiar a la del sistema. La ventana transparente viene encendida y se puede apagar en ese mismo sitio.
 
 **Si la ventana sale en blanco o solo se pinta a trozos:** sal de la app y ábrela con «Abrir en modo seguro» (clic derecho en su icono del menú) o con `whatsapp-app --modo-seguro`. Para averiguar qué combinación va bien en tu equipo, ejecuta `kiubapp-diagnostico` en una terminal y copia el resumen. Si algo va a tirones, **Ajustes > Acerca de > Prueba de rendimiento** mide con datos inventados y deja el resultado listo para copiar.
+
+**Fluidez alta (experimental, apagada):** con NVIDIA en Wayland la app se desplaza a 60 Hz. En **Ajustes > Apariencia** se puede encender para ir hasta 120 Hz; gasta más GPU y se aplica al reiniciar.
 
 **Aspecto según el escritorio.** Nada de esto está probado todavía en un equipo real: la columna dice lo que la app intenta hacer.
 

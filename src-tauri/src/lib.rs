@@ -194,6 +194,7 @@ pub fn run() {
             commands::graphics::set_graphics_test,
             commands::graphics::set_window_blur,
             commands::graphics::set_window_transparency,
+            commands::graphics::set_fluid_scrolling,
             commands::graphics::confirm_startup,
             commands::graphics::quit_app,
             commands::lock::lock_status,

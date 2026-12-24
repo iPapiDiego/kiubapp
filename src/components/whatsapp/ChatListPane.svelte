@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../scripts/smooth-wheel';
   import { publishRailTotal } from '../../scripts/rail-totals';
   import { onMount, tick } from 'svelte';
   import { startVisibleClock } from '../../scripts/background-saver';
@@ -363,7 +364,7 @@
       onback={() => setChatPanelView('list')}
     />
   {:else}
-    <header class="relative flex items-center justify-between gap-gutter-sm px-gutter-xs"
+    <header data-window-title class="relative flex items-center justify-between gap-gutter-sm px-gutter-xs"
       onkeydown={handleMenuKey}>
       <div class="flex min-w-0 items-center gap-gutter-sm">
         <h1 class="shrink-0 font-headline text-headline-lg text-on-surface">Chats</h1>
@@ -439,7 +440,7 @@
       {/each}
     </div>
 
-    <div bind:this={scroller} role="listbox" aria-label="Conversaciones" tabindex="0"
+    <div use:smoothWheel bind:this={scroller} role="listbox" aria-label="Conversaciones" tabindex="0"
       aria-activedescendant={focusedIndex >= 0 ? `chat-option-${focusedIndex}` : undefined}
       onscroll={syncScroll}
       onkeydown={handleListKey}

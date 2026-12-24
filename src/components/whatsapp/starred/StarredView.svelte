@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { startVisibleClock } from '../../../scripts/background-saver';
@@ -223,7 +224,7 @@
     aria-label="Filtros de destacados"
     class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
   >
-    <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+    <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
       <div class="flex min-w-0 items-center gap-gutter-sm">
         <h1 class="font-headline text-headline-lg text-on-surface">Destacados</h1>
         <span
@@ -264,7 +265,7 @@
       />
     </form>
 
-    <div
+    <div use:smoothWheel
       class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto
         pr-0.5"
     >
@@ -307,7 +308,7 @@
   </aside>
 
   <main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
-    <header
+    <header data-window-corner
       class="glass-bar flex items-center justify-between gap-gutter-md border-b
         border-glass-specular/60 px-gutter-xl py-gutter-lg"
     >
@@ -328,7 +329,7 @@
     </header>
     <p class="sr-only" role="status" aria-live="polite">{status}</p>
 
-    <div
+    <div use:smoothWheel
       bind:this={scroller}
       use:staggerOnShow={':scope > article'}
       onscroll={() => {

@@ -21,10 +21,18 @@ pub enum GraphicsMode {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TitlebarStyle {
-    /// La pinta la interfaz. Experimental, apagada por defecto.
+    /// La pinta la interfaz, con el mismo velo y desenfoque que la ventana.
     Integrated,
-    #[default]
     System,
+    /// Nadie ha elegido: se decide al arrancar (`graphics_plan::default_titlebar`). No se guarda.
+    #[default]
+    Auto,
+}
+
+impl TitlebarStyle {
+    fn is_auto(&self) -> bool {
+        *self == Self::Auto
+    }
 }
 
 /// Variante de la prueba de rendimiento, para un solo arranque.
@@ -41,13 +49,20 @@ pub struct Preferences {
     pub mode: GraphicsMode,
     /// Se guarda como `bar`: la clave antigua `titlebar` se escribía siempre con el valor
     /// por defecto de entonces (integrada), así que no dice que nadie la eligiera.
-    #[serde(default, rename = "bar")]
+    #[serde(
+        default,
+        rename = "bar",
+        skip_serializing_if = "TitlebarStyle::is_auto"
+    )]
     pub titlebar: TitlebarStyle,
     /// `None`: lo que convenga al equipo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transparency: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test: Option<GraphicsTest>,
+    /// «Fluidez alta» (experimental). Apagada salvo que se encienda.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fluid: bool,
 }
 
 /// En los escritorios en mosaico la barra integrada no se dibuja.
@@ -103,6 +118,23 @@ pub fn can_be_transparent(mode: GraphicsMode, software: bool, composited_rgba: b
     composited_rgba && !software && mode == GraphicsMode::Automatic
 }
 
+/// Variables gráficas puestas en el entorno, para el informe: solo el nombre y, si el
+/// valor es `0` o `1`, también el valor. Nunca se copia otro texto del entorno.
+pub fn environment_report(vars: impl Iterator<Item = (String, String)>) -> Vec<String> {
+    const PREFIXES: [&str; 4] = ["WEBKIT_", "__NV_", "LIBGL_", "GSK_"];
+    let mut names: Vec<String> = vars
+        .filter(|(name, _)| {
+            name == "GDK_BACKEND" || PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+        })
+        .map(|(name, value)| match value.as_str() {
+            "0" | "1" => format!("{name}={value}"),
+            _ => format!("{name} (otro valor)"),
+        })
+        .collect();
+    names.sort();
+    names
+}
+
 /// Carpeta de datos según la especificación XDG.
 pub fn data_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
     xdg_data_home
@@ -123,6 +155,11 @@ pub fn update(dir: &Path, change: impl FnOnce(&mut Preferences)) -> std::io::Res
     let mut preferences = load(dir);
     change(&mut preferences);
     std::fs::write(dir.join(FILE), serde_json::to_vec(&preferences)?)
+}
+
+/// Muesca de una rueda de ratón (GTK la da entera); touchpad y alta resolución, no.
+pub fn is_wheel_notch(mouse: bool, delta_x: f64, delta_y: f64) -> bool {
+    mouse && delta_x == 0.0 && delta_y.abs() >= 0.99
 }
 
 /// Nombre de escritorio de una lista cerrada: nunca se devuelve texto del entorno.
@@ -208,6 +245,14 @@ mod tests {
     }
 
     #[test]
+    fn solo_la_muesca_de_raton_se_anima() {
+        assert!(is_wheel_notch(true, 0.0, 1.5) && is_wheel_notch(true, 0.0, -1.0));
+        assert!(!is_wheel_notch(false, 0.0, 1.5), "touchpad");
+        assert!(!is_wheel_notch(true, 0.0, 0.125), "alta resolución");
+        assert!(!is_wheel_notch(true, 1.5, 0.0), "horizontal");
+    }
+
+    #[test]
     fn los_ajustes_no_se_pisan_y_la_barra_se_sanea() {
         let dir = std::env::temp_dir().join(format!("kiub-graphics-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -226,6 +271,25 @@ mod tests {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         assert_eq!(config["identifier"], APP_IDENTIFIER);
+    }
+
+    #[test]
+    fn el_informe_de_entorno_no_copia_valores() {
+        let vars = [
+            ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"),
+            ("GDK_BACKEND", "x11"),
+            ("HOME", "/home/alguien"),
+            ("__NV_DISABLE_EXPLICIT_SYNC", "0"),
+        ];
+        let report = environment_report(vars.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        assert_eq!(
+            report,
+            [
+                "GDK_BACKEND (otro valor)",
+                "WEBKIT_DISABLE_DMABUF_RENDERER=1",
+                "__NV_DISABLE_EXPLICIT_SYNC=0",
+            ]
+        );
     }
 
     #[test]

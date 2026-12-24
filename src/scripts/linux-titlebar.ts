@@ -69,12 +69,37 @@ function group(actions: WindowAction[]): HTMLElement {
   return box;
 }
 
+/** Franja superior desde la que se mueve la ventana. */
+export const DRAG_HEIGHT = 56;
+const INTERACTIVE = 'a,button,input,textarea,select,label,summary,dialog,[role="button"],[role="dialog"],'
+  + '[role="tab"],[role="option"],[role="listbox"],[role="menu"],[contenteditable],[data-resize-edge]';
+
+/** Solo huecos vacíos: ni controles ni texto que se pueda seleccionar. */
+export function isDragSurface(target: Element, y: number): boolean {
+  if (y >= DRAG_HEIGHT || target.closest(INTERACTIVE)) return false;
+  return ![...target.childNodes].some((node) => node.nodeType === 3 && !!node.textContent?.trim());
+}
+
+function onDrag(event: MouseEvent): void {
+  if (event.button !== 0 || event.defaultPrevented || !(event.target instanceof Element)) return;
+  if (!isDragSurface(event.target, event.clientY)) return;
+  event.preventDefault();
+  const current = getCurrentWindow();
+  void (event.detail === 2 ? current.toggleMaximize() : current.startDragging()).catch(() => {});
+}
+
+/** Hueco que hay que dejar en la esquina derecha: botones, separación y margen. */
+export function cornerWidth(buttons: number): number {
+  return buttons ? buttons * 28 + (buttons - 1) * 4 + 18 : 0;
+}
+
 function mount(layout: ButtonLayout): void {
   const bar = document.createElement('div');
   bar.id = 'linux-titlebar';
-  bar.className = 'glass-window';
-  // «deep»: arrastra desde cualquier punto de la barra salvo los botones; doble clic maximiza.
-  bar.setAttribute('data-tauri-drag-region', 'deep');
+  const root = document.documentElement;
+  root.style.setProperty('--linux-corner', `${cornerWidth(layout.right.length)}px`);
+  root.classList.toggle('linux-controls-left', layout.left.length > 0);
+  document.addEventListener('mousedown', onDrag);
   bar.append(group(layout.left), group(layout.right));
   document.body.append(bar);
   for (const [direction, box, cursor] of EDGES) {

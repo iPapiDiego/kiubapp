@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import type { WaStatusGroup } from '../../../types/wa';
   import StatusRow from './StatusRow.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -23,7 +24,7 @@
   aria-label="Lista de estados"
   class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
-  <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <h1 class="font-headline text-headline-lg text-on-surface">Estados</h1>
       {#if newCount > 0}
@@ -68,7 +69,7 @@
     </span>
   </button>
 
-  <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5">
+  <div use:smoothWheel class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5">
     {#if recent.length === 0 && viewed.length === 0}
       <p class="px-gutter-xs py-gutter-lg text-center text-body-sm text-on-surface-variant">
         No hay estados recientes

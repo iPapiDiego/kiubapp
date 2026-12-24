@@ -1,11 +1,13 @@
-//! Desactiva la propagación de daños de WebKitGTK con su ajuste oficial de ejecución
-//! `PropagateDamagingInformation` (`webkit_settings_set_feature_enabled`, WebKitGTK ≥ 2.42).
+//! Funciones de WebKitGTK que se apagan con su ajuste oficial de ejecución
+//! (`webkit_settings_set_feature_enabled`, WebKitGTK ≥ 2.42): la propagación de daños y,
+//! con «Fluidez alta», el límite de la página a 60.
 
 use gtk::glib::translate::ToGlibPtr;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use webkit2gtk::{WebView, WebViewExt};
 
-const FEATURE: &CStr = c"PropagateDamagingInformation";
+const DAMAGE: &CStr = c"PropagateDamagingInformation";
+const NEAR_60: &CStr = c"PreferPageRenderingUpdatesNear60FPS";
 
 // Funciones de libwebkit2gtk-4.1, ya enlazada por wry.
 extern "C" {
@@ -21,7 +23,7 @@ extern "C" {
     );
 }
 
-fn set_off(view: &WebView) -> bool {
+fn set_off(view: &WebView, wanted: &CStr) -> bool {
     let Some(settings) = view.settings() else {
         return false;
     };
@@ -36,7 +38,7 @@ fn set_off(view: &WebView) -> bool {
         }
         for index in 0..webkit_feature_list_get_length(list) {
             let feature = webkit_feature_list_get(list, index);
-            if CStr::from_ptr(webkit_feature_get_identifier(feature)) == FEATURE {
+            if CStr::from_ptr(webkit_feature_get_identifier(feature)) == wanted {
                 webkit_settings_set_feature_enabled(raw.cast(), feature, 0);
                 found = true;
                 break;
@@ -47,10 +49,14 @@ fn set_off(view: &WebView) -> bool {
     found
 }
 
-/// WebKit solo lee el ajuste al crear el proceso de la página: se crea uno nuevo y se
+/// WebKit solo lee estos ajustes al crear el proceso de la página: se crea uno nuevo y se
 /// vuelve a cargar. Se llama nada más crear la vista.
-pub fn disable(view: &WebView) {
-    if !set_off(view) {
+pub fn restart_without(view: &WebView, damage: bool, near_60: bool) {
+    let mut changed = damage && set_off(view, DAMAGE);
+    if near_60 {
+        changed |= set_off(view, NEAR_60);
+    }
+    if !changed {
         return;
     }
     if let Some(uri) = view.uri() {

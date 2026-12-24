@@ -34,7 +34,10 @@ export interface GraphicsStatus {
   windowTransparent: boolean;
   session: 'Wayland' | 'X11';
   desktop: string;
+  /** WebKit compone con la GPU (lo dice el motor). */
   accelerated: boolean;
+  /** Variables gráficas del entorno: nombre y, solo si es 0 o 1, el valor. */
+  environment: string[];
   nvidia: boolean;
   webkitVersion: string;
   appImage: boolean;
@@ -51,6 +54,10 @@ export interface GraphicsStatus {
   /** WebKit propaga los daños. */
   damage: boolean;
   dmabuf: boolean;
+  /** Lo guardado en «Fluidez alta». */
+  fluidWanted: boolean;
+  /** «Fluidez alta» actúa en esta ejecución. */
+  fluidActive: boolean;
   cpuPainting: boolean;
   /** Identificador de la compilación (commit). */
   build: string;

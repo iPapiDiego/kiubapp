@@ -61,8 +61,27 @@ pub struct Plan {
     pub damage: bool,
     pub contain: bool,
     pub cpu: bool,
+    /// GTK compone con OpenGL ES (`GDK_GL=gles`). Con NVIDIA en Wayland y la ventana
+    /// transparente, el OpenGL de escritorio no llega a 60 fotogramas maximizado en 4K.
+    pub gles: bool,
     /// Variables de entorno que hay que poner a `1`.
     pub variables: Vec<&'static str>,
+}
+
+/// Encendida salvo que se apague en Ajustes: compuesta por GPU pinta completa, también con
+/// NVIDIA en Wayland. Con NVIDIA en X11 o XWayland no se ha probado: nace apagada.
+pub fn transparency_by_default(hardware: Hardware) -> bool {
+    !(hardware.nvidia_proprietary && !hardware.wayland)
+}
+
+/// Barra cuando nadie ha elegido: la integrada si el modo es automático y WebKit compone
+/// con la GPU. En los mosaicos se queda la del sistema, como hasta ahora.
+pub fn default_titlebar(mode: GraphicsMode, gpu_compositing: bool, tiling: bool) -> TitlebarStyle {
+    if mode == GraphicsMode::Automatic && gpu_compositing && !tiling {
+        TitlebarStyle::Integrated
+    } else {
+        TitlebarStyle::System
+    }
 }
 
 /// `webkit_off`: la persona ya desactivó DMABUF o la composición con variables de WebKit.
@@ -87,8 +106,10 @@ pub fn plan(
         && !hardware.software
         && saved.mode == GraphicsMode::Automatic
         && !variables.contains(&DMABUF_VAR);
-    // Con NVIDIA propietaria nace apagada; se puede encender en Ajustes.
-    let wanted = allowed && saved.transparency.unwrap_or(!hardware.nvidia_proprietary);
+    let wanted = allowed
+        && saved
+            .transparency
+            .unwrap_or(transparency_by_default(hardware));
     let transparent = !safe && overrides.transparency.unwrap_or(wanted);
     let titlebar = if safe {
         TitlebarStyle::System
@@ -105,6 +126,7 @@ pub fn plan(
             .unwrap_or(!(transparent && hardware.nvidia_proprietary)),
         contain: overrides.contain != Some(false),
         cpu: overrides.cpu == Some(true),
+        gles: transparent && hardware.nvidia_proprietary && hardware.wayland,
         variables,
     }
 }

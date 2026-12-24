@@ -41,7 +41,7 @@ extern "C" {
 }
 
 enum Blur {
-    Wayland(WaylandBlur),
+    Wayland(Box<WaylandBlur>),
     /// Última zona pedida (píxeles), para no repetir la propiedad.
     X11(Vec<c_long>),
 }
@@ -99,7 +99,7 @@ fn connect() -> Option<Blur> {
         let raw: *mut gtk::gdk::ffi::GdkDisplay = display.to_glib_none().0;
         // SAFETY: es un display Wayland vivo, que dura lo que el proceso.
         let blur = unsafe { WaylandBlur::connect(gdk_wayland_display_get_wl_display(raw.cast())) };
-        return blur.map(Blur::Wayland);
+        return blur.map(|wayland| Blur::Wayland(Box::new(wayland)));
     }
     x11_offers_blur().then(|| Blur::X11(Vec::new()))
 }

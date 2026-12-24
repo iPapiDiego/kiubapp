@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import type { Chat, WaCommunity, WaCommunityGroup } from '../../../types/wa';
   import { initialsFor } from '../../../scripts/chats-logic';
   import {
@@ -33,7 +34,7 @@
   aria-label="Lista de comunidades"
   class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
-  <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <h1 class="font-headline text-headline-lg text-on-surface">Comunidades</h1>
       <span
@@ -44,7 +45,7 @@
     </div>
   </header>
 
-  <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-md overflow-y-auto pr-0.5">
+  <div use:smoothWheel class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-md overflow-y-auto pr-0.5">
     {#if loading}
       <div class="motion-skeleton" role="status"><span class="sr-only">Cargando comunidades…</span></div>
     {:else if error}

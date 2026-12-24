@@ -74,11 +74,16 @@ html.platform-linux.linux-transparent:root,
 html.platform-linux.linux-transparent:root body {
   background-color: transparent;
 }
-/* Velo más denso que en Mac: sin desenfoque, lo de detrás se ve nítido. Nunca baja de 84 %
-   (88 % al 60): texto, secundario y acento siguen en AA con un escritorio blanco. */
-html.platform-linux.linux-transparent[data-window-backdrop='desktop']:root:root .glass-window {
-  background-color: color-mix(in srgb, var(--window-veil-color, var(--window-fallback, #0f1510)) clamp(84%, calc(100% - var(--desktop-effective-transparency, 0.6) * 20%), 100%), transparent);
+/*
+ * Temas de escritorio: el velo es el de macOS (desktop-glass.css) y el control de Ajustes
+ * recorre todo el rango. Sin desenfoque se ve nítido lo de detrás, así que el valor por
+ * defecto no baja de 84 %; subiendo el control se llega igual a transparente.
+ */
+html.platform-linux.linux-transparent:not(.linux-blur)[data-window-backdrop='desktop'][data-theme]:root:root:root {
+  --linux-veil: max(var(--theme-window-veil-o, 82%), 84%);
+  --desktop-panel-o: calc(var(--linux-veil) * var(--desktop-fade) + (100% - var(--linux-veil)) * var(--desktop-dense));
 }
+/* Claro y Oscuro conservan el prisma, translúcido. */
 html.platform-linux.linux-transparent:root .prism-backdrop {
   opacity: 0.92;
 }
@@ -91,8 +96,8 @@ html.platform-linux.linux-transparent:root [data-glass-solid-note] {
 }
 
 /*
- * Con desenfoque del escritorio el velo baja hasta un mínimo por tema, calculado para
- * que texto, secundario y acento sigan en AA sobre blanco (el caso peor, aun desenfocado).
+ * Con desenfoque, el valor por defecto es el menor entre el velo de macOS y este mínimo (AA
+ * sobre blanco); el control recorre igual desde sólido (0) hasta sin velo (100).
  */
 html.platform-linux[data-theme] {
   --linux-blur-floor: 82%;
@@ -109,11 +114,17 @@ html.platform-linux[data-theme='macos'] {
 html.platform-linux[data-theme='cristal-puro'] {
   --linux-blur-floor: 84%;
 }
-html.platform-linux.linux-transparent.linux-blur[data-window-backdrop='desktop']:root:root .glass-window {
-  background-color: color-mix(in srgb, var(--window-veil-color, var(--window-fallback, #0f1510)) calc(var(--linux-blur-floor) + (100% - var(--linux-blur-floor)) * (1 - var(--desktop-effective-transparency, 0.6))), transparent);
+html.platform-linux.linux-transparent.linux-blur[data-window-backdrop='desktop'][data-theme]:root:root:root {
+  --linux-veil: min(var(--theme-window-veil-o, 82%), var(--linux-blur-floor));
+  --desktop-panel-o: calc(var(--linux-veil) * var(--desktop-fade) + (100% - var(--linux-veil)) * var(--desktop-dense));
 }
+/* Con desenfoque, el prisma de Claro y Oscuro deja pasar algo más que en macOS (85 %). */
 html.platform-linux.linux-transparent.linux-blur:root .prism-backdrop {
-  opacity: 0.85;
+  opacity: 0.75;
+}
+/* Claro: lo mínimo para que el texto secundario siga en 4,5:1 con negro detrás. */
+html.platform-linux.linux-transparent.linux-blur[data-theme='light']:root .prism-backdrop {
+  opacity: 0.78;
 }
 html.platform-linux.linux-transparent.linux-blur:root #lock-screen .prism-backdrop {
   opacity: 1;
@@ -151,28 +162,25 @@ html.platform-linux .motion-section-enter {
 }
 
 /*
- * Barra integrada. La barra lleva .glass-window para tener el mismo velo que la ventana.
+ * Barra integrada: no ocupa sitio. El contenido llega arriba y los botones flotan en la
+ * esquina, a la altura de los títulos; quien toca esa esquina les reserva el hueco.
+ * `--linux-corner` (ancho reservado) lo pone `linux-titlebar.ts` según tus botones.
  */
 html.platform-linux.linux-titlebar {
-  --linux-titlebar: 34px;
-}
-html.platform-linux.linux-titlebar body {
-  padding-top: var(--linux-titlebar);
-}
-html.platform-linux.linux-titlebar .fixed.inset-0:not(.prism-backdrop) {
-  top: var(--linux-titlebar);
+  /* Centro de los botones: como en una ventana normal. */
+  --linux-controls-y: 22px;
 }
 html.platform-linux #linux-titlebar {
   position: fixed;
   z-index: 2147483000;
-  top: 0;
-  right: 0;
-  left: 0;
+  top: calc(var(--linux-controls-y) - 14px);
+  right: 10px;
+  left: 10px;
   display: flex;
-  height: var(--linux-titlebar);
+  height: 28px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px;
+  pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -188,6 +196,7 @@ html.platform-linux #linux-titlebar button {
   justify-content: center;
   border-radius: 999px;
   color: var(--color-on-surface);
+  pointer-events: auto;
 }
 html.platform-linux #linux-titlebar button:hover {
   background-color: color-mix(in srgb, var(--color-on-surface) 14%, transparent);
@@ -196,6 +205,49 @@ html.platform-linux #linux-titlebar button[data-window-action='close']:hover {
   background-color: var(--color-error);
   color: var(--color-on-error);
 }
+/* Títulos, rail y cabecera del chat suben hasta la altura de los botones. */
+html.platform-linux.linux-titlebar:root [data-window-title] {
+  margin-top: -4px;
+}
+html.platform-linux.linux-titlebar:root #nav-rail {
+  padding-top: 0.5rem;
+}
+html.platform-linux.linux-titlebar:root .conversation-top {
+  /* Los temas de escritorio ponen 16 px con un selector más fuerte. */
+  margin-top: 4px !important;
+}
+html.platform-linux.linux-titlebar:root .conversation-top > header {
+  padding-block: 4px;
+}
+/* Cabeceras que llegan a la esquina derecha. */
+html.platform-linux.linux-titlebar:root [data-window-corner] {
+  padding-right: var(--linux-corner, 0px);
+}
+html.platform-linux.linux-titlebar:root .conversation-top > header {
+  margin-right: max(0px, calc(var(--linux-corner, 0px) - var(--spacing-gutter-lg, 24px)));
+}
+/* Con el panel de información abierto, la esquina es suya y la conversación no reserva. */
+html.platform-linux.linux-titlebar:root main:has(aside.chat-info) .conversation-top > header {
+  margin-right: 0;
+}
+html.platform-linux.linux-titlebar:root aside.chat-info,
+html.platform-linux.linux-titlebar:root .viewer-overlay {
+  padding-top: calc(var(--linux-controls-y) + 22px);
+}
+/* Botones a la izquierda: caben en el ancho del rail, que les reserva la parte de arriba. */
+html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar {
+  right: 1px;
+  left: 1px;
+}
+html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar > div {
+  gap: 2px;
+}
+html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar button {
+  width: 22px;
+}
+html.platform-linux.linux-titlebar.linux-controls-left:root #nav-rail {
+  padding-top: calc(var(--linux-controls-y) + 24px);
+}
 html.platform-linux [data-resize-edge] {
   position: fixed;
   z-index: 2147483001;
@@ -203,14 +255,9 @@ html.platform-linux [data-resize-edge] {
 html.platform-linux.linux-maximized [data-resize-edge] {
   display: none;
 }
-html.platform-linux.linux-rounded #linux-titlebar {
-  border-radius: 12px 12px 0 0;
-}
-html.platform-linux.linux-rounded[data-theme]:root:root:root:root .glass-window#app-shell {
-  border-radius: 0 0 12px 12px;
-}
-html.platform-linux.linux-rounded[data-theme]:root:root:root:root #linux-titlebar.glass-window {
-  border-radius: 12px 12px 0 0;
+html.platform-linux.linux-rounded[data-theme]:root:root:root:root .glass-window#app-shell,
+html.platform-linux.linux-rounded:root :is(#lock-screen, .viewer-overlay) {
+  border-radius: 12px;
 }
 html.platform-linux.linux-rounded .prism-backdrop {
   border-radius: 12px;
@@ -264,7 +311,7 @@ html.platform-linux.perf-running #app-shell {
 html.platform-linux #linux-perf {
   position: fixed;
   z-index: 2147482000;
-  inset: var(--linux-titlebar, 0px) 0 0;
+  inset: 0;
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
 }
