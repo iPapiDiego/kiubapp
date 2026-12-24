@@ -10,7 +10,7 @@ mkdir -p "$2"
 shots="$(cd "$2" && pwd)"
 
 pacman -Syu --noconfirm || exit 1
-pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xorg-xcompmgr weston dbus imagemagick procps-ng mesa || exit 1
+pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xcompmgr weston dbus imagemagick procps-ng mesa || exit 1
 pacman -U --noconfirm "$dist"/*.pkg.tar.zst || exit 1
 pacman -Q webkit2gtk-4.1
 
