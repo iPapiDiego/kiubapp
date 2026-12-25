@@ -146,6 +146,7 @@ func (e *Engine) RefreshSenderNames(messages []store.Message) {
 	known := map[string]string{}
 	for i := range messages {
 		m := &messages[i]
+		e.refreshQuotedName(m)
 		if m.FromMe || !strings.HasSuffix(m.ChatJID, "@"+types.GroupServer) || !weakName(m.SenderName) {
 			continue
 		}
@@ -166,6 +167,8 @@ func (e *Engine) RefreshSenderNames(messages []store.Message) {
 		}
 		if name != "" {
 			m.SenderName = name
+		} else if m.SenderName != "" && store.PublicName(m.SenderName) == "" {
+			m.SenderName = store.FallbackName(types.JID{})
 		}
 	}
 }
@@ -173,7 +176,7 @@ func (e *Engine) RefreshSenderNames(messages []store.Message) {
 // weakName indica un nombre ausente, genérico o que solo es un número.
 func weakName(name string) bool {
 	name = store.CleanName(name)
-	if name == "" || store.IsFallbackName(name) {
+	if store.PublicName(name) == "" || store.IsFallbackName(name) {
 		return true
 	}
 	return strings.HasPrefix(name, "+") && strings.Trim(name, "+0123456789 -()") == ""

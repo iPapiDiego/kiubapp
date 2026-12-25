@@ -38,7 +38,28 @@
   const unavailable = $derived(mediaUnavailable(message));
 </script>
 
-{#if unavailable}
+{#if message.kind === 'unsupported' && message.view_once}
+  <div
+    class="flex max-w-72 items-center gap-gutter-sm rounded-lg border border-glass-specular/80
+      glass-tint [--glass-tint-o:55%] px-gutter-md py-gutter-md"
+  >
+    <span
+      class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full
+        bg-primary/15 text-primary"
+      aria-hidden="true"
+    >
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3a9 9 0 0 1 0 18" />
+        <path d="M12 3a9 9 0 0 0 0 18" stroke-dasharray="2.5 3.5" />
+        <path d="M10.5 9.5 12.5 8v8" />
+      </svg>
+    </span>
+    <span class="font-body text-body-sm text-on-surface">
+      Mensaje para ver una sola vez. Ábrelo en tu teléfono.
+    </span>
+  </div>
+{:else if unavailable}
   <div
     class="flex max-w-72 items-center gap-gutter-sm rounded-lg border border-glass-specular/80
       glass-tint [--glass-tint-o:55%] px-gutter-md py-gutter-md font-body text-body-sm

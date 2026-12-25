@@ -8,7 +8,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.1.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.2.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -37,14 +37,14 @@ En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
-## Novedades de la 1.1.0
+## Novedades de la 1.2.0
 
-- **KiubApp:** nombre e icono nuevos, que puedes cambiar a tu gusto.
-- **Notas de voz** con su volumen real: toca o arrastra en las barras.
-- **Fichas de personas e información completa de grupos**, con menciones.
-- **Mensajes:** reenviar, seleccionar varios, editar, eliminar, fijar, ver quién leyó y responder en privado.
-- **Avisos por tipo** con sonido propio, tono de llamada, «No molestar» y responder desde el aviso.
-- **Actualizar sin permiso de GitHub** cuando el repositorio es público. **Licencia GPL-3.0.**
+- **Ver una sola vez:** aviso para abrir estos mensajes en el teléfono.
+- **Stickers con audio**, con botón de sonido.
+- **Documentos** con su icono, su nombre original y apertura de `.md`, `.csv` y `.json`.
+- **Escribir al momento:** el cursor va al cuadro de texto al abrir un chat.
+- **Nombres** más completos, con el de empresa verificado.
+- **Carga del historial** sin quedarse en 99 % por las cargas parciales.
 
 El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -147,7 +147,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > Quien ya tenía la app (1.0.1 o anterior) y actualiza desde ella conserva su archivo `WhatsApp.app` y el nombre «WhatsApp», que puede cambiar en **Ajustes > Apariencia**. Una instalación nueva es `KiubApp.app` y convive con la app oficial.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `KiubApp_1.1.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
+1. Descarga `KiubApp_1.2.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -174,7 +174,7 @@ Solo x86_64. Descarga con el navegador desde la [página de la última versión]
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.1.0: `KiubApp_1.1.0_amd64.deb`, `KiubApp-1.1.0-1.x86_64.rpm`, `kiubapp-1.1.0-4-x86_64.pkg.tar.zst` y `KiubApp_1.1.0_amd64.AppImage`. La columna «Prueba automática» indica dónde instala, abre 20 segundos sin vincular cuenta y desinstala el workflow, dentro de un contenedor. Esa prueba pasó el 23 de diciembre de 2026 con la versión anterior y sus nombres de paquete de entonces; **los paquetes de la 1.1.0 todavía no se han probado**. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.2.0: `KiubApp_1.2.0_amd64.deb`, `KiubApp-1.2.0-1.x86_64.rpm`, `kiubapp-1.2.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.2.0_amd64.AppImage`. La columna «Prueba automática» indica dónde instala, abre 20 segundos sin vincular cuenta y desinstala el workflow, dentro de un contenedor. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -456,6 +456,6 @@ Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el
 
 Este programa es **software libre con licencia GPL versión 3** (GPL-3.0-only), © 2026 Diego AP: puedes usarlo, estudiarlo, modificarlo y compartirlo. Si entregas a otra persona una copia, modificada o no, tiene que ser con esta misma licencia y dándole acceso al código fuente. Se entrega **sin ninguna garantía**. El texto completo está en [`LICENSE`](./LICENSE) y el titular en [`COPYRIGHT`](./COPYRIGHT).
 
-- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.1.0`).
+- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.2.0`).
 - **Componentes de terceros:** cada uno conserva su licencia; la lista revisada está en [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). El motor de WhatsApp usa `libsignal` (GPL-3.0) y whatsmeow (MPL-2.0).
 - **Proyecto no oficial:** no tiene relación con WhatsApp ni con Meta. «WhatsApp», su logotipo y «Meta» son marcas de sus dueños, y la licencia no da ningún derecho sobre ellas.

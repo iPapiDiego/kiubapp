@@ -139,6 +139,12 @@ func extension(mime string) string {
 		return ".pdf"
 	case "text/plain":
 		return ".txt"
+	case "text/markdown":
+		return ".md"
+	case "text/csv":
+		return ".csv"
+	case "application/json":
+		return ".json"
 	}
 	return ".bin"
 }
@@ -160,6 +166,9 @@ func (c *Cache) Get(chat, id, mime string) (string, bool) {
 	p := c.path(chat, id, mime)
 	e := c.entries[p]
 	if e == nil {
+		e = c.adoptLegacyLocked(p)
+	}
+	if e == nil {
 		return "", false
 	}
 	info, err := os.Lstat(p)
@@ -173,6 +182,24 @@ func (c *Cache) Get(chat, id, mime string) (string, bool) {
 	}
 	c.touchEntryLocked(e, now)
 	return p, true
+}
+
+// adoptLegacyLocked renombra a su extensión un documento que antes se guardaba
+// como .bin, sin copiarlo, y mueve su entrada del índice.
+func (c *Cache) adoptLegacyLocked(target string) *cacheEntry {
+	ext := filepath.Ext(target)
+	if ext != ".md" && ext != ".csv" && ext != ".json" {
+		return nil
+	}
+	legacy := strings.TrimSuffix(target, ext) + ".bin"
+	e := c.entries[legacy]
+	if e == nil || os.Rename(legacy, target) != nil {
+		return nil
+	}
+	delete(c.entries, legacy)
+	e.path = target
+	c.entries[target] = e
+	return e
 }
 
 // ensureFreeSpaceLocked calcula una sola vez lo que falta para el margen y

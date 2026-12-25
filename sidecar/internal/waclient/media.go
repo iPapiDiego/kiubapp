@@ -99,6 +99,9 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 		if m.Media == nil || m.Media.Size > uint64(media.MaxItemBytes) {
 			return nil, errors.New("invalid media")
 		}
+		if a.Sound != nil && *a.Sound {
+			return c.soundDownload(ctx, conn, chat, m.ID, getSource)
+		}
 		if path, ok := c.media.Get(chat, m.ID, m.Media.MIME); ok {
 			info, err := os.Stat(path)
 			if err != nil {

@@ -40,7 +40,8 @@ export const waStarredList = (params: import('../../types/wa').StarredParams): P
 export const waStar = (chatJid: string, messageId: string, starred: boolean): Promise<Record<string, never>> => invoke('wa_star', { chatJid, messageId, starred });
 /** Niveles 0–100 de un audio sin forma de onda; `null` si no se pueden calcular. */
 export const waAudioWaveform = (chatJid: string, messageId: string): Promise<number[] | null> => invoke('wa_audio_waveform', { chatJid, messageId });
-export const waMediaOpen = (chatJid: string, messageId: string): Promise<import('../../types/wa').MediaSource> => invoke('wa_media_open', { chatJid, messageId });
+/** Con `sound` entrega el audio de un sticker en lugar de su imagen. */
+export const waMediaOpen = (chatJid: string, messageId: string, sound?: boolean): Promise<import('../../types/wa').MediaSource> => invoke('wa_media_open', { chatJid, messageId, sound });
 /** Pide al sidecar que devuelva al sistema la memoria libre; no cierra nada. */
 export const waFreeMemory = (): Promise<void> => invoke('wa_free_memory');
 export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boolean> => invoke('wa_media_save_as', { chatJid, messageId });

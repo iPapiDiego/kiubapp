@@ -1,4 +1,5 @@
 //! Operaciones de multimedia: selección nativa y acceso restringido a caché.
+use super::wa_save::suggested_name;
 use crate::{
     commands::wa::{authorize, request},
     services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
@@ -274,13 +275,22 @@ pub(super) async fn downloaded(
     message_id: String,
 ) -> AppResult<(PathBuf, String, Option<PathBuf>)> {
     validate_target(&chat_jid, &message_id)?;
-    let data = execute(
-        window,
-        app,
-        "media_download",
-        json!({"chat_jid":chat_jid,"message_id":message_id}),
-    )
-    .await?;
+    fetched(window, app, download_args(&chat_jid, &message_id, false)).await
+}
+/// `sound` pide el audio de un sticker en lugar de su imagen.
+fn download_args(chat_jid: &str, message_id: &str, sound: bool) -> Value {
+    let mut args = json!({"chat_jid":chat_jid,"message_id":message_id});
+    if sound {
+        args["sound"] = Value::Bool(true);
+    }
+    args
+}
+async fn fetched(
+    window: &Webview,
+    app: &AppHandle,
+    args: Value,
+) -> AppResult<(PathBuf, String, Option<PathBuf>)> {
+    let data = execute(window, app, "media_download", args).await?;
     let path = data
         .get("path")
         .and_then(Value::as_str)
@@ -344,8 +354,11 @@ pub async fn wa_media_open(
     app: AppHandle,
     chat_jid: String,
     message_id: String,
+    sound: Option<bool>,
 ) -> AppResult<Value> {
-    let (path, mime, preview) = downloaded(&window, &app, chat_jid, message_id).await?;
+    validate_target(&chat_jid, &message_id)?;
+    let args = download_args(&chat_jid, &message_id, sound == Some(true));
+    let (path, mime, preview) = fetched(&window, &app, args).await?;
     let mut source = json!({"url": asset_file_url(&path)?, "mime": mime});
     if let Some(preview) = preview {
         source["preview_url"] = Value::String(asset_file_url(&preview)?);
@@ -359,13 +372,27 @@ pub async fn wa_media_save_as(
     chat_jid: String,
     message_id: String,
 ) -> AppResult<bool> {
-    let (source, _, _) = downloaded(&window, &app, chat_jid, message_id).await?;
+    let (source, _, _) = downloaded(&window, &app, chat_jid.clone(), message_id.clone()).await?;
+    // Los estados no están entre los mensajes: se propone el nombre genérico.
+    let page = execute(
+        &window,
+        &app,
+        "messages_around",
+        json!({"chat_jid":chat_jid,"message_id":message_id,"limit":1}),
+    )
+    .await
+    .ok();
+    let name = suggested_name(
+        page.as_ref()
+            .and_then(|page| original_name(page, &message_id)),
+        &source,
+    );
     let handle = app.clone();
     let target = tauri::async_runtime::spawn_blocking(move || {
         handle
             .dialog()
             .file()
-            .set_file_name("archivo")
+            .set_file_name(name)
             .blocking_save_file()
     })
     .await
@@ -383,7 +410,22 @@ pub async fn wa_media_save_as(
     super::wa_save::save_confirmed(&source, &target, &cache_root)?;
     Ok(true)
 }
+/// Tipos que se pueden abrir y la extensión segura de cada uno. La lista coincide
+/// con `OPENABLE_DOCUMENT_MIMES` del frontend.
+fn open_extension(mime: &str) -> Option<&'static str> {
+    match mime.split(';').next().unwrap_or("") {
+        "application/pdf" => Some("pdf"),
+        "text/plain" => Some("txt"),
+        "text/markdown" => Some("md"),
+        "text/csv" => Some("csv"),
+        "application/json" => Some("json"),
+        _ => None,
+    }
+}
 fn safe_document(path: &Path, mime: &str) -> bool {
+    let Some(extension) = open_extension(mime) else {
+        return false;
+    };
     let mut buf = [0u8; 512];
     let Ok(mut f) = fs::File::open(path) else {
         return false;
@@ -391,17 +433,34 @@ fn safe_document(path: &Path, mime: &str) -> bool {
     let Ok(n) = f.read(&mut buf) else {
         return false;
     };
-    match mime.split(';').next().unwrap_or("") {
-        "application/pdf" => buf[..n].starts_with(b"%PDF-"),
-        "text/plain" => {
-            !buf[..n].contains(&0)
-                && !buf[..n].starts_with(b"#!")
-                && !String::from_utf8_lossy(&buf[..n])
-                    .to_ascii_lowercase()
-                    .contains("<html")
-        }
-        _ => false,
+    if extension == "pdf" {
+        return buf[..n].starts_with(b"%PDF-");
     }
+    !buf[..n].contains(&0)
+        && !buf[..n].starts_with(b"#!")
+        && !String::from_utf8_lossy(&buf[..n])
+            .to_ascii_lowercase()
+            .contains("<html")
+}
+/// Ruta que se entrega al sistema: solo si su extensión es la del tipo, nunca la
+/// que eligiera el remitente.
+fn openable_path<'a>(path: &'a Path, mime: &str) -> AppResult<&'a Path> {
+    let extension = open_extension(mime).ok_or_else(invalid)?;
+    let matches = path.extension().is_some_and(|current| current == extension);
+    if !matches || !safe_document(path, mime) {
+        return Err(invalid());
+    }
+    Ok(path)
+}
+/// Nombre original del mensaje dentro de una página de `messages_around`.
+fn original_name<'a>(page: &'a Value, message_id: &str) -> Option<&'a str> {
+    page.get("messages")?
+        .as_array()?
+        .iter()
+        .find(|message| message.get("id").and_then(Value::as_str) == Some(message_id))?
+        .get("media")?
+        .get("file_name")?
+        .as_str()
 }
 #[tauri::command]
 pub async fn wa_open_document(
@@ -411,9 +470,7 @@ pub async fn wa_open_document(
     message_id: String,
 ) -> AppResult<()> {
     let (path, mime, _) = downloaded(&window, &app, chat_jid, message_id).await?;
-    if !safe_document(&path, &mime) {
-        return Err(invalid());
-    };
+    let path = openable_path(&path, &mime)?;
     authorize(&window, &app)?;
     app.opener()
         .open_path(path.to_str().ok_or_else(invalid)?, None::<&str>)

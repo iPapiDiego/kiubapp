@@ -22,6 +22,8 @@ type MediaArgs struct {
 	Starred   *bool    `json:"starred"`
 	Seconds   *uint32  `json:"seconds"`
 	Waveform  []uint8  `json:"waveform"`
+	// Sound pide el audio de un sticker en lugar de su imagen (media_download).
+	Sound *bool `json:"sound"`
 }
 
 func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
@@ -36,7 +38,7 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 		return a, false
 	}
 	allowed := map[string][]string{
-		"message_thumb": {"chat_jid", "message_id"}, "media_download": {"chat_jid", "message_id"},
+		"message_thumb": {"chat_jid", "message_id"}, "media_download": {"chat_jid", "message_id", "sound"},
 		"star":         {"chat_jid", "message_id", "starred"},
 		"send_media":   {"chat_jid", "path", "kind", "caption", "reply_to", "client_id"},
 		"send_voice":   {"chat_jid", "path", "reply_to", "client_id", "seconds", "waveform"},
@@ -58,8 +60,11 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 	writeChat := a.ChatJID != nil && validWritableJID(*a.ChatJID)
 	id := a.MessageID != nil && validID(*a.MessageID)
 	switch cmd {
-	case "message_thumb", "media_download":
+	case "message_thumb":
 		return a, len(fields) == 2 && readChat && id
+	case "media_download":
+		_, sound := fields["sound"]
+		return a, readChat && id && (len(fields) == 2 || len(fields) == 3 && sound && a.Sound != nil)
 	case "star":
 		return a, len(fields) == 3 && writeChat && id && a.Starred != nil
 	case "send_media":

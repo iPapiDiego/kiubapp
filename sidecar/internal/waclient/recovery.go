@@ -8,7 +8,7 @@ import (
 	"whatsapp-app/sidecar/internal/store"
 )
 
-// startRecovery rellena metadatos y solicita historia únicamente si hay anclas.
+// startRecovery rellena metadatos al conectar; no pide historial al teléfono.
 func (c *Client) startRecovery() {
 	parent, finish, ok := c.startOperation()
 	if !ok {
@@ -29,9 +29,6 @@ func (c *Client) startRecovery() {
 		if cli == nil {
 			return
 		}
-		if c.HistoryState() != "complete" {
-			c.startAutoHistory()
-		}
 		ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 		defer cancel()
 		c.reconcileLIDs(ctx)
@@ -50,6 +47,7 @@ func (c *Client) startRecovery() {
 			c.reconcileNewsletters(newsCtx, cli)
 			stopNews()
 		}
+		c.startNameLookup()
 	}()
 }
 
@@ -91,7 +89,7 @@ func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
 		jid = c.syncer.Canonical(jid)
 		name := c.contactName(ctx, cli, jid)
 		if name == "" {
-			name = store.FirstValidName(info.FullName, info.FirstName, info.PushName)
+			name = store.FirstValidName(info.FullName, info.FirstName, store.PublicName(info.PushName), info.BusinessName)
 		}
 		settings := chatSettings(ctx, cli.Store, jid)
 		c.reconcile(jid, name, settings)
@@ -147,6 +145,9 @@ func (c *Client) reconcileWith(jid types.JID, name string, settings types.LocalC
 	name = store.CleanName(name)
 	chat, err := c.chats.Update(jid.String(), func(chat *store.Chat) {
 		current := store.CleanName(chat.Name)
+		if jid.Server == types.DefaultUserServer || jid.Server == types.HiddenUserServer {
+			current = store.PublicName(current) // un «.» guardado se corrige
+		}
 		if name != "" {
 			chat.Name = name
 		} else if current == "" || chat.Name == chat.JID || store.IsFallbackName(current) {
@@ -163,6 +164,9 @@ func (c *Client) reconcileWith(jid types.JID, name string, settings types.LocalC
 			apply(chat)
 		}
 	})
+	if err == nil && chat.Kind == "direct" {
+		_ = c.chats.RenameSymbolCalls(chat.JID, chat.Name)
+	}
 	if err == nil && store.IsRealChat(chat) {
 		c.emit("chat_upsert", map[string]any{"chat": chat})
 	}
@@ -189,7 +193,7 @@ func (c *Client) contactName(ctx context.Context, cli *whatsmeow.Client, jid typ
 	return preferredContactName(infos)
 }
 
-// La agenda prevalece sobre el nombre público, incluso entre LID y PN.
+// Orden, incluso entre LID y PN: agenda, nombre público válido, empresa verificada.
 func preferredContactName(infos []types.ContactInfo) string {
 	for _, info := range infos {
 		if name := store.CleanName(info.FullName); name != "" {
@@ -202,7 +206,12 @@ func preferredContactName(infos []types.ContactInfo) string {
 		}
 	}
 	for _, info := range infos {
-		if name := store.CleanName(info.PushName); name != "" {
+		if name := store.PublicName(info.PushName); name != "" {
+			return name
+		}
+	}
+	for _, info := range infos {
+		if name := store.CleanName(info.BusinessName); name != "" {
 			return name
 		}
 	}

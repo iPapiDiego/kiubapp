@@ -53,7 +53,7 @@ func (s *Store) HistoryMeta() HistoryMeta {
 	return HistoryMeta{
 		LinkedAt:    read("history_linked_at"),
 		LastBlockAt: read("history_block_at"),
-		Percent:     int(read("history_percent")),
+		Percent:     int(read("history_full_percent")),
 		Idle:        time.Duration(read("history_idle")) * time.Second,
 	}
 }
@@ -85,7 +85,7 @@ func (s *Store) MarkHistoryBlock(at time.Time, percent int) error {
 	if err := s.setMeta("history_idle", 0); err != nil {
 		return err
 	}
-	_, err := s.db.Exec(upsertMeta+` WHERE CAST(excluded.value AS INTEGER)>CAST(app_metadata.value AS INTEGER)`, "history_percent", strconv.Itoa(percent))
+	_, err := s.db.Exec(upsertMeta+` WHERE CAST(excluded.value AS INTEGER)>CAST(app_metadata.value AS INTEGER)`, "history_full_percent", strconv.Itoa(percent))
 	return err
 }
 

@@ -130,11 +130,9 @@ func emptyOlder(status string) OlderResult {
 	return OlderResult{Status: status, Messages: []store.Message{}}
 }
 
+// messagesOlder pide mensajes anteriores de un chat. Solo se llama desde la orden
+// del usuario: la app no pide historial al teléfono por su cuenta.
 func (c *Client) messagesOlder(parent context.Context, raw types.JID) (any, error) {
-	return c.requestOlder(parent, raw, true)
-}
-
-func (c *Client) requestOlder(parent context.Context, raw types.JID, user bool) (any, error) {
 	chatJID := c.syncer.Canonical(raw)
 	chat := chatJID.String()
 	anchor, err := c.chats.HistoryAnchor(chat)
@@ -154,13 +152,9 @@ func (c *Client) requestOlder(parent context.Context, raw types.JID, user bool) 
 	if !ok || !conn.isConnected() {
 		return emptyOlder("offline"), nil
 	}
-	slotHeld := false
 	c.historyMu.Lock()
 	if existing := c.historyPending[chat]; existing != nil {
 		c.historyMu.Unlock()
-		if !user {
-			return emptyOlder("busy"), nil
-		}
 		select {
 		case <-existing.done:
 			return existing.result, existing.err
@@ -171,30 +165,11 @@ func (c *Client) requestOlder(parent context.Context, raw types.JID, user bool) 
 			return emptyOlder("timeout"), nil
 		}
 	}
-	if !user {
-		// La auto-recuperación nunca compite por un turno ni se adelanta a una
-		// petición del usuario: si hay una esperando o los 2 turnos están ocupados,
-		// devuelve busy para reintentar después sin consumir cupo de sesión.
-		if c.historyUserPending > 0 || len(historySlots) >= 2 {
-			c.historyMu.Unlock()
-			return emptyOlder("busy"), nil
-		}
-		select {
-		case historySlots <- struct{}{}:
-			slotHeld = true
-		default:
-			c.historyMu.Unlock()
-			return emptyOlder("busy"), nil
-		}
-	}
 	flight := &historyFlight{done: make(chan struct{})}
 	if c.historyPending == nil {
 		c.historyPending = map[string]*historyFlight{}
 	}
 	c.historyPending[chat] = flight
-	if user {
-		c.historyUserPending++
-	}
 	c.historyMu.Unlock()
 	finished := false
 	finish := func(res OlderResult, err error) (any, error) {
@@ -206,30 +181,20 @@ func (c *Client) requestOlder(parent context.Context, raw types.JID, user bool) 
 			if c.historyPending[chat] == flight {
 				delete(c.historyPending, chat)
 			}
-			if user {
-				c.historyUserPending--
-			}
 			close(flight.done)
 			c.historyMu.Unlock()
 		}
 		return res, err
 	}
-	if !slotHeld {
-		select {
-		case historySlots <- struct{}{}:
-			slotHeld = true
-		case <-ctx.Done():
-			if parent.Err() != nil {
-				return finish(OlderResult{}, parent.Err())
-			}
-			return finish(emptyOlder("timeout"), nil)
+	select {
+	case historySlots <- struct{}{}:
+	case <-ctx.Done():
+		if parent.Err() != nil {
+			return finish(OlderResult{}, parent.Err())
 		}
+		return finish(emptyOlder("timeout"), nil)
 	}
-	defer func() {
-		if slotHeld {
-			<-historySlots
-		}
-	}()
+	defer func() { <-historySlots }()
 	if !conn.isConnected() {
 		return finish(emptyOlder("offline"), nil)
 	}
@@ -296,168 +261,4 @@ func (c *Client) olderChannel(parent, ctx context.Context, conn historyConnectio
 		return olderResult("empty", page), nil
 	}
 	return olderResult("ok", page), nil
-}
-
-// La recuperación automática pide 1 chat cada 10 s, empieza 60 s después de
-// conectar, nunca supera 40 peticiones por sesión vinculada y cede ante el usuario.
-const (
-	historyAutoIntervalDefault = 10 * time.Second
-	historyAutoDelayDefault    = 60 * time.Second
-	historyAutoSessionLimit    = 40
-	historyAutoRetryDelay      = 100 * time.Millisecond
-)
-
-func (c *Client) autoHistoryBlocked() bool {
-	return c.HistoryState() == "complete" || c.syncer.HistoryInProgress()
-}
-
-// startAutoHistory inicia el recorrido en segundo plano; una reconexión cancela
-// el intento anterior para volver a esperar 60 s desde la nueva conexión.
-func (c *Client) startAutoHistory() {
-	if c.autoHistoryBlocked() {
-		return
-	}
-	parent, finish, ok := c.startOperation()
-	if !ok {
-		return
-	}
-	ctx, cancel := context.WithCancel(parent)
-	c.historyMu.Lock()
-	if c.historyAutoCancel != nil {
-		c.historyAutoCancel()
-	}
-	c.historyAutoGen++
-	gen := c.historyAutoGen
-	c.historyAutoRunning = true
-	c.historyAutoCancel = cancel
-	c.historyMu.Unlock()
-	go func() {
-		defer finish()
-		defer cancel()
-		defer func() {
-			c.historyMu.Lock()
-			if c.historyAutoGen == gen {
-				c.historyAutoRunning = false
-				c.historyAutoCancel = nil
-			}
-			c.historyMu.Unlock()
-		}()
-		c.runAutoHistory(ctx)
-	}()
-}
-
-func (c *Client) stopAutoHistory() {
-	c.historyMu.Lock()
-	if c.historyAutoCancel != nil {
-		c.historyAutoCancel()
-		c.historyAutoCancel = nil
-	}
-	c.historyAutoGen++
-	c.historyAutoRunning = false
-	c.historyMu.Unlock()
-}
-
-func (c *Client) runAutoHistory(ctx context.Context) {
-	interval := c.historyInterval
-	if interval <= 0 {
-		interval = historyAutoIntervalDefault
-	}
-	delay := c.historyAutoDelay
-	if delay <= 0 {
-		delay = historyAutoDelayDefault
-	}
-	if !waitHistoryInterval(ctx, delay) {
-		return
-	}
-	offset := 0
-	for {
-		if ctx.Err() != nil || c.autoHistoryBlocked() {
-			return
-		}
-		conn, ok := c.historyConn()
-		if !ok || !conn.isConnected() {
-			return
-		}
-		anchors, err := c.chats.HistoryAnchorPage(100, offset)
-		if err != nil || len(anchors) == 0 {
-			return
-		}
-		for _, anchor := range anchors {
-			if !c.autoHistoryOne(ctx, anchor.ChatJID, interval) {
-				return
-			}
-		}
-		offset += len(anchors)
-		if len(anchors) < 100 {
-			return
-		}
-	}
-}
-
-func (c *Client) autoHistoryOne(ctx context.Context, chat string, interval time.Duration) bool {
-	for {
-		if ctx.Err() != nil || c.autoHistoryBlocked() {
-			return false
-		}
-		c.historyMu.Lock()
-		done := c.historyAutoDone[chat]
-		count := c.historyAutoCount
-		userWaiting := c.historyUserPending > 0
-		c.historyMu.Unlock()
-		if done {
-			return true
-		}
-		if count >= historyAutoSessionLimit {
-			return false
-		}
-		if userWaiting || len(historySlots) >= 2 {
-			if !waitHistoryInterval(ctx, historyAutoRetryDelay) {
-				return false
-			}
-			continue
-		}
-		chatJID, parseErr := types.ParseJID(chat)
-		if parseErr != nil {
-			return true
-		}
-		chatJID = c.syncer.Canonical(chatJID)
-		started := time.Now()
-		raw, reqErr := c.requestOlder(ctx, chatJID, false)
-		if reqErr != nil {
-			return false
-		}
-		res, _ := raw.(OlderResult)
-		if res.Status == "busy" {
-			if !waitHistoryInterval(ctx, historyAutoRetryDelay) {
-				return false
-			}
-			continue
-		}
-		if res.Status == "offline" {
-			return false
-		}
-		c.historyMu.Lock()
-		if c.historyAutoDone == nil {
-			c.historyAutoDone = map[string]bool{}
-		}
-		c.historyAutoDone[chat] = true
-		c.historyAutoCount++
-		c.historyMu.Unlock()
-		remaining := interval - time.Since(started)
-		if remaining > 0 && !waitHistoryInterval(ctx, remaining) {
-			return false
-		}
-		return true
-	}
-}
-
-func waitHistoryInterval(ctx context.Context, interval time.Duration) bool {
-	timer := time.NewTimer(interval)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return false
-	case <-timer.C:
-		return true
-	}
 }

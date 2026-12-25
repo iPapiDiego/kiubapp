@@ -113,6 +113,9 @@ func mediaCopy(kind string, source *waE2E.Message, caption *string) (*waE2E.Mess
 	case kind == "sticker" && source.GetStickerMessage() != nil:
 		x := proto.Clone(source.GetStickerMessage()).(*waE2E.StickerMessage)
 		x.ContextInfo = nil
+		if audio := x.GetAudioMessage(); audio != nil {
+			audio.ContextInfo = nil
+		}
 		return &waE2E.Message{StickerMessage: x}, nil
 	}
 	return nil, errNotForwardable

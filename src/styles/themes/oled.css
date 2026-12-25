@@ -361,9 +361,6 @@ html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-
   border: 0; border-radius: 16px; box-shadow: none;
   background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(90% * var(--desktop-fade)), transparent);
 }
-html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > .glass-tint > span:first-child {
-  background-color: var(--color-primary);
-}
 html[data-window-backdrop='desktop'][data-theme='oled']:root:root .glass-bubble-in > .glass-tint .text-primary {
   color: var(--color-primary);
 }

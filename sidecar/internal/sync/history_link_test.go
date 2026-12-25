@@ -48,11 +48,14 @@ func TestPhaseEndIsNotShownAsFinished(t *testing.T) {
 	e, s, progress := linkEngine(t)
 	e.Handle(linkBlock(waHistorySync.HistorySync_INITIAL_BOOTSTRAP, 100, "34600000001@s.whatsapp.net"))
 	last := (*progress)[len(*progress)-1]
-	if last["percent"] != 99 || last["phase"] != "syncing" {
+	if last["percent"] != 0 || last["phase"] != "syncing" {
 		t.Fatalf("progress = %v", last)
 	}
-	if m := s.HistoryMeta(); m.LastBlockAt == 0 || m.Percent != 99 {
+	if m := s.HistoryMeta(); m.LastBlockAt == 0 || m.Percent != 0 {
 		t.Fatalf("meta = %+v", m)
+	}
+	if s.HistoryState() == "complete" {
+		t.Fatal("phase end marked history complete")
 	}
 }
 

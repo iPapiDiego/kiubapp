@@ -9,6 +9,46 @@ fn invalid() -> AppError {
     AppError::InvalidInput("Destino no permitido".into())
 }
 
+/// Bytes máximos del nombre sugerido (los sistemas de archivos admiten 255).
+const MAX_NAME: usize = 200;
+
+/// Nombre que propone «Guardar como» a partir del que puso el remitente: último
+/// componente, sin control ni marcas de dirección, sin punto inicial y acotado.
+pub(super) fn suggested_name(original: Option<&str>, source: &Path) -> String {
+    let last = original
+        .unwrap_or("")
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("");
+    let clean: String = last
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
+        .collect();
+    let name = clean.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    if name.is_empty() {
+        return match source.extension().and_then(|e| e.to_str()) {
+            Some(extension) if extension != "bin" => format!("archivo.{extension}"),
+            _ => "archivo".into(),
+        };
+    }
+    if name.len() <= MAX_NAME {
+        return name.into();
+    }
+    let extension = name
+        .rfind('.')
+        .map(|dot| &name[dot..])
+        .filter(|extension| extension.len() <= 16)
+        .unwrap_or("");
+    let mut end = MAX_NAME - extension.len();
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{extension}", &name[..end])
+}
+
 pub(super) fn save_confirmed(source: &Path, target: &Path, cache_root: &Path) -> AppResult<()> {
     if !target.is_absolute() || target.components().any(|c| c == Component::ParentDir) {
         return Err(invalid());

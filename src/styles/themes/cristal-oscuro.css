@@ -411,9 +411,6 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .gla
   box-shadow: none;
   background-color: color-mix(in srgb, var(--color-surface-container) calc(65% * var(--desktop-fade) + 25% * var(--desktop-dense)), transparent);
 }
-html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .glass-tint > span:first-child {
-  background-color: var(--color-primary);
-}
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in .glass-tint .text-primary {
   color: var(--color-primary);
 }

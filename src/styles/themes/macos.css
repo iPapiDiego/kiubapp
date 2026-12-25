@@ -455,9 +455,6 @@ html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble
   border-radius: 16px;
   box-shadow: none;
 }
-html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .glass-tint > span:first-child {
-  background-color: var(--color-primary);
-}
 html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in .glass-tint .text-primary {
   color: var(--color-primary);
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import type { Attachment, Message } from '../../../types/wa';
   import { closeOneLayer } from '../../../scripts/conversation-escape';
+  import { watchComposerFocus } from '../../../scripts/conversation-focus';
   import { editableText } from '../../../scripts/action-rules';
   import { messagePreview } from '../../../scripts/conversation-logic';
   import { type SendKind } from '../../../scripts/conversation-media';
@@ -141,6 +142,8 @@
       area.scrollTop = area.scrollHeight;
     });
   });
+
+  onMount(() => watchComposerFocus(() => textarea, () => voice.active));
 
   $effect(() => {
     const active = voice.active;

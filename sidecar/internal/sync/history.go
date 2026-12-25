@@ -74,8 +74,10 @@ func (e *Engine) HistoryBlock(v *events.HistorySync) bool {
 	if typ == waHistorySync.HistorySync_FULL && !successful {
 		e.historyFailed = true
 	}
+	// Solo FULL mide la carga completa: las fases previas llegan a 100 enseguida y
+	// gastarían el porcentaje. 0 significa «sin avance conocido».
 	p := int(data.GetProgress())
-	if p < 0 {
+	if p < 0 || typ != waHistorySync.HistorySync_FULL {
 		p = 0
 	}
 	if p > 100 {
@@ -88,7 +90,7 @@ func (e *Engine) HistoryBlock(v *events.HistorySync) bool {
 	if typ == waHistorySync.HistorySync_FULL && p >= 100 {
 		e.historyStarted = false
 	}
-	// El 100 % de una fase intermedia no significa que la carga haya terminado.
+	// Si algo no se guardó, el 100 % de FULL tampoco significa que haya terminado.
 	if !complete && p > 99 {
 		p = 99
 	}

@@ -91,7 +91,7 @@ export interface Message {
   from_me: boolean; timestamp: number;
   kind: MessageKind;
   text: string | null; caption: string | null;
-  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number; /** Audios: hasta 64 niveles 0–100, si el mensaje los trae. */ waveform?: number[] } | null;
+  media: { mime: string; size: number; duration_s: number; file_name: string; has_thumb: boolean; width?: number; height?: number; /** Audios: hasta 64 niveles 0–100, si el mensaje los trae. */ waveform?: number[]; /** Sticker con audio. */ has_sound?: boolean } | null;
   /** Vista previa que ya traía el mensaje; nunca se descarga nada. */
   link?: LinkPreview | null;
   /** Puntuación de reenvío; ausente si no llegó ni salió reenviado. */

@@ -116,7 +116,7 @@ describe('avance del historial inicial', () => {
   test('SyncBanner y almacén muestran avance, estancado y opción de seguir', () => {
     const banner = read('src/components/whatsapp/SyncBanner.svelte');
     expect(banner.match(/Trayendo tus chats anteriores…/g)).toHaveLength(1);
-    expect(banner).toContain('{chatLabel} · Deja el teléfono con internet y WhatsApp abierto');
+    expect(banner).toContain('{chatLabel} · Abre WhatsApp en el teléfono y déjalo en pantalla hasta terminar');
     const syncing = banner.split("{:else if visible && phase !== 'stalled'}")[1] ?? '';
     expect(syncing.match(/\{shown\}%<\/span>/g)).toHaveLength(1);
     expect(syncing).not.toContain('{shown} %');
