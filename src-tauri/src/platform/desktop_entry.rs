@@ -39,10 +39,10 @@ pub fn write_entry(apps: &Path, file: &str, entry: &DesktopEntry<'_>) -> io::Res
     if path.exists() && !ours(&path) {
         fs::copy(&path, apps.join(format!("{file}.original")))?;
     }
+    let exec = quote_exec(entry.exec);
     let text = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nStartupWMClass=whatsapp-app\nCategories=Network;InstantMessaging;\nTerminal=false\n{MARK}\n",
+        "[Desktop Entry]\nType=Application\nName={}\nExec={exec}\nIcon={}\nStartupWMClass=whatsapp-app\nCategories=Network;InstantMessaging;\nTerminal=false\nActions=modo-seguro;\n{MARK}\n\n[Desktop Action modo-seguro]\nName=Abrir en modo seguro\nExec={exec} --modo-seguro\n",
         escape(entry.name),
-        quote_exec(entry.exec),
         escape(entry.icon),
     );
     fs::write(path, text)

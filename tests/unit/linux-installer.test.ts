@@ -15,6 +15,8 @@ function machine(apt: boolean) {
   const bin = join(dir, 'bin');
   mkdirSync(bin);
   mkdirSync(join(dir, 'home'));
+  // Sistema de prueba fijo: sin esto decide el /etc/os-release del equipo que ejecuta la prueba.
+  writeFileSync(join(dir, 'os-release'), 'ID=debian\n');
   for (const name of ['bash', 'mktemp', 'find', 'head', 'awk', 'basename', 'cat', 'chmod', 'mkdir', 'cp', 'mv', 'rm', 'rmdir', 'dirname', 'cut', 'grep']) {
     symlinkSync(Bun.which(name)!, join(bin, name));
   }
@@ -44,7 +46,7 @@ esac`);
   const home = join(dir, 'home');
   const run = (args: string[], input = 's\n') =>
     Bun.spawnSync([join(bin, 'bash'), script, ...args], {
-      env: { PATH: bin, HOME: home, TMPDIR: dir },
+      env: { PATH: bin, HOME: home, TMPDIR: dir, WA_OS_RELEASE: join(dir, 'os-release') },
       stdin: Buffer.from(input),
     });
   return { home, run };

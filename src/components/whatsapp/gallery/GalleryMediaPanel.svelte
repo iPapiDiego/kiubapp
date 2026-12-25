@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
   import type { ChatMeta } from '../../../scripts/media-logic';
@@ -107,6 +108,7 @@
 
 <div class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
+    data-window-corner
     class="glass-bar flex items-center justify-between gap-gutter-md border-b
       border-glass-specular/60 px-gutter-xl py-gutter-lg"
   >
@@ -140,7 +142,7 @@
     </div>
   </header>
 
-  <div
+  <div use:smoothWheel
     bind:this={scroller}
     onscroll={() => {
       if (scroller) scrollTop = scroller.scrollTop;

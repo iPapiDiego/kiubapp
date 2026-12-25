@@ -208,6 +208,24 @@ jobs:
       - name: Build sidecar
         run: scripts/build-sidecar.sh
 
+      # Solo al probar Linux: desplazamiento en WebKitGTK por software, antes y después.
+      # Sirve para comparar entre sí; no representa una GPU real. No bloquea.
+      - name: Compare scroll performance
+        if: ${{ inputs.solo_linux }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xauth python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0 \
+            python3-gi-cairo
+          bun run build
+          cp -r dist "$RUNNER_TEMP/dist-rama"
+          git fetch --depth=2 origin "$GITHUB_SHA"
+          git worktree add "$RUNNER_TEMP/anterior" "$GITHUB_SHA~1"
+          (cd "$RUNNER_TEMP/anterior" && bun install --frozen-lockfile && bun run build)
+          mkdir -p "$RUNNER_TEMP/perf"
+          xvfb-run -a -s "-screen 0 1280x900x24" /usr/bin/python3 scripts/linux/perf-webkit.py \
+            "$RUNNER_TEMP/dist-rama" "$RUNNER_TEMP/perf" "$RUNNER_TEMP/anterior/dist"
+
       - name: Build .deb and AppImage
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -344,6 +362,40 @@ jobs:
 
       - name: Install, start and remove
         run: docker run --rm --init -v "$PWD:/w:ro" archlinux:latest bash /w/scripts/linux/smoke.sh /w/dist
+
+  # Captura la app de verdad en Wayland (weston) y X11 con el WebKitGTK actual: detecta el
+  # pintado parcial. Informa sin bloquear, porque depende del compositor sin pantalla.
+  paint:
+    needs: arch
+    if: ${{ inputs.solo_linux }}
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: arch
+          path: dist
+
+      - name: Paint test
+        run: docker run --rm --init -v "$PWD:/w" archlinux:latest bash /w/scripts/linux/paint-test.sh /w/dist /w/shots
+
+      - name: Summary
+        if: always()
+        run: cat shots/resumen.md >>"$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: paint
+          path: shots/
+          retention-days: 7
 
   draft:
     needs: [version, macos, linux, smoke, arch, smoke-rpm, smoke-arch]

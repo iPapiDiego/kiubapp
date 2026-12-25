@@ -1,0 +1,23 @@
+---
+import SettingsCard from './SettingsCard.astro';
+const BUTTON =
+  'glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm font-label text-label-lg text-on-surface focus-visible:outline-primary';
+---
+
+<div data-linux-only hidden>
+  <SettingsCard title="Prueba de rendimiento" description="Con datos inventados: no lee tus chats">
+    <div class="flex flex-col gap-gutter-sm">
+      <p class="text-body-sm text-on-surface-variant">
+        Tarda unos 45 segundos. No toques la ventana mientras mide.
+      </p>
+      <div class="flex flex-wrap gap-gutter-sm">
+        <button id="linux-perf-start" type="button" class={BUTTON}>Medir ahora</button>
+        <button type="button" data-graphics-test="compatible" class={BUTTON}>Repetir en modo Compatible</button>
+        <button type="button" data-graphics-test="cpu" class={BUTTON}>Repetir con pintado por CPU</button>
+        <button id="linux-perf-copy" type="button" class={BUTTON} hidden>Copiar</button>
+      </div>
+      <p id="linux-perf-note" role="status" aria-live="polite" class="text-body-sm text-on-surface-variant"></p>
+      <pre id="linux-perf-result" class="max-h-80 select-text overflow-auto whitespace-pre-wrap text-label-sm text-on-surface" hidden></pre>
+    </div>
+  </SettingsCard>
+</div>

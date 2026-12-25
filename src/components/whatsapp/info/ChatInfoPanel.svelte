@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import { onMount, untrack } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
   import { chatInfoPanel, closeChatInfo, closePerson } from '../../../scripts/chat-info-panel.svelte';
@@ -121,7 +122,7 @@
 
 <svelte:window onkeydowncapture={escape.capture} onkeydown={onKey} />
 
-<aside bind:this={panel} use:enterOnce={'panel'} aria-label="Información del chat"
+<aside use:smoothWheel bind:this={panel} use:enterOnce={'panel'} aria-label="Información del chat"
   class="chat-info glass-panel flex h-full min-h-0 w-[320px] shrink-0 flex-col gap-gutter-md
     overflow-y-auto border-l p-gutter-md text-on-surface">
   {#if chatInfoPanel.person}

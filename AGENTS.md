@@ -44,6 +44,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cl
 ## 5. Plataformas y Rendimiento (Linux + macOS)
 
 - La aplicación **debe funcionar correctamente en Linux y macOS**.
+- **Linux: siempre Wayland, nunca X11.** Decisión de Diego (2026-12-24): X11 es viejo y no se usa. No añadir, probar, medir ni arreglar nada para X11 o XWayland, ni forzar `GDK_BACKEND=x11`. El código y los paquetes que aún dependan de X11 (p. ej. el AppImage) están pendientes de retirar o pasar a Wayland; en una sesión X11 la app debe mostrar un aviso claro.
 - **Rendimiento prioritario en ambas plataformas**:
   - Minimizar JS en el cliente y evitar dependencias pesadas innecesarias (justificar cada crate o paquete nuevo antes de agregarlo).
   - Cuidar diferencias de renderizado y rendimiento entre **WebKitGTK (Linux)** y **WKWebView (macOS)**: limitar `backdrop-filter`, sombras pesadas y animaciones continuas.
@@ -134,6 +135,7 @@ whatsapp-app/
 │   ├── styles/
 │   │   ├── global.css          # Tailwind, tokens, cristal y reglas de diálogos
 │   │   ├── desktop-glass.css   # Cristal de los temas de escritorio
+│   │   ├── linux.css           # Fluidez y transparencia solo en Linux
 │   │   ├── app-text-scale.css  # Escala de texto y altura de filas
 │   │   ├── motion.css          # Animaciones del chat
 │   │   └── themes/             # 7 temas (light, dark, macos, oled…) y _template.css

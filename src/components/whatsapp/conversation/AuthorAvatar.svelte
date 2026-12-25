@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLinux } from '../../../scripts/linux-lite';
   import { onMount } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
   import { authorPhotos } from '../../../scripts/author-photo';
@@ -30,7 +31,7 @@
   style="font-size: 11px"
 >
   {#if photo}
-    <img src={photo} alt="" class="h-full w-full object-cover" />
+    <img src={photo} alt="" decoding={isLinux() ? 'async' : 'auto'} class="h-full w-full object-cover" />
   {:else}
     {initialsFor(name)}
   {/if}

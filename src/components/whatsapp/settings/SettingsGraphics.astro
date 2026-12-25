@@ -1,0 +1,91 @@
+---
+import Toggle from '../../ui/Toggle.astro';
+import SettingsCard from './SettingsCard.astro';
+
+const modes = [
+  { value: 'automatic', label: 'Automático' },
+  { value: 'compatible', label: 'Compatible' },
+];
+---
+
+<div data-linux-only hidden>
+  <SettingsCard title="Ventana y rendimiento" description="Ajustes de este equipo Linux">
+    <div class="flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Ventana transparente</p>
+          <p id="linux-transparency-note" class="text-body-sm text-on-surface-variant"></p>
+        </div>
+        <Toggle id="linux-transparency" label="Ventana transparente" disabled />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Mi escritorio ya desenfoca el fondo</p>
+          <p class="text-body-sm text-on-surface-variant">
+            Aclara el velo. Úsalo solo si tu escritorio desenfoca las ventanas translúcidas; si no, el
+            texto puede leerse peor.
+          </p>
+        </div>
+        <Toggle id="linux-own-blur" label="Mi escritorio ya desenfoca el fondo" disabled />
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Desplazamiento suave</p>
+          <p class="text-body-sm text-on-surface-variant">
+            La rueda del ratón se anima en listas y chats. Con «reducir movimiento» no se aplica.
+          </p>
+        </div>
+        <Toggle id="linux-smooth-scroll" label="Desplazamiento suave" />
+      </div>
+      <p class="font-title text-title-md text-on-surface">Rendimiento gráfico</p>
+      <div class="flex flex-wrap gap-gutter-xs" role="group" aria-label="Rendimiento gráfico">
+        {
+          modes.map((mode) => (
+            <button
+              type="button"
+              data-graphics-mode={mode.value}
+              aria-pressed="false"
+              class="settings-choice inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg"
+            >
+              {mode.label}
+            </button>
+          ))
+        }
+      </div>
+      <div class="flex items-center justify-between gap-gutter-md">
+        <div class="min-w-0">
+          <p class="font-title text-title-md text-on-surface">Fluidez alta (experimental)</p>
+          <p id="linux-fluid-note" role="status" class="text-body-sm text-on-surface-variant"></p>
+        </div>
+        <Toggle id="linux-fluid" label="Fluidez alta" disabled />
+      </div>
+      <div class="flex flex-col gap-gutter-sm">
+        <p class="font-title text-title-md text-on-surface">Barra de la ventana</p>
+        <div class="flex flex-wrap gap-gutter-sm" role="group" aria-label="Barra de la ventana">
+          <button type="button" data-titlebar="integrated" aria-pressed="false" class="settings-choice inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg">Integrada</button>
+          <button type="button" data-titlebar="system" aria-pressed="false" class="settings-choice inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg">Del sistema</button>
+        </div>
+        <p id="linux-titlebar-note" role="status" aria-live="polite" class="text-body-sm text-on-surface-variant">
+          La integrada lleva el mismo velo que la app y viene por defecto con aceleración por GPU. En
+          modo seguro, Compatible o sin GPU, y en Sway, Hyprland, niri e i3, se usa la del sistema o
+          ninguna. Se aplica al reiniciar.
+        </p>
+      </div>
+      <p id="linux-graphics-note" role="status" class="text-body-sm text-on-surface-variant">
+        Usa «Compatible» si la ventana parpadea, sale en blanco o va a tirones. Se aplica al reiniciar.
+      </p>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <p class="min-w-0 flex-1 text-body-sm text-on-surface-variant">
+          Cerrar la ventana no sale de la app. Sin icono de bandeja, vuelve a abrirla desde el menú o
+          sal desde aquí.
+        </p>
+        <button
+          id="linux-quit"
+          type="button"
+          class="glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm font-label text-label-lg text-on-surface focus-visible:outline-primary"
+          >Salir de la app</button
+        >
+      </div>
+    </div>
+  </SettingsCard>
+</div>

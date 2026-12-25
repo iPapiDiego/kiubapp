@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import type { GalleryFolder, MediaFilter } from '../../../scripts/media-logic';
   import Icon from '../../ui/Icon.svelte';
   import FolderAvatar from './FolderAvatar.svelte';
@@ -70,7 +71,7 @@
   aria-label="Carpetas multimedia"
   class="glass-panel flex h-full min-h-0 min-w-0 flex-col gap-gutter-md border-r p-gutter-lg"
 >
-  <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <h1 class="font-headline text-headline-lg text-on-surface">Multimedia</h1>
       <span
@@ -143,7 +144,7 @@
     </p>
   {/if}
 
-  <div
+  <div use:smoothWheel
     use:staggerOnShow={':scope > button'}
     class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto pr-0.5"
   >

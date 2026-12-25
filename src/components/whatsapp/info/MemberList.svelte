@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../../scripts/smooth-wheel';
   import { onMount, tick } from 'svelte';
   import { openPerson } from '../../../scripts/chat-info-panel.svelte';
   import { filterMembers, memberName, roleLabel, visibleRange } from '../../../scripts/people-logic';
@@ -65,7 +66,7 @@
   {:else}
     <!-- Lista virtual: las flechas, Inicio y Fin recorren todas las personas. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (las filas son botones; aquí solo llegan sus teclas) -->
-    <div bind:this={list} role="list" aria-label="Miembros del grupo" class="scrollbar-overlay overflow-y-auto"
+    <div use:smoothWheel bind:this={list} role="list" aria-label="Miembros del grupo" class="scrollbar-overlay overflow-y-auto"
       style="height: {viewport}px" onscroll={() => (scrollTop = list?.scrollTop ?? 0)} onkeydown={onKey}>
       <div class="relative" style="height: {members.length * row}px">
         {#each members.slice(range.start, range.end) as member, offset (member.jid)}

@@ -20,6 +20,9 @@ const MEMORY_CACHE_TTL: Duration = Duration::from_secs(300);
 /// Punto de entrada de la aplicación Tauri.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Antes de GTK y de crear hilos: variables que WebKitGTK lee al arrancar.
+    #[cfg(target_os = "linux")]
+    platform::linux_graphics::prepare();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             services::window::show_main_window(app);
@@ -185,6 +188,15 @@ pub fn run() {
             commands::shell::show_panel,
             commands::shell::set_window_theme,
             commands::shell::set_window_material,
+            commands::graphics::graphics_status,
+            commands::graphics::set_graphics_mode,
+            commands::graphics::set_titlebar_style,
+            commands::graphics::set_graphics_test,
+            commands::graphics::set_window_blur,
+            commands::graphics::set_window_transparency,
+            commands::graphics::set_fluid_scrolling,
+            commands::graphics::confirm_startup,
+            commands::graphics::quit_app,
             commands::lock::lock_status,
             commands::lock::enable_pin,
             commands::lock::change_pin,

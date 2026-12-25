@@ -212,7 +212,7 @@ func (c *Client) emit(event string, data any) {
 		}
 	}
 	if c.emitRaw != nil {
-		c.emitRaw(event, data)
+		c.emitRaw(event, c.namedUpsert(event, data))
 	}
 	if event == "chat_upsert" {
 		c.noteMute(data)
@@ -466,16 +466,6 @@ func (c *Client) Close() {
 	if c.chats != nil {
 		_ = c.chats.Close()
 	}
-}
-
-// Chats devuelve la página de chats almacenados localmente.
-func (c *Client) Chats(q store.Query) (store.Page, error) {
-	_, finish, ok := c.startOperation()
-	if !ok {
-		return store.Page{}, errors.New("operation unavailable")
-	}
-	defer finish()
-	return c.chats.List(q)
 }
 
 func (c *Client) currentWA() *whatsmeow.Client {

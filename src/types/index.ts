@@ -12,3 +12,4 @@ export type {
 } from './updater';
 export type { WhatsAppSection, ShellPanel, PanelChanged, WindowTheme } from './shell';
 export type { WaState, WaStateEvent, WaQrEvent, WaPairCodeEvent, ChatPinnedEvent, PinnedMessage, Chat, ChatLast, MessageKind, MessagesListResult } from './wa';
+export * from './graphics';

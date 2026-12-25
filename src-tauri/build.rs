@@ -1,6 +1,10 @@
 fn main() {
     let target = std::env::var("TARGET").unwrap_or_default();
     println!("cargo:rustc-env=WA_TARGET={target}");
+    // «Fluidez alta»: WebKit debe encontrar nuestro `drmWaitVBlank` (platform/linux_vblank.rs).
+    if target.contains("linux") {
+        println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=drmWaitVBlank");
+    }
     let binary = format!("binaries/wa-sidecar-{target}");
     println!("cargo:rerun-if-changed={binary}");
     if std::env::var("PROFILE").as_deref() == Ok("debug") && !std::path::Path::new(&binary).exists()

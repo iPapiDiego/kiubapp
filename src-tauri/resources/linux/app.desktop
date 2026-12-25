@@ -12,3 +12,8 @@ Type=Application
 {{#if mime_type}}
 MimeType={{mime_type}}
 {{/if}}
+Actions=modo-seguro;
+
+[Desktop Action modo-seguro]
+Name=Abrir en modo seguro
+Exec={{exec}} --modo-seguro

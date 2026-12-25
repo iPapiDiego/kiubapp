@@ -1,0 +1,324 @@
+/*
+ * Linux (WebKitGTK). Todo va acotado a .platform-linux: macOS no cambia.
+ *
+ * WebKitGTK dibuja backdrop-filter muy despacio (sobre todo sin GPU) y, sin material
+ * nativo detrás, el desenfoque no aporta nada: se quita en toda la app.
+ */
+/* Solo las superficies que llevan cristal: un selector universal encarece cada fila nueva. */
+html.platform-linux:root:root:root:root:root :is(
+  .glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-card, .glass-chip,
+  .glass-button, .glass-field, .glass-bar, .glass-row, .glass-row-active, .glass-bubble-in, .glass-bubble-out,
+  .glass-tint, .glass-segmented, .macos-glass, .prism-backdrop, .backdrop-blur-sm, .backdrop-blur-md,
+  header, footer, aside, dialog, [role='dialog'], [role='menu']
+),
+html.platform-linux:root:root:root:root:root :is(
+  .glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-card, .glass-chip,
+  .glass-button, .glass-field, .glass-bar, .glass-row, .glass-row-active, .glass-bubble-in, .glass-bubble-out,
+  .glass-tint, .glass-segmented, .macos-glass, .prism-backdrop, .backdrop-blur-sm, .backdrop-blur-md,
+  header, footer, aside, dialog, [role='dialog'], [role='menu']
+)::before,
+html.platform-linux:root:root:root:root:root :is(
+  .glass-window, .glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu, .glass-card, .glass-chip,
+  .glass-button, .glass-field, .glass-bar, .glass-row, .glass-row-active, .glass-bubble-in, .glass-bubble-out,
+  .glass-tint, .glass-segmented, .macos-glass, .prism-backdrop, .backdrop-blur-sm, .backdrop-blur-md,
+  header, footer, aside, dialog, [role='dialog'], [role='menu']
+)::after,
+html.platform-linux dialog::backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+
+/* Grano del prisma (SVG + mix-blend) y bisel con máscara: capas caras a toda ventana. */
+html.platform-linux:root .prism-backdrop::after {
+  content: none;
+}
+html.platform-linux:root:root:root[data-theme] :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: none;
+}
+/* Los degradados del prisma se pintan una vez en su propia capa. */
+html.platform-linux .prism-backdrop {
+  transform: translateZ(0);
+}
+
+/* Sin desenfoque, las superficies de los temas con prisma se mezclan casi opacas. */
+html.platform-linux[data-window-backdrop='prism'] {
+  --glass-float-o: 96%;
+  --glass-card-o: 92%;
+  --glass-bubble-in-o: 96%;
+  --glass-bubble-out-o: 96%;
+  --glass-shadow-soft: 0 1px 2px color-mix(in srgb, var(--color-shadow) 10%, transparent);
+  --glass-shadow-float: 0 2px 8px color-mix(in srgb, var(--color-shadow) 16%, transparent);
+}
+
+/* Menús y diálogos: fondo opaco. */
+html.platform-linux[data-theme]:root:root:root:root :is(.glass-menu, dialog.glass-float) {
+  background-color: var(--theme-glass-menu-c, var(--color-surface-container)) !important;
+  background-image: none !important;
+}
+
+/* Las esquinas y el borde los pone el gestor de ventanas, no el tema. */
+html.platform-linux[data-theme]:root:root:root:root .glass-window {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Sin material nativo no hay selector de efecto. */
+html.platform-linux:root [data-glass-native] {
+  display: none;
+}
+
+/* Ventana transparente (compositor con visual RGBA y aceleración por GPU). */
+html.platform-linux.linux-transparent:root,
+html.platform-linux.linux-transparent:root body {
+  background-color: transparent;
+}
+/*
+ * Temas de escritorio: el velo es el de macOS (desktop-glass.css) y el control de Ajustes
+ * recorre todo el rango. Sin desenfoque se ve nítido lo de detrás, así que el valor por
+ * defecto no baja de 84 %; subiendo el control se llega igual a transparente.
+ */
+html.platform-linux.linux-transparent:not(.linux-blur)[data-window-backdrop='desktop'][data-theme]:root:root:root {
+  --linux-veil: max(var(--theme-window-veil-o, 82%), 84%);
+  --desktop-panel-o: calc(var(--linux-veil) * var(--desktop-fade) + (100% - var(--linux-veil)) * var(--desktop-dense));
+}
+/* Claro y Oscuro conservan el prisma, translúcido. */
+html.platform-linux.linux-transparent:root .prism-backdrop {
+  opacity: 0.92;
+}
+/* El bloqueo nunca deja ver el escritorio ni la app. */
+html.platform-linux.linux-transparent:root #lock-screen .prism-backdrop {
+  opacity: 1;
+}
+html.platform-linux.linux-transparent:root [data-glass-solid-note] {
+  display: none;
+}
+
+/*
+ * Con desenfoque, el valor por defecto es el menor entre el velo de macOS y este mínimo (AA
+ * sobre blanco); el control recorre igual desde sólido (0) hasta sin velo (100).
+ */
+html.platform-linux[data-theme] {
+  --linux-blur-floor: 82%;
+}
+html.platform-linux[data-theme='oled'] {
+  --linux-blur-floor: 76%;
+}
+html.platform-linux[data-theme='cristal-oscuro'] {
+  --linux-blur-floor: 77%;
+}
+html.platform-linux[data-theme='macos'] {
+  --linux-blur-floor: 80%;
+}
+html.platform-linux[data-theme='cristal-puro'] {
+  --linux-blur-floor: 84%;
+}
+html.platform-linux.linux-transparent.linux-blur[data-window-backdrop='desktop'][data-theme]:root:root:root {
+  --linux-veil: min(var(--theme-window-veil-o, 82%), var(--linux-blur-floor));
+  --desktop-panel-o: calc(var(--linux-veil) * var(--desktop-fade) + (100% - var(--linux-veil)) * var(--desktop-dense));
+}
+/* Con desenfoque, el prisma de Claro y Oscuro deja pasar algo más que en macOS (85 %). */
+html.platform-linux.linux-transparent.linux-blur:root .prism-backdrop {
+  opacity: 0.75;
+}
+/* Claro: lo mínimo para que el texto secundario siga en 4,5:1 con negro detrás. */
+html.platform-linux.linux-transparent.linux-blur[data-theme='light']:root .prism-backdrop {
+  opacity: 0.78;
+}
+html.platform-linux.linux-transparent.linux-blur:root #lock-screen .prism-backdrop {
+  opacity: 1;
+}
+
+/* Mosaicos (Hyprland, Sway, i3): media pantalla puede bajar de 760 px. */
+@media (max-width: 760px) {
+  html.platform-linux:root #settings-panel {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  html.platform-linux:root #settings-panel [aria-label='Estilo de ventana'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* El hueco de los botones de Mac no tiene sentido aquí, con ningún tema. */
+html.platform-linux:root:root:root:root #nav-rail .mac-title-space {
+  display: none;
+}
+
+/* Filas y burbujas planas: sin sombras ni degradados que repintar al desplazar. */
+html.platform-linux[data-theme]:root:root:root:root:root :is(.chat-row:not(.glass-row-active), .glass-bubble-in, .glass-bubble-out) {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+html.platform-linux .chat-row {
+  contain: layout paint style;
+}
+html.platform-linux.linux-no-contain .chat-row {
+  contain: none;
+}
+/* Cambio de sección sin entrada: es un repintado completo de la ventana. */
+html.platform-linux .motion-section-enter {
+  animation: none;
+}
+
+/*
+ * Barra integrada: no ocupa sitio. El contenido llega arriba y los botones flotan en la
+ * esquina, a la altura de los títulos; quien toca esa esquina les reserva el hueco.
+ * `--linux-corner` (ancho reservado) lo pone `linux-titlebar.ts` según tus botones.
+ */
+html.platform-linux.linux-titlebar {
+  /* Centro de los botones: como en una ventana normal. */
+  --linux-controls-y: 22px;
+}
+html.platform-linux #linux-titlebar {
+  position: fixed;
+  z-index: 2147483000;
+  top: calc(var(--linux-controls-y) - 14px);
+  right: 10px;
+  left: 10px;
+  display: flex;
+  height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.platform-linux #linux-titlebar > div {
+  display: flex;
+  gap: 4px;
+}
+html.platform-linux #linux-titlebar button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--color-on-surface);
+  pointer-events: auto;
+}
+html.platform-linux #linux-titlebar button:hover {
+  background-color: color-mix(in srgb, var(--color-on-surface) 14%, transparent);
+}
+html.platform-linux #linux-titlebar button[data-window-action='close']:hover {
+  background-color: var(--color-error);
+  color: var(--color-on-error);
+}
+/* Títulos, rail y cabecera del chat suben hasta la altura de los botones. */
+html.platform-linux.linux-titlebar:root [data-window-title] {
+  margin-top: -4px;
+}
+html.platform-linux.linux-titlebar:root #nav-rail {
+  padding-top: 0.5rem;
+}
+html.platform-linux.linux-titlebar:root .conversation-top {
+  /* Los temas de escritorio ponen 16 px con un selector más fuerte. */
+  margin-top: 4px !important;
+}
+html.platform-linux.linux-titlebar:root .conversation-top > header {
+  padding-block: 4px;
+}
+/* Cabeceras que llegan a la esquina derecha. */
+html.platform-linux.linux-titlebar:root [data-window-corner] {
+  padding-right: var(--linux-corner, 0px);
+}
+html.platform-linux.linux-titlebar:root .conversation-top > header {
+  margin-right: max(0px, calc(var(--linux-corner, 0px) - var(--spacing-gutter-lg, 24px)));
+}
+/* Con el panel de información abierto, la esquina es suya y la conversación no reserva. */
+html.platform-linux.linux-titlebar:root main:has(aside.chat-info) .conversation-top > header {
+  margin-right: 0;
+}
+html.platform-linux.linux-titlebar:root aside.chat-info,
+html.platform-linux.linux-titlebar:root .viewer-overlay {
+  padding-top: calc(var(--linux-controls-y) + 22px);
+}
+/* Botones a la izquierda: caben en el ancho del rail, que les reserva la parte de arriba. */
+html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar {
+  right: 1px;
+  left: 1px;
+}
+html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar > div {
+  gap: 2px;
+}
+html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar button {
+  width: 22px;
+}
+html.platform-linux.linux-titlebar.linux-controls-left:root #nav-rail {
+  padding-top: calc(var(--linux-controls-y) + 24px);
+}
+html.platform-linux [data-resize-edge] {
+  position: fixed;
+  z-index: 2147483001;
+}
+html.platform-linux.linux-maximized [data-resize-edge] {
+  display: none;
+}
+html.platform-linux.linux-rounded[data-theme]:root:root:root:root .glass-window#app-shell,
+html.platform-linux.linux-rounded:root :is(#lock-screen, .viewer-overlay) {
+  border-radius: 12px;
+}
+html.platform-linux.linux-rounded .prism-backdrop {
+  border-radius: 12px;
+}
+
+/* Aviso de modo seguro. */
+html.platform-linux #linux-safe-notice {
+  position: fixed;
+  z-index: 2147481000;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  max-width: min(520px, calc(100vw - 32px));
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-outline);
+  border-radius: 12px;
+  background-color: var(--color-surface-container);
+  color: var(--color-on-surface);
+}
+html.platform-linux #linux-safe-notice button {
+  min-height: 44px;
+  flex: none;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* Variantes de la prueba de rendimiento (se ponen y quitan mientras mide). */
+html.platform-linux.perf-no-borders :is(#linux-perf, #linux-perf *) {
+  border-color: transparent !important;
+  background-image: none !important;
+}
+html.platform-linux.perf-no-shadows :is(#linux-perf, #linux-perf *) {
+  box-shadow: none !important;
+}
+html.platform-linux.perf-no-corners :is(#linux-perf, #linux-perf *) {
+  border-radius: 0 !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+}
+html.platform-linux.perf-no-motion :is(#linux-perf, #linux-perf *) {
+  animation: none !important;
+  transition: none !important;
+}
+html.platform-linux.perf-running #app-shell {
+  visibility: hidden;
+}
+html.platform-linux #linux-perf {
+  position: fixed;
+  z-index: 2147482000;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.platform-linux.linux-transparent.linux-blur[data-window-backdrop='desktop']:root:root .glass-window,
+  html.platform-linux.linux-transparent[data-window-backdrop='desktop']:root:root .glass-window {
+    background-color: var(--window-fallback, #0f1510);
+  }
+}

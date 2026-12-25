@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smoothWheel } from '../../scripts/smooth-wheel';
   import type { Chat, TypingPerson } from '../../types/wa';
   import {
     CHAT_OVERSCAN, computeVirtualWindow, paintedIndex, supportsOnlinePresence,
@@ -100,7 +101,7 @@
 </script>
 
 <div class="motion-section-enter flex min-h-0 flex-1 flex-col gap-gutter-md">
-  <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <button
         type="button"
@@ -128,7 +129,7 @@
     </p>
   </div>
 
-  <div
+  <div use:smoothWheel
     bind:this={scroller}
     role="listbox"
     aria-label="Chats archivados"

@@ -24,6 +24,11 @@ use tauri_plugin_opener::OpenerExt;
 
 /// Etiqueta de la ventana principal.
 pub const MAIN_WINDOW_LABEL: &str = "main";
+/// Tamaño mínimo. En Linux es menor para no romper los mosaicos (Hyprland, Sway, i3).
+#[cfg(not(target_os = "linux"))]
+const MIN_SIZE: (f64, f64) = (800.0, 560.0);
+#[cfg(target_os = "linux")]
+const MIN_SIZE: (f64, f64) = (640.0, 420.0);
 /// Ancho lógico reservado a la barra lateral.
 pub const SIDEBAR_WIDTH: f64 = 72.0;
 
@@ -53,13 +58,31 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let window_builder = tauri::window::WindowBuilder::new(app, MAIN_WINDOW_LABEL)
         .title(app_name())
         .inner_size(1200.0, 800.0)
-        .min_inner_size(800.0, 560.0)
+        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
         .visible(false);
     #[cfg(target_os = "macos")]
     let window_builder = crate::platform::macos_window_builder(window_builder);
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::mark_starting();
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::arm_fluidity();
+    #[cfg(target_os = "linux")]
+    let transparent = crate::platform::linux_graphics::window_transparency();
+    #[cfg(target_os = "linux")]
+    let own_frame = crate::platform::linux_graphics::own_frame();
+    #[cfg(target_os = "linux")]
+    let window_builder = window_builder
+        .transparent(transparent)
+        .decorations(!own_frame);
     let window = window_builder.build()?;
     #[cfg(target_os = "linux")]
     crate::platform::observe_main_window(&window)?;
+    #[cfg(target_os = "linux")]
+    let blur = crate::platform::linux_graphics::setup_blur(&window);
+    #[cfg(target_os = "linux")]
+    if own_frame {
+        crate::platform::linux_window::setup(&window);
+    }
     let shown = Arc::new(AtomicBool::new(false));
     let page_shown = Arc::clone(&shown);
     let shell_builder =
@@ -71,11 +94,19 @@ pub fn create_main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
             });
     #[cfg(target_os = "macos")]
     let shell_builder = crate::platform::macos_shell_builder(shell_builder);
-    window.add_child(
+    #[cfg(target_os = "linux")]
+    let shell_builder = shell_builder
+        .transparent(transparent)
+        .initialization_script(crate::platform::linux_graphics::bootstrap(blur));
+    let shell = window.add_child(
         shell_builder,
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(1200.0, 800.0),
     )?;
+    #[cfg(target_os = "linux")]
+    crate::platform::linux_graphics::tune_webview(&shell);
+    #[cfg(not(target_os = "linux"))]
+    let _ = shell;
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_SHOW_FALLBACK);
         show_once(&window, &shown);

@@ -51,5 +51,13 @@ objc2-av-foundation = { version = "=0.3.2", default-features = false, features =
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "=3.1.0", features = ["v2_38"] }
 gtk = "0.19"
+# Ya la trae webkit2gtk: leer el JSON de cifras del panel de medida (KIUB_MEDIR=1).
+javascriptcore = { package = "javascriptcore-rs", version = "=2.1.0" }
 # Ya la traen los plugins (aviso, abridor, instancia única): señales de suspensión por D-Bus.
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# Desenfoque del escritorio (KWin y ext-background-effect). Todas MIT; libwayland se
+# carga en ejecución (dlopen) y se comparte la conexión que ya abre GTK.
+wayland-client = "=0.31.15"
+wayland-backend = { version = "=0.3.17", features = ["client_system", "dlopen"] }
+wayland-protocols = { version = "=0.32.12", features = ["client", "staging"] }
+wayland-protocols-plasma = { version = "=0.3.12", features = ["client"] }

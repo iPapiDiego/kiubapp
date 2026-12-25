@@ -27,7 +27,7 @@
   class="glass-panel scrollbar-overlay flex h-full min-h-0 min-w-0 flex-col gap-gutter-lg
     overflow-y-auto border-r p-gutter-lg"
 >
-  <header class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
+  <header data-window-title class="flex items-center justify-between gap-gutter-sm px-gutter-xs">
     <h1 class="font-headline text-headline-lg text-on-surface">Mi perfil</h1>
     <button type="button" aria-label="Código QR" title="Código QR" onclick={onopenqr} class={ICON_BUTTON}>
       <Icon name="qr_code" class="h-[18px] w-[18px]" />

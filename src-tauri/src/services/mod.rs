@@ -1,10 +1,16 @@
 //! Servicios de negocio, estado en memoria, caché y notificaciones.
 
 pub mod cache;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub mod fluidity;
+pub mod graphics;
+pub mod graphics_plan;
 pub mod identity;
 pub mod identity_apply;
 pub mod lock;
 pub mod logout;
+#[cfg(target_os = "linux")]
+pub mod measure;
 pub mod navigation;
 pub(crate) mod notification_actions;
 mod notification_audio_format;
@@ -24,6 +30,7 @@ mod notifications_rules;
 pub mod notifications_system;
 pub mod session;
 pub mod shell;
+pub mod startup;
 pub mod tray;
 #[cfg(test)]
 pub mod unread;

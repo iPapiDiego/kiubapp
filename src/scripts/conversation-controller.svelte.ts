@@ -28,6 +28,8 @@ import {
   canRetryOlder, mergeOlderMessages, runLoadOlder, type OlderPhase,
 } from './conversation-older';
 import { applyDeletion } from './action-rules';
+import { clearHeights } from './conversation-heights';
+import { createPaintGate } from './paint-gate';
 import { readDemoHistory } from './demo-history';
 const FIRST_PAGE_ATTEMPTS = 4;
 /** Estado y efectos de la conversación activa, separado de la vista Svelte. */
@@ -45,8 +47,11 @@ export function createConversationController(native: boolean) {
   let locked = $state(native);
   let actionError = $state('');
   let revision = 0; let aroundRevision = 0;
+  // La conversación ya puede montarse: hasta entonces no se ve ni cuenta como leída.
+  let painted = $state(true);
+  const gate = createPaintGate((value) => { painted = value; });
   let demoTimers: ReturnType<typeof setTimeout>[] = [];
-  let pendingRead = false;
+  let pendingRead = false; let readOnPaint = false; // la primera página llegó con el hueco aún vacío
   const drafts = new DraftStore();
   const cache = new ConversationCache();
   const outbox = new ConversationOutbox();
@@ -69,13 +74,13 @@ export function createConversationController(native: boolean) {
     clearMediaUi();
     journal.clear();
     presence = { typing: false, online: null };
-    pendingRead = false;
+    pendingRead = readOnPaint = false;
   }
   function isReadOnly(): boolean {
     return chat !== null && isReadOnlyKind(chat.kind);
   }
   function canMarkRead(): boolean {
-    if (!native || !chat || locked || historical) return false;
+    if (!native || !chat || locked || historical || !painted) return false;
     if (chatViewHidden()) return false;
     return document.visibilityState === 'visible' && document.hasFocus();
   }
@@ -121,7 +126,7 @@ export function createConversationController(native: boolean) {
     loadError = false;
     if (result.messages.length === 0 && !result.next_before) olderPhase = 'no_anchor';
     rememberActive();
-    markReadIfVisible();
+    if (painted) markReadIfVisible(); else readOnPaint = true;
   }
   function retryFirstPage(): void {
     if (!native || !chat || loadingFirst) return;
@@ -144,8 +149,12 @@ export function createConversationController(native: boolean) {
       if (chat.name !== selection.name || chat.kind !== selection.kind || !!chat.archived !== !!selection.archived) chat = { ...selection };
       return;
     }
+    // Antes de cambiar: el «escribiendo» se cierra en el chat donde se abrió.
+    if (typingSent) setTyping(false);
     chat = { ...selection };
     clearConversation();
+    // Al verse solo se marca si su primera página ya llegó bien mientras tanto.
+    gate.hold(() => { if (readOnPaint) { readOnPaint = false; markReadIfVisible(); } });
     replyTo = takePrivateReply(selection.jid);
     reportActiveChat();
     if (!native) {
@@ -327,8 +336,10 @@ export function createConversationController(native: boolean) {
     if (isReadOnly()) return;
     replyTo = message;
   }
+  let typingSent = false;
   function setTyping(typing: boolean): void {
     if (native && online && chat && !isReadOnlyKind(chat.kind)) {
+      typingSent = typing;
       void waSetTyping(chat.jid, typing).catch(() => {});
     }
   }
@@ -345,7 +356,7 @@ export function createConversationController(native: boolean) {
     }
     const off = onConversationChange((selection) => openSelection(selection));
     const stopMedia = startMediaEvents(native, () => {
-      return !!chat && !locked && !isReadOnlyKind(chat.kind) && !chatViewHidden();
+      return !!chat && painted && !locked && !isReadOnlyKind(chat.kind) && !chatViewHidden();
     }, () => chat?.jid ?? null);
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
@@ -360,6 +371,7 @@ export function createConversationController(native: boolean) {
         clearConversation();
         drafts.clearAll();
         cache.clear();
+        clearHeights();
         outbox.clear();
         uploads.clear();
         selectConversation(null);
@@ -386,6 +398,7 @@ export function createConversationController(native: boolean) {
     const stopAccount = onAccountChange((change) => {
       if (change.type !== 'reset') return;
       cache.clear();
+      clearHeights();
       outbox.clear();
       uploads.clear();
       clearStickerCache();
@@ -439,7 +452,7 @@ export function createConversationController(native: boolean) {
       stopAccount();
       if (native) void waSetActiveChat(null).catch(() => {});
       window.removeEventListener('wa-attachment-discard', onDiscard);
-      stopPresence(); stopSaver(); stopReading();
+      stopPresence(); stopSaver(); stopReading(); gate.cancel();
       stopEvents();
       stopMedia();
       demoTimers.forEach((timer) => clearTimeout(timer));
@@ -454,6 +467,7 @@ export function createConversationController(native: boolean) {
     get historical() { return historical; },
     recent, around, retryMessage, isRetrying: (message: Message) => uploads.isRetrying(message.id) || outbox.isRetrying(message.chat_jid, message.id),
     get chat() { return chat; },
+    get painted() { return painted; },
     get messages() { return messages; },
     get nextBefore() { return nextBefore; },
     get loadingOlder() { return loadingOlder; },

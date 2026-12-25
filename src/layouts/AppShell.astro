@@ -26,6 +26,10 @@ import '../styles/app-text-scale.css';
     <script>
       import '../scripts/shell';
       import '../scripts/identity';
+      import '../scripts/linux-titlebar';
+      import '../scripts/linux-startup';
+      import { smoothWheel } from '../scripts/smooth-wheel';
+      document.querySelectorAll<HTMLElement>('[data-smooth-wheel]').forEach((node) => smoothWheel(node));
     </script>
   </body>
 </html>

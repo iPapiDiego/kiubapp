@@ -1,3 +1,5 @@
+import { isLinux } from '../../scripts/linux-lite';
+
 const EASE_ENTER = 'cubic-bezier(0.2, 0, 0, 1)';
 
 export function reducedMotion(): boolean {
@@ -18,7 +20,7 @@ export function staggerOnShow(node: HTMLElement, selector: string) {
   };
   const observer = new MutationObserver(() => {
     stop();
-    if (!section || section.hidden || reducedMotion()) return;
+    if (!section || section.hidden || isLinux() || reducedMotion()) return;
     running = [...node.querySelectorAll<HTMLElement>(selector)].slice(0, 8).map((item, index) =>
       item.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], {
         duration: 220,

@@ -76,6 +76,8 @@
 
   const chat = $derived(store.chat);
   const readOnly = $derived(chat !== null && isReadOnlyKind(chat.kind));
+  // Primer fotograma tras cambiar de chat: hueco vacío, nunca la conversación anterior.
+  const ready = $derived(chat !== null && store.painted);
   const actions = $derived(chat ? conversationHeaderActions(chat) : null);
   const statusText = $derived(
     chat ? conversationStatusText(chat.kind, store.presence) : '',
@@ -169,13 +171,14 @@
 <main
   aria-label="Conversación activa"
   hidden={!chat}
+  aria-busy={chat !== null && !ready}
   class="glass-main absolute inset-0 z-10 flex h-full min-h-0 min-w-0 text-on-surface"
 >
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col justify-between">
-  {#if mediaUi.dragging && chat && !readOnly}
+  {#if mediaUi.dragging && chat && ready && !readOnly}
     <DropOverlay name={chat.name} />
   {/if}
-  {#if chat}
+  {#if chat && ready}
     <div class="conversation-top z-20 mx-gutter-lg mt-gutter-sm flex flex-col gap-gutter-xs">
       <header
         class="glass-float flex items-center justify-between gap-gutter-md rounded-full
@@ -252,6 +255,7 @@
 
     {#key chat.jid}
       <MessageList
+        chatJid={chat.jid}
         messages={store.messages}
         chatName={chat.name}
         typing={store.presence.typing}
@@ -332,7 +336,7 @@
     <MediaViewer />
   {/if}
   </div>
-  {#if chat}
+  {#if chat && ready}
     <ConversationInfo selection={chat} />
   {/if}
 </main>
