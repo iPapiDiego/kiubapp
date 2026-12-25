@@ -2,7 +2,7 @@
   "name": "whatsapp-app",
   "type": "module",
   "license": "GPL-3.0-only",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "engines": {
     "node": ">=22.23.4"
   },

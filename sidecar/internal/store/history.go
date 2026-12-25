@@ -94,42 +94,6 @@ func (s *Store) historyAnchorFrom(db *sql.DB, chat string) (Message, error) {
 	return m, nil
 }
 
-// HistoryAnchorPage recorre chats con ancla de más reciente a menos actividad.
-func (s *Store) HistoryAnchorPage(limit, offset int) ([]Message, error) {
-	if limit < 1 || limit > 2000 || offset < 0 {
-		return nil, errors.New("invalid anchor page")
-	}
-	s.readMu.RLock()
-	defer s.readMu.RUnlock()
-	rows, err := s.readDB.Query(`SELECT c.jid FROM chats c WHERE EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid) ORDER BY COALESCE(json_extract(c.data,'$.last.timestamp'),(SELECT MAX(timestamp) FROM messages m2 WHERE m2.chat_jid=c.jid),0) DESC, c.jid ASC LIMIT ? OFFSET ?`, limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	var chats []string
-	for rows.Next() {
-		var jid string
-		if err = rows.Scan(&jid); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		chats = append(chats, jid)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Message, 0, len(chats))
-	for _, chat := range chats {
-		m, anchorErr := s.historyAnchorFrom(s.readDB, chat)
-		if anchorErr != nil {
-			continue
-		}
-		out = append(out, m)
-	}
-	return out, nil
-}
-
 type HistoryItem struct {
 	Message Message
 	// Source es el descriptor protobuf privado para media_sources, si lo hay.

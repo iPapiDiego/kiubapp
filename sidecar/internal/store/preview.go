@@ -11,6 +11,8 @@ const (
 	StalePreview = "Mensaje"
 	// UnsupportedPreview se muestra cuando el mensaje guardado no tiene un tipo reconocible.
 	UnsupportedPreview = "Mensaje no compatible"
+	// ViewOncePreview identifica un «ver una vez» sin contenido en este equipo.
+	ViewOncePreview = "Visualización única"
 )
 
 func shortPreview(text string) string {
@@ -102,6 +104,9 @@ func PreviewMessage(m Message) string {
 		if text := shortPreview(*m.Caption); text != "" {
 			return text
 		}
+	}
+	if m.Kind == "unsupported" && m.ViewOnce {
+		return ViewOncePreview
 	}
 	return KindLabel(m.Kind)
 }

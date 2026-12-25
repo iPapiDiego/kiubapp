@@ -371,9 +371,6 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .gla
   box-shadow: none;
   background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
 }
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint > span:first-child {
-  background-color: var(--color-primary);
-}
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in .glass-tint .text-primary {
   color: var(--color-primary);
 }

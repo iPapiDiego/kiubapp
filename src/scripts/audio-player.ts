@@ -1,5 +1,5 @@
 import { isTauriRuntime } from '../lib/platform';
-import { waAudioWaveform } from '../lib/tauri/wa';
+import { waAudioWaveform, waMediaOpen } from '../lib/tauri/wa';
 import type { Message } from '../types/wa';
 import { boundedSet, nextVoice, playbackDuration } from './audio-wave';
 import { audioCoordinator, openMediaSource, PLAYBACK_SPEEDS, nextSpeed } from './conversation-media';
@@ -159,7 +159,8 @@ export function createAudioPlayer(deps: AudioPlayerDeps) {
 
   function computeLevels(message: Message): void {
     const id = message.id;
-    if (message.media?.waveform?.length || levels.has(id) || computing.has(id)) return;
+    // El sonido de un sticker no dibuja onda: su descarga guardada es la imagen.
+    if (message.kind === 'sticker' || message.media?.waveform?.length || levels.has(id) || computing.has(id)) return;
     computing.add(id);
     void deps.waveform(message)
       .then((values) => {
@@ -191,7 +192,7 @@ export function createAudioPlayer(deps: AudioPlayerDeps) {
         if (from > 0) element.currentTime = from;
         current.element = element;
       }
-      current.element.playbackRate = speed;
+      current.element.playbackRate = message.kind === 'sticker' ? 1 : speed;
       await current.element.play();
       if (token !== generation) return;
       loading = false;
@@ -277,7 +278,9 @@ export type AudioPlayer = ReturnType<typeof createAudioPlayer>;
 const native = isTauriRuntime();
 
 export const audioPlayer: AudioPlayer = createAudioPlayer({
-  open: async (message) => (await openMediaSource(native, message)).url,
+  open: async (message) => (await (native && message.kind === 'sticker'
+    ? waMediaOpen(message.chat_jid, message.id, true)
+    : openMediaSource(native, message))).url,
   create: (url, message) => (native ? new Audio(url) : createDemoAudio(message.media?.duration_s ?? 0)),
   waveform: (message) => (native ? waAudioWaveform(message.chat_jid, message.id) : Promise.resolve(null)),
   frame: (run) => requestAnimationFrame(run),

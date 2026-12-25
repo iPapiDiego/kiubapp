@@ -1,5 +1,23 @@
 # Cambios
 
+## 1.2.0 — 2026-12-25
+
+### Mensajes y archivos
+
+- Los mensajes de ver una sola vez dejan un aviso para abrirlos en el teléfono: WhatsApp no envía su contenido a los dispositivos vinculados.
+- Los stickers con audio tienen un botón de sonido; solo suenan al pulsarlo.
+- Los documentos muestran bien su icono, se abren también si son `.md`, `.csv` o `.json` y se guardan con su nombre original.
+
+### Chats y nombres
+
+- Al abrir un chat, el cursor va directo al cuadro de texto, salvo que estés buscando, grabando o con una ventana abierta.
+- Los nombres siguen este orden: tu agenda, el nombre público, el nombre de empresa verificado y el número. Un signo suelto ya no cuenta como nombre.
+
+### Carga del historial
+
+- El porcentaje sigue solo la carga completa y ya no se queda en 99 % por las cargas parciales.
+- La app ya no pide mensajes antiguos al teléfono por su cuenta; llegan al subir en el chat o con «Buscar más».
+
 ## 1.1.0 — 2026-12-23
 
 Incluye lo que iba a salir como 1.0.2, que no se publica.

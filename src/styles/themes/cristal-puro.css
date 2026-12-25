@@ -509,9 +509,6 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass
   border: 0;
   border-radius: 16px;
 }
-html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .glass-tint > span:first-child {
-  background-color: var(--cp-mint);
-}
 html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in .glass-tint .text-primary {
   color: var(--cp-mint);
 }

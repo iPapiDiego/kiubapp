@@ -54,14 +54,6 @@ type Client struct {
 	historyDownload      func(context.Context, *waE2E.HistorySyncNotification) (*waHistorySync.HistorySync, error)
 	historyReceipt       func(context.Context, string)
 	historyPending       map[string]*historyFlight
-	historyUserPending   int
-	historyAutoRunning   bool
-	historyAutoCancel    context.CancelFunc
-	historyAutoGen       int
-	historyAutoDone      map[string]bool
-	historyAutoCount     int
-	historyInterval      time.Duration
-	historyAutoDelay     time.Duration
 	olderTimeout         time.Duration
 	closing              bool
 	pairing              bool
@@ -86,6 +78,7 @@ type Client struct {
 	ctx                  context.Context
 	cancel               context.CancelFunc
 	wg                   sync.WaitGroup
+	names                nameState
 }
 
 // Open abre el almacén privado SQLite e inicializa el cliente.
@@ -236,14 +229,9 @@ func (c *Client) setState(state string) {
 		c.newslettersRequested = false
 		c.historyMu.Lock()
 		c.historyPending = nil
-		c.historyAutoDone = nil
-		c.historyAutoCount = 0
 		c.historyMu.Unlock()
 	}
 	c.mu.Unlock()
-	if state == "disconnected" || state == "logged_out" {
-		c.stopAutoHistory()
-	}
 	c.emit("state", c.statusData(state))
 }
 func (c *Client) State() string { c.mu.Lock(); defer c.mu.Unlock(); return c.state }
@@ -318,6 +306,7 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 	case *events.Connected:
 		c.setState("connected")
 		c.refreshMutes()
+		c.resetNameLookup()
 		c.startRecovery()
 		c.startHistoryTicker()
 		c.drainHistory()
@@ -451,7 +440,6 @@ func (c *Client) Close() {
 	c.operations.block()
 	c.cancel()
 	c.resetMuteTimer(true)
-	c.stopAutoHistory()
 	<-c.operations.block()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()

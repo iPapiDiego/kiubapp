@@ -111,6 +111,8 @@ func (e *Engine) Handle(event any) {
 		e.HistoryBlock(v)
 	case *events.Message:
 		e.message(v)
+	case *events.UndecryptableMessage:
+		e.viewOnceUnavailable(v)
 	case *events.Receipt:
 		e.receipt(v)
 	case *events.Pin:
@@ -156,7 +158,7 @@ func (e *Engine) Handle(event any) {
 			e.Emit("chat_remove", map[string]any{"jid": jid.String()})
 		}
 	case *events.PushName:
-		if name := store.CleanName(v.NewPushName); name != "" {
+		if name := store.PublicName(v.NewPushName); name != "" {
 			e.update(v.JID, func(c *store.Chat) {
 				var resolved string
 				if e.Name != nil {
@@ -165,6 +167,8 @@ func (e *Engine) Handle(event any) {
 				c.Name = store.FirstValidName(resolved, name)
 			})
 		}
+	case *events.BusinessName:
+		e.businessName(v)
 	case *events.Contact:
 		if v.Action != nil {
 			if n := store.FirstValidName(v.Action.GetFullName(), v.Action.GetFirstName()); n != "" {
@@ -202,6 +206,7 @@ func (e *Engine) Handle(event any) {
 	}
 }
 func (e *Engine) message(v *events.Message) {
+	v.Info.PushName = store.PublicName(v.Info.PushName)
 	if v.Info.Chat == types.StatusBroadcastJID {
 		e.statusMessage(v.Info, v.Message, false, v.IsViewOnce)
 		if classified := classifyMessage(v.Message); classified.Kind == "text" || classified.Kind == "image" || classified.Kind == "video" {
@@ -222,7 +227,7 @@ func (e *Engine) message(v *events.Message) {
 	if jid.IsEmpty() {
 		return
 	}
-	classified := classifyMessage(v.Message)
+	classified, marker := classifyIncoming(v)
 	if classified.Ignored {
 		if classified.Core.GetReactionMessage() != nil {
 			// En vivo para que una reacción a un mensaje mío pueda avisar.
@@ -241,6 +246,10 @@ func (e *Engine) message(v *events.Message) {
 		if rawChat != jid.String() {
 			e.stopTyping(rawChat)
 		}
+	}
+	if !marker && e.isViewOnceMarker(jid.String(), v.Info.ID) {
+		e.replaceViewOnceMarker(v, rawChat)
+		return
 	}
 	// El contador se actualiza antes de emitir el mensaje para que la UI pueda
 	// pedir el recibo de leído sin una carrera con mark_read.
@@ -282,6 +291,10 @@ func (e *Engine) message(v *events.Message) {
 			c.Last = last
 		}
 	})
+	if marker {
+		e.putViewOnceMarker(v.Info, rawChat)
+		return
+	}
 	e.persistLiveOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
 }
 

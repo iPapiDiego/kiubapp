@@ -48,6 +48,8 @@ type Media struct {
 	Height   uint32 `json:"height,omitempty"`
 	// Waveform: niveles 0–100 de un audio (máximo 64), si el mensaje los trae.
 	Waveform []int `json:"waveform,omitempty"`
+	// HasSound marca un sticker con audio; sus claves quedan solo en media_sources.
+	HasSound bool `json:"has_sound,omitempty"`
 }
 
 // MediaDimensions valida las medidas opcionales: descarta cero o valores absurdos (>20000).
@@ -169,6 +171,7 @@ func (s *Store) getMessage(chat, id string) (Message, error) {
 	if err == nil {
 		err = unmarshalStoredMessage(b, &m)
 		m.ClientID = client.String
+		fillStickerSound(s.db, &m)
 	}
 	return m, err
 }
@@ -247,6 +250,9 @@ func (s *Store) ListMessages(chat string, limit int, before *string) (MessagePag
 		return out, err
 	}
 	s.fillWaveforms(list)
+	for i := range list {
+		fillStickerSound(s.readDB, &list[i])
+	}
 	// El transporte limita cada línea; se entrega un cursor antes de excederlo.
 	count, size := 0, 0
 	for count < len(list) && count < limit {

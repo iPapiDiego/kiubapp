@@ -3,7 +3,6 @@ package waclient
 import (
 	"context"
 	"errors"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -192,33 +191,6 @@ func TestMessagesOlderChannelUsesNewsletterMessages(t *testing.T) {
 	}
 	if len(f.sent()) != 0 {
 		t.Fatal("channel request must not go to phone")
-	}
-}
-
-func TestAutoHistoryWalksMoreThanTenChatsNewestFirst(t *testing.T) {
-	f := &historyFake{connected: true}
-	c := historyClient(t, f)
-	for i := 0; i < 12; i++ {
-		chat := types.NewJID(strconv.Itoa(1000+i), types.DefaultUserServer)
-		addAnchorChat(t, c, chat, int64(100+i))
-	}
-	c.historyInterval = time.Millisecond
-	c.historyAutoDelay = time.Millisecond
-	c.olderTimeout = 2 * time.Millisecond
-	c.startAutoHistory()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(f.sent()) >= 12 {
-			break
-		}
-		time.Sleep(2 * time.Millisecond)
-	}
-	sent := f.sent()
-	if len(sent) != 12 {
-		t.Fatalf("auto history sent %d chats: %v", len(sent), sent)
-	}
-	if sent[0] != types.NewJID("1011", types.DefaultUserServer).String() {
-		t.Fatalf("newest chat not first: %v", sent)
 	}
 }
 

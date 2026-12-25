@@ -136,7 +136,7 @@ fn manifiesto_cambiado_entre_lecturas_rechaza_sin_pedir_token_a_otro_dominio() {
         let target_handler = target.clone();
         let origin = TestServer::start(Arc::new(move |request, base| {
             if request.path == format!("{REPO_PATH}/releases/latest") {
-                return TestResponse::json(200, release_json("1.1.0", "Notas", 101));
+                return TestResponse::json(200, release_json("9.9.8", "Notas", 101));
             }
             if request.path == format!("{REPO_PATH}/releases/assets/101") {
                 let mut count = reads_handler.lock().expect("reads");
@@ -158,7 +158,7 @@ fn manifiesto_cambiado_entre_lecturas_rechaza_sin_pedir_token_a_otro_dominio() {
                 return TestResponse::json(
                     200,
                     json!({
-                        "version": if first { "1.1.0" } else { "1.2.0" },
+                        "version": if first { "9.9.8" } else { "9.9.9" },
                         "notes": "Notas",
                         "platforms": platforms
                     }),

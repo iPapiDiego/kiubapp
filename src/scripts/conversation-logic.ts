@@ -213,6 +213,7 @@ export function messageIdForClient(clientId: string): string {
 
 export function messagePreview(message: Message): string {
   if (message.kind === 'deleted') return 'Mensaje eliminado';
+  if (message.kind === 'unsupported' && message.view_once) return 'Visualización única';
   const body = (message.text ?? message.caption ?? '').trim();
   if (body) return Array.from(body).slice(0, 120).join('');
   return KIND_LABEL[message.kind] ?? 'Mensaje no compatible';

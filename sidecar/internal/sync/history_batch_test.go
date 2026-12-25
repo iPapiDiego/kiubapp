@@ -172,7 +172,7 @@ func TestHistoryProgressPhasesMonotonicNoiseAndStall(t *testing.T) {
 		_ = json.Unmarshal(raw, &v)
 		seen <- v
 	}}
-	e.Handle(historyEvent(waHistorySync.HistorySync_RECENT, 40,
+	e.Handle(historyEvent(waHistorySync.HistorySync_FULL, 40,
 		historyConversationWith("1@s.whatsapp.net"), historyConversationWith("2@s.whatsapp.net")))
 	first := <-seen
 	if first.Phase != "syncing" || first.Percent != 40 || first.Chats != 2 {

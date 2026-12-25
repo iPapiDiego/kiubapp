@@ -10,6 +10,7 @@
     stickerAutoDownload,
   } from '../../../scripts/conversation-media';
   import { mediaUi, openViewer } from '../../../scripts/conversation-media-state.svelte';
+  import StickerSound from './StickerSound.svelte';
 
   interface Props {
     message: Message;
@@ -138,6 +139,9 @@
         class="h-full w-full object-contain"
       />
     </button>
+    {#if message.media?.has_sound}
+      <StickerSound {message} />
+    {/if}
   {:else if status === 'error'}
     <div
       role="alert"

@@ -243,6 +243,9 @@ func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
 		out.Kind = "sticker"
 		w, h := store.MediaDimensions(x.GetWidth(), x.GetHeight())
 		out.Media = &store.Media{MIME: x.GetMimetype(), Size: x.GetFileLength(), Width: w, Height: h}
+		if audio := x.GetAudioMessage(); audio != nil {
+			out.Media.HasSound, out.Media.Duration = true, audio.GetSeconds()
+		}
 		out.Context = x.GetContextInfo()
 		return true
 	case core.GetLocationMessage() != nil:

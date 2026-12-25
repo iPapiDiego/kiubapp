@@ -16,7 +16,7 @@ func (c *Cache) Remove(chat, id string) error {
 	if err := c.ensureIndexLocked(); err != nil {
 		return err
 	}
-	keys := map[string]bool{key(chat, id): true, key(previewSpace+chat, id): true}
+	keys := map[string]bool{key(chat, id): true, key(previewSpace+chat, id): true, key(SoundSpace+chat, id): true}
 	for path, entry := range c.entries {
 		name := filepath.Base(path)
 		if keys[strings.TrimSuffix(name, filepath.Ext(name))] {

@@ -45,8 +45,6 @@ func (c *Client) resetAccountMemory() {
 	c.mu.Unlock()
 	c.historyMu.Lock()
 	c.historyPending = nil
-	c.historyAutoDone = nil
-	c.historyAutoCount = 0
 	c.historyMu.Unlock()
 }
 

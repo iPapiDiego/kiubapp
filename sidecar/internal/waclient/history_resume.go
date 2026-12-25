@@ -122,6 +122,10 @@ func (c *Client) processPendingHistory(ctx context.Context, item store.PendingHi
 		return
 	}
 	_ = c.chats.DeletePendingHistory(item.ID)
+	// whatsmeow guarda nombres y pares número↔LID del bloque sin emitir eventos.
+	if data.GetSyncType() != waHistorySync.HistorySync_ON_DEMAND {
+		c.scheduleNameRefresh()
+	}
 	if cli := c.currentWA(); cli != nil && c.historyDownload == nil {
 		_ = cli.DeleteMedia(ctx, whatsmeow.MediaHistory, notif.GetDirectPath(), notif.GetFileEncSHA256(), notif.GetEncHandle())
 	}

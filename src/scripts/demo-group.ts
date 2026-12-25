@@ -44,7 +44,7 @@ function sample(): Message[] {
     message(5, 2, { kind: 'image', media: photo, forwarded: 1 }),
     message(6, 2, { kind: 'voice', media: { ...file, mime: 'audio/ogg', file_name: '', duration_s: 12 } }),
     message(7, 3, { kind: 'document', media: { ...file, mime: 'application/pdf', file_name: 'menu.pdf' } }),
-    message(8, 3, { kind: 'sticker', media: { ...file, mime: 'image/webp', file_name: '' } }),
+    message(8, 3, { kind: 'sticker', media: { ...file, mime: 'image/webp', file_name: '', duration_s: 3, has_sound: true } }),
     message(9, 4, { kind: 'video', media: { ...file, mime: 'video/mp4', file_name: 'playa.mp4', duration_s: 8, width: 640, height: 360 } }),
     message(10, 4, { kind: 'deleted' }),
     message(11, 0, {
@@ -61,6 +61,11 @@ function sample(): Message[] {
         preview: '¿Quién viene el sábado?',
       },
     }),
+    message(14, 3, {
+      kind: 'document',
+      media: { ...file, mime: 'text/markdown', file_name: 'informe-errores-de-la-reserva-del-sabado.md' },
+    }),
+    message(15, 3, { kind: 'unsupported', view_once: true }),
   ];
 }
 

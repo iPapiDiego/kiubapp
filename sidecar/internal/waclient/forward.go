@@ -143,6 +143,7 @@ func (c *Client) forwardBodyFor(ctx context.Context, from types.JID, source stor
 	if err != nil {
 		return nil, err
 	}
+	c.carryStickerSound(body, from, source, chat, id)
 	refs, _ := refsOf(body)
 	reusable := refs.complete() && stillValid(**refs.direct, time.Unix(source.Timestamp, 0), time.Now())
 	cached := c.copyCached(from.String(), source.ID, chat, id, source.Media.MIME)
@@ -242,6 +243,9 @@ func (c *Client) retryForward(ctx context.Context, to types.JID, id string, old 
 
 // reupload sube desde la caché del destino cuando las claves ya no sirven.
 func (c *Client) reupload(ctx context.Context, m store.Message, body *waE2E.Message, net *forwardNet) error {
+	if err := c.reuploadSound(ctx, m, body, net); err != nil {
+		return err
+	}
 	refs, ok := refsOf(body)
 	if !ok || refs.complete() {
 		return nil

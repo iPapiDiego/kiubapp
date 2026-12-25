@@ -104,3 +104,68 @@ fn channels_and_broadcasts_are_read_only_in_media_commands() {
         ));
     }
 }
+#[test]
+fn opens_text_documents_only_with_the_extension_of_their_mime() {
+    let root = fixture();
+    for (mime, name) in [
+        ("text/markdown", "abc.md"),
+        ("text/csv", "abc.csv"),
+        ("application/json; charset=utf-8", "abc.json"),
+    ] {
+        let cached = root.join(name);
+        fs::write(&cached, b"# informe").unwrap();
+        assert_eq!(openable_path(&cached, mime).unwrap(), cached, "{mime}");
+    }
+    let bin = root.join("abc.bin");
+    fs::write(&bin, b"# informe").unwrap();
+    assert!(openable_path(&bin, "text/markdown").is_err());
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 4);
+    assert!(openable_path(&root.join("abc.md"), "text/csv").is_err());
+    assert!(openable_path(&root.join("abc.md"), "application/zip").is_err());
+    fs::write(root.join("abc.md"), b"#!/bin/sh").unwrap();
+    assert!(openable_path(&root.join("abc.md"), "text/markdown").is_err());
+    fs::write(root.join("abc.json"), b"<HTML>").unwrap();
+    assert!(openable_path(&root.join("abc.json"), "application/json").is_err());
+    fs::remove_dir_all(root).unwrap();
+}
+#[test]
+fn suggests_the_sanitized_original_name_when_saving() {
+    let cached = Path::new("/cache/abc.md");
+    let name = |original| suggested_name(original, cached);
+    assert_eq!(name(Some("informe.md")), "informe.md");
+    assert_eq!(name(Some("../../etc/passwd")), "passwd");
+    assert_eq!(name(Some("C:\\Users\\x\\nota.txt")), "nota.txt");
+    assert_eq!(
+        name(Some("fac\u{202e}fdp.exe\u{0}\n\u{2066}.md")),
+        "facfdp.exe.md"
+    );
+    assert_eq!(name(Some("  ..oculto. ")), "oculto");
+    let long = name(Some(&format!("{}.md", "ñ".repeat(300))));
+    assert!(long.len() <= 200 && long.ends_with("ñ.md"), "{long}");
+    for empty in [None, Some(""), Some(".."), Some("a/"), Some("\u{200f}")] {
+        assert_eq!(suggested_name(empty, cached), "archivo.md");
+    }
+    assert_eq!(suggested_name(None, Path::new("/cache/abc.bin")), "archivo");
+}
+#[test]
+fn reads_the_original_name_from_the_stored_message() {
+    let page = json!({"messages":[
+        {"id":"otro","media":{"file_name":"no.md"}},
+        {"id":"m1","media":{"file_name":"si.md"}},
+    ]});
+    assert_eq!(original_name(&page, "m1"), Some("si.md"));
+    assert_eq!(original_name(&page, "nada"), None);
+    assert_eq!(original_name(&json!({}), "m1"), None);
+}
+#[test]
+fn asks_for_the_sticker_sound_only_when_requested() {
+    let chat = "1@s.whatsapp.net";
+    assert_eq!(
+        download_args(chat, "m1", false),
+        json!({"chat_jid":chat,"message_id":"m1"})
+    );
+    assert_eq!(
+        download_args(chat, "m1", true),
+        json!({"chat_jid":chat,"message_id":"m1","sound":true})
+    );
+}
