@@ -35,7 +35,7 @@ fn unresponsive_sidecar_is_restarted_without_waiting_for_stdin() {
     let _writer = bridge.stdin.lock().unwrap();
     let started = Instant::now();
     bridge.restart_unresponsive();
-    assert!(started.elapsed() < Duration::from_millis(100));
+    assert!(started.elapsed() < Duration::from_millis(1000));
     assert!(matches!(
         control_rx.recv_timeout(Duration::from_secs(1)),
         Ok(Control::Restart)

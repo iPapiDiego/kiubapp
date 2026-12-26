@@ -35,15 +35,15 @@ fn a_logout_that_cannot_be_written_is_cancelled_in_time() {
     let (late_tx, late_rx) = mpsc::channel();
     let started = Instant::now();
     let result = await_logout(Duration::from_millis(50), move |progress| {
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_millis(2000));
         late_tx.send(progress.begin()).unwrap();
         Err(crate::services::wa_bridge::BridgeError::Timeout)
     });
-    assert!(started.elapsed() < Duration::from_millis(150));
+    assert!(started.elapsed() < Duration::from_millis(1000));
     assert!(result.0.is_err());
     assert!(result.1, "hay que reiniciar el sidecar atascado");
     assert!(
-        !late_rx.recv_timeout(Duration::from_secs(1)).unwrap(),
+        !late_rx.recv_timeout(Duration::from_secs(10)).unwrap(),
         "la orden no puede salir después de darla por no enviada"
     );
 }

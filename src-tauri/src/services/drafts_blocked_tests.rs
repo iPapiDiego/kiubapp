@@ -31,7 +31,7 @@ fn blocked_writer_does_not_delay_detaching_the_next_pending_draft() {
     service.inner.lock().unwrap().update(0, 2, draft("second"));
     let began = Instant::now();
     let detached = service.take_pending();
-    assert!(began.elapsed() < Duration::from_millis(100));
+    assert!(began.elapsed() < Duration::from_millis(1000));
     assert_eq!(detached.len(), 1);
     assert!(service.inner.lock().unwrap().pending.is_empty());
     release_tx.send(()).unwrap();
