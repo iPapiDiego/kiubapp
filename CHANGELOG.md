@@ -58,12 +58,12 @@
 ### Sin probar todavía
 
 - Enviar audios y documentos nuevos (también textos que mencionan HTML) y menciones (también en pies de foto, vídeo y documento) con una cuenta real de WhatsApp: se probaron con datos simulados.
-- Pegar imágenes en la app real: no se ha usado el portapapeles real ni el pegado en la app abierta; las pruebas usan archivos y portapapeles simulados. En Linux, la lectura asíncrona del portapapeles y el plazo de 5 s no se han compilado ni probado en un equipo real.
+- Pegar imágenes en la app real: no se ha usado el portapapeles real ni el pegado en la app abierta; las pruebas usan archivos y portapapeles simulados. En Linux ya compila en GitHub; sigue sin probarse pegar imágenes en un escritorio Linux real.
 - Recuperar adjuntos fallidos tras cerrar y reabrir la app: no se ha probado en la app real ni con una cuenta real; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador.
 - La lista de menciones en la app nativa: se comprobó en el navegador (modo demo), no en la app Tauri ni en WebKitGTK.
 - Borradores en la app real: no se han usado en la app abierta; el bloqueo, la salida, el cierre de sesión y la recuperación se prueban con un escritor y un supervisor simulados. Al bloquear o salir se pueden perder hasta los últimos 150 ms de escritura que aún no habían llegado a Rust.
-- Actualizar de la 1.3.0 a la siguiente desde la app en `.deb`, `.rpm` y Arch, incluido el diálogo de contraseña de polkit: el ayudante se ha probado con gestores simulados; las pruebas con `apt`, `dnf`, `zypper` y `pacman` reales están en el workflow de Linux (contenedores) y pendientes de ejecutarse en GitHub.
-- La compilación de Linux solo Wayland (incluida la comprobación de la sesión por socket y el pegado asíncrono de Linux con su plazo de 5 s) y las pruebas de humo, pintado y rendimiento en weston: el código de Linux no se ha compilado en este Mac; lo valida el CI de Linux.
+- El botón **Actualizar** completo en un equipo real (descarga y contraseña): el ayudante se probó con `apt`, `dnf`, `zypper` y `pacman` reales en contenedores (Ubuntu 22.04 y 24.04, Debian 12 y 13, Fedora, openSUSE Tumbleweed y Arch), incluida una actualización real desde un paquete anterior de prueba, pero falta probar el botón de principio a fin (incluido el diálogo de contraseña de polkit) en un equipo real.
+- El código de Linux ya compila en GitHub, y la apertura de la app en Wayland sin pantalla y las pruebas de humo, pintado y rendimiento en weston pasaron en contenedores; sigue sin probarse pegar imágenes en un escritorio Linux real.
 
 ## 1.2.0 — 2026-12-25
 
