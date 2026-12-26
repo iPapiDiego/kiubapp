@@ -9,7 +9,7 @@ conflicts=('whatsapp-app-nativo')
 replaces=('whatsapp-app-nativo')
 arch=('x86_64')
 license=('GPL-3.0-only')
-depends=('glibc' 'gcc-libs' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'alsa-lib' 'dbus'
+depends=('polkit' 'glibc' 'gcc-libs' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'alsa-lib' 'dbus'
   'gst-plugins-base' 'gst-plugins-good' 'gst-libav' 'hicolor-icon-theme')
 optdepends=('gnome-keyring: llavero para el PIN' 'kwallet: llavero para el PIN en KDE')
 options=('!strip' '!debug')

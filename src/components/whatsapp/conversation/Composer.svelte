@@ -8,11 +8,15 @@
   import { type SendKind } from '../../../scripts/conversation-media';
   import type { VoiceRecorderController } from '../../../scripts/voice-recorder.svelte';
   import ComposerMenu from './ComposerMenu.svelte';
+  import MentionList from './MentionList.svelte';
   import EditingBar from './EditingBar.svelte';
   import AttachmentTray from './AttachmentTray.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import QuotedPreview from './QuotedPreview.svelte';
   import VoiceRecorder from './VoiceRecorder.svelte';
+  import { createMentionComposer } from '../../../scripts/mentions-composer.svelte';
+  import { createTypingNotifier } from '../../../scripts/composer-typing';
+  import { handleComposerPaste } from '../../../scripts/composer-paste-runtime';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -34,6 +38,7 @@
     ontyping: (typing: boolean) => void;
     oncancelreply: () => void;
   }
+
   let {
     initialDraft = '',
     reply = null,
@@ -54,18 +59,9 @@
   }: Props = $props();
 
   const SAVE_LABELS = { 'aria-label': 'Guardar cambios', title: 'Guardar cambios' };
-  const EMOJI_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full '
-    + 'text-on-surface-variant transition-colors duration-state-change '
-    + 'hover:bg-surface-container-lowest/70 hover:text-on-surface '
-    + 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary '
-    + 'disabled:cursor-default disabled:opacity-50';
-  const RIGHT_BUTTON = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full '
-    + 'transition-colors duration-state-change focus-visible:outline-2 '
-    + 'focus-visible:outline-offset-2 focus-visible:outline-primary '
-    + 'disabled:cursor-default disabled:opacity-60';
-  const ATTACH_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center '
-    + 'rounded-full text-on-surface focus-visible:outline-2 '
-    + 'focus-visible:outline-offset-2 focus-visible:outline-primary';
+  const EMOJI_BUTTON = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-state-change hover:bg-surface-container-lowest/70 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50';
+  const RIGHT_BUTTON = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-60';
+  const ATTACH_BUTTON = 'glass-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
   let text = $state(initialDraft);
   let emojiOpen = $state(false);
@@ -73,11 +69,20 @@
   let mediaBusy = $state(false);
   let attachButton = $state<HTMLButtonElement | null>(null);
   let textarea = $state<HTMLTextAreaElement | null>(null);
-  let startTimer: ReturnType<typeof setTimeout> | undefined;
-  let stopTimer: ReturnType<typeof setTimeout> | undefined;
-  let typingSent = false;
+  let pasteError = $state('');
   let wasVoiceActive = false;
   let lastReplyId: string | null = null;
+  const typing = createTypingNotifier((value) => ontyping(value));
+
+  const mention = createMentionComposer({
+    getText: () => text, editing: () => !!editing, getArea: () => textarea,
+    setText: (value, caret) => {
+      text = value; if (!editing) onchange(value);
+      void tick().then(() => { autosize(); if (textarea) { textarea.focus(); textarea.setSelectionRange(caret, caret); textarea.scrollTop = textarea.scrollHeight; } });
+    },
+  });
+
+  $effect(() => mention.observe(text));
 
   const hasText = $derived(text.trim().length > 0);
   const hasAttachments = $derived(droppedFiles.length > 0);
@@ -86,6 +91,7 @@
   let draftBefore = '';
   let editingId: string | null = null;
   let saving = $state(false);
+
   // Entrar en edición aparta el borrador; salir (guardar o Esc) lo devuelve.
   $effect(() => {
     const id = editing?.id ?? null;
@@ -93,7 +99,7 @@
     untrack(() => {
       if (editingId === null) draftBefore = text;
       editingId = id;
-      endTyping();
+      typing.stop();
       emojiOpen = false;
       mediaOpen = false;
       text = editing ? editableText(editing) : draftBefore;
@@ -110,13 +116,13 @@
   let lastFiles: Attachment[] = [];
   const shownReply = $derived.by(() => (lastReply = reply ?? lastReply));
   const shownFiles = $derived.by(() => (lastFiles = droppedFiles.length ? droppedFiles : lastFiles));
-
   const motion = (ms: number): number =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
   const slide = (_node: Element) => ({
     duration: motion(180),
     css: (t: number) => `opacity: ${t}; transform: translateY(${(1 - t) * 10}px)`,
   });
+
   // Al enviar, la cita y la bandeja se van en el mismo cuadro en que entra el mensaje: si
   // duraran su salida, la lista daría un segundo salto al soltar ellas su alto.
   let sentNow = false;
@@ -159,21 +165,6 @@
     wasVoiceActive = active;
   });
 
-  function resetTimers(): void {
-    if (startTimer) clearTimeout(startTimer);
-    if (stopTimer) clearTimeout(stopTimer);
-    startTimer = undefined;
-    stopTimer = undefined;
-  }
-
-  function endTyping(): void {
-    resetTimers();
-    if (typingSent) {
-      typingSent = false;
-      ontyping(false);
-    }
-  }
-
   function autosize(): void {
     if (!textarea) return;
     textarea.style.height = 'auto';
@@ -182,30 +173,11 @@
 
   function handleInput(): void {
     autosize();
+    mention.input(textarea);
     // Lo que se edita no es un borrador ni se anuncia como «escribiendo».
     if (editing) return;
     onchange(text);
-    resetTimers();
-    if (!text.trim()) {
-      if (typingSent) {
-        typingSent = false;
-        ontyping(false);
-      }
-      return;
-    }
-    if (!typingSent) {
-      startTimer = setTimeout(() => {
-        typingSent = true;
-        ontyping(true);
-      }, 250);
-    }
-    stopTimer = setTimeout(() => {
-      stopTimer = undefined;
-      if (typingSent) {
-        typingSent = false;
-        ontyping(false);
-      }
-    }, 2000);
+    typing.update(text);
   }
 
   async function saveEdit(): Promise<void> {
@@ -225,11 +197,11 @@
       void sendTray();
       return;
     }
-    const value = text;
-    if (!value.trim()) return;
-    endTyping();
+    const outgoing = mention.outgoing();
+    if (!outgoing.text.trim()) return;
+    typing.stop();
     sentNow = true;
-    onsend(value);
+    onsend(outgoing.text);
     text = '';
     onchange('');
     emojiOpen = false;
@@ -238,7 +210,7 @@
 
   async function sendTray(): Promise<void> {
     if (!onsenddropped) return;
-    endTyping();
+    typing.stop();
     emojiOpen = false;
     mediaOpen = false;
     // No bloquea nada mientras sube: la bandeja se vacía en el acto y el orden lo lleva la cola.
@@ -274,25 +246,36 @@
   }
 
   function handleKey(event: KeyboardEvent): void {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (mention.handleKey(event)) return;
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       submit();
     }
   }
 
-  function insertEmoji(emoji: string): void {
+  function handlePaste(event: ClipboardEvent): void {
+    handleComposerPaste(event, {
+      editing: !!editing,
+      voiceActive: voice.active,
+      setError: (message) => { pasteError = message; },
+      insertText: insertTextAtCaret,
+    });
+  }
+
+  function insertTextAtCaret(value: string): void {
     const area = textarea;
     const start = area?.selectionStart ?? text.length;
     const end = area?.selectionEnd ?? text.length;
-    text = `${text.slice(0, start)}${emoji}${text.slice(end)}`;
+    text = `${text.slice(0, start)}${value}${text.slice(end)}`;
     emojiOpen = false;
     if (!editing) onchange(text);
     autosize();
-    requestAnimationFrame(() => {
+    void tick().then(() => {
+      mention.input(textarea);
+      if (!editing) typing.update(text);
       if (!textarea) return;
-      const caret = start + emoji.length;
       textarea.focus();
-      textarea.setSelectionRange(caret, caret);
+      textarea.setSelectionRange(start + value.length, start + value.length);
     });
   }
 
@@ -326,8 +309,8 @@
   });
 
   onDestroy(() => {
-    resetTimers();
-    if (typingSent) ontyping(false);
+    typing.stop();
+    mention.destroy();
   });
 </script>
 
@@ -342,7 +325,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<footer class="z-20 mx-gutter-lg mb-gutter-sm" onkeydown={handleEscapeKey}>
+<footer class="z-20 mx-gutter-lg mb-gutter-sm" data-composer-root onkeydown={handleEscapeKey}>
   {#if editing}
     <EditingBar preview={editableText(editing)} oncancel={() => { oncanceledit?.(); textarea?.focus(); }} />
   {/if}
@@ -376,6 +359,9 @@
       </button>
     </div>
   {/if}
+  {#if pasteError}
+    <div role="alert" class="mb-gutter-xs flex items-center justify-between gap-gutter-sm rounded-2xl border border-error/40 bg-error-container/90 py-1 pl-gutter-md pr-gutter-xs text-on-error-container shadow-sm"><span class="min-w-0 flex-1 font-body text-body-sm text-pretty">{pasteError}</span><button type="button" aria-label="Descartar aviso" onclick={() => (pasteError = '')} class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-error-container hover:bg-error/15"><Icon name="close" class="h-4 w-4" /></button></div>
+  {/if}
   {#if voice.errorMessage}
     <div
       role="alert"
@@ -406,8 +392,12 @@
       class="composer-form glass-float relative flex items-center gap-gutter-sm rounded-full
         px-gutter-md py-gutter-sm max-[860px]:gap-gutter-xs max-[860px]:px-gutter-sm"
     >
+    {#if mention.open}
+      <MentionList id={mention.listboxId} items={mention.items} activeIndex={mention.activeIndex}
+        onchoose={(index) => mention.choose(index)} />
+    {/if}
     {#if emojiOpen}
-      <EmojiPicker onpick={insertEmoji} onclose={() => (emojiOpen = false)} />
+      <EmojiPicker onpick={insertTextAtCaret} onclose={() => (emojiOpen = false)} />
     {/if}
     {#if mediaOpen}
       <ComposerMenu
@@ -437,8 +427,13 @@
     <textarea
       bind:this={textarea}
       bind:value={text}
+      {...mention.attrs}
       oninput={handleInput}
       onkeydown={handleKey}
+      onpaste={handlePaste}
+      oncompositionstart={() => mention.compositionStart()}
+      oncompositionend={(event) => mention.compositionEnd(event.currentTarget)}
+      onblur={() => mention.close()}
       rows="1"
       aria-label="Escribe un mensaje"
       placeholder={hasAttachments ? 'Añade un comentario…' : 'Escribe un mensaje…'}

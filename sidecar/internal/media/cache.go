@@ -117,38 +117,6 @@ func key(chat, id string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func extension(mime string) string {
-	switch strings.ToLower(strings.Split(mime, ";")[0]) {
-	case "image/jpeg":
-		return ".jpg"
-	case "image/png":
-		return ".png"
-	case "image/webp":
-		return ".webp"
-	case "video/mp4":
-		return ".mp4"
-	case "audio/ogg", "application/ogg":
-		return ".ogg"
-	case "audio/mpeg":
-		return ".mp3"
-	case "audio/mp4":
-		return ".m4a"
-	case "audio/wav", "audio/x-wav":
-		return ".wav"
-	case "application/pdf":
-		return ".pdf"
-	case "text/plain":
-		return ".txt"
-	case "text/markdown":
-		return ".md"
-	case "text/csv":
-		return ".csv"
-	case "application/json":
-		return ".json"
-	}
-	return ".bin"
-}
-
 func (c *Cache) path(chat, id, mime string) string {
 	return filepath.Join(c.dir, key(chat, id)+extension(mime))
 }

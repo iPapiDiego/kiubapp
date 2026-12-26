@@ -1,6 +1,6 @@
 name: Rendimiento Linux (manual)
 
-# Compara la interfaz de demo en WebKitGTK real (Xvfb, sin GPU) con y sin las reglas de Linux.
+# Compara la interfaz de demo en WebKitGTK real (weston sin pantalla, sin GPU) con y sin las reglas de Linux.
 on:
   workflow_dispatch:
 
@@ -16,7 +16,7 @@ jobs:
       - name: Install WebKitGTK
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth python3-gi gir1.2-webkit2-4.1 fonts-noto-core
+          sudo apt-get install -y --no-install-recommends weston libgl1-mesa-dri python3-gi gir1.2-webkit2-4.1 fonts-noto-core
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.x
@@ -25,7 +25,7 @@ jobs:
       - name: Measure
         run: |
           mkdir -p perf
-          xvfb-run -a -s "-screen 0 1280x900x24" python3 scripts/linux/perf-webkit.py dist perf | tee perf/resultados.txt
+          python3 scripts/linux/perf-webkit.py dist perf | tee perf/resultados.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: linux-perf

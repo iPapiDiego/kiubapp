@@ -6,6 +6,7 @@ use crate::services::graphics::{
 use crate::services::graphics_plan::{self, Overrides, Plan};
 use crate::services::{fluidity, startup};
 use gtk::gdk::prelude::MonitorExt;
+use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -102,9 +103,6 @@ fn detect() -> Hardware {
         nvidia_proprietary: Path::new("/proc/driver/nvidia/version").exists(),
         software: !has_render_node()
             || std::env::var("LIBGL_ALWAYS_SOFTWARE").is_ok_and(|value| value == "1"),
-        // Con GDK_BACKEND=x11 (lo pone el AppImage) la app va por XWayland.
-        wayland: std::env::var_os("WAYLAND_DISPLAY").is_some()
-            && !std::env::var("GDK_BACKEND").is_ok_and(|value| value.starts_with("x11")),
         explicit_sync_fixed: webkit_version() >= graphics::EXPLICIT_SYNC_FIXED,
     }
 }
@@ -122,6 +120,12 @@ fn safe_reason() -> &'static str {
 /// Fija las variables de WebKitGTK. Se llama lo primero, antes de crear hilos,
 /// y respeta lo que la persona ya haya puesto.
 pub fn prepare() {
+    if !graphics_plan::wayland_session(
+        |name| std::env::var(name).ok(),
+        |path| std::fs::metadata(path).is_ok_and(|meta| meta.file_type().is_socket()),
+    ) {
+        refuse_without_wayland();
+    }
     let mut saved = saved_preferences();
     let mut cpu_test = false;
     // La variante de la prueba vale un solo arranque: se borra antes de aplicarla.
@@ -138,6 +142,9 @@ pub fn prepare() {
         std::env::vars_os()
             .filter_map(|(k, v)| Some((k.into_string().ok()?, v.to_string_lossy().into_owned()))),
     );
+    // Solo Wayland: pisa cualquier GDK_BACKEND=x11 (hook del AppImage o de la sesión)
+    // antes de que GTK lo lea. El informe ya guardó lo que traía el entorno.
+    std::env::set_var("GDK_BACKEND", "wayland");
     let safe = safe_reason();
     let webkit_off = env_on(graphics_plan::DMABUF_VAR) || env_on("WEBKIT_DISABLE_COMPOSITING_MODE");
     let overrides = Overrides::read(|name| std::env::var(name).ok());
@@ -163,7 +170,7 @@ pub fn prepare() {
     }
     let conditions = fluidity::Conditions {
         enabled: fluidity::requested(std::env::var("KIUB_FLUIDEZ").ok().as_deref(), saved.fluid),
-        wayland: hardware.wayland,
+        wayland: true,
         nvidia: hardware.nvidia_proprietary,
         safe_mode: !safe.is_empty(),
         vblank_unsupported: false,
@@ -185,6 +192,52 @@ pub fn prepare() {
         safe,
         environment,
     });
+}
+
+/// Sin sesión Wayland no se inicia GTK ni se crea ventana: se avisa por stderr y, si hay
+/// escritorio X11, con un diálogo del sistema (zenity/kdialog/xmessage) que no depende de
+/// la GTK de la app; si no hay diálogo, notificación por D-Bus. Después sale con código 1.
+fn refuse_without_wayland() -> ! {
+    let notice = graphics_plan::WAYLAND_REQUIRED;
+    eprintln!("{notice}");
+    let mut shown = false;
+    let has_display = std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty());
+    if has_display {
+        let dialogs: [(&str, &[&str]); 3] = [
+            (
+                "zenity",
+                &["--error", "--no-markup", "--title", "KiubApp", "--text"],
+            ),
+            ("kdialog", &["--title", "KiubApp", "--error"]),
+            ("xmessage", &["-center", "-title", "KiubApp"]),
+        ];
+        for (program, args) in dialogs {
+            // Se quita GDK_BACKEND para que el diálogo elija el backend de su escritorio.
+            let status = std::process::Command::new(program)
+                .env_remove("GDK_BACKEND")
+                .args(args)
+                .arg(notice)
+                .status();
+            if status.is_ok() {
+                shown = true;
+                break;
+            }
+        }
+    }
+    if !shown && std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some() {
+        let _ = std::process::Command::new("notify-send")
+            .env_remove("GDK_BACKEND")
+            .args([
+                "-u",
+                "critical",
+                "-a",
+                "KiubApp",
+                "KiubApp necesita Wayland",
+            ])
+            .arg(notice)
+            .status();
+    }
+    std::process::exit(1);
 }
 
 /// Si WebKit compone con la GPU. Lo dice el propio motor: sin GPU utilizable (por ejemplo,
@@ -296,7 +349,7 @@ pub fn report() -> crate::commands::graphics::GraphicsStatus {
             && startup().is_some_and(|s| s.plan.transparency_allowed),
         transparency_wanted: saved
             .transparency
-            .unwrap_or(graphics_plan::transparency_by_default(hardware)),
+            .unwrap_or_else(graphics_plan::transparency_by_default),
         safe_mode: startup().is_some_and(|s| !s.safe.is_empty()),
         damage: startup().is_none_or(|s| s.plan.damage),
         fluid_wanted: saved.fluid,
@@ -307,13 +360,13 @@ pub fn report() -> crate::commands::graphics::GraphicsStatus {
             .and_then(|sha| sha.get(..7))
             .unwrap_or("local"),
         window_transparent: window_transparency(),
-        session: if hardware.wayland { "Wayland" } else { "X11" },
+        session: "Wayland",
         desktop: desktop(),
         accelerated: gpu_compositing(hardware.software),
         environment: startup().map(|s| s.environment.clone()).unwrap_or_default(),
         nvidia: hardware.nvidia_proprietary,
         webkit_version: format!("{major}.{minor}.{micro}"),
-        backend: super::linux_blur::backend_name(),
+        backend: "Wayland nativo",
         blur: BLUR.get().copied().unwrap_or(false),
         app_image: std::env::var_os("APPIMAGE").is_some(),
     }

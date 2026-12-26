@@ -215,15 +215,15 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: |
-          sudo apt-get install -y --no-install-recommends xvfb xauth python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0 \
-            python3-gi-cairo
+          sudo apt-get install -y --no-install-recommends weston libgl1-mesa-dri python3-gi \
+            gir1.2-webkit2-4.1 gir1.2-gtk-3.0 python3-gi-cairo
           bun run build
           cp -r dist "$RUNNER_TEMP/dist-rama"
           git fetch --depth=2 origin "$GITHUB_SHA"
           git worktree add "$RUNNER_TEMP/anterior" "$GITHUB_SHA~1"
           (cd "$RUNNER_TEMP/anterior" && bun install --frozen-lockfile && bun run build)
           mkdir -p "$RUNNER_TEMP/perf"
-          xvfb-run -a -s "-screen 0 1280x900x24" /usr/bin/python3 scripts/linux/perf-webkit.py \
+          /usr/bin/python3 scripts/linux/perf-webkit.py \
             "$RUNNER_TEMP/dist-rama" "$RUNNER_TEMP/perf" "$RUNNER_TEMP/anterior/dist"
 
       - name: Build .deb and AppImage
@@ -363,8 +363,8 @@ jobs:
       - name: Install, start and remove
         run: docker run --rm --init -v "$PWD:/w:ro" archlinux:latest bash /w/scripts/linux/smoke.sh /w/dist
 
-  # Captura la app de verdad en Wayland (weston) y X11 con el WebKitGTK actual: detecta el
-  # pintado parcial. Informa sin bloquear, porque depende del compositor sin pantalla.
+  # Captura la app de verdad en Wayland (weston sin pantalla) con el WebKitGTK actual:
+  # detecta el pintado parcial. Informa sin bloquear, porque depende del compositor sin pantalla.
   paint:
     needs: arch
     if: ${{ inputs.solo_linux }}
@@ -440,6 +440,10 @@ jobs:
         with:
           bun-version: 1.5.x
 
+      - name: Install signing dependencies for the draft
+        if: needs.version.outputs.updater == 'true'
+        run: bun install --frozen-lockfile
+
       - name: Create checksums and draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -459,14 +463,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd assets
           mkdir -p updater
           cp *.app.tar.gz *.app.tar.gz.sig updater/
           cp *.AppImage *.AppImage.sig updater/
+          shopt -s nullglob
+          packages=(*.deb *.rpm *.pkg.tar.zst)
+          for package in "${packages[@]}"; do
+            bun "$GITHUB_WORKSPACE/node_modules/@tauri-apps/cli/tauri.js" signer sign --app-version "${TAG#v}" "$package" </dev/null >/dev/null
+            cp "$package" "$package.sig" updater/
+          done
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            updater/*.app.tar.gz updater/*.app.tar.gz.sig updater/*.AppImage.sig
+            updater/*.app.tar.gz updater/*.app.tar.gz.sig updater/*.AppImage.sig updater/*.deb.sig updater/*.rpm.sig updater/*.pkg.tar.zst.sig
           release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)"
           test -n "$release_id"

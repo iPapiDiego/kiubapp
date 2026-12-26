@@ -85,6 +85,7 @@ describe('latest.json para el actualizador', () => {
       writeFileSync(join(dir, 'WhatsApp_0.2.0_amd64.AppImage.tar.gz'), 'img');
       writeFileSync(join(dir, 'WhatsApp_0.2.0_amd64.AppImage.tar.gz.sig'), 'firma-linux');
       writeFileSync(join(dir, 'WhatsApp_0.2.0_amd64.deb'), 'deb');
+      writeFileSync(join(dir, 'WhatsApp_0.2.0_amd64.deb.sig'), 'firma-deb');
       writeFileSync(join(dir, 'SHA256SUMS'), 'sumas');
       const manifest = buildLatestJson({
         version: 'v0.2.0',
@@ -94,6 +95,7 @@ describe('latest.json para el actualizador', () => {
         releaseAssets: [
           { id: 11, name: 'WhatsApp.app.tar.gz' },
           { id: 22, name: 'WhatsApp_0.2.0_amd64.AppImage.tar.gz' },
+          { id: 33, name: 'WhatsApp_0.2.0_amd64.deb' },
         ],
       });
       expect(manifest).toEqual({
@@ -108,6 +110,10 @@ describe('latest.json para el actualizador', () => {
           'linux-x86_64': {
             signature: 'firma-linux',
             url: 'https://api.github.com/repos/iPapiDiego/whatsapp-app/releases/assets/22',
+          },
+          'linux-x86_64-deb': {
+            signature: 'firma-deb',
+            url: 'https://api.github.com/repos/iPapiDiego/whatsapp-app/releases/assets/33',
           },
         },
       });

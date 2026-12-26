@@ -285,7 +285,8 @@ function render(status: UpdaterStatus): void {
   }
   const install = byId<HTMLButtonElement>('updater-install');
   if (install) {
-    install.hidden = !(update && status.phase === 'available' && status.canInstall);
+    install.hidden = !view.install.visible;
+    install.textContent = view.install.label;
     install.disabled = busy || !status.canInstall;
   }
   const restart = byId<HTMLButtonElement>('updater-restart');

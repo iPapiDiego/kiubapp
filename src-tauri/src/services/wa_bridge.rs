@@ -25,6 +25,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 enum Control {
     Closed,
     Stop,
+    Restart,
 }
 
 /// Shared bridge state; no sensitive messages are logged.
@@ -39,6 +40,12 @@ pub struct WaBridge {
     control: Mutex<Option<Sender<Control>>>,
     finished: Condvar,
     sending: AtomicUsize,
+}
+
+/// Permite anular una orden antes de escribirla y saber que ya salió.
+pub(crate) trait WriteGate {
+    fn begin(&self) -> bool;
+    fn written(&self);
 }
 
 /// Cuenta un envío mientras su petición sigue viva.
@@ -132,8 +139,13 @@ impl WaBridge {
                                 bridge.read_output(&app, stdout);
                                 let _ = control_tx.send(Control::Closed);
                             });
+                            let signal = if self.stopping.load(Ordering::Acquire) {
+                                Ok(Control::Stop)
+                            } else {
+                                control_rx.recv()
+                            };
                             let stopping = self.stopping.load(Ordering::Acquire)
-                                || matches!(control_rx.recv(), Ok(Control::Stop));
+                                || matches!(signal, Ok(Control::Stop));
                             if stopping
                                 && matches!(
                                     control_rx.recv_timeout(Duration::from_secs(3)),
@@ -177,15 +189,38 @@ impl WaBridge {
             let Some(message) = wa_protocol::parse(&line) else {
                 continue;
             };
+            if message.event.as_deref() == Some("state")
+                && message.data.get("state").and_then(Value::as_str) == Some("logged_out")
+            {
+                if let Some(failed) =
+                    app.try_state::<Arc<crate::services::failed_epochs::FailedEpochs>>()
+                {
+                    failed.inner().purge_account(None);
+                }
+            }
             let lock = app.state::<crate::services::lock::LockService>();
             let _ = lock.with_lock_state(|locked| {
                 if let Some(event) = message.event.as_deref() {
+                    if event == "state"
+                        && message.data.get("state").and_then(Value::as_str) == Some("connected")
+                    {
+                        if let Some(drafts) =
+                            app.try_state::<Arc<crate::services::drafts::DraftService>>()
+                        {
+                            drafts.resume();
+                        }
+                    }
                     if event == "state"
                         && matches!(
                             message.data.get("state").and_then(Value::as_str),
                             Some("unpaired" | "logged_out")
                         )
                     {
+                        if let Some(drafts) =
+                            app.try_state::<Arc<crate::services::drafts::DraftService>>()
+                        {
+                            drafts.reset();
+                        }
                         if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>()
                         {
                             voice.cancel();
@@ -226,6 +261,37 @@ impl WaBridge {
 
     /// Sends a command and waits for its matching response with a deadline.
     pub fn request(&self, cmd: &str, args: Value) -> Result<Value, BridgeError> {
+        self.request_bounded(cmd, args, None, None)
+    }
+
+    /// Plazo normal de respuesta, avisando a `gate` de la escritura.
+    pub(crate) fn request_gated(
+        &self,
+        cmd: &str,
+        args: Value,
+        gate: &dyn WriteGate,
+    ) -> Result<Value, BridgeError> {
+        self.request_bounded(cmd, args, None, Some(gate))
+    }
+
+    /// Limita también la espera por la respuesta de un vaciado de borradores.
+    pub(crate) fn request_draft(
+        &self,
+        cmd: &str,
+        args: Value,
+        limit: Duration,
+    ) -> Result<Value, BridgeError> {
+        self.request_bounded(cmd, args, Some(limit), None)
+    }
+
+    fn request_bounded(
+        &self,
+        cmd: &str,
+        args: Value,
+        limit: Option<Duration>,
+        gate: Option<&dyn WriteGate>,
+    ) -> Result<Value, BridgeError> {
+        let started = std::time::Instant::now();
         let _sending = matches!(
             cmd,
             "send_text"
@@ -268,18 +334,35 @@ impl WaBridge {
             slot
         };
         let stdin = slot.as_mut().ok_or(BridgeError::Unavailable)?;
+        if limit.is_some_and(|limit| started.elapsed() >= limit)
+            || gate.is_some_and(|gate| !gate.begin())
+        {
+            return Err(BridgeError::Timeout);
+        }
         let recv = self.state.register(&id)?;
         let sent = stdin.write_all(&bytes).is_ok();
         drop(slot);
         if sent {
+            if let Some(gate) = gate {
+                gate.written();
+            }
             self.state.wait(
                 &id,
                 recv,
-                if matches!(
+                (if matches!(
                     cmd,
                     "media_download" | "send_media" | "send_voice" | "forward_message"
                 ) {
                     Duration::from_secs(180)
+                } else if matches!(
+                    cmd,
+                    "draft_get"
+                        | "draft_put"
+                        | "draft_delete"
+                        | "account_epoch"
+                        | "attachment_lookup"
+                ) {
+                    Duration::from_secs(2)
                 } else if cmd == "messages_older" {
                     Duration::from_secs(40)
                 } else if matches!(
@@ -289,11 +372,39 @@ impl WaBridge {
                     Duration::from_secs(1)
                 } else {
                     TIMEOUT
-                },
+                })
+                .min(limit.map_or(Duration::MAX, |value| {
+                    value.saturating_sub(started.elapsed())
+                })),
             )
         } else {
             self.state.remove(&id);
             Err(BridgeError::Unavailable)
+        }
+    }
+
+    /// Reinicia el sidecar atascado sin esperar al mutex de stdin.
+    pub fn restart_unresponsive(&self) {
+        if let Ok(control) = self.control.lock() {
+            if let Some(control) = control.as_ref() {
+                let _ = control.send(Control::Restart);
+            }
+        }
+    }
+
+    /// Stops the sidecar without waiting for a blocked stdin writer.
+    pub fn shutdown_without_request(&self) {
+        self.stopping.store(true, Ordering::Release);
+        self.stdin_ready.notify_all();
+        if let Ok(control) = self.control.lock() {
+            if let Some(control) = control.as_ref() {
+                let _ = control.send(Control::Stop);
+            }
+        }
+        if let Ok(active) = self.active.lock() {
+            let _ = self
+                .finished
+                .wait_timeout_while(active, Duration::from_secs(4), |active| *active);
         }
     }
 
@@ -371,3 +482,11 @@ mod wa_bridge_lines_tests;
 #[cfg(test)]
 #[path = "wa_bridge_startup_tests.rs"]
 mod wa_bridge_startup_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_drafts_blocked_tests.rs"]
+mod drafts_blocked_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_draft_read_tests.rs"]
+mod draft_read_tests;

@@ -73,6 +73,16 @@ export function updaterTargetForFile(fileName: string): string | null {
   return app ? `darwin-${arch}` : `linux-${arch}`;
 }
 
+/** Targets específicos para paquetes firmados de Linux x86-64. */
+export function linuxPackageTargetForFile(fileName: string): string | null {
+  const name = fileName.toLowerCase();
+  if (!/(?:^|[_.-])(x86_64|x64|amd64)(?:[_.-]|$)/.test(name)) return null;
+  if (name.endsWith('.deb')) return 'linux-x86_64-deb';
+  if (name.endsWith('.rpm')) return 'linux-x86_64-rpm';
+  if (name.endsWith('.pkg.tar.zst')) return 'linux-x86_64-pacman';
+  return null;
+}
+
 export function buildLatestJson(options: BuildLatestOptions): LatestManifest {
   const repo = options.repo ?? REPO;
   const apiBase = options.apiBase ?? API_BASE;
@@ -85,8 +95,15 @@ export function buildLatestJson(options: BuildLatestOptions): LatestManifest {
     }
   }
   const platforms: Record<string, LatestPlatform> = {};
+  const targets = new Set<string>();
   for (const name of names) {
-    const target = updaterTargetForFile(name);
+    const target = updaterTargetForFile(name) ?? linuxPackageTargetForFile(name);
+    if (!target) continue;
+    if (targets.has(target)) throw new Error(`Hay más de un artefacto para ${target}: ${name}`);
+    targets.add(target);
+  }
+  for (const name of names) {
+    const target = updaterTargetForFile(name) ?? linuxPackageTargetForFile(name);
     if (!target) continue;
     if (platforms[target]) {
       throw new Error(`Hay más de un artefacto para ${target}: ${name}`);

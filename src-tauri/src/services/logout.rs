@@ -8,7 +8,9 @@ use crate::{
     },
     utils::error::{AppError, AppResult},
 };
-use serde_json::{json, Value};
+#[cfg(test)]
+use serde_json::json;
+use serde_json::Value;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
@@ -115,11 +117,22 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
     if let Ok(cache) = app.path().app_cache_dir() {
         crate::commands::wa_share::purge_shared(&cache);
     }
+    // Corta ya las copias en curso; el disco solo se borra con el cierre confirmado.
+    let epochs = app
+        .state::<Arc<crate::services::failed_epochs::FailedEpochs>>()
+        .inner()
+        .clone();
+    let failed = epochs.invalidate();
     let bridge = app.state::<Arc<WaBridge>>().inner().clone();
-    let data = tauri::async_runtime::spawn_blocking(move || bridge.request("logout", json!({})))
+    let drafts = app
+        .state::<Arc<crate::services::drafts::DraftService>>()
+        .inner()
+        .clone();
+    let data = tauri::async_runtime::spawn_blocking(move || drafts.logout(bridge))
         .await
         .map_err(|_| AppError::LogoutUnconfirmed)?
         .map_err(failure)?;
+    epochs.purge_account(failed);
     if let Some(notifications) =
         app.try_state::<crate::services::notifications::NotificationService>()
     {

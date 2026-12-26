@@ -9,6 +9,15 @@ pub enum AppError {
     /// Operación que no ofrece la biblioteca subyacente.
     #[error("unsupported")]
     Unsupported,
+    /// El formato real del archivo no está admitido para su tipo de adjunto.
+    #[error("media_unsupported_format")]
+    MediaUnsupportedFormat,
+    /// El archivo supera el límite de tamaño de su tipo de adjunto.
+    #[error("media_too_large")]
+    MediaTooLarge,
+    /// No hay conexión con WhatsApp para enviar el archivo.
+    #[error("media_offline")]
+    MediaOffline,
     /// El archivo ya no existe en el teléfono.
     #[error("media_gone")]
     MediaGone,
@@ -78,6 +87,21 @@ pub enum AppError {
     /// Updater: installation failed.
     #[error("updater_install_failed")]
     UpdaterInstallFailed,
+    /// El usuario canceló la autorización de polkit.
+    #[error("updater_auth_dismissed")]
+    UpdaterAuthDismissed,
+    /// No hay agente de autorización disponible.
+    #[error("updater_auth_unavailable")]
+    UpdaterAuthUnavailable,
+    /// El gestor de paquetes ya está ocupado.
+    #[error("updater_package_busy")]
+    UpdaterPackageBusy,
+    /// Faltan dependencias para instalar el paquete.
+    #[error("updater_dependency_missing")]
+    UpdaterDependencyMissing,
+    /// El paquete no coincide con la aplicación o arquitectura.
+    #[error("updater_package_mismatch")]
+    UpdaterPackageMismatch,
     /// Updater: no verified update is ready.
     #[error("updater_not_ready")]
     UpdaterNotReady,

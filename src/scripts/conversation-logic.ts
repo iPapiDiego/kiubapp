@@ -390,8 +390,13 @@ export class DraftStore {
   }
 
   set(chatJid: string, value: string): void {
-    if (value === '') this.drafts.delete(chatJid);
-    else this.drafts.set(chatJid, value);
+    this.drafts.delete(chatJid);
+    if (value === '') return;
+    this.drafts.set(chatJid, value);
+    if (this.drafts.size > 500) {
+      const oldest = this.drafts.keys().next().value;
+      if (oldest !== undefined) this.drafts.delete(oldest);
+    }
   }
 
   clear(chatJid: string): void {

@@ -45,6 +45,7 @@ export interface UpdaterStatus {
   tokenIgnored?: boolean;
   configured: boolean;
   installKind: UpdaterInstallKind;
+  packageFamily?: 'deb' | 'rpm' | 'arch' | null;
   canInstall: boolean;
   checkOnStartup: boolean;
   lastCheckedAt: number | null;

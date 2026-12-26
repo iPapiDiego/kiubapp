@@ -58,6 +58,9 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	if cmd == "mark_read" {
 		return c.markReadChat(parent, jid, a.ReadReceipts)
 	}
+	if cmd == "attachment_lookup" {
+		return c.lookupAttachment(chat, *a.ClientID)
+	}
 	if cmd == "discard_failed" {
 		return c.discardFailed(chat, *a.ClientID)
 	}
@@ -164,6 +167,16 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 		} else if findErr == nil && old.Quoted != nil {
 			return nil, errors.New("original quote unavailable for retry")
 		}
+	}
+	// En un envío nuevo (o uno antiguo sin cuerpo guardado) se añaden las menciones
+	// al mismo ContextInfo; en un reintento con cuerpo, ese cuerpo ya las conserva.
+	if len(a.Mentions) > 0 && len(m.RetryPayload) == 0 {
+		body = withMentions(body, a.Mentions)
+	}
+	if info := body.GetExtendedTextMessage().GetContextInfo(); info != nil && len(info.GetMentionedJID()) > 0 {
+		m.Mentions = append([]string(nil), info.GetMentionedJID()...)
+	} else {
+		m.Mentions = nil
 	}
 	if findErr == nil {
 		var claimed bool

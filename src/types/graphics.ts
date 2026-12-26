@@ -32,7 +32,8 @@ declare global {
 export interface GraphicsStatus {
   mode: GraphicsMode;
   windowTransparent: boolean;
-  session: 'Wayland' | 'X11';
+  /** Siempre `Wayland`: Linux no arranca sin sesión Wayland. */
+  session: 'Wayland';
   desktop: string;
   /** WebKit compone con la GPU (lo dice el motor). */
   accelerated: boolean;
@@ -41,8 +42,8 @@ export interface GraphicsStatus {
   nvidia: boolean;
   webkitVersion: string;
   appImage: boolean;
-  /** Backend real de GDK. */
-  backend: 'Wayland nativo' | 'XWayland' | 'X11';
+  /** Backend de GDK: la app solo arranca en Wayland nativo. */
+  backend: 'Wayland nativo';
   /** El escritorio ofrece desenfoque a la app. */
   blur: boolean;
   titlebar: TitlebarStyle;

@@ -3,7 +3,6 @@ use super::*;
 const AMD: Hardware = Hardware {
     nvidia_proprietary: false,
     software: false,
-    wayland: true,
     explicit_sync_fixed: true,
 };
 const NVIDIA: Hardware = Hardware {
@@ -41,15 +40,16 @@ fn con_nvidia_la_transparencia_nace_encendida_y_se_puede_apagar() {
 
 #[test]
 fn sin_dmabuf_nunca_hay_transparencia() {
-    let x11 = Hardware {
-        wayland: false,
-        ..NVIDIA
-    };
     let saved = Preferences {
         transparency: Some(true),
         ..Preferences::default()
     };
-    let resultado = plan(&saved, x11, Overrides::default(), false, false);
+    let compatible = Preferences {
+        mode: GraphicsMode::Compatible,
+        transparency: Some(true),
+        ..Preferences::default()
+    };
+    let resultado = plan(&compatible, NVIDIA, Overrides::default(), false, false);
     assert!(!resultado.transparent && !resultado.transparency_allowed);
     assert!(!plan(&saved, AMD, Overrides::default(), false, true).transparent);
 }
@@ -128,29 +128,97 @@ fn la_barra_elegida_se_respeta_y_la_automatica_no_se_guarda() {
 }
 
 #[test]
-fn con_nvidia_fuera_de_wayland_la_transparencia_nace_apagada() {
-    let x11 = Hardware {
-        wayland: false,
-        ..NVIDIA
-    };
-    // Aunque se fuerce DMABUF, que es lo que permitiría encenderla.
+fn en_wayland_nvidia_nace_transparente_y_dmabuf_no_lo_apaga() {
     let dmabuf = Overrides {
         dmabuf: Some(true),
         ..Overrides::default()
     };
-    let por_defecto = plan(&Preferences::default(), x11, dmabuf, false, false);
-    assert!(!por_defecto.transparent && por_defecto.transparency_allowed);
-    assert!(plan(&Preferences::default(), NVIDIA, dmabuf, false, false).transparent);
-    assert!(transparency_by_default(AMD) && !transparency_by_default(x11));
+    let por_defecto = plan(&Preferences::default(), NVIDIA, dmabuf, false, false);
+    assert!(por_defecto.transparent && por_defecto.transparency_allowed);
+    assert!(transparency_by_default());
 }
 
 #[test]
-fn gtk_compone_con_gles_solo_transparente_con_nvidia_en_wayland() {
+fn gtk_compone_con_gles_solo_transparente_con_nvidia() {
     assert!(auto(NVIDIA).gles);
     assert!(!auto(AMD).gles);
-    let x11 = Hardware {
-        wayland: false,
-        ..NVIDIA
+    let saved = Preferences {
+        transparency: Some(false),
+        ..Preferences::default()
     };
-    assert!(!auto(x11).gles);
+    assert!(!plan(&saved, NVIDIA, Overrides::default(), false, false).gles);
+}
+
+fn environment(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+    let vars = vars
+        .iter()
+        .map(|(name, value)| ((*name).to_string(), (*value).to_string()))
+        .collect::<Vec<_>>();
+    move |name: &str| {
+        vars.iter()
+            .find(|(key, _)| key.as_str() == name)
+            .map(|(_, value)| value.clone())
+    }
+}
+
+#[test]
+fn solo_hay_sesion_wayland_con_socket_real() {
+    use std::path::Path;
+    let never = |_: &Path| false;
+    // XDG_SESSION_TYPE=wayland sin socket ya no basta: puede venir heredado.
+    assert!(!wayland_session(
+        environment(&[("XDG_SESSION_TYPE", "wayland")]),
+        never
+    ));
+    assert!(wayland_session(
+        environment(&[("WAYLAND_SOCKET", "3")]),
+        never
+    ));
+    assert!(!wayland_session(
+        environment(&[("WAYLAND_SOCKET", "  "), ("XDG_SESSION_TYPE", "wayland")]),
+        never
+    ));
+    assert!(wayland_session(
+        environment(&[
+            ("WAYLAND_DISPLAY", "wayland-1"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000"),
+        ]),
+        |path| path == Path::new("/run/user/1000/wayland-1")
+    ));
+    assert!(!wayland_session(
+        environment(&[
+            ("WAYLAND_DISPLAY", "wayland-1"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000"),
+            ("XDG_SESSION_TYPE", "wayland"),
+        ]),
+        |path| path == Path::new("/run/user/1000/wayland-0")
+    ));
+    assert!(wayland_session(
+        environment(&[("WAYLAND_DISPLAY", "/tmp/socket-propio")]),
+        |path| path == Path::new("/tmp/socket-propio")
+    ));
+    assert!(!wayland_session(
+        environment(&[("WAYLAND_DISPLAY", "/tmp/socket-propio")]),
+        |path| path == Path::new("/tmp/socket-propio/wayland-0")
+    ));
+    assert!(!wayland_session(
+        environment(&[("WAYLAND_DISPLAY", "wayland-0")]),
+        |_| true
+    ));
+    // Sin WAYLAND_DISPLAY se prueba wayland-0 dentro de XDG_RUNTIME_DIR.
+    assert!(wayland_session(
+        environment(&[("XDG_RUNTIME_DIR", "/run/user/1000")]),
+        |path| path == Path::new("/run/user/1000/wayland-0")
+    ));
+    assert!(!wayland_session(
+        environment(&[("XDG_RUNTIME_DIR", "/run/user/1000")]),
+        never
+    ));
+    assert!(!wayland_session(environment(&[("DISPLAY", ":0")]), never));
+    assert!(!wayland_session(
+        environment(&[("WAYLAND_DISPLAY", ""), ("XDG_SESSION_TYPE", "x11"),]),
+        never
+    ));
+    assert!(!wayland_session(environment(&[]), never));
+    assert!(WAYLAND_REQUIRED.contains("Wayland") && WAYLAND_REQUIRED.contains("X11"));
 }

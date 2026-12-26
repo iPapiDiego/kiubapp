@@ -85,7 +85,7 @@ function setupTransparency(status: GraphicsStatus): void {
   if (status.blur && !root.classList.contains('linux-transparent')) void setWindowBlur(false).catch(() => {});
 }
 
-/** Para compositores que desenfocan solos (Hyprland, SwayFX, picom): la app no puede saberlo. */
+/** Para compositores que desenfocan solos (Hyprland, SwayFX): la app no puede saberlo. */
 function setupOwnBlur(status: GraphicsStatus): void {
   const toggle = document.getElementById('linux-own-blur') as HTMLButtonElement | null;
   if (!toggle) return;
@@ -182,7 +182,7 @@ function setupSmoothScroll(): void {
 }
 
 export function fluidNote(status: GraphicsStatus): string {
-  if (!status.nvidia || status.session !== 'Wayland') return 'Solo hace falta con NVIDIA en Wayland.';
+  if (!status.nvidia) return 'Solo hace falta con NVIDIA en Wayland.';
   if (status.safeMode) return 'No disponible en modo seguro.';
   const state = status.fluidActive ? 'Activa' : status.fluidWanted ? 'Encendida, pero este equipo no la necesita o aún no se ha reiniciado' : 'Apagada';
   return `${state}. Desplazamiento por encima de 60 Hz; gasta más GPU. Se aplica al reiniciar.`;
@@ -193,7 +193,7 @@ function setupFluid(status: GraphicsStatus): void {
   const note = document.getElementById('linux-fluid-note');
   if (note) note.textContent = fluidNote(status);
   if (!toggle) return;
-  toggle.disabled = !status.nvidia || status.session !== 'Wayland' || status.safeMode;
+  toggle.disabled = !status.nvidia || status.safeMode;
   toggle.setAttribute('aria-checked', String(status.fluidWanted));
   toggle.addEventListener('click', () => {
     const on = toggle.getAttribute('aria-checked') !== 'true';

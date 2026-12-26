@@ -1,12 +1,12 @@
 //! Actualizador firmado para macOS (.app) y Linux (AppImage).
 //!
-//! Las instalaciones con paquete del sistema (`.deb`, `.rpm` y Arch) no se
-//! actualizan solas: abren la página de la versión.
+//! Las instalaciones con paquete del sistema (`.deb`, `.rpm` y Arch) requieren
+//! una acción manual y autorización del sistema para instalarse.
 //!
 //! Con un repositorio público no hace falta permiso de GitHub: las peticiones
 //! van sin `Authorization`. El token (opcional, para repositorios privados) solo vive en el llavero del sistema y nunca se expone a
 //! la interfaz, a errores, a preferencias ni a logs. La descarga y la
-//! instalación las hace `tauri-plugin-updater` en Rust; las URLs que acepta
+//! descarga usa `tauri-plugin-updater` en Rust; las URLs que acepta
 //! este módulo son HTTPS de la API de GitHub o redirecciones de sus CDN.
 
 use crate::utils::error::{AppError, AppResult};
@@ -22,6 +22,8 @@ mod access;
 mod account;
 mod auto;
 mod check;
+mod install;
+mod linux_package;
 mod network;
 mod plugin;
 mod release_page;
@@ -116,6 +118,7 @@ pub struct UpdaterStatus {
     pub token_ignored: bool,
     pub configured: bool,
     pub install_kind: InstallKind,
+    pub package_family: Option<linux_package::PackageFamily>,
     pub can_install: bool,
     pub check_on_startup: bool,
     pub last_checked_at: Option<u64>,
@@ -196,6 +199,12 @@ fn error_info(error: &AppError) -> UpdaterErrorInfo {
         AppError::UpdaterInvalidSignature => {
             "La firma de la actualización no es válida; no se instalará."
         }
+        AppError::UpdaterAuthDismissed => "Se canceló la autorización.",
+        AppError::UpdaterAuthUnavailable => "No se pudo solicitar autorización.",
+        AppError::UpdaterPackageBusy => "El gestor de paquetes está ocupado.",
+        AppError::UpdaterDependencyMissing => "Faltan dependencias; actualiza el sistema e inténtalo de nuevo.",
+        AppError::UpdaterPackageMismatch => "El paquete no corresponde a esta aplicación o arquitectura.",
+        AppError::UpdaterInstallFailed => "No se pudo instalar la actualización.",
         AppError::UpdaterNoSpace => {
             "No hay espacio suficiente para descargar e instalar la actualización."
         }
@@ -328,6 +337,12 @@ pub fn shutdown_for_restart(app: &AppHandle) -> AppResult<()> {
 #[cfg(test)]
 #[path = "updater_auto_tests.rs"]
 mod auto_tests;
+#[cfg(test)]
+#[path = "updater_lazy_tests.rs"]
+mod lazy_tests;
+#[cfg(test)]
+#[path = "updater_linux_tests.rs"]
+mod linux_tests;
 #[cfg(test)]
 #[path = "updater_plugin_tests.rs"]
 mod plugin_tests;

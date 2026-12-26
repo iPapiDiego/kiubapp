@@ -12,6 +12,7 @@ use serde::Serialize;
 pub struct GraphicsStatus {
     pub mode: GraphicsMode,
     pub window_transparent: bool,
+    /// Siempre `Wayland`: Linux no arranca sin sesión Wayland.
     pub session: &'static str,
     pub desktop: &'static str,
     /// WebKit compone con la GPU (lo dice el motor, no las variables).
@@ -21,7 +22,7 @@ pub struct GraphicsStatus {
     pub nvidia: bool,
     pub webkit_version: String,
     pub app_image: bool,
-    /// Backend real de GDK: Wayland nativo, XWayland o X11.
+    /// Backend de GDK: la app solo arranca en Wayland nativo.
     pub backend: &'static str,
     /// El escritorio ofrece desenfoque a la app.
     pub blur: bool,

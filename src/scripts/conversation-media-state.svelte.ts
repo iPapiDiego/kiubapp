@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { waClearDropped } from '../lib/tauri/wa';
-import type { Attachment, MediaProgressEvent, MediaSource } from '../types/wa';
+import type { Attachment, AttachmentRejected, MediaProgressEvent, MediaSource } from '../types/wa';
 import { withoutSending } from './conversation-media-actions';
 import { progressFromEvent, type MediaProgress } from './conversation-media';
 import { notifyPhoneRequest } from './conversation-media-retry';
@@ -71,6 +71,7 @@ export function closeViewer(): void {
 /** Escucha progreso de descarga y archivos soltados (solo Tauri). */
 export function startMediaEvents(
   native: boolean, canDrop: () => boolean, currentChat: () => string | null = () => null,
+  onRejected?: (rejected: AttachmentRejected[], selected: number) => void,
 ): () => void {
   if (!native) return () => {};
   let disposed = false;
@@ -90,7 +91,9 @@ export function startMediaEvents(
     listen<boolean>('wa://drag-state', ({ payload }) => {
       mediaUi.dragging = payload === true && canDrop();
     }),
-    listen<{ files?: Attachment[]; chatJid?: string }>('wa://files-dropped', ({ payload }) => {
+    listen<{
+      files?: Attachment[]; chatJid?: string; rejected?: AttachmentRejected[]; selected?: number;
+    }>('wa://files-dropped', ({ payload }) => {
       mediaUi.dragging = false;
       // El lote pertenece al chat donde se soltó: en otro no puede aparecer.
       const elsewhere = !!payload?.chatJid && payload.chatJid !== currentChat();
@@ -101,6 +104,11 @@ export function startMediaEvents(
       }
       // Llega el lote completo; la bandeja no caduca mientras está a la vista.
       mediaUi.dropped = withoutSending(Array.isArray(payload?.files) ? payload.files : []);
+      const rejected = Array.isArray(payload?.rejected) ? payload.rejected : [];
+      if (rejected.length > 0) {
+        const selected = typeof payload?.selected === 'number' ? payload.selected : rejected.length;
+        onRejected?.(rejected, selected);
+      }
     }),
   ])
     .then((fns) => fns.forEach(addListener))

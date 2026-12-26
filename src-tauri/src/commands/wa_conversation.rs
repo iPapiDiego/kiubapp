@@ -66,11 +66,57 @@ impl MessagesListParams {
     }
 }
 impl SendTextParams {
+    /// Base de validación que conservan las pruebas existentes; el comando usa `SendTextRequest`.
+    #[allow(dead_code)]
     fn valid(&self) -> bool {
-        valid_writable_chat_jid(&self.chat_jid)
-            && (1..=65536).contains(&self.text.chars().count())
-            && self.reply_to.as_ref().is_none_or(|v| valid_id(v))
-            && uuid::Uuid::parse_str(&self.client_id).is_ok_and(|v| v.to_string() == self.client_id)
+        valid_send_text(
+            &self.chat_jid,
+            &self.text,
+            self.reply_to.as_ref(),
+            &self.client_id,
+        )
+    }
+}
+/// Envío de texto con el campo opcional `mentions` (solo en grupos).
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SendTextRequest {
+    chat_jid: String,
+    text: String,
+    reply_to: Option<String>,
+    client_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mentions: Vec<String>,
+}
+const MAX_MENTIONS: usize = 50;
+fn valid_send_text(chat_jid: &str, text: &str, reply_to: Option<&String>, client_id: &str) -> bool {
+    valid_writable_chat_jid(chat_jid)
+        && (1..=65536).contains(&text.chars().count())
+        && reply_to.is_none_or(|v| valid_id(v))
+        && uuid::Uuid::parse_str(client_id).is_ok_and(|v| v.to_string() == client_id)
+}
+fn valid_mention_jid(raw: &str) -> bool {
+    let Some((user, server)) = raw.split_once('@') else {
+        return false;
+    };
+    (5..=20).contains(&user.len())
+        && user.bytes().all(|c| c.is_ascii_digit())
+        && matches!(server, "s.whatsapp.net" | "lid")
+}
+pub(crate) fn valid_send_mentions(chat_jid: &str, mentions: &[String]) -> bool {
+    mentions.is_empty()
+        || (chat_jid.ends_with("@g.us")
+            && mentions.len() <= MAX_MENTIONS
+            && mentions.iter().all(|jid| valid_mention_jid(jid)))
+}
+impl SendTextRequest {
+    fn valid(&self) -> bool {
+        valid_send_text(
+            &self.chat_jid,
+            &self.text,
+            self.reply_to.as_ref(),
+            &self.client_id,
+        ) && valid_send_mentions(&self.chat_jid, &self.mentions)
     }
 }
 impl ReactionParams {
@@ -150,7 +196,7 @@ pub async fn wa_messages_older(
 pub async fn wa_send_text(
     window: Webview,
     app: AppHandle,
-    params: SendTextParams,
+    params: SendTextRequest,
 ) -> AppResult<Value> {
     if !params.valid() {
         return Err(invalid());
@@ -319,5 +365,86 @@ mod tests {
             assert!(valid_chat_jid(jid));
             assert!(!valid_writable_chat_jid(jid));
         }
+    }
+}
+
+#[cfg(test)]
+mod mention_tests {
+    use super::*;
+
+    fn valid_client() -> String {
+        "550e8400-e29b-41d4-a716-446655440000".into()
+    }
+
+    fn request(chat: &str, mentions: Vec<&str>) -> SendTextRequest {
+        SendTextRequest {
+            chat_jid: chat.into(),
+            text: "hola @34611000001".into(),
+            reply_to: None,
+            client_id: valid_client(),
+            mentions: mentions.into_iter().map(str::to_owned).collect(),
+        }
+    }
+
+    #[test]
+    fn send_text_accepts_optional_mentions_only_in_groups() {
+        for jid in ["34611000001@s.whatsapp.net", "900000000000001@lid"] {
+            assert!(request("120363000000000001@g.us", vec![jid]).valid());
+        }
+        assert!(request(
+            "120363000000000001@g.us",
+            vec!["34611000001@s.whatsapp.net", "900000000000001@lid"]
+        )
+        .valid());
+        assert!(request("34611000001@s.whatsapp.net", vec![]).valid());
+        assert!(!request(
+            "34611000001@s.whatsapp.net",
+            vec!["34611000001@s.whatsapp.net"]
+        )
+        .valid());
+        assert!(!request("900000000000001@lid", vec!["900000000000001@lid"]).valid());
+        assert!(!request("123@newsletter", vec!["34611000001@s.whatsapp.net"]).valid());
+    }
+
+    #[test]
+    fn send_text_rejects_malformed_or_excessive_mentions() {
+        let group = "120363000000000001@g.us";
+        for jid in [
+            "34611000001@g.us",
+            "34611000001@newsletter",
+            "34611000001",
+            "abc@s.whatsapp.net",
+            "1234@s.whatsapp.net",
+            "123456789012345678901@s.whatsapp.net",
+            "34611000001:1@s.whatsapp.net",
+            "34611000001@s.whatsapp.net.evil",
+            "",
+        ] {
+            assert!(!request(group, vec![jid]).valid(), "{jid}");
+        }
+        let fifty: Vec<String> = (0..50)
+            .map(|i| format!("3461100{:04}@s.whatsapp.net", i))
+            .collect();
+        let mut params = request(group, vec![]);
+        params.mentions = fifty;
+        assert!(params.valid());
+        params.mentions.push("34611000001@s.whatsapp.net".into());
+        assert!(!params.valid());
+    }
+
+    #[test]
+    fn send_text_omits_empty_mentions_in_the_wire_payload() {
+        let params = request("34611000001@s.whatsapp.net", vec![]);
+        let value = serde_json::to_value(&params).unwrap();
+        assert!(value.get("mentions").is_none());
+        assert!(serde_json::to_value(&params)
+            .unwrap()
+            .get("chat_jid")
+            .is_some());
+        let params = request("120363000000000001@g.us", vec!["900000000000001@lid"]);
+        assert_eq!(
+            serde_json::to_value(&params).unwrap()["mentions"],
+            serde_json::json!(["900000000000001@lid"])
+        );
     }
 }

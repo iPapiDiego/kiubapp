@@ -186,6 +186,7 @@ impl UpdaterService {
             return AutoOutcome::Skipped;
         };
         let wanted = status.auto_update
+            && self.install_kind != InstallKind::LinuxDeb
             && status.check_on_startup
             && status.configured
             && status.can_install

@@ -71,6 +71,11 @@ jobs:
       - name: Frontend tests
         run: bun test
 
+      - name: Linux update helper tests
+        run: |
+          bash scripts/linux/test-update-helper.sh
+          bash scripts/linux/test-update-helper-regressions.sh
+
       - name: TypeScript type check
         run: bunx tsc --noEmit
 

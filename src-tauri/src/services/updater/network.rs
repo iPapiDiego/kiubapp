@@ -318,6 +318,16 @@ pub(super) async fn check_release(
     current_version: &str,
     target: &str,
 ) -> AppResult<CheckOutcome> {
+    check_release_optional(net, token, current_version, target, false).await
+}
+
+pub(super) async fn check_release_optional(
+    net: &NetworkConfig,
+    token: Option<&SecretToken>,
+    current_version: &str,
+    target: &str,
+    allow_missing: bool,
+) -> AppResult<CheckOutcome> {
     let release = fetch_release_info(token, net).await?;
     let bytes = github_get(
         &release.latest_json_url,
@@ -328,13 +338,14 @@ pub(super) async fn check_release(
     .await?;
     let manifest: LatestManifest =
         serde_json::from_slice(&bytes).map_err(|_| AppError::UpdaterInvalidData)?;
-    let entry = manifest
-        .platforms
-        .get(target)
-        .ok_or(AppError::UpdaterInvalidData)?;
-    validate_manifest_url(&entry.url, net)?;
-    if entry.signature.trim().is_empty() {
-        return Err(AppError::UpdaterInvalidSignature);
+    let entry = manifest.platforms.get(target);
+    if let Some(entry) = entry {
+        validate_manifest_url(&entry.url, net)?;
+        if entry.signature.trim().is_empty() {
+            return Err(AppError::UpdaterInvalidSignature);
+        }
+    } else if !allow_missing {
+        return Err(AppError::UpdaterInvalidData);
     }
     if parse_version(&manifest.version).is_none() {
         return Err(AppError::UpdaterInvalidData);
@@ -360,7 +371,9 @@ pub(super) async fn check_release(
             published_at: manifest.pub_date.or(release.published_at),
         },
         manifest_url: release.latest_json_url,
-        signature: entry.signature.trim().to_string(),
+        signature: entry
+            .map(|entry| entry.signature.trim().to_string())
+            .unwrap_or_default(),
     }))
 }
 

@@ -33,6 +33,9 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(MemoryCache::new(MEMORY_CACHE_CAPACITY, MEMORY_CACHE_TTL))
         .manage(services::session::ClearState::default())
+        .manage(std::sync::Arc::new(
+            services::drafts::DraftService::default(),
+        ))
         .manage(services::shell::PanelState::default())
         .manage(commands::wa_media::DroppedFiles::default())
         .on_webview_event(commands::wa_media::capture_drop)
@@ -47,15 +50,24 @@ pub fn run() {
                     eprintln!("No se pudo preparar un directorio privado de la aplicación");
                 }
             }
+            app.manage(std::sync::Arc::new(
+                services::failed_epochs::FailedEpochs::new(
+                    app.path().app_data_dir()?.join("failed-attachments"),
+                ),
+            ));
             // Lo primero que escribe en los datos: distingue una instalación anterior.
             app.manage(services::identity::IdentityService::load(
                 &app.path().app_data_dir()?,
             ));
             app.state::<services::identity::IdentityService>().publish();
-            // Antes de arrancar el sidecar: borra copias de adjuntos anteriores.
+            // La etapa temporal vive en datos privados: borrar la caché no corta una copia.
+            let staging_data = app.path().app_data_dir()?;
+            app.state::<commands::wa_media::DroppedFiles>()
+                .init(&staging_data);
+            app.asset_protocol_scope()
+                .allow_directory(staging_data.join("wa-media/staged"), true)?;
             if let Ok(cache_dir) = app.path().app_cache_dir() {
-                app.state::<commands::wa_media::DroppedFiles>()
-                    .init(&cache_dir);
+                commands::wa_media::DroppedFiles::purge_legacy(&cache_dir);
                 commands::wa_share::purge_shared(&cache_dir);
             }
             let lock_app = app.handle().clone();
@@ -116,6 +128,10 @@ pub fn run() {
             commands::identity::identity_pick_icon,
             commands::identity::identity_reset,
             commands::wa::wa_status,
+            commands::wa_drafts::wa_draft_generation,
+            commands::wa_drafts::wa_draft_update,
+            commands::wa_drafts::wa_draft_get,
+            commands::wa_media::failed::wa_failed_attachments,
             commands::wa::wa_pair_qr,
             commands::wa::wa_pair_phone,
             commands::wa::wa_logout,
@@ -161,6 +177,7 @@ pub fn run() {
             commands::wa_media::drop_files::wa_send_dropped,
             commands::wa_media::drop_files::wa_clear_dropped,
             commands::wa_media::drop_files::wa_pick_attachments,
+            commands::wa_media::drop_files::wa_paste_attachment,
             commands::wa_media::drop_files::wa_remove_attachment,
             commands::wa_media::drop_files::wa_retry_attachment,
             commands::wa_media::drop_files::wa_discard_attachment,
@@ -243,13 +260,26 @@ pub fn run() {
                 app_handle
                     .state::<services::updater::UpdaterService>()
                     .wait_for_install(std::time::Duration::from_secs(60));
+                app_handle
+                    .state::<std::sync::Arc<services::failed_epochs::FailedEpochs>>()
+                    .wait_for_copies(std::time::Duration::from_secs(10));
                 app_handle.state::<services::voice::VoiceService>().cancel();
                 app_handle
                     .state::<commands::wa_media::DroppedFiles>()
                     .purge();
-                app_handle
+                let bridge = app_handle
                     .state::<std::sync::Arc<services::wa_bridge::WaBridge>>()
-                    .shutdown();
+                    .inner()
+                    .clone();
+                let flushed = app_handle
+                    .state::<std::sync::Arc<services::drafts::DraftService>>()
+                    .inner()
+                    .flush_exit(bridge.clone());
+                if flushed {
+                    bridge.shutdown();
+                } else {
+                    bridge.shutdown_without_request();
+                }
             }
             platform::handle_run_event(app_handle, &event);
         }),
