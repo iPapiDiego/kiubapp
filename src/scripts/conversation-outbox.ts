@@ -1,5 +1,5 @@
 import { waSendText } from '../lib/tauri/wa';
-import type { Message } from '../types/wa';
+import type { Message, SendTextParams } from '../types/wa';
 import { sortMessages } from './conversation-logic';
 
 /** Reconstruye únicamente UUID válidos del identificador del sidecar. */
@@ -12,24 +12,35 @@ export function clientIdFromMessageId(id: string): string | null {
 export class ConversationOutbox {
   private items = new Map<string, Map<string, Message>>();
   private flights = new Map<string, { retry: boolean }>();
+  /** Menciones por mensaje mientras sigue pendiente o fallido, para reintentar. */
+  private mentions = new Map<string, string[]>();
   private generation = 0;
   constructor(private sendText: typeof waSendText = waSendText) {}
 
   snapshot(): number { return this.generation; }
   isCurrent(snapshot: number): boolean { return snapshot === this.generation; }
-  clear(): void { this.generation++; this.items.clear(); this.flights.clear(); }
+  clear(): void { this.generation++; this.items.clear(); this.flights.clear(); this.mentions.clear(); }
   private key(jid: string, id: string): string { return `${jid}\0${id}`; }
   isRetrying(jid: string, id: string): boolean { return this.flights.get(this.key(jid, id))?.retry === true; }
+  setMentions(jid: string, id: string, mentions: readonly string[]): void {
+    const key = this.key(jid, id);
+    if (mentions.length > 0) this.mentions.set(key, [...mentions]);
+    else this.mentions.delete(key);
+  }
   remove(jid: string, id: string): void {
     const chat = this.items.get(jid); chat?.delete(id);
     if (chat?.size === 0) this.items.delete(jid);
     this.flights.delete(this.key(jid, id));
+    this.mentions.delete(this.key(jid, id));
   }
   put(message: Message): void {
     if (!message.from_me || message.kind !== 'text') return;
     const chat = this.items.get(message.chat_jid) ?? new Map<string, Message>();
     if (message.status === 'pending' || message.status === 'failed') chat.set(message.id, message);
-    else chat.delete(message.id);
+    else {
+      chat.delete(message.id);
+      this.mentions.delete(this.key(message.chat_jid, message.id));
+    }
     if (chat.size) this.items.set(message.chat_jid, chat); else this.items.delete(message.chat_jid);
   }
   merge(jid: string, messages: readonly Message[]): Message[] {
@@ -51,9 +62,12 @@ export class ConversationOutbox {
     const epoch = this.generation;
     const pending = { ...message, status: 'pending' as const };
     this.put(pending); changed(pending, '');
+    const mentions = this.mentions.get(key);
+    const params: SendTextParams = { chat_jid: message.chat_jid, text: message.text, reply_to: message.quoted?.id ?? null, client_id: clientId,
+      ...(message.quoted?.chat_jid ? { reply_chat_jid: message.quoted.chat_jid } : {}),
+      ...(mentions && mentions.length > 0 ? { mentions: [...mentions] } : {}) };
     try {
-      const result = await this.sendText({ chat_jid: message.chat_jid, text: message.text, reply_to: message.quoted?.id ?? null, client_id: clientId,
-        ...(message.quoted?.chat_jid ? { reply_chat_jid: message.quoted.chat_jid } : {}) });
+      const result = await this.sendText(params);
       if (epoch !== this.generation || this.flights.get(key) !== flight) return;
       this.put({ ...message, status: 'sent' });
       changed(result.message, '');

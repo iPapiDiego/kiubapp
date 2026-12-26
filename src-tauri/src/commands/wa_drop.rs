@@ -3,10 +3,12 @@ use super::staging::{Item, Order, Outgoing};
 use super::*;
 use tauri::Emitter;
 
+#[path = "wa_paste.rs"]
+mod paste;
+
+#[cfg(test)]
 fn attachment_kind(path: &Path) -> Option<&'static str> {
-    ["image", "video", "audio", "document"]
-        .into_iter()
-        .find(|kind| valid_attachment(path, kind))
+    classify_attachment(path).ok()
 }
 
 fn known_kind(kind: &str) -> Option<&'static str> {
@@ -21,18 +23,52 @@ fn unlocked(app: &AppHandle) -> bool {
         .is_ok_and(|v| !v.locked)
 }
 
-/// Valida y copia hasta `room` archivos. Toca disco: fuera del hilo principal.
+/// Resultado de validar un lote elegido o soltado, sin rutas ni nombres.
+struct BatchLoad {
+    items: Vec<Item>,
+    rejected: Vec<RejectedAttachment>,
+    selected: usize,
+}
+
+/// Valida y copia hasta `room` archivos; separa los rechazados con motivo tipado.
+/// Toca disco: fuera del hilo principal.
 fn load_items(
     paths: &[PathBuf],
     kind: Option<&'static str>,
     room: usize,
     root: Option<&Path>,
-) -> Vec<Item> {
-    paths
-        .iter()
-        .filter_map(|path| Item::load(path, kind.or_else(|| attachment_kind(path))?, root))
-        .take(room)
-        .collect()
+) -> BatchLoad {
+    let mut batch = BatchLoad {
+        items: Vec::new(),
+        rejected: Vec::new(),
+        selected: 0,
+    };
+    for path in paths {
+        if fs::metadata(path).is_ok_and(|info| info.is_dir()) {
+            continue;
+        }
+        batch.selected += 1;
+        let resolved = match kind {
+            Some(fixed) => validate_attachment(path, fixed).map(|()| fixed),
+            None => classify_attachment(path),
+        };
+        match resolved {
+            Ok(resolved_kind) => {
+                if batch.items.len() >= room {
+                    continue;
+                }
+                if let Some(item) = Item::load(path, resolved_kind, root) {
+                    batch.items.push(item);
+                }
+            }
+            Err(problem) => {
+                if let Some(rejected) = problem.rejected() {
+                    batch.rejected.push(rejected);
+                }
+            }
+        }
+    }
+    batch
 }
 
 pub fn capture_drop(view: &Webview, event: &tauri::WebviewEvent) {
@@ -74,7 +110,7 @@ fn add_dropped(app: AppHandle, paths: Vec<PathBuf>) {
         )
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let items = load_items(&paths, None, room, root.as_deref());
+        let loaded = load_items(&paths, None, room, root.as_deref());
         if !unlocked(&app) {
             return;
         }
@@ -83,11 +119,16 @@ fn add_dropped(app: AppHandle, paths: Vec<PathBuf>) {
         if !state.active || state.batch_rev != rev {
             return;
         }
-        state.add(items);
+        state.add(loaded.items);
         let _ = app.emit_to(
             "shell",
             "wa://files-dropped",
-            json!({"files": state.list(), "chatJid": chat}),
+            json!({
+                "files": state.list(),
+                "chatJid": chat,
+                "rejected": loaded.rejected,
+                "selected": loaded.selected,
+            }),
         );
     });
 }
@@ -99,7 +140,7 @@ pub async fn wa_pick_attachments(
     app: AppHandle,
     kind: String,
     batch_id: Option<String>,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Value> {
     authorize(&window, &app)?;
     let kind = known_kind(&kind).ok_or_else(invalid)?;
     let (rev, room, root) = {
@@ -111,30 +152,133 @@ pub async fn wa_pick_attachments(
         (state.batch_rev, state.room(), state.root())
     };
     let handle = app.clone();
-    let picked = tauri::async_runtime::spawn_blocking(move || {
+    let loaded = tauri::async_runtime::spawn_blocking(move || {
         let Some(selected) = handle.dialog().file().blocking_pick_files() else {
-            return Ok(Vec::new());
+            return Ok::<_, AppError>(None);
         };
         let paths: Vec<PathBuf> = selected
             .into_iter()
             .filter_map(|path| path.into_path().ok())
             .collect();
-        let items = load_items(&paths, Some(kind), room, root.as_deref());
-        if items.is_empty() && room > 0 && !paths.is_empty() {
+        let loaded = load_items(&paths, Some(kind), room, root.as_deref());
+        if loaded.items.is_empty() && loaded.rejected.is_empty() && room > 0 && !paths.is_empty() {
             return Err(invalid());
         }
-        Ok(items)
+        Ok(Some(loaded))
     })
     .await
     .map_err(|_| invalid())??;
     authorize(&window, &app)?;
+    let Some(loaded) = loaded else {
+        return Ok(json!({"files": [], "rejected": [], "selected": 0}));
+    };
     let files = app.state::<DroppedFiles>();
     let mut state = files.lock();
     if state.batch_rev != rev {
-        return Ok(Vec::new());
+        return Ok(json!({"files": [], "rejected": [], "selected": loaded.selected}));
     }
-    state.add(picked);
-    Ok(state.list())
+    state.add(loaded.items);
+    Ok(json!({
+        "files": state.list(),
+        "rejected": loaded.rejected,
+        "selected": loaded.selected,
+    }))
+}
+
+/// Añade la imagen del portapapeles al lote del chat activo tras Cmd/Ctrl+V.
+/// Los bytes se leen y validan en Rust; solo vuelve el lote sin rutas.
+#[tauri::command]
+pub async fn wa_paste_attachment(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+    batch_id: Option<String>,
+) -> AppResult<Value> {
+    authorize(&window, &app)?;
+    let (rev, room, root) = {
+        let files = app.state::<DroppedFiles>();
+        let state = files.lock();
+        if !paste::paste_scope_valid(&state, &chat_jid, batch_id.as_deref()) {
+            return Err(invalid());
+        }
+        if state.room() == 0 {
+            return Ok(json!({"files": state.list(), "rejected": [], "selected": 0}));
+        }
+        (state.batch_rev, state.room(), state.root())
+    };
+    let content = paste::read_clipboard(&app).await;
+    authorize(&window, &app)?;
+    let bytes = match content {
+        paste::ClipboardRead::None => {
+            return Ok(paste::reply(&app, rev, Vec::new(), 0));
+        }
+        paste::ClipboardRead::TooLarge => {
+            return Ok(paste::reply(&app, rev, paste::too_large(), 1));
+        }
+        paste::ClipboardRead::Text(text) => return Ok(paste::text_reply(text)),
+        paste::ClipboardRead::Files(files) => {
+            let load_root = root.clone();
+            let loaded = tauri::async_runtime::spawn_blocking(move || {
+                let mut loaded =
+                    load_items(&files.paths, Some("image"), room, load_root.as_deref());
+                if files.invalid > 0 {
+                    if let Some(rejected) = AttachmentProblem::UnsupportedFormat.rejected() {
+                        loaded
+                            .rejected
+                            .extend(std::iter::repeat_n(rejected, files.invalid));
+                    }
+                    loaded.selected += files.invalid;
+                }
+                loaded
+            })
+            .await
+            .map_err(|_| invalid())?;
+            authorize(&window, &app)?;
+            if loaded.items.is_empty() && loaded.rejected.is_empty() && loaded.selected > 0 {
+                return Err(invalid());
+            }
+            let state_files = app.state::<DroppedFiles>();
+            let mut state = state_files.lock();
+            if state.batch_rev != rev
+                || state.room() == 0
+                || !paste::paste_scope_valid(&state, &chat_jid, batch_id.as_deref())
+            {
+                drop(loaded);
+                return Ok(paste::empty());
+            }
+            state.add(loaded.items);
+            return Ok(json!({
+                "files": state.list(),
+                "rejected": loaded.rejected,
+                "selected": loaded.selected,
+            }));
+        }
+        paste::ClipboardRead::Bytes(bytes) => bytes,
+    };
+    let prepared =
+        tauri::async_runtime::spawn_blocking(move || paste::prepare_image(&bytes, root.as_deref()))
+            .await
+            .map_err(|_| invalid())?;
+    authorize(&window, &app)?;
+    let item = match prepared {
+        Ok(item) => item,
+        Err(paste::PasteError::Rejected(problem)) => {
+            let rejected: Vec<_> = problem.rejected().into_iter().collect();
+            return Ok(paste::reply(&app, rev, rejected, 1));
+        }
+        Err(paste::PasteError::Failed) => return Err(invalid()),
+    };
+    let files = app.state::<DroppedFiles>();
+    let mut state = files.lock();
+    if state.batch_rev != rev
+        || !paste::paste_scope_valid(&state, &chat_jid, batch_id.as_deref())
+        || state.room() == 0
+    {
+        drop(item);
+        return Ok(paste::empty());
+    }
+    state.add(vec![item]);
+    Ok(json!({"files": state.list(), "rejected": [], "selected": 1}))
 }
 
 /// Quita un adjunto del lote y borra su copia; los demás índices no cambian.
@@ -193,13 +337,27 @@ pub fn wa_enqueue_dropped(
                 &order.caption,
                 &order.reply_to,
                 &order.client_id,
-            )
+            ) && crate::commands::wa_conversation::valid_send_mentions(
+                &order.chat_jid,
+                &order.mentions,
+            ) && (order.kind != "audio" || order.mentions.is_empty())
         });
-    if valid && app.state::<DroppedFiles>().lock().enqueue(&batch_id, items) {
-        Ok(())
-    } else {
-        Err(invalid())
+    if !valid {
+        return Err(invalid());
     }
+    let ids: Vec<_> = items.iter().map(|item| item.client_id.clone()).collect();
+    let files = app.state::<DroppedFiles>();
+    let (jobs, copies) = {
+        let mut state = files.lock();
+        if !state.enqueue(&batch_id, items) {
+            return Err(invalid());
+        }
+        state.copy_jobs(&ids)
+    };
+    for job in jobs {
+        super::failed::schedule(&app, job, copies.clone(), false);
+    }
+    Ok(())
 }
 
 /// Revalida y envía; si falla, conserva el archivo por `client_id`.
@@ -209,27 +367,16 @@ async fn deliver(
     outgoing: Outgoing,
     purge_rev: u64,
 ) -> AppResult<Value> {
-    let result = send_outgoing(window, app, &outgoing).await;
+    let result = super::failed::send_outgoing(window, app, &outgoing).await;
     if result.is_err() {
+        super::failed::keep(app, outgoing, purge_rev);
+    } else {
         app.state::<DroppedFiles>()
             .lock()
-            .stash(outgoing, purge_rev);
+            .finish_sending(&outgoing.client_id);
+        super::failed::remove(app, &outgoing.client_id);
     }
     result
-}
-
-async fn send_outgoing(window: &Webview, app: &AppHandle, outgoing: &Outgoing) -> AppResult<Value> {
-    let item = &outgoing.item;
-    if !valid_attachment(&item.path, item.kind) {
-        return Err(invalid());
-    }
-    let real = item.path.canonicalize().map_err(|_| invalid())?;
-    let args = json!({
-        "chat_jid": outgoing.chat_jid, "path": real.to_str().ok_or_else(invalid)?,
-        "kind": item.kind, "caption": outgoing.caption, "reply_to": outgoing.reply_to,
-        "client_id": outgoing.client_id,
-    });
-    execute(window, app, "send_media", args).await
 }
 
 /// Sube un archivo de la cola; si falla, queda para reintentar.
@@ -279,6 +426,7 @@ pub async fn wa_discard_attachment(
         return Err(invalid());
     }
     app.state::<DroppedFiles>().lock().discard(&client_id);
+    super::failed::remove(&app, &client_id);
     // Un sidecar anterior no conoce la orden: el descarte local ya está hecho.
     let args = json!({"chat_jid": chat_jid, "client_id": client_id});
     let _ = execute(&window, &app, "discard_failed", args).await;

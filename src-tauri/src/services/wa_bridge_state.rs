@@ -19,6 +19,12 @@ pub enum BridgeError {
     Unsupported,
     MediaGone,
     MediaPhoneUnreachable,
+    /// Formato de adjunto no admitido; código estable del sidecar.
+    MediaUnsupportedFormat,
+    /// Adjunto demasiado grande; código estable del sidecar.
+    MediaTooLarge,
+    /// Sidecar sin conexión al intentar enviar un adjunto.
+    MediaOffline,
     /// El sidecar no pudo borrar la sesión local.
     LocalDelete,
 }
@@ -136,6 +142,9 @@ impl BridgeState {
                             Some("unsupported") => BridgeError::Unsupported,
                             Some("media_gone") => BridgeError::MediaGone,
                             Some("media_phone_unreachable") => BridgeError::MediaPhoneUnreachable,
+                            Some("media_unsupported_format") => BridgeError::MediaUnsupportedFormat,
+                            Some("media_too_large") => BridgeError::MediaTooLarge,
+                            Some("media_offline") => BridgeError::MediaOffline,
                             Some("local_delete_failed") => BridgeError::LocalDelete,
                             _ => BridgeError::Rejected,
                         })
@@ -312,3 +321,7 @@ mod wa_bridge_group_tests;
 #[cfg(test)]
 #[path = "wa_bridge_media_tests.rs"]
 mod wa_bridge_media_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_attachment_tests.rs"]
+mod wa_bridge_attachment_tests;

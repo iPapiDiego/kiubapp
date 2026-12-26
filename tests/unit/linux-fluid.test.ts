@@ -9,7 +9,6 @@ const status = (extra: Partial<GraphicsStatus>): GraphicsStatus => ({
 describe('Fluidez alta: texto del ajuste', () => {
   test('fuera de NVIDIA en Wayland y en modo seguro dice que no aplica', () => {
     expect(fluidNote(status({ nvidia: false }))).toBe('Solo hace falta con NVIDIA en Wayland.');
-    expect(fluidNote(status({ session: 'X11' }))).toBe('Solo hace falta con NVIDIA en Wayland.');
     expect(fluidNote(status({ safeMode: true }))).toBe('No disponible en modo seguro.');
   });
 

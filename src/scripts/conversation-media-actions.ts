@@ -2,14 +2,20 @@ import {
   waDiscardAttachment, waPickAttachments, waRemoveAttachment, waRetryAttachment,
   waSendDropped, waStar, waClearDropped,
 } from '../lib/tauri/wa';
+import { attachmentErrorCode } from '../lib/attachment-error';
 import { createSendQueue } from './conversation-send-queue';
-import type { Attachment, AttachmentOrder, ChatKind, Message } from '../types/wa';
+import type { Attachment, AttachmentErrorCode, AttachmentOrder, ChatKind, Message } from '../types/wa';
 import { ATTACHMENT_MAX, planAttachmentSend } from './attachment-send';
+import {
+  attachmentPickErrorNotice, failedAttachmentsNotice, failedAttachmentError,
+  rejectedAttachmentsNotice,
+} from './attachment-errors';
 import { isReadOnlyKind, reconcileSent, removeMessage, upsertMessage } from './conversation-logic';
 import {
   createPendingMediaMessage, demoThumb, forgetLocalPreview, seedLocalPreview, type SendKind,
 } from './conversation-media';
 import { clientIdFromMessageId } from './conversation-outbox';
+import { outgoingFromDraft } from './mentions-state';
 
 export interface MediaActionHost {
   native: boolean;
@@ -88,7 +94,7 @@ export function withoutSending(files: Attachment[]): Attachment[] {
   return files.filter((file) => !inFlight.has(flightKey(file)));
 }
 
-interface Job { file: Attachment; caption: string | null; replyTo: string | null; bubble: Message; clientId: string }
+interface Job { file: Attachment; caption: string | null; mentions: string[]; replyTo: string | null; bubble: Message; clientId: string }
 
 function prepareJobs(jid: string, items: { file: Attachment; caption: string | null }[], reply: Message | null): Job[] {
   return items.map(({ file, caption }, index) => {
@@ -100,7 +106,8 @@ function prepareJobs(jid: string, items: { file: Attachment; caption: string | n
       timestamp: Date.now() / 1000 + index / 10_000,
     });
     if (file.kind === 'image' && file.preview) seedLocalPreview(bubble, file.preview.url);
-    return { file, caption, replyTo: quoted?.id ?? null, bubble, clientId };
+    const outgoing = caption ? outgoingFromDraft(jid, caption) : null;
+    return { file, caption: outgoing?.text ?? caption, mentions: outgoing?.mentions ?? [], replyTo: quoted?.id ?? null, bubble, clientId };
   });
 }
 
@@ -115,24 +122,26 @@ function confirmSent(host: MediaActionHost, bubble: Message, clientId: string, s
   host.setMessages(reconcileSent(host.getMessages(), clientId, sent));
 }
 
-function markFailed(host: MediaActionHost, bubble: Message): void {
+function markFailed(host: MediaActionHost, bubble: Message, failure: AttachmentErrorCode | null = null): void {
   const failed: Message = { ...bubble, status: 'failed' };
+  if (failure) failed.failure = failure;
   uploads.put(failed);
   show(host, failed);
 }
 
 async function sendJob(
   host: MediaActionHost, job: Job, sendFile: typeof waSendDropped, epoch: number,
-): Promise<boolean> {
+): Promise<{ ok: boolean; failure: AttachmentErrorCode | null }> {
   const { file, bubble, clientId } = job;
   try {
     const result = await sendFile(file.index, bubble.chat_jid, file.kind, job.caption,
       job.replyTo, clientId, file.batchId);
     if (epoch === uploads.epoch) confirmSent(host, bubble, clientId, result.message);
-    return true;
-  } catch {
-    if (epoch === uploads.epoch) markFailed(host, bubble);
-    return false;
+    return { ok: true, failure: null };
+  } catch (error) {
+    const failure = attachmentErrorCode(error);
+    if (epoch === uploads.epoch) markFailed(host, bubble, failure);
+    return { ok: false, failure };
   } finally {
     inFlight.delete(flightKey(file));
   }
@@ -145,8 +154,9 @@ async function handOff(
   const first = original[0];
   if (!first || !host.enqueue) return true;
   try {
-    await host.enqueue(first.batchId, jobs.map(({ file, bubble, caption, replyTo, clientId }) => ({
+    await host.enqueue(first.batchId, jobs.map(({ file, bubble, caption, mentions, replyTo, clientId }) => ({
       index: file.index, chatJid: bubble.chat_jid, kind: file.kind, caption, replyTo, clientId,
+      ...(mentions.length ? { mentions } : {}),
     })));
     return true;
   } catch {
@@ -167,14 +177,27 @@ async function handOff(
   }
 }
 
+interface FailedSend {
+  attachment: Attachment;
+  failure: AttachmentErrorCode | null;
+}
+
 /** Sube los archivos uno a uno; bloquear o cambiar de cuenta corta la cola. */
-async function sendJobs(host: MediaActionHost, jobs: Job[], sendFile: typeof waSendDropped, epoch: number) {
-  const failed: Attachment[] = [];
+async function sendJobs(
+  host: MediaActionHost, jobs: Job[], sendFile: typeof waSendDropped, epoch: number,
+): Promise<FailedSend[]> {
+  const failed: FailedSend[] = [];
   for (const job of jobs) {
     if (epoch !== uploads.epoch) {
       inFlight.delete(flightKey(job.file));
-    } else if (!(await sendJob(host, job, sendFile, epoch))) {
-      failed.push({ ...job.file, error: 'No se pudo enviar. Inténtalo de nuevo.' });
+    } else {
+      const result = await sendJob(host, job, sendFile, epoch);
+      if (!result.ok) {
+        failed.push({
+          attachment: { ...job.file, error: failedAttachmentError(job.file.kind, result.failure) },
+          failure: result.failure,
+        });
+      }
     }
   }
   return failed;
@@ -212,7 +235,14 @@ export async function sendDroppedAction(
   const upload = async (): Promise<boolean> => {
     if (!(await handedOff)) return false;
     const failed = await sendJobs(host, jobs, sendFile, epoch);
-    if (!host.retriesInBubble && host.isCurrent(jid) && host.dropped() === original) host.setDropped(failed);
+    const files = failed.map((item) => item.attachment);
+    if (!host.retriesInBubble && host.isCurrent(jid) && host.dropped() === original) host.setDropped(files);
+    if (epoch === uploads.epoch && host.isCurrent(jid)) {
+      const notice = failedAttachmentsNotice(
+        failed.map((item) => ({ kind: item.attachment.kind, code: item.failure })), jobs.length,
+      );
+      if (notice) host.setError?.(notice);
+    }
     // Solo audios: el texto es un mensaje aparte con su propio reintento.
     if (epoch === uploads.epoch) await sendText?.();
     return failed.length < jobs.length;
@@ -225,13 +255,14 @@ export async function retryAttachmentAction(host: MediaActionHost, message: Mess
   if (!clientId || uploads.isRetrying(message.id)) return;
   uploads.setRetrying(message.id, true);
   const pending: Message = { ...message, status: 'pending' };
+  delete pending.failure;
   uploads.put(pending);
   show(host, pending);
   try {
     const result = await waRetryAttachment(clientId);
     confirmSent(host, pending, clientId, result.message);
-  } catch {
-    markFailed(host, pending);
+  } catch (error) {
+    markFailed(host, pending, attachmentErrorCode(error));
   } finally {
     uploads.setRetrying(message.id, false);
   }
@@ -282,11 +313,21 @@ export function createMediaCommands(host: MediaActionHost, context: MediaCommand
     }
     context.setError('');
     try {
-      const next = await waPickAttachments(kind, files[0]?.batchId ?? null);
-      if (host.isCurrent(jid)) host.setDropped(withoutSending(next));
-      else if (next[0]) await waClearDropped(undefined, next[0].batchId);
-    } catch {
-      if (host.isCurrent(jid)) context.setError('No se pudieron adjuntar los archivos.');
+      const result = await waPickAttachments(kind, files[0]?.batchId ?? null);
+      const next = Array.isArray(result?.files) ? result.files : [];
+      const rejected = Array.isArray(result?.rejected) ? result.rejected : [];
+      if (host.isCurrent(jid)) {
+        const cancelled = next.length === 0 && rejected.length === 0;
+        if (!cancelled) host.setDropped(withoutSending(next));
+        const selected = typeof result?.selected === 'number' && result.selected > 0
+          ? result.selected : next.length + rejected.length;
+        const notice = rejectedAttachmentsNotice(rejected, selected);
+        if (notice) context.setError(notice);
+      } else if (next[0]) await waClearDropped(undefined, next[0].batchId);
+    } catch (error) {
+      if (host.isCurrent(jid)) {
+        context.setError(attachmentPickErrorNotice(kind, error) ?? 'No se pudieron adjuntar los archivos.');
+      }
     }
     return false;
   }

@@ -35,6 +35,7 @@ fn order(index: usize, client_id: &str) -> Order {
         caption: None,
         reply_to: None,
         client_id: client_id.into(),
+        mentions: Vec::new(),
     }
 }
 

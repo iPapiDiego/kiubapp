@@ -1,6 +1,9 @@
 //! Servicios de negocio, estado en memoria, caché y notificaciones.
 
 pub mod cache;
+pub mod drafts;
+pub mod failed_attachments;
+pub mod failed_epochs;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub mod fluidity;
 pub mod graphics;

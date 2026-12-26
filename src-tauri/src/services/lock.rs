@@ -179,11 +179,15 @@ impl LockService {
 
     /// Recheck the keyring after stopping any capture before the lock state changes.
     pub(crate) fn retry_with_app(&self, app: &AppHandle) -> AppResult<LockStatus> {
-        self.retry_with(|| {
+        let result = self.retry_with(|| {
             if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
                 voice.cancel_capture();
             }
-        })
+        });
+        if result.as_ref().is_ok_and(|status| status.locked) {
+            flush_drafts(app);
+        }
+        result
     }
 
     fn retry_with(&self, before_change: impl FnOnce()) -> AppResult<LockStatus> {
@@ -280,6 +284,7 @@ impl LockService {
                         voice.cancel_capture();
                     }
                     inner.locked = true;
+                    flush_drafts(app);
                     retract_notices(app);
                 }
             }
@@ -367,6 +372,7 @@ impl LockService {
                     voice.cancel_capture();
                 }
                 inner.locked = true;
+                flush_drafts(&app);
                 retract_notices(&app);
                 let _ = crate::services::shell::sync_visibility(&app, true);
                 let status = state.current_status(&inner);
@@ -375,6 +381,15 @@ impl LockService {
         }));
     }
 }
+fn flush_drafts(app: &AppHandle) {
+    if let (Some(drafts), Some(bridge)) = (
+        app.try_state::<std::sync::Arc<crate::services::drafts::DraftService>>(),
+        app.try_state::<std::sync::Arc<crate::services::wa_bridge::WaBridge>>(),
+    ) {
+        drafts.inner().flush_background(bridge.inner().clone());
+    }
+}
+
 /// Los avisos ya entregados llevan nombre, texto o foto: fuera al bloquear.
 fn retract_notices(app: &AppHandle) {
     if let Some(notifications) =

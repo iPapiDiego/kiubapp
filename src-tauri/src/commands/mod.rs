@@ -11,6 +11,7 @@ pub mod storage;
 pub mod updater;
 pub mod wa;
 pub mod wa_chat;
+pub mod wa_drafts;
 pub mod whatsapp;
 
 pub mod wa_actions;

@@ -35,6 +35,13 @@ func main() {
 		}
 		empty := map[string]any{}
 		switch command.Cmd {
+		case "account_epoch":
+			epoch, err := client.AccountEpoch()
+			if err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+			} else {
+				_ = w.Success(command.ID, map[string]any{"epoch": epoch})
+			}
 		case "status":
 			_ = w.Success(command.ID, client.StatusData())
 		case "pair_qr", "pair_phone":
@@ -49,6 +56,13 @@ func main() {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "invalid_args", Message: "Invalid command arguments"})
 			} else {
 				_ = w.Success(command.ID, page)
+			}
+		case "draft_get", "draft_put", "draft_delete":
+			data, err := client.Draft(command.Cmd, command.Draft)
+			if err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+			} else {
+				_ = w.Success(command.ID, data)
 			}
 		case "chat_avatar":
 			c := command
@@ -105,7 +119,7 @@ func main() {
 					_ = w.Success(c.ID, empty)
 				}
 			})
-		case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "discard_failed":
+		case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "discard_failed", "attachment_lookup":
 			c := command
 			client.BeginConversation(c.Cmd, c.Conversation, func(data any, err error) {
 				if err != nil {
@@ -122,7 +136,7 @@ func main() {
 				} else if errors.Is(err, waclient.ErrMediaPhoneUnreachable) {
 					_ = w.Failure(c.ID, &protocol.Error{Code: "media_phone_unreachable", Message: "Phone unavailable"})
 				} else if err != nil {
-					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+					_ = w.Failure(c.ID, mediaProblem(err))
 				} else {
 					_ = w.Success(c.ID, data)
 				}

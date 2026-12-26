@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Instala una copia privada y verificada; códigos documentados en test-update-helper.sh.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+STAGING_PARENT=/var/tmp
+export PATH LC_ALL=C
+umask 077
+[ "$(id -u)" = 0 ] || exit 2
+[ "$#" = 3 ] || exit 2
+family=$1
+source_file=$2
+expected=$3
+case "$family" in deb) ext=deb;; rpm) ext=rpm;; arch) ext=pkg.tar.zst;; *) exit 2;; esac
+case "$source_file" in /*) ;; *) exit 2;; esac
+[ -f "$source_file" ] && [ ! -L "$source_file" ] || exit 2
+parent=$(dirname -- "$source_file")
+while [ "$parent" != / ]; do
+  [ ! -L "$parent" ] || exit 2
+  next=$(dirname -- "$parent")
+  [ "$next" != "$parent" ] || exit 2
+  parent=$next
+done
+[ "${#expected}" = 64 ] || exit 2
+case "$expected" in *[!0123456789abcdef]*) exit 2;; esac
+stage=$(mktemp -d "$STAGING_PARENT/kiubapp-update.XXXXXXXX") || exit 1
+trap 'rm -rf -- "$stage"' EXIT
+copy="$stage/package.$ext"
+cp -P -- "$source_file" "$copy" || exit 1
+[ -f "$copy" ] && [ ! -L "$copy" ] || exit 2
+sum=$(sha256sum "$copy") || exit 1
+[ "${sum%% *}" = "$expected" ] || exit 3
+case "$family" in
+  deb)
+    name=$(dpkg-deb -f "$copy" Package) || exit 4
+    arch=$(dpkg-deb -f "$copy" Architecture) || exit 4
+    [ "$name" = kiub-app ] && [ "$arch" = amd64 ] || exit 4
+    command -v apt-get >/dev/null 2>&1 || exit 5
+    set -- apt-get install -y "$copy" ;;
+  rpm)
+    name=$(rpm -qp --qf '%{NAME}' "$copy") || exit 4
+    arch=$(rpm -qp --qf '%{ARCH}' "$copy") || exit 4
+    [ "$name" = kiub-app ] && [ "$arch" = x86_64 ] || exit 4
+    if command -v dnf >/dev/null 2>&1; then set -- dnf install -y "$copy"
+    elif command -v zypper >/dev/null 2>&1; then set -- zypper --non-interactive install --allow-unsigned-rpm "$copy"
+    else exit 5; fi ;;
+  arch)
+    command -v pacman >/dev/null 2>&1 || exit 5
+    metadata=$(pacman -Qip "$copy") || exit 4
+    name=$(printf '%s\n' "$metadata" | sed -n 's/^Name[[:space:]]*:[[:space:]]*//p')
+    arch=$(printf '%s\n' "$metadata" | sed -n 's/^Architecture[[:space:]]*:[[:space:]]*//p')
+    [ "$name" = kiubapp ] && [ "$arch" = x86_64 ] || exit 4
+    set -- pacman -U --noconfirm "$copy" ;;
+esac
+(
+  umask 022
+  if [ "$family" = deb ]; then export DEBIAN_FRONTEND=noninteractive; fi
+  "$@"
+) >"$stage/output" 2>&1 && exit 0
+if grep -Eqi 'could not get lock|unable to (acquire the dpkg frontend lock|lock the administration directory|lock database)|can.t create transaction lock|system management is locked by|another app is currently holding the zypp lock' "$stage/output"; then exit 10; fi
+if grep -Eqi 'unmet dependencies|not installable|nothing provides|could not satisfy dependencies|conflicting requests|held broken packages' "$stage/output"; then exit 11; fi
+exit 1

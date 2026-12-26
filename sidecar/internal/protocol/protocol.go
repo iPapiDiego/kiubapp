@@ -31,6 +31,7 @@ type Command struct {
 	People       PeopleArgs      `json:"-"`
 	Forward      ForwardArgs     `json:"-"`
 	Action       ActionArgs      `json:"-"`
+	Draft        store.Draft     `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -66,7 +67,7 @@ func Parse(line []byte) (Command, *Error) {
 		return c, fault("invalid_args", "Invalid command arguments")
 	}
 	switch c.Cmd {
-	case "status", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage", "free_memory":
+	case "status", "account_epoch", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage", "free_memory":
 		if len(args) != 0 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
@@ -88,6 +89,12 @@ func Parse(line []byte) (Command, *Error) {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 		c.List = store.Query{Filter: *fields.Filter, Archived: *fields.Archived, Query: *fields.Query, Limit: *fields.Limit, Cursor: fields.Cursor}
+	case "draft_get", "draft_put", "draft_delete":
+		var ok bool
+		c.Draft, ok = parseDraft(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
 	case "chat_avatar":
 		if len(args) != 1 || json.Unmarshal(args["jid"], &c.JID) != nil || !validJID(c.JID) {
 			return c, fault("invalid_args", "Invalid command arguments")
@@ -116,7 +123,7 @@ func Parse(line []byte) (Command, *Error) {
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence", "discard_failed":
+	case "messages_list", "messages_search", "messages_around", "messages_older", "send_text", "mark_read", "react", "set_typing", "subscribe_presence", "set_presence", "discard_failed", "attachment_lookup":
 		var ok bool
 		c.Conversation, ok = parseConversation(c.Cmd, c.Args)
 		if !ok {

@@ -3,8 +3,8 @@
 //! Un repositorio público no necesita permiso. Uno caducado no se borra: se
 //! ignora solo si la misma consulta funciona sin él.
 use super::{
-    network::{check_release, CheckOutcome},
-    SecretToken, UpdaterService,
+    network::{check_release, check_release_optional, CheckOutcome},
+    InstallKind, SecretToken, UpdaterService,
 };
 use crate::utils::error::{AppError, AppResult};
 
@@ -18,7 +18,14 @@ pub(super) struct Access {
 
 impl UpdaterService {
     async fn query(&self, token: Option<&SecretToken>) -> AppResult<CheckOutcome> {
-        check_release(&self.net, token, &self.current_version, &self.target).await
+        if self.install_kind == InstallKind::LinuxDeb {
+            let target = self
+                .known_package_family()
+                .map_or(self.target.as_str(), |family| family.target());
+            check_release_optional(&self.net, token, &self.current_version, target, true).await
+        } else {
+            check_release(&self.net, token, &self.current_version, &self.target).await
+        }
     }
 
     pub(super) async fn find_release(&self) -> AppResult<Access> {

@@ -22,11 +22,19 @@ const ERROR_MESSAGES: Record<string, string> = {
   updater_keyring: 'No se pudo acceder al llavero del sistema.',
   updater_invalid_data: 'La respuesta de la actualización no es válida.',
   updater_install_failed: 'No se pudo instalar la actualización.',
+  updater_auth_unavailable: 'No se pudo solicitar autorización. Comprueba que polkit esté disponible.',
+  updater_dependency_missing: 'Faltan dependencias. Actualiza el sistema y vuelve a intentarlo.',
+  updater_package_busy: 'El gestor de paquetes está ocupado. Espera y vuelve a intentarlo.',
+  updater_package_mismatch: 'El paquete no corresponde a esta aplicación o arquitectura.',
   updater_not_ready: 'No hay ninguna actualización instalada lista para reiniciar.',
   updater_busy: 'Hay una operación en curso. Inténtalo cuando termine.',
 };
 
 const RETRYABLE = new Set([
+  'updater_auth_unavailable',
+  'updater_dependency_missing',
+  'updater_package_busy',
+  'updater_package_mismatch',
   'updater_offline',
   'updater_unauthorized',
   'updater_forbidden',

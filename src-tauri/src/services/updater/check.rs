@@ -37,6 +37,7 @@ impl UpdaterService {
             // Otra operación manda en el estado: no se pisa.
             Err(error) => return self.snapshot().unwrap_or_else(|_| self.fail(error)),
         };
+        self.resolve_package_family().await;
         if let Ok(mut inner) = self.lock_inner() {
             inner.phase = UpdaterPhase::Checking;
             inner.error = None;
@@ -54,12 +55,14 @@ impl UpdaterService {
             inner.token_ignored = token_ignored;
             match outcome {
                 Ok(CheckOutcome::Update(found)) => {
+                    inner.package_available = !found.signature.is_empty();
                     inner.phase = UpdaterPhase::Available;
                     inner.update = Some(found.info);
                     inner.error = None;
                     inner.progress = None;
                 }
                 Ok(CheckOutcome::UpToDate) => {
+                    inner.package_available = false;
                     inner.phase = UpdaterPhase::UpToDate;
                     inner.update = None;
                     inner.error = None;
@@ -87,6 +90,10 @@ impl UpdaterService {
         app: &AppHandle<R>,
         locked: bool,
     ) -> UpdaterStatus {
+        if !locked && self.configured() && self.package_family.get().is_none() {
+            self.resolve_package_family().await;
+            self.emit_snapshot(app);
+        }
         let status = self.check(locked).await;
         let _ = app.emit("updater://state", status.clone());
         status

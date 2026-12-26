@@ -3,7 +3,7 @@
 #   docker run --rm --init -v "$PWD:/w:ro" IMAGEN bash /w/scripts/linux/smoke.sh /w/dist [appimage]
 # Elige el paquete según la distribución (.deb, .rpm o .pkg.tar.zst); con «appimage», el AppImage.
 # Instala, revisa bibliotecas y archivos de menú, abre la app 20 s con un perfil vacío
-# (no vincula ninguna cuenta) y la desinstala.
+# en Wayland sin pantalla (weston headless; no vincula ninguna cuenta) y la desinstala.
 set -euo pipefail
 
 die() { echo "FALLO: $*" >&2; exit 1; }
@@ -28,11 +28,11 @@ only() {
 # Primero el paquete y después las herramientas: así no tapan dependencias que falten.
 tools() {
   case "$family" in
-    deb) apt-get install -y xvfb xauth dbus procps ;;
-    rpm-dnf) dnf install -y /usr/bin/xvfb-run /usr/bin/xauth /usr/bin/dbus-run-session /usr/bin/pgrep ;;
+    deb) apt-get install -y weston dbus procps util-linux ;;
+    rpm-dnf) dnf install -y /usr/bin/weston /usr/bin/dbus-run-session /usr/bin/pgrep /usr/bin/setpriv ;;
     # zypper no resuelve rutas de archivo: aquí van nombres de paquete.
-    rpm-zypper) zypper -n install xvfb-run xauth dbus-1-daemon procps ;;
-    arch) pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth dbus procps-ng ;;
+    rpm-zypper) zypper -n install weston dbus-1-daemon procps util-linux ;;
+    arch) pacman -S --noconfirm --needed weston dbus procps-ng util-linux ;;
   esac
 }
 
@@ -83,6 +83,158 @@ upgrade_from_old() {
     rpm-*) ! rpm -q "$old" >/dev/null ;;
     arch) [[ "$(pacman -Qq "$old" 2>/dev/null || true)" != "$old" ]] ;;
   esac || die "sigue instalado $old tras actualizar"
+}
+
+# Construye sin instalar un paquete mínimo de prueba (mismo patrón que install_old):
+# build_test_pkg <familia> <nombre> <versión> <destino> [dependencia] [con_ayudante]
+build_test_pkg() {
+  local fam="$1" name="$2" version="$3" dest="$4" depends="${5:-}" with_helper="${6:-}"
+  local work root helper=/usr/lib/kiubapp/kiubapp-update-helper
+  work="$(mktemp -d)"
+  root="$work/root"
+  mkdir -p "$root/usr/bin"
+  printf '#!/bin/sh\n' >"$root/usr/bin/whatsapp-app"
+  chmod 755 "$root/usr/bin/whatsapp-app"
+  if [[ "$with_helper" == si ]]; then
+    mkdir -p "$root/usr/lib/kiubapp"
+    cp "$helper" "$root/usr/lib/kiubapp/kiubapp-update-helper"
+    chmod 755 "$root/usr/lib/kiubapp/kiubapp-update-helper"
+  fi
+  case "$fam" in
+    deb)
+      mkdir "$root/DEBIAN"
+      {
+        printf '%s\n' "Package: $name" "Version: $version" 'Architecture: amd64' \
+          'Maintainer: smoke' 'Description: paquete mínimo de prueba'
+        [[ -z "$depends" ]] || printf 'Depends: %s\n' "$depends"
+      } >"$root/DEBIAN/control"
+      dpkg-deb --build --root-owner-group "$root" "$dest" >/dev/null ;;
+    rpm-*)
+      if ! command -v rpmbuild >/dev/null 2>&1; then
+        case "$fam" in
+          rpm-dnf) dnf install -y rpm-build >/dev/null ;;
+          rpm-zypper) zypper -n install rpm-build >/dev/null ;;
+        esac
+      fi
+      {
+        printf '%s\n' "Name: $name" "Version: $version" 'Release: 1' 'Summary: prueba' \
+          'License: GPL-3.0-only' 'BuildArch: x86_64' 'AutoReqProv: no'
+        [[ -z "$depends" ]] || printf 'Requires: %s\n' "$depends"
+        printf '%s\n' '%description' 'prueba' '%install' 'mkdir -p %{buildroot}/usr/bin %{buildroot}/usr/lib/kiubapp' \
+          "install -m 755 $root/usr/bin/whatsapp-app %{buildroot}/usr/bin/whatsapp-app"
+        [[ "$with_helper" != si ]] ||
+          printf '%s\n' "install -m 755 $root/usr/lib/kiubapp/kiubapp-update-helper %{buildroot}/usr/lib/kiubapp/kiubapp-update-helper"
+        printf '%s\n' '%files' '/usr/bin/whatsapp-app'
+        [[ "$with_helper" != si ]] || printf '%s\n' '/usr/lib/kiubapp/kiubapp-update-helper'
+      } >"$work/pkg.spec"
+      rpmbuild -bb --define "_topdir $work/rpm" --define 'debug_package %{nil}' "$work/pkg.spec" >/dev/null
+      cp "$work"/rpm/RPMS/x86_64/*.rpm "$dest" ;;
+    arch)
+      {
+        printf '%s\n' "pkgname = $name" "pkgver = $version-1" 'pkgdesc = prueba' 'arch = x86_64' \
+          'size = 1' 'builddate = 1'
+        [[ -z "$depends" ]] || printf 'depend = %s\n' "$depends"
+      } >"$root/.PKGINFO"
+      bsdtar --zstd -cf "$dest" -C "$root" .PKGINFO usr ;;
+  esac
+  rm -rf "$work"
+}
+
+package_version() {
+  case "$family" in
+    deb) dpkg-query -W -f='${Version}' kiub-app ;;
+    rpm-*) rpm -q --qf '%{VERSION}-%{RELEASE}' kiub-app ;;
+    arch) pacman -Q kiubapp | cut -d' ' -f2 ;;
+  esac
+}
+
+# Prueba el ayudante instalado con los gestores reales. Sin pkexec: no hay sesión
+# gráfica; el diálogo de polkit al pulsar Actualizar se prueba a mano.
+test_installed_helper() {
+  local helper=/usr/lib/kiubapp/kiubapp-update-helper
+  local code package_name ext pattern dir_mode helper_code work marker uid gid
+  local new_pkg new_sum other_pkg old_pkg dep_pkg new_version old_version file
+  local check_dirs=()
+  [[ -f "$helper" && ! -L "$helper" && -x "$helper" ]] || die "falta el ayudante instalado: $helper"
+  [[ "$(stat -c '%u' "$helper")" == 0 ]] || die 'el ayudante no es de root'
+  [[ "$(stat -c '%a' "$helper")" == 755 ]] || die "el ayudante no tiene permisos 755: $(stat -c '%a' "$helper")"
+  [[ "$(stat -c '%u' "$(dirname "$helper")")" == 0 ]] || die 'la carpeta del ayudante no es de root'
+  dir_mode="$(stat -c '%a' "$(dirname "$helper")")"
+  (( (8#$dir_mode & 0022) == 0 )) || die "la carpeta del ayudante es escribible por otros: $dir_mode"
+  case "$family" in
+    deb) code=deb; package_name=kiub-app; ext=deb; pattern='*.deb'
+      check_dirs=(/var/cache/apt /var/lib/dpkg) ;;
+    rpm-dnf) code=rpm; package_name=kiub-app; ext=rpm; pattern='*.rpm'
+      check_dirs=(/var/cache/dnf /var/lib/rpm /var/lib/dnf) ;;
+    rpm-zypper) code=rpm; package_name=kiub-app; ext=rpm; pattern='*.rpm'
+      check_dirs=(/var/cache/zypp /var/cache/zypper /var/lib/rpm) ;;
+    arch) code=arch; package_name=kiubapp; ext=pkg.tar.zst; pattern='*.pkg.tar.zst'
+      check_dirs=(/var/cache/pacman /var/lib/pacman) ;;
+  esac
+  new_pkg="$(only "$pattern")"
+  new_pkg="$(cd "$(dirname "$new_pkg")" && pwd -P)/$(basename "$new_pkg")"
+  new_sum="$(sha256sum "$new_pkg" | cut -c1-64)"
+  new_version="$(package_version)"
+  work="$(mktemp -d)"
+  marker="$work/cache-marker"
+  touch "$marker"
+  run_helper() {
+    helper_code=0
+    "$helper" "$@" >"$work/helper.log" 2>&1 || helper_code=$?
+  }
+
+  run_helper "$code" "$new_pkg" "$(printf '%064d' 0)"
+  [[ "$helper_code" == 3 ]] || die "suma incorrecta: esperado 3, salió $helper_code"
+  [[ "$(package_version)" == "$new_version" ]] || die 'la suma incorrecta cambió la versión instalada'
+
+  ln -s "$new_pkg" "$work/enlace.$ext"
+  run_helper "$code" "$work/enlace.$ext" "$new_sum"
+  [[ "$helper_code" == 2 ]] || die "enlace simbólico: esperado 2, salió $helper_code"
+  ln -s "$(dirname "$new_pkg")" "$work/carpeta-enlazada"
+  run_helper "$code" "$work/carpeta-enlazada/$(basename "$new_pkg")" "$new_sum"
+  [[ "$helper_code" == 2 ]] || die "carpeta enlazada: esperado 2, salió $helper_code"
+  run_helper paquete-raro "$new_pkg" "$new_sum"
+  [[ "$helper_code" == 2 ]] || die "familia inválida: esperado 2, salió $helper_code"
+  [[ "$(package_version)" == "$new_version" ]] || die 'una entrada inválida cambió la versión instalada'
+
+  other_pkg="$work/otro.$ext"
+  build_test_pkg "$family" kiub-otro 9.9.9 "$other_pkg"
+  run_helper "$code" "$other_pkg" "$(sha256sum "$other_pkg" | cut -c1-64)"
+  [[ "$helper_code" == 4 ]] || die "paquete con otro nombre: esperado 4, salió $helper_code"
+  [[ "$(package_version)" == "$new_version" ]] || die 'el paquete con otro nombre cambió la versión'
+
+  old_pkg="$work/anterior.$ext"
+  build_test_pkg "$family" "$package_name" 0.0.1 "$old_pkg" '' si
+  case "$family" in
+    deb) dpkg -i "$old_pkg" >/dev/null ;;
+    rpm-*) rpm -U --oldpackage --nosignature "$old_pkg" >/dev/null ;;
+    arch) pacman -U --noconfirm "$old_pkg" >/dev/null ;;
+  esac
+  old_version="$(package_version)"
+  [[ "$old_version" != "$new_version" ]] || die "la versión anterior no se instaló ($old_version)"
+  [[ -x "$helper" ]] || die 'la versión anterior no dejó el ayudante instalado'
+  touch "$marker"
+  run_helper "$code" "$new_pkg" "$new_sum"
+  [[ "$helper_code" == 0 ]] || { cat "$work/helper.log" >&2; die "actualización real: esperado 0, salió $helper_code"; }
+  [[ "$(package_version)" == "$new_version" ]] || die "actualización real dejó $(package_version), se esperaba $new_version"
+  [[ -x /usr/bin/whatsapp-app ]] || die 'la actualización real dejó sin /usr/bin/whatsapp-app'
+
+  dep_pkg="$work/dependencia.$ext"
+  build_test_pkg "$family" "$package_name" 999.999.999 "$dep_pkg" kiubapp-dependencia-inexistente
+  run_helper "$code" "$dep_pkg" "$(sha256sum "$dep_pkg" | cut -c1-64)"
+  [[ "$helper_code" == 11 ]] || { cat "$work/helper.log" >&2; die "dependencia imposible: esperado 11, salió $helper_code"; }
+  [[ "$(package_version)" == "$new_version" ]] || die 'la dependencia imposible cambió la versión instalada'
+
+  if compgen -G '/var/tmp/kiubapp-update.*' >/dev/null; then
+    die "quedan restos en /var/tmp: $(compgen -G '/var/tmp/kiubapp-update.*' | tr '\n' ' ')"
+  fi
+  uid="$(id -u nobody)"
+  gid="$(id -g nobody)"
+  while IFS= read -r -d '' file; do
+    setpriv --reuid="$uid" --regid="$gid" --clear-groups test -r "$file" ||
+      die "caché del gestor no legible por un usuario normal: $file"
+  done < <(find "${check_dirs[@]}" -type f -newer "$marker" ! -iname '*lock*' ! -name '*.pid' -print0 2>/dev/null)
+  rm -rf "$work"
 }
 
 # Sin errores de ldd ni bibliotecas sin resolver.
@@ -145,22 +297,70 @@ else
   app=(/usr/bin/whatsapp-app)
 fi
 
+if [[ "$mode" != appimage ]]; then
+  test_installed_helper
+fi
+
 # Perfil vacío. Sin GPU en el contenedor, WebKit se pinta por software.
 profile="$(mktemp -d)"
 export HOME="$profile" XDG_RUNTIME_DIR="$profile/run"
 export WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1
+unset DISPLAY GDK_BACKEND WAYLAND_DISPLAY
 mkdir -m 700 "$XDG_RUNTIME_DIR"
-xvfb-run -a dbus-run-session -- "${app[@]}" >"$profile/app.log" 2>&1 &
+
+# Weston sin pantalla: Wayland puro, sin Xvfb ni XWayland. El backend se llamó
+# headless-backend.so hasta Weston 13 y headless desde Weston 14.
+weston_pid=
+start_weston() {
+  local backend attempt
+  for backend in headless-backend.so headless; do
+    rm -f "$XDG_RUNTIME_DIR/kiub" "$XDG_RUNTIME_DIR/kiub.lock"
+    weston --backend="$backend" --socket=kiub --idle-time=0 >"$profile/weston.log" 2>&1 &
+    weston_pid=$!
+    for attempt in $(seq 1 50); do
+      [[ -S "$XDG_RUNTIME_DIR/kiub" ]] && return 0
+      kill -0 "$weston_pid" 2>/dev/null || break
+      sleep 0.2
+    done
+    kill "$weston_pid" 2>/dev/null || true
+    wait "$weston_pid" 2>/dev/null || true
+    weston_pid=
+  done
+  return 1
+}
+if ! start_weston; then
+  tail -n 40 "$profile/weston.log" || true
+  die 'weston no arrancó en Wayland sin pantalla'
+fi
+
+WAYLAND_DISPLAY=kiub dbus-run-session -- "${app[@]}" >"$profile/app.log" 2>&1 &
 runner=$!
 sleep 20
 alive=yes
 pgrep -x whatsapp-app >/dev/null || alive=app
 pgrep -x wa-sidecar >/dev/null || alive="$alive sidecar"
 tail -n 40 "$profile/app.log" || true
-[[ "$alive" == yes ]] || die "no sigue vivo tras 20 s: ${alive#yes }"
+if [[ "$alive" != yes ]]; then
+  tail -n 40 "$profile/weston.log" || true
+  die "no sigue vivo tras 20 s: ${alive#yes }"
+fi
 pkill -x whatsapp-app || true
 kill "$runner" 2>/dev/null || true
 wait "$runner" 2>/dev/null || true
+kill "$weston_pid" 2>/dev/null || true
+wait "$weston_pid" 2>/dev/null || true
+
+# Sin sesión Wayland: aviso claro en español y salida ordenada, sin pánico.
+if env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY -u GDK_BACKEND \
+  -u DBUS_SESSION_BUS_ADDRESS XDG_SESSION_TYPE=x11 "${app[@]}" \
+  >"$profile/no-wayland.log" 2>&1; then
+  die 'arrancó sin sesión Wayland'
+fi
+cat "$profile/no-wayland.log"
+grep -q 'KiubApp necesita una sesión Wayland' "$profile/no-wayland.log" \
+  || die 'no mostró el aviso al faltar Wayland'
+! grep -qi 'panicked\|panico\|pánico' "$profile/no-wayland.log" \
+  || die 'pánico al faltar Wayland'
 
 if [[ "$mode" != appimage ]]; then
   case "$family" in

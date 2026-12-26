@@ -1,7 +1,19 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ChatsListParams, ChatsListResult, WaStateEvent } from '../../types/wa';
+import type {
+  AttachmentKind, AttachmentPickResult, ChatsListParams, ChatsListResult, WaStateEvent,
+} from '../../types/wa';
 import { readReadReceipts } from '../../scripts/receipts-preference';
 import { isTauriRuntime } from '../platform';
+import { AttachmentCommandError, attachmentErrorCode } from '../attachment-error';
+
+/** Envuelve los comandos de adjuntos para conservar el código estable en el rechazo. */
+async function invokeAttachment<T>(command: string, args: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw new AttachmentCommandError(attachmentErrorCode(error));
+  }
+}
 
 /** Requests are restricted to the trusted, unlocked local shell. */
 export const waStatus = (): Promise<WaStateEvent> => invoke('wa_status');
@@ -49,7 +61,7 @@ export const waOpenDocument = (chatJid: string, messageId: string): Promise<void
 /** Separa todo el lote a la cola de salida de Rust; después se sube archivo a archivo. */
 export const waEnqueueDropped = (batchId: string, items: import('../../types/wa').AttachmentOrder[]): Promise<void> => invoke('wa_enqueue_dropped', { batchId, items });
 /** Sube un archivo ya encolado; Rust solo necesita clientId, el resto lo guardó al encolar. */
-export const waSendDropped = (index: number, chatJid: string, kind: 'image' | 'video' | 'audio' | 'document', caption: string | null, replyTo: string | null, clientId: string, batchId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId, batchId });
+export const waSendDropped = (index: number, chatJid: string, kind: AttachmentKind, caption: string | null, replyTo: string | null, clientId: string, batchId: string): Promise<{ message: import('../../types/wa').Message }> => invokeAttachment('wa_send_dropped', { index, chatJid, kind, caption, replyTo, clientId, batchId });
 
 /** Perfil, estados, comunidades y llamadas del dispositivo vinculado. */
 export const waProfileGet = (): Promise<import('../../types/wa').WaProfile> => invoke('wa_profile_get');
@@ -73,12 +85,14 @@ export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_offici
 
 /** Descarta el lote de adjuntos; no toca los que esperan reintento. */
 export const waClearDropped = (active?: boolean, batchId?: string, chatJid?: string | null): Promise<void> => invoke('wa_clear_dropped', { active, batchId, chatJid });
-/** Selector múltiple: añade al lote (o crea uno) y devuelve el lote completo; [] si se cancela sin lote. */
-export const waPickAttachments = (kind: import('../../types/wa').Attachment['kind'], batchId: string | null): Promise<import('../../types/wa').Attachment[]> => invoke('wa_pick_attachments', { kind, batchId });
+/** Selector múltiple: añade al lote (o crea uno) y devuelve el lote y los rechazados con su motivo. */
+export const waPickAttachments = (kind: AttachmentKind, batchId: string | null): Promise<AttachmentPickResult> => invokeAttachment('wa_pick_attachments', { kind, batchId });
+/** Lee la imagen del portapapeles tras Cmd/Ctrl+V y la suma al lote del chat activo. */
+export const waPasteAttachment = (chatJid: string, batchId: string | null): Promise<AttachmentPickResult & { text?: string }> => invokeAttachment('wa_paste_attachment', { chatJid, batchId });
 /** Quita un adjunto; los índices de los demás no cambian. */
 export const waRemoveAttachment = (batchId: string, index: number): Promise<void> => invoke('wa_remove_attachment', { batchId, index });
 /** Reenvía un adjunto que falló, identificado por su clientId. */
-export const waRetryAttachment = (clientId: string): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_retry_attachment', { clientId });
+export const waRetryAttachment = (clientId: string): Promise<{ message: import('../../types/wa').Message }> => invokeAttachment('wa_retry_attachment', { clientId });
 /** Olvida un adjunto que falló sin reenviarlo. */
 export const waDiscardAttachment = (clientId: string, chatJid: string): Promise<void> => invoke('wa_discard_attachment', { clientId, chatJid });
 

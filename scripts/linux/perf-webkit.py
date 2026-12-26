@@ -1,34 +1,22 @@
 #!/usr/bin/env python3
 """Mide en WebKitGTK real los fotogramas al desplazar la conversación de demo,
-con y sin las reglas de Linux. Uso: xvfb-run python3 perf-webkit.py dist salida [dist-anterior]
-Con Xvfb no hay GPU: las cifras comparan entre sí, no son las del equipo real."""
+con y sin las reglas de Linux. Uso: python3 scripts/linux/perf-webkit.py dist salida [dist-anterior]
+Arranca weston sin pantalla (backend headless) en una sesión Wayland privada; no usa X11.
+Sin GPU las cifras comparan entre sí, no son las del equipo real."""
 
 import functools
 import http.server
 import json
+import os
+import shutil
+import stat
+import subprocess
 import sys
+import tempfile
 import threading
+import time
 
-import gi
-
-gi.require_version("Gtk", "3.0")
-gi.require_version("WebKit2", "4.1")
-from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
-
-dist, out = sys.argv[1], sys.argv[2]
-previous = sys.argv[3] if len(sys.argv) > 3 else None
-
-
-def serve(directory):
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return httpd
-
-
-server = serve(dist)
-old_server = serve(previous) if previous else None
-
+SOCKET = "kiub"
 MEASURE = """
 (async () => {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -53,7 +41,60 @@ MEASURE = """
 """
 
 
-def run(theme, linux, source, label):
+def start_weston(runtime):
+    """Arranca weston sin pantalla; devuelve el proceso o falla mostrando su registro."""
+    weston = shutil.which("weston")
+    if not weston:
+        raise SystemExit("Falta weston: instala el paquete weston.")
+    socket = os.path.join(runtime, SOCKET)
+    log_path = os.path.join(runtime, "weston.log")
+    for backend in ("headless-backend.so", "headless"):
+        for path in (socket, f"{socket}.lock"):
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+        with open(log_path, "w") as log:
+            process = subprocess.Popen(
+                [
+                    weston, "--no-config", f"--backend={backend}", f"--socket={SOCKET}",
+                    "--width=1280", "--height=900", "--idle-time=0",
+                ],
+                stdout=log, stderr=subprocess.STDOUT,
+            )
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if os.path.exists(socket) and stat.S_ISSOCK(os.stat(socket).st_mode):
+                return process
+            if process.poll() is not None:
+                break
+            time.sleep(0.1)
+        stop_weston(process)
+    with open(log_path, errors="replace") as log:
+        print(log.read()[-4000:], file=sys.stderr)
+    raise SystemExit("weston sin pantalla no arrancó")
+
+
+def stop_weston(process):
+    if process.poll() is not None:
+        process.wait()
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def serve(directory):
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
+def run(theme, linux, source, label, out, Gtk, WebKit2, GLib):
     content = WebKit2.UserContentManager()
     classes = "document.documentElement.classList.add('platform-linux');" if linux else ""
     content.add_script(WebKit2.UserScript.new(
@@ -93,9 +134,41 @@ def run(theme, linux, source, label):
     return result
 
 
-for name in ["light", "dark", "oled", "macos"]:
-    cases = [("sin-reglas-linux", False, server), ("rama", True, server)]
-    if old_server:
-        cases.insert(1, ("commit-anterior", True, old_server))
-    for label, linux, source in cases:
-        print(name, label, json.dumps(run(name, linux, source, label)), flush=True)
+def main():
+    if len(sys.argv) not in (3, 4):
+        raise SystemExit("Uso: perf-webkit.py dist salida [dist-anterior]")
+    dist, out = sys.argv[1], sys.argv[2]
+    previous = sys.argv[3] if len(sys.argv) > 3 else None
+    os.makedirs(out, exist_ok=True)
+    runtime = tempfile.mkdtemp(prefix="kiub-perf-")
+    os.chmod(runtime, 0o700)
+    os.environ["XDG_RUNTIME_DIR"] = runtime
+    os.environ["WAYLAND_DISPLAY"] = SOCKET
+    os.environ["GDK_BACKEND"] = "wayland"
+    os.environ.pop("DISPLAY", None)
+    os.environ.pop("WAYLAND_SOCKET", None)
+    os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+    os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
+    weston = start_weston(runtime)
+    try:
+        # El entorno Wayland queda listo antes de cargar GTK y WebKit.
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("WebKit2", "4.1")
+        from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
+        server = serve(dist)
+        old_server = serve(previous) if previous else None
+        for name in ["light", "dark", "oled", "macos"]:
+            cases = [("sin-reglas-linux", False, server), ("rama", True, server)]
+            if old_server:
+                cases.insert(1, ("commit-anterior", True, old_server))
+            for label, linux, source in cases:
+                print(name, label, json.dumps(run(name, linux, source, label, out, Gtk, WebKit2, GLib)), flush=True)
+    finally:
+        stop_weston(weston)
+        shutil.rmtree(runtime, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

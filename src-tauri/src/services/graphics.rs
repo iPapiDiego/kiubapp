@@ -90,7 +90,6 @@ pub fn button_layout(value: &str) -> String {
 pub struct Hardware {
     pub nvidia_proprietary: bool,
     pub software: bool,
-    pub wayland: bool,
     /// WebKitGTK ya trae el arreglo de sincronización explícita (2.54.2 o posterior).
     pub explicit_sync_fixed: bool,
 }
@@ -104,10 +103,10 @@ pub fn environment(mode: GraphicsMode, hardware: Hardware) -> Vec<&'static str> 
     const DMABUF: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
     const EXPLICIT_SYNC: &str = "__NV_DISABLE_EXPLICIT_SYNC";
     let mut names = Vec::new();
-    if hardware.nvidia_proprietary && hardware.wayland && !hardware.explicit_sync_fixed {
+    if hardware.nvidia_proprietary && !hardware.explicit_sync_fixed {
         names.push(EXPLICIT_SYNC);
     }
-    if mode == GraphicsMode::Compatible || (hardware.nvidia_proprietary && !hardware.wayland) {
+    if mode == GraphicsMode::Compatible {
         names.push(DMABUF);
     }
     names
@@ -192,7 +191,6 @@ mod tests {
     const AMD: Hardware = Hardware {
         nvidia_proprietary: false,
         software: false,
-        wayland: true,
         explicit_sync_fixed: false,
     };
 
@@ -202,22 +200,21 @@ mod tests {
     }
 
     #[test]
-    fn nvidia_elige_segun_la_sesion() {
-        let wayland = Hardware {
+    fn nvidia_solo_ajusta_la_sincronizacion_en_automatico() {
+        let nvidia = Hardware {
             nvidia_proprietary: true,
             ..AMD
         };
-        let x11 = Hardware {
-            wayland: false,
-            ..wayland
-        };
         assert_eq!(
-            environment(GraphicsMode::Automatic, wayland),
+            environment(GraphicsMode::Automatic, nvidia),
             ["__NV_DISABLE_EXPLICIT_SYNC"]
         );
         assert_eq!(
-            environment(GraphicsMode::Automatic, x11),
-            ["WEBKIT_DISABLE_DMABUF_RENDERER"]
+            environment(GraphicsMode::Compatible, nvidia),
+            [
+                "__NV_DISABLE_EXPLICIT_SYNC",
+                "WEBKIT_DISABLE_DMABUF_RENDERER"
+            ]
         );
     }
 

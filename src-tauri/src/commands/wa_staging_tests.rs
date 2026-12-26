@@ -43,6 +43,7 @@ fn outgoing(item: Item, client_id: &str) -> Outgoing {
         caption: None,
         reply_to: None,
         client_id: client_id.into(),
+        mentions: Vec::new(),
     }
 }
 

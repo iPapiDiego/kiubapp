@@ -30,7 +30,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cl
 - **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; descargas multimedia en caché privada.
 - **Avisos en macOS**: `UNUserNotificationCenter` (`objc2-user-notifications`), solo dentro de un `.app`; en desarrollo lo monta `src-tauri/scripts/macos-dev-run.sh`. Linux usa D-Bus (`org.freedesktop.Notifications`, con `zbus`).
 - **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
-- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura **opcional** (solo si el repositorio es privado) en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts` (textos de licencias de terceros con `scripts/release/third-party-licenses.ts`); instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux).
+- **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura **opcional** (solo si el repositorio es privado) en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts` (textos de licencias de terceros con `scripts/release/third-party-licenses.ts`); instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux). En `.deb`, `.rpm` y Arch el botón **Actualizar** descarga el paquete firmado (`linux-x86_64-deb`, `linux-x86_64-rpm`, `linux-x86_64-pacman`) y lo instala con el ayudante fijo `/usr/lib/kiubapp/kiubapp-update-helper` mediante `pkexec` y el gestor del sistema (`apt`, `dnf`/`zypper`, `pacman`); la contraseña la pide polkit y la app no la ve. La instalación automática de fondo sigue solo en macOS y AppImage; si falla el paquete, GitHub queda como respaldo.
 - **Package Manager / Runtime / Tests**: **Bun** (ya instalado en el entorno).
   - Usar `bun` en lugar de `npm`, `yarn` o `pnpm` (`bun install`, `bun run`, `bunx`).
   - Tests simples de frontend/TS: `bun test`.
@@ -44,7 +44,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cl
 ## 5. Plataformas y Rendimiento (Linux + macOS)
 
 - La aplicación **debe funcionar correctamente en Linux y macOS**.
-- **Linux: siempre Wayland, nunca X11.** Decisión de Diego (2026-12-24): X11 es viejo y no se usa. No añadir, probar, medir ni arreglar nada para X11 o XWayland, ni forzar `GDK_BACKEND=x11`. El código y los paquetes que aún dependan de X11 (p. ej. el AppImage) están pendientes de retirar o pasar a Wayland; en una sesión X11 la app debe mostrar un aviso claro.
+- **Linux: siempre Wayland, nunca X11.** Decisión de Diego (2026-12-24): X11 es viejo y no se usa. No añadir, probar, medir ni arreglar nada para X11 o XWayland, ni forzar `GDK_BACKEND=x11`. La app exige una sesión Wayland real (socket de `WAYLAND_DISPLAY` o `WAYLAND_SOCKET` presente; `XDG_SESSION_TYPE=wayland` no basta) antes de iniciar GTK: sin ella muestra un aviso claro y sale con código 1. El AppImage ya no depende de X11 para arrancar: la app fija `GDK_BACKEND=wayland` antes de GTK.
 - **Rendimiento prioritario en ambas plataformas**:
   - Minimizar JS en el cliente y evitar dependencias pesadas innecesarias (justificar cada crate o paquete nuevo antes de agregarlo).
   - Cuidar diferencias de renderizado y rendimiento entre **WebKitGTK (Linux)** y **WKWebView (macOS)**: limitar `backdrop-filter`, sombras pesadas y animaciones continuas.
@@ -116,7 +116,7 @@ whatsapp-app/
 ├── packaging/arch/             # PKGBUILD que reempaqueta el .deb para Arch
 ├── scripts/                    # build-macos.sh, build-sidecar.sh, check-version.sh, icons.ts
 │   ├── sounds/generate.ts      # Sintetiza los sonidos de aviso
-│   ├── linux/kiubapp.sh       # Instalar/actualizar/desinstalar en Linux (smoke.sh: prueba de arranque)
+│   ├── linux/kiubapp.sh       # Instalar/actualizar/desinstalar en Linux (smoke.sh: arranque; test-update-helper*.sh: ayudante)
 │   └── release/                # latest-json.ts y third-party-licenses.ts
 ├── src/                        # Frontend (Astro + Tailwind + TypeScript/Svelte)
 │   ├── assets/                 # Imágenes/SVG procesados por Astro
@@ -157,7 +157,7 @@ whatsapp-app/
     ├── tauri.conf.json         # Ventana, CSP, assets, bundle y plugins.updater
     ├── capabilities/           # Permisos Tauri v2 (mínimo privilegio)
     ├── icons/                  # source/ (SVG), builtin/ y los generados por scripts/icons.ts
-    ├── resources/              # Sonidos de aviso y archivos de escritorio de Linux
+    ├── resources/              # Sonidos, archivos de escritorio y ayudante/diagnóstico de Linux
     └── src/
         ├── main.rs
         ├── lib.rs              # Builder, plugins, setup, UpdaterService y handlers

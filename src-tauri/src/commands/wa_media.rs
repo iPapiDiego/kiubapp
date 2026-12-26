@@ -16,6 +16,16 @@ use tauri::{AppHandle, Manager, Webview};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
+#[path = "wa_failed.rs"]
+pub mod failed;
+
+#[path = "wa_attachment.rs"]
+mod attachment;
+use attachment::{
+    classify_attachment, valid_attachment, validate_attachment, AttachmentProblem,
+    RejectedAttachment,
+};
+
 fn invalid() -> AppError {
     AppError::InvalidInput("Archivo o parámetros no permitidos".into())
 }
@@ -140,87 +150,6 @@ pub async fn wa_star(
         json!({"chat_jid":chat_jid,"message_id":message_id,"starred":starred}),
     )
     .await
-}
-fn valid_attachment(path: &Path, kind: &str) -> bool {
-    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
-        return false;
-    };
-    // Solo se admiten enlaces de directorio del sistema conocidos en macOS.
-    for ancestor in path.ancestors() {
-        let Ok(metadata) = fs::symlink_metadata(ancestor) else {
-            return false;
-        };
-        if metadata.file_type().is_symlink()
-            && !(cfg!(target_os = "macos")
-                && matches!(ancestor.to_str(), Some("/tmp" | "/var" | "/etc")))
-        {
-            return false;
-        }
-    }
-    let Ok(real) = path.canonicalize() else {
-        return false;
-    };
-    let Ok(info) = fs::metadata(&real) else {
-        return false;
-    };
-    if !info.is_file() {
-        return false;
-    }
-    let limit = if matches!(kind, "image" | "video") {
-        64 * 1024 * 1024
-    } else {
-        100 * 1024 * 1024
-    };
-    if info.len() == 0 || info.len() > limit {
-        return false;
-    };
-    let ext = path
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if matches!(
-        ext.as_str(),
-        "app"
-            | "command"
-            | "sh"
-            | "exe"
-            | "js"
-            | "html"
-            | "htm"
-            | "bat"
-            | "cmd"
-            | "com"
-            | "dmg"
-            | "pkg"
-            | "desktop"
-            | "jar"
-            | "ps1"
-    ) {
-        return false;
-    };
-    match kind {
-        "image" => matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp"),
-        "video" => matches!(ext.as_str(), "mp4" | "mov"),
-        "audio" => matches!(ext.as_str(), "ogg" | "opus" | "mp3" | "wav" | "m4a"),
-        "document" => matches!(
-            ext.as_str(),
-            "pdf"
-                | "txt"
-                | "csv"
-                | "doc"
-                | "docx"
-                | "xls"
-                | "xlsx"
-                | "ppt"
-                | "pptx"
-                | "rtf"
-                | "odt"
-                | "ods"
-                | "odp"
-        ),
-        _ => false,
-    }
 }
 fn valid_send(
     jid: &str,
@@ -484,6 +413,9 @@ pub use staging::DroppedFiles;
 pub mod drop_files;
 pub use drop_files::capture_drop;
 
+#[cfg(test)]
+#[path = "wa_media_formats_tests.rs"]
+mod formats_tests;
 #[cfg(test)]
 #[path = "wa_media_tests.rs"]
 mod tests;

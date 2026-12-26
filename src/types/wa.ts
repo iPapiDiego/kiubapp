@@ -85,6 +85,23 @@ export interface SyncProgressEvent {
   chats?: number;
 }
 
+/** Motivo estable de fallo al adjuntar o enviar archivos. */
+export type AttachmentErrorCode = 'media_unsupported_format' | 'media_too_large' | 'media_offline';
+/** Tipo de archivo admitido en la bandeja. */
+export type AttachmentKind = 'image' | 'video' | 'audio' | 'document';
+/** Rechazo de un archivo concreto; nunca incluye rutas ni nombres. */
+export interface AttachmentRejected {
+  code: AttachmentErrorCode;
+  /** Límite real en MiB cuando el motivo es demasiado grande. */
+  limitMb?: number;
+}
+/** Resultado de abrir el selector de adjuntos. */
+export interface AttachmentPickResult {
+  files: Attachment[];
+  rejected: AttachmentRejected[];
+  selected: number;
+}
+
 /** Mensaje de conversación; el multimedia solo incluye metadatos. */
 export interface Message {
   id: string; chat_jid: string; sender_jid: string; sender_name: string;
@@ -101,6 +118,8 @@ export interface Message {
   quoted: { /** Grupo citado cuando la cita viene de otro chat. */ chat_jid?: string; id: string; sender_jid?: string; sender_name: string; preview: string; kind?: MessageKind; has_thumb?: boolean; available?: boolean } | null;
   reactions: Reaction[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
   edited: boolean; starred: boolean;
+  /** Solo en burbujas locales fallidas: motivo tipado, nunca llega del historial. */
+  failure?: AttachmentErrorCode;
 }
 export interface LinkPreview { url: string; domain: string; title: string; description: string; has_thumb: boolean }
 export interface Reaction { emoji: string; count: number; from_me: boolean }
@@ -115,8 +134,8 @@ export interface MessageSearchResult { id: string; sender_jid: string; sender_na
 export interface MessagesSearchResult { results: MessageSearchResult[]; next_cursor: string | null }
 export interface MessagesAroundParams { chat_jid: string; message_id: string; limit: number }
 export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
-/** `reply_chat_jid`: grupo del mensaje citado al responder en privado. */
-export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string; reply_chat_jid?: string }
+/** `reply_chat_jid`: grupo del mensaje citado al responder en privado. `mentions`: JID de las personas mencionadas al escribir en un grupo; opcional. */
+export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string; reply_chat_jid?: string; mentions?: string[] }
 export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }
 export interface MessageStatusEvent { chat_jid: string; ids: string[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' }
 export interface MessageDeletedEvent { chat_jid: string; id: string; removed?: boolean }
@@ -156,7 +175,7 @@ export interface Attachment {
   batchId: string;
   index: number;
   name: string;
-  kind: 'image' | 'video' | 'audio' | 'document';
+  kind: AttachmentKind;
   size: number;
   /** Solo foto y video: copia temporal servida por el protocolo asset. */
   preview: MediaSource | null;
@@ -170,6 +189,7 @@ export interface AttachmentOrder {
   caption: string | null;
   replyTo: string | null;
   clientId: string;
+  mentions?: string[];
 }
 /** Alias conservado para el arrastre. */
 export type DroppedFile = Attachment;

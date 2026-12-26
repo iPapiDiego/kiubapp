@@ -16,6 +16,7 @@ type MediaArgs struct {
 	Caption   *string  `json:"caption"`
 	ReplyTo   *string  `json:"reply_to"`
 	ClientID  *string  `json:"client_id"`
+	Mentions  []string `json:"mentions,omitempty"`
 	Kinds     []string `json:"kinds"`
 	Before    *string  `json:"before"`
 	Limit     *int     `json:"limit"`
@@ -40,7 +41,7 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 	allowed := map[string][]string{
 		"message_thumb": {"chat_jid", "message_id"}, "media_download": {"chat_jid", "message_id", "sound"},
 		"star":         {"chat_jid", "message_id", "starred"},
-		"send_media":   {"chat_jid", "path", "kind", "caption", "reply_to", "client_id"},
+		"send_media":   {"chat_jid", "path", "kind", "caption", "reply_to", "client_id", "mentions"},
 		"send_voice":   {"chat_jid", "path", "reply_to", "client_id", "seconds", "waveform"},
 		"starred_list": {"limit", "before", "chat_jid"}, "gallery_list": {"kinds", "chat_jid", "limit", "before"},
 	}
@@ -74,10 +75,13 @@ func parseMedia(cmd string, raw json.RawMessage) (MediaArgs, bool) {
 		if _, ok := fields["waveform"]; ok {
 			return a, false
 		}
-		if len(fields) != 6 || !writeChat || a.Path == nil || len(*a.Path) > 4096 || !strings.HasPrefix(*a.Path, "/") || a.Kind == nil || a.ClientID == nil || a.Caption != nil && utf8.RuneCountInString(*a.Caption) > 65536 || a.ReplyTo != nil && !validID(*a.ReplyTo) {
+		if len(fields) != 6+mentionFields(fields) || !writeChat || a.Path == nil || len(*a.Path) > 4096 || !strings.HasPrefix(*a.Path, "/") || a.Kind == nil || a.ClientID == nil || a.Caption != nil && utf8.RuneCountInString(*a.Caption) > 65536 || a.ReplyTo != nil && !validID(*a.ReplyTo) {
 			return a, false
 		}
 		if *a.Kind != "image" && *a.Kind != "video" && *a.Kind != "audio" && *a.Kind != "document" {
+			return a, false
+		}
+		if !validSendMentions(*a.ChatJID, a.Mentions) || len(a.Mentions) > 0 && *a.Kind == "audio" {
 			return a, false
 		}
 		u, err := uuid.Parse(*a.ClientID)

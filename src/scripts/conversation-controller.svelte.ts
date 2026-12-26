@@ -6,6 +6,9 @@ import type { ChatPresenceState, Message, MessagesListResult, PinnedMessage, Pre
 import { onAccountChange } from './account-reset';
 import { ConversationCache, trimWhileSaving } from './conversation-cache';
 import { clientIdFromMessageId, ConversationOutbox } from './conversation-outbox';
+import { createTextSender } from './conversation-text';
+import { createConversationDrafts } from './conversation-drafts';
+import { createFailedAttachmentUi } from './failed-attachment-ui';
 import { retryForward } from './forward.svelte'; import { takePrivateReply } from './private-reply';
 import { receiveInWindow } from './conversation-history';
 import { clearStickerCache } from './conversation-media';
@@ -16,12 +19,13 @@ import { demoConversation } from './conversation-demo';
 import { startConversationEvents } from './conversation-events';
 import { watchPendingRead } from './conversation-read-watch';
 import { createMediaCommands, sendTurn, uploads, type MediaActionHost } from './conversation-media-actions';
+import { rejectedAttachmentsNotice } from './attachment-errors';
 import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import { createReactions } from './conversation-reactions';
 import { startPresence } from './presence'; import { presenceAfterMessage } from './group-authors';
 import {
   applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, createLiveJournal,
-  createPendingMessage, DraftStore, isReadOnlyKind, presenceFromEvent, sortMessages, upsertMessage,
+  isReadOnlyKind, presenceFromEvent, sortMessages, upsertMessage,
 } from './conversation-logic';
 import { retryUntil } from './retry';
 import {
@@ -52,7 +56,7 @@ export function createConversationController(native: boolean) {
   const gate = createPaintGate((value) => { painted = value; });
   let demoTimers: ReturnType<typeof setTimeout>[] = [];
   let pendingRead = false; let readOnPaint = false; // la primera página llegó con el hueco aún vacío
-  const drafts = new DraftStore();
+  const drafts = createConversationDrafts(native, (jid) => chat?.jid === jid, () => locked);
   const cache = new ConversationCache();
   const outbox = new ConversationOutbox();
   const journal = createLiveJournal<Message[]>();
@@ -143,16 +147,18 @@ export function createConversationController(native: boolean) {
     void waClearDropped(Boolean(open && chat && !isReadOnlyKind(chat.kind)), undefined, open).catch(() => {});
   }
   function openSelection(selection: ChatSelection | null): void {
-    if (!selection) { chat = null; clearConversation(); reportActiveChat(); return; }
+    if (!selection) { if (chat) drafts.flush(chat.jid); chat = null; clearConversation(); reportActiveChat(); return; }
     if (locked) return;
     if (chat && chat.jid === selection.jid) {
       if (chat.name !== selection.name || chat.kind !== selection.kind || !!chat.archived !== !!selection.archived) chat = { ...selection };
       return;
     }
+    if (chat) drafts.flush(chat.jid);
     // Antes de cambiar: el «escribiendo» se cierra en el chat donde se abrió.
     if (typingSent) setTyping(false);
     chat = { ...selection };
-    clearConversation();
+    drafts.open(selection.jid); clearConversation();
+    failedUi.open(selection.jid);
     // Al verse solo se marca si su primera página ya llegó bien mientras tanto.
     gate.hold(() => { if (readOnPaint) { readOnPaint = false; markReadIfVisible(); } });
     replyTo = takePrivateReply(selection.jid);
@@ -268,33 +274,16 @@ export function createConversationController(native: boolean) {
       actionError = error;
     });
   }
-  async function send(rawText: string): Promise<void> {
-    const active = chat;
-    if (!active || isReadOnlyKind(active.kind) || !rawText.trim()) return;
-    const pending = createPendingMessage({ chatJid: active.jid, text: rawText, replyTo,
-      clientId: crypto.randomUUID(), timestamp: Date.now() / 1000 });
-    outbox.put(pending); const snapshot = outbox.snapshot();
-    if (historical) { await recent(); if (!outbox.isCurrent(snapshot)) return; if (historical || chat?.jid !== active.jid || loadError) {
-      outbox.put({ ...pending, status: 'failed' });
-      if (chat?.jid === active.jid) actionError = 'No se pudieron cargar los mensajes recientes. El mensaje se conservó para reintentar.';
-      return;
-    } }
-    actionError = ''; setMessages(upsertMessage(messages, pending));
-    drafts.clear(active.jid); replyTo = null;
-    if (!native) { outbox.put({ ...pending, status: 'sent' }); finishDemo(pending.id, active.jid); return; }
-    void waSetTyping(active.jid, false).catch(() => {});
-    void sendTurn(pending.chat_jid, () => (outbox.isCurrent(snapshot) ? sendQueued(pending) : undefined));
-  }
-  /** Texto de una bandeja sin archivo que admita pie: sale aparte, en el mismo chat. */
-  function prepareText(jid: string, text: string): () => Promise<void> | void {
-    const pending = createPendingMessage({ chatJid: jid, text, replyTo: null,
-      clientId: crypto.randomUUID(), timestamp: Date.now() / 1000 });
-    outbox.put(pending);
-    if (chat?.jid === jid) setMessages(upsertMessage(messages, pending));
-    // Ya se ejecuta dentro del turno del lote: no se vuelve a encolar.
-    if (native) return () => sendQueued(pending);
-    return () => { outbox.put({ ...pending, status: 'sent' }); finishDemo(pending.id, jid); };
-  }
+  const textSender = createTextSender({
+    native, outbox, getChat: () => chat, getReply: () => replyTo,
+    clearReply: () => { replyTo = null; },
+    getMessages: () => messages, setMessages: (list) => { setMessages(list); },
+    isHistorical: () => historical, recent, isLoadError: () => loadError,
+    setActionError: (message) => { actionError = message; },
+    clearDraft: (jid) => { drafts.clear(jid); },
+    setTyping: (jid) => { void waSetTyping(jid, false).catch(() => {}); },
+    scheduleDemo: finishDemo, sendQueued, inTurn: sendTurn,
+  });
   const mediaHost: MediaActionHost = {
     native,
     get chatJid() { return chat?.jid ?? ''; },
@@ -304,16 +293,17 @@ export function createConversationController(native: boolean) {
     getReply: () => replyTo,
     clearReply: () => { replyTo = null; },
     getCaption: (jid) => drafts.get(jid),
-    clearDraft: (jid) => drafts.clear(jid),
+    clearDraft: (jid) => { drafts.clear(jid); },
     dropped: () => mediaUi.dropped,
     setDropped: (files) => { mediaUi.dropped = files; },
     scheduleDemo: (id, jid) => finishDemo(id, jid),
     retriesInBubble: true,
     setDraft: (jid, text) => { drafts.set(jid, text); window.dispatchEvent(new Event('wa-draft-restored')); },
-    prepareText, enqueue: waEnqueueDropped, inTurn: sendTurn,
+    prepareText: textSender.prepareText, enqueue: waEnqueueDropped, inTurn: sendTurn,
     setReply: (message) => { replyTo = message; }, setError: (message) => { actionError = message; },
     forgetChat: (jid) => cache.delete(jid),
   };
+  const failedUi = createFailedAttachmentUi(mediaHost, () => locked);
   const media = createMediaCommands(mediaHost, {
     chatKind: () => chat?.kind ?? null,
     offline: () => native && !online,
@@ -354,14 +344,18 @@ export function createConversationController(native: boolean) {
       waState = 'connected';
       locked = false;
     }
-    const off = onConversationChange((selection) => openSelection(selection));
+    drafts.start(); failedUi.start(); const off = onConversationChange((selection) => openSelection(selection));
     const stopMedia = startMediaEvents(native, () => {
       return !!chat && painted && !locked && !isReadOnlyKind(chat.kind) && !chatViewHidden();
-    }, () => chat?.jid ?? null);
+    }, () => chat?.jid ?? null, (rejected, selected) => {
+      const notice = rejectedAttachmentsNotice(rejected, selected);
+      if (notice) actionError = notice;
+    });
     const onLock = (event: Event): void => {
       const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
       if (nextLocked === locked) return;
       locked = nextLocked;
+      failedUi.invalidate(); if (!locked && chat) failedUi.open(chat.jid);
       if (locked) {
         const active = chat;
         if (native && active && !isReadOnlyKind(active.kind)) {
@@ -382,7 +376,7 @@ export function createConversationController(native: boolean) {
     const stopReading = watchPendingRead(() => pendingRead, markReadIfVisible);
     const stopPresence = startPresence(); const stopSaver = trimWhileSaving(cache, () => chat?.jid);
     const onViewChange = (): void => {
-      clearDropped();
+      drafts.flushAll(); clearDropped();
       reportActiveChat();
     };
     const onState = (event: Event): void => {
@@ -391,12 +385,13 @@ export function createConversationController(native: boolean) {
       if (typeof state === 'string') waState = state;
       if (!online) presence = { typing: false, online: null };
       else if (!wasOnline) subscribePresence();
-      if (waState === 'connected') actionError = '';
+      if (waState === 'connected') { actionError = ''; drafts.connected(chat?.jid); }
       if (waState === 'connected' && olderPhase === 'offline') olderPhase = 'idle';
       reportActiveChat();
     };
     const stopAccount = onAccountChange((change) => {
       if (change.type !== 'reset') return;
+      failedUi.invalidate();
       cache.clear();
       clearHeights();
       outbox.clear();
@@ -412,6 +407,8 @@ export function createConversationController(native: boolean) {
       reportActiveChat();
       selectConversation(null);
     });
+    const onVisibility = (): void => { if (document.visibilityState === 'hidden') drafts.flushAll(); };
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('shell-lock-changed', onLock);
     window.addEventListener('shell-view-changed', onViewChange);
     window.addEventListener('wa-state-change', onState);
@@ -419,7 +416,7 @@ export function createConversationController(native: boolean) {
     const stopEvents = startConversationEvents(native, {
       activeChat: () => (locked ? null : chat),
       upsertIncoming: (message) => {
-        outbox.put(message);
+        outbox.put(message); failedUi.upsert(message);
         if (!historical) apply((list) => merge(message.chat_jid, receiveInWindow(list, message, false)));
         if (!message.from_me) {
           presence = presenceAfterMessage(presence, message.sender_jid);
@@ -428,7 +425,7 @@ export function createConversationController(native: boolean) {
         }
       },
       applyEdit: (message) => { if (message.edited) outbox.remove(message.chat_jid, message.id); apply((list) => (list.some((item) => item.id === message.id) ? upsertMessage(list, message) : list)); },
-      applyStatus: (event) => { apply((list) => applyStatusEvent(list, event)); messages.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); },
+      applyStatus: (event) => { failedUi.status(event); apply((list) => applyStatusEvent(list, event)); messages.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); },
       removeMessage: (jid, id, removed) => {
         outbox.remove(jid, id); uploads.remove(id); cache.delete(jid);
         if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; apply((list) => applyDeletion(list, id, removed)); }
@@ -445,7 +442,8 @@ export function createConversationController(native: boolean) {
     const initial = currentConversation();
     if (initial) openSelection(initial);
     return () => {
-      off();
+      failedUi.stop(); drafts.dispose(); off();
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('shell-lock-changed', onLock);
       window.removeEventListener('shell-view-changed', onViewChange);
       window.removeEventListener('wa-state-change', onState);
@@ -482,7 +480,7 @@ export function createConversationController(native: boolean) {
     loadOlder,
     retryOlder,
     retryFirstPage,
-    send,
+    send: textSender.send,
     sendMedia: media.pick,
     sendDropped: media.send,
     removeAttachment: media.remove,

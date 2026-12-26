@@ -22,6 +22,8 @@ type Conversation struct {
 	Available *bool   `json:"available"`
 	// ReplyChatJID es el grupo del mensaje citado al responder en privado (send_text).
 	ReplyChatJID *string `json:"reply_chat_jid"`
+	// Mentions son los JID mencionados al escribir en un grupo; ausente equivale a ninguno.
+	Mentions []string `json:"mentions"`
 	// ReadReceipts solo viaja en mark_read; ausente equivale a activadas.
 	ReadReceipts *bool `json:"read_receipts"`
 }
@@ -66,6 +68,39 @@ func replyChatFields(v Conversation) int {
 	return 1
 }
 
+// mentionFields cuenta el campo opcional mentions cuando viaja en el JSON.
+func mentionFields(fields map[string]json.RawMessage) int {
+	if _, ok := fields["mentions"]; ok {
+		return 1
+	}
+	return 0
+}
+
+// validMentionJID limita cada mención a una persona real: teléfono o LID, nunca un grupo.
+func validMentionJID(raw string) bool {
+	if !personJID(raw) {
+		return false
+	}
+	jid, err := types.ParseJID(raw)
+	return err == nil && mentionPattern.MatchString(jid.User)
+}
+
+// validSendMentions exige que las menciones solo viajen a grupos y con un tope razonable.
+func validSendMentions(chatJID string, mentions []string) bool {
+	if len(mentions) == 0 {
+		return true
+	}
+	if !strings.HasSuffix(chatJID, "@g.us") || len(mentions) > MaxMentionIDs {
+		return false
+	}
+	for _, raw := range mentions {
+		if !validMentionJID(raw) {
+			return false
+		}
+	}
+	return true
+}
+
 func validID(s string) bool { return len(s) > 0 && len(s) <= 256 }
 func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	var v Conversation
@@ -83,7 +118,7 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	switch cmd {
 	case "messages_list":
 		return v, read && len(fields) == 3 && v.Limit != nil && *v.Limit >= 1 && *v.Limit <= 100 && (v.Before == nil || len(*v.Before) <= 2048)
-	case "discard_failed":
+	case "discard_failed", "attachment_lookup":
 		if !write || len(fields) != 2 || v.ClientID == nil {
 			return v, false
 		}
@@ -103,7 +138,7 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	case "mark_read":
 		return v, read && len(fields) == 1+receiptFields(v.ReadReceipts)
 	case "send_text":
-		if !write || len(fields) != 4+replyChatFields(v) || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) {
+		if !write || len(fields) != 4+replyChatFields(v)+mentionFields(fields) || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) || !validSendMentions(v.ChatJID, v.Mentions) {
 			return v, false
 		}
 		id, err := uuid.Parse(*v.ClientID)

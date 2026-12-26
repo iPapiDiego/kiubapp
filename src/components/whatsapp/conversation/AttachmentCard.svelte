@@ -61,7 +61,11 @@
       </span>
       <span class="flex min-w-0 flex-col">
         <span class="line-clamp-2 break-all font-label text-label-md text-on-surface">{file.name}</span>
-        <span class="font-body text-body-sm text-on-surface-variant">{formatFileSize(file.size)}</span>
+        {#if file.error}
+          <span class="line-clamp-2 break-words font-body text-body-sm text-error">{file.error}</span>
+        {:else}
+          <span class="font-body text-body-sm text-on-surface-variant">{formatFileSize(file.size)}</span>
+        {/if}
       </span>
     </div>
   {/if}

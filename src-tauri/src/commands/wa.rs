@@ -28,6 +28,9 @@ pub(super) async fn request(app: AppHandle, cmd: &'static str, args: Value) -> A
             BridgeError::Unsupported => AppError::Unsupported,
             BridgeError::MediaGone => AppError::MediaGone,
             BridgeError::MediaPhoneUnreachable => AppError::MediaPhoneUnreachable,
+            BridgeError::MediaUnsupportedFormat => AppError::MediaUnsupportedFormat,
+            BridgeError::MediaTooLarge => AppError::MediaTooLarge,
+            BridgeError::MediaOffline => AppError::MediaOffline,
             _ => error(),
         })
 }
@@ -50,6 +53,9 @@ pub async fn wa_status(window: Webview, app: AppHandle) -> AppResult<Value> {
         Err(BridgeError::LocalDelete) => Err(error()),
         Err(BridgeError::MediaGone) => Err(AppError::MediaGone),
         Err(BridgeError::MediaPhoneUnreachable) => Err(AppError::MediaPhoneUnreachable),
+        Err(BridgeError::MediaUnsupportedFormat) => Err(AppError::MediaUnsupportedFormat),
+        Err(BridgeError::MediaTooLarge) => Err(AppError::MediaTooLarge),
+        Err(BridgeError::MediaOffline) => Err(AppError::MediaOffline),
         Err(BridgeError::Timeout) => Err(AppError::SidecarUnavailable),
         Err(BridgeError::Unavailable) => Err(AppError::SidecarUnavailable),
     }

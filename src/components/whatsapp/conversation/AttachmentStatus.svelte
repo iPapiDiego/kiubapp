@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Message } from '../../../types/wa';
   import { uploads } from '../../../scripts/conversation-media-actions';
+  import { attachmentFailureText } from '../../../scripts/attachment-errors';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -17,6 +18,7 @@
       || Boolean(message.forwarded) && ['voice', 'sticker'].includes(message.kind)));
   const resendable = $derived(Boolean(message.forwarded) && !uploads.has(message.id));
   const retryable = $derived(message.status === 'failed' && (uploads.has(message.id) || resendable));
+  const failure = $derived(attachmentFailureText(message.kind, message.failure));
 
   function discard(): void {
     window.dispatchEvent(new CustomEvent('wa-attachment-discard', { detail: message }));
@@ -30,7 +32,7 @@
 {:else if attachment && retryable}
   <div role="status" class="inline-flex items-center gap-1 rounded-full bg-error-container px-2
     text-body-sm text-on-error-container">
-    <Icon name="error" class="h-4 w-4" /><span>No se envió</span>
+    <Icon name="error" class="h-4 w-4" /><span>{failure ?? 'No se envió'}</span>
     <button type="button" class={BUTTON} onclick={() => onretry(message)}>Reintentar</button>
     {#if !resendable}<button type="button" class={BUTTON} onclick={discard}>Descartar</button>{/if}
   </div>

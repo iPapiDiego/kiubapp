@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Componentes que van dentro de la app 1.2.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
+Componentes que van dentro de la app 1.3.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
 locales de cada dependencia (`node_modules`, caché de módulos Go y metadatos de Cargo). No es asesoramiento legal.
 
 ## Licencia del proyecto y avisos pendientes
@@ -26,13 +26,13 @@ Apache-2.0, MPL-2.0, MIT y BSD son compatibles con la GPL-3.0.
 
 | Componente | Licencia | Código |
 | :--- | :--- | :--- |
-| whatsmeow (sin modificar) | MPL-2.0 | <https://github.com/tulir/whatsmeow>, revisión `6986d8707c02`; la versión exacta está en `sidecar/go.mod` |
+| whatsmeow (sin modificar) | MPL-2.0 | <https://github.com/tulir/whatsmeow>, revisión `64f7de68a738`; la versión exacta está en `sidecar/go.mod` |
 | `go.mau.fi/util` | MPL-2.0 | <https://github.com/mautrix/go-util> |
 | `go.mau.fi/libsignal` | **GPL-3.0** | <https://github.com/tulir/libsignal-protocol-go>, etiqueta `v0.2.3` |
 | libopus (compilada estáticamente vía `opusic-sys` 0.7.9) | BSD-3-Clause, con licencias de patentes de Xiph.Org, Microsoft y Broadcom | <https://opus-codec.org> · texto en `opus/COPYING` del crate |
 | Tauri v2, wry, tao | Apache-2.0 o MIT (tao: Apache-2.0) | <https://github.com/tauri-apps> |
 | Svelte 5.63.0 (con devalue, clsx, esm-env) | MIT | <https://github.com/sveltejs/svelte> |
-| Astro 7.5.2 y `@astrojs/svelte` 9.1.7 (compilan la interfaz) | MIT | <https://github.com/withastro/astro> |
+| Astro 7.5.3 y `@astrojs/svelte` 9.1.7 (compilan la interfaz) | MIT | <https://github.com/withastro/astro> |
 | Tailwind CSS 4.3.5 (genera el CSS) | MIT | <https://github.com/tailwindlabs/tailwindcss> |
 | `@tauri-apps/api` 2.13.0 | Apache-2.0 o MIT | <https://github.com/tauri-apps/tauri> |
 | Iconos Material Symbols Outlined (modificados) | Apache-2.0, © Google LLC | [`src/assets/icons/LICENSE.md`](./src/assets/icons/LICENSE.md) |
@@ -62,7 +62,7 @@ La biblioteca estándar de Go (BSD-3-Clause) también va dentro del binario.
 | `github.com/vektah/gqlparser/v2` | v2.5.27 | MIT |
 | `go.mau.fi/libsignal` | v0.2.3 | **GPL-3.0** ⚠️ |
 | `go.mau.fi/util` | v0.12.0 | MPL-2.0 |
-| `go.mau.fi/whatsmeow` | v0.0.0-20261216173742-6986d8707c02 | MPL-2.0 |
+| `go.mau.fi/whatsmeow` | v0.0.0-20261222190848-64f7de68a738 | MPL-2.0 |
 | `golang.org/x/crypto` | v0.62.0 | BSD-3-Clause |
 | `golang.org/x/exp` | v0.0.0-20261214193729-c46b427933ef | BSD-3-Clause |
 | `golang.org/x/net` | v0.65.0 | BSD-3-Clause |
@@ -77,7 +77,7 @@ La biblioteca estándar de Go (BSD-3-Clause) también va dentro del binario.
 
 ## Crates de Rust
 
-393 dependencias normales (sin las de pruebas) para macOS arm64 y Linux x86_64, según `cargo tree`
+404 dependencias normales (sin las de pruebas) para macOS arm64 y Linux x86_64, según `cargo tree`
 con el `Cargo.lock` actual; incluye macros que solo actúan al compilar. El código de cada una está en
 <https://crates.io>. MPL-2.0: `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` y `selectors` (sin modificar).
 No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit enlazan bibliotecas LGPL del sistema.
@@ -167,9 +167,11 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `dirs-sys` | 0.5.0 | MIT OR Apache-2.0 |
 | `dispatch2` | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
 | `displaydoc` | 0.2.7 | MIT OR Apache-2.0 |
+| `dlib` | 0.5.3 | MIT |
 | `dlopen2` | 0.8.2 | MIT |
 | `dlopen2_derive` | 0.4.3 | MIT |
 | `dom_query` | 0.30.1 | MIT |
+| `downcast-rs` | 1.2.1 | MIT/Apache-2.0 |
 | `dpi` | 0.1.2 | Apache-2.0 AND MIT |
 | `dtoa` | 1.0.11 | MIT OR Apache-2.0 |
 | `dtoa-short` | 0.3.5 | MPL-2.0 |
@@ -268,6 +270,7 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `libappindicator-sys` | 0.10.0 | Apache-2.0 OR MIT |
 | `libc` | 0.2.192 | MIT OR Apache-2.0 |
 | `libdbus-sys` | 0.2.7 | Apache-2.0/MIT |
+| `libloading` | 0.8.9 | ISC |
 | `libloading` | 0.9.1 | ISC |
 | `linux-keyutils` | 0.2.6 | Apache-2.0 OR MIT |
 | `linux-raw-sys` | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
@@ -337,6 +340,7 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `proc-macro-crate` | 3.5.0 | MIT OR Apache-2.0 |
 | `proc-macro2` | 1.0.107 | MIT OR Apache-2.0 |
 | `pxfm` | 0.2.2 | BSD-3-Clause OR Apache-2.0 |
+| `quick-xml` | 0.41.0 | MIT |
 | `quick-xml` | 0.42.0 | MIT |
 | `quote` | 1.0.47 | MIT OR Apache-2.0 |
 | `rand` | 0.10.5 | MIT OR Apache-2.0 |
@@ -359,6 +363,7 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `same-file` | 1.0.6 | Unlicense/MIT |
 | `schemars` | 0.8.22 | MIT |
 | `schemars_derive` | 0.8.22 | MIT |
+| `scoped-tls` | 1.0.1 | MIT/Apache-2.0 |
 | `scopeguard` | 1.2.0 | MIT OR Apache-2.0 |
 | `security-framework` | 3.7.0 | MIT OR Apache-2.0 |
 | `security-framework-sys` | 2.17.0 | MIT OR Apache-2.0 |
@@ -447,6 +452,12 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `uuid` | 1.29.3 | Apache-2.0 OR MIT |
 | `walkdir` | 2.5.1 | Unlicense/MIT |
 | `want` | 0.3.2 | MIT |
+| `wayland-backend` | 0.3.17 | MIT |
+| `wayland-client` | 0.31.15 | MIT |
+| `wayland-protocols` | 0.32.12 | MIT |
+| `wayland-protocols-plasma` | 0.3.12 | MIT |
+| `wayland-scanner` | 0.31.11 | MIT |
+| `wayland-sys` | 0.31.11 | MIT |
 | `web-time` | 1.1.0 | MIT OR Apache-2.0 |
 | `web_atoms` | 0.3.0 | MIT OR Apache-2.0 |
 | `webkit2gtk` | 3.1.0 | MIT |

@@ -8,7 +8,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.2.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.3.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -37,14 +37,16 @@ En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
-## Novedades de la 1.2.0
+## Novedades de la 1.3.0
 
-- **Ver una sola vez:** aviso para abrir estos mensajes en el teléfono.
-- **Stickers con audio**, con botón de sonido.
-- **Documentos** con su icono, su nombre original y apertura de `.md`, `.csv` y `.json`.
-- **Escribir al momento:** el cursor va al cuadro de texto al abrir un chat.
-- **Nombres** más completos, con el de empresa verificado.
-- **Carga del historial** sin quedarse en 99 % por las cargas parciales.
+- **Más archivos:** audios `.m4a`, `.mp3`, `.wav` y `.ogg`/`.opus`, y documentos `.zip`, `.md` y `.json`, con comprobación del contenido real y el motivo si algo no vale. Los textos pueden mencionar etiquetas HTML o `<script>` dentro; solo se rechaza si el archivo es HTML de verdad o empieza por `#!`.
+- **Pegar imágenes:** copia una o varias imágenes y pulsa Cmd+V (Mac) o Ctrl+V (Linux) en el chat; se añaden a la bandeja con vista previa y nada se envía hasta pulsar Enviar. Si copias solo texto normal, se pega el texto. En Linux, si el portapapeles no responde en 5 s, avisa.
+- **Adjuntos fallidos:** si un adjunto no se puede enviar, ya no se pierde al cerrar la app: vuelve a su chat con Reintentar y Descartar, nunca se reenvía solo. Las notas de voz no se conservan.
+- **Borradores:** lo que escribes sin enviar se conserva por chat al cerrar la app, con sus menciones; se guarda en `chats.db`, sin cifrar, igual que los chats. Al bloquear se oculta y al cerrar sesión se borra de este equipo. Si el cierre de sesión no se confirma, se conservan y puedes reintentarlo.
+- **Menciones en grupos:** escribe `@` y elige a quién mencionar; llega la mención real y se conservan al responder o reintentar. También valen en el pie de fotos, vídeos y documentos.
+- **Actualizar Linux desde la app:** en `.deb`, `.rpm` y Arch, botón **Actualizar** con la contraseña del sistema y GitHub como respaldo. La 1.3.0 se instala a mano; el botón sirve desde la siguiente.
+- **Linux solo Wayland:** se quitan X11 y XWayland; sin sesión Wayland real (comprobada por su socket) muestra un aviso y se cierra. El AppImage también arranca en Wayland.
+- **Dependencias al día:** whatsmeow (el motor de WhatsApp) y las herramientas de la interfaz (Astro y svelte-check) están actualizados; sin dependencias nuevas.
 
 El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -54,7 +56,11 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 - **Conversación completa:** texto, fotos, vídeos, documentos, notas de voz, stickers, encuestas, ubicaciones y contactos; citas, reacciones, mensajes fijados y destacados, búsqueda en el historial y reintento de envíos fallidos.
 - **Acciones de mensaje:** reenvía a hasta 5 chats, como mucho 30 envíos por vez, con pausa entre ellos y opción de cancelar (lo «Reenviado muchas veces», a uno cada vez), selecciona varios (⌘⇧S / Ctrl+Mayús+S), edita durante 15 minutos, elimina para ti (solo en este equipo) o para todos, fija, mira la información de entrega y lectura, copia imágenes, comparte archivos (Mac) y responde en privado desde un grupo.
 - **Personas y grupos:** pulsa la foto, el nombre, una mención o una cita para ver la ficha; la info del grupo muestra descripción, creador, miembros con buscador, permisos, comunidad, fotos, documentos, enlaces y el mensaje fijado.
-- **Adjuntos con vista previa:** arrastra o usa «+», hasta 20 archivos; nada se envía hasta que lo confirmas.
+- **Menciones en grupos:** escribe `@` al inicio o tras un espacio y elige a quién mencionar con flechas, Enter, Tab, Esc o ratón; la lista se filtra por nombre o número sin distinguir tildes y se coloca encima de avisos, citas y adjuntos, recolocándose si aparecen o desaparecen. No ofrece a la propia persona, no repite el número cuando el nombre ya es ese número y los nombres largos se ven en dos líneas con el nombre completo al pasar el ratón y para lectores de pantalla. El mensaje llega con la mención real (teléfono o LID) y, si borras o cambias su texto, deja de contar. También funciona en el pie de fotos, vídeos y documentos (no en audios). No hay lista en chats directos ni canales.
+- **Adjuntos con vista previa:** arrastra o usa «+», hasta 20 archivos; nada se envía hasta que lo confirmas. Audios `.ogg`/`.opus`, `.mp3`, `.wav` y `.m4a`; fotos, vídeos y documentos (`.pdf`, `.txt`, `.csv`, `.md`, `.json`, `.zip` y formatos de oficina). El contenido real decide: scripts, ejecutables y archivos disfrazados se rechazan; los documentos de texto pueden contener etiquetas HTML o `<script>` como texto, y solo se rechazan si son HTML de verdad o empiezan por `#!`. Si algo no vale, dice si es formato no admitido, demasiado grande (64 MB en fotos y vídeos; 100 MB en audios y documentos) o sin conexión, y cuántos archivos no se añadieron. Los audios propios muestran su duración cuando se puede calcular.
+- **Pegar imágenes:** copia una o varias imágenes (PNG, JPEG o WebP; en Mac también TIFF, que se convierte a PNG) y pulsa Cmd+V o Ctrl+V en el chat; también vale copiarlas desde Finder o el gestor de archivos. Se añaden a la bandeja con vista previa, hasta 20, y nada se envía hasta pulsar Enviar. Si copias solo texto normal, se pega el texto. Límite de 64 MB por imagen (el PNG resultante de un TIFF de Mac también debe caber en 64 MB); no se puede pegar al editar, grabando voz, en canales o con la bandeja llena. Si el portapapeles tarda más de 5 s en Linux, avisa con el error de pegado.
+- **Adjuntos fallidos:** si un adjunto (foto, vídeo, audio, documento o imagen pegada) no se puede enviar, se guarda una copia privada **sin cifrar** en los datos de la app, igual que `chats.db`. Al volver a abrir la app o el chat aparece otra vez con Reintentar y Descartar; nunca se reenvía solo. Límites: hasta 50 archivos y 1 GB por cuenta, dejando 1 GB libre en el disco. Se borra al enviarse, descartarse o cerrar sesión; al cambiar de cuenta deja de mostrarse y se limpia al abrir chats. **Borrar caché** no lo elimina. Las notas de voz no se conservan.
+- **Borradores:** los textos sin enviar se conservan por chat al cerrar la app, también sus menciones. Se guardan en `chats.db`, sin cifrar, igual que los chats; **Borrar caché** no los elimina. Al bloquear se ocultan hasta desbloquear; al cerrar sesión se borran de este equipo. Si el cierre de sesión no se confirma, se conservan y puedes reintentarlo.
 - **Menú con clic derecho** (o Shift+F10): marcar, fijar, silenciar, archivar y ver información.
 - **Galería y destacados**, y un panel de información de cada chat.
 - **En línea, escribiendo y última vez**, solo cuando WhatsApp lo informa.
@@ -103,8 +109,8 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 | **Permisos de archivos** | Carpetas `0700` y archivos de datos `0600`. La interfaz tiene permisos Tauri mínimos. |
 | **CSP** | No se cargan scripts ni imágenes remotas. Los enlaces se abren en tu navegador. |
 | **Visto** | Puedes apagar las confirmaciones de lectura: el visto se sincroniza solo con tus dispositivos. |
-| **Cerrar sesión** | Borra sesión, chats, avatares y caché, sobrescribiendo lo borrado. |
-| **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. Descarga sola la versión nueva (se puede apagar) y nunca reinicia por su cuenta. |
+| **Cerrar sesión** | Borra sesión, chats, avatares, borradores, adjuntos fallidos y caché, sobrescribiendo lo borrado. |
+| **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. En Mac y AppImage descarga sola la versión nueva (se puede apagar); en `.deb`, `.rpm` y Arch instala al pulsar **Actualizar**, con la contraseña que pide el sistema (la app no la ve). Nunca reinicia por su cuenta. |
 | **Sin relación oficial** | Proyecto no oficial: no tiene relación con WhatsApp ni con Meta. |
 | **Avisos y registros** | Por defecto el aviso no muestra nombre ni texto. No se registran mensajes, números, QR ni tokens. |
 
@@ -112,7 +118,7 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 
 | Límite | Qué significa |
 | :--- | :--- |
-| **`session.db` y `chats.db` sin cifrar** | Quien entre en tu cuenta del equipo puede leerlas. El PIN no cifra el disco. |
+| **`session.db`, `chats.db` y copias de adjuntos sin cifrar** | Quien entre en tu cuenta del equipo puede leerlas; `chats.db` incluye los borradores de texto y sus menciones, y los datos de la app guardan copias de adjuntos fallidos y pendientes. El PIN no cifra el disco. |
 | **Firma ad hoc en Mac** | Sin certificado propio y sin notarizar: macOS la bloquea la primera vez. |
 | **No oficial** | Riesgo para la cuenta, y WhatsApp puede romper la compatibilidad. |
 | **Copias anteriores** | El borrado no alcanza copias de seguridad ni instantáneas del sistema. |
@@ -147,7 +153,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > Quien ya tenía la app (1.0.1 o anterior) y actualiza desde ella conserva su archivo `WhatsApp.app` y el nombre «WhatsApp», que puede cambiar en **Ajustes > Apariencia**. Una instalación nueva es `KiubApp.app` y convive con la app oficial.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `KiubApp_1.2.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
+1. Descarga `KiubApp_1.3.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -156,7 +162,9 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 ### Linux
 
 > [!IMPORTANT]
-> **Linux todavía no se ha probado en un equipo real.**
+> **Linux usa solo Wayland.** La app necesita una sesión Wayland real: comprueba que exista el socket de `WAYLAND_DISPLAY` (ruta absoluta o dentro de `XDG_RUNTIME_DIR`; si falta, prueba `wayland-0`) o que esté `WAYLAND_SOCKET`; no basta `XDG_SESSION_TYPE=wayland`. En X11 o XWayland muestra un aviso claro y se cierra sin abrir ventana. El AppImage también arranca en Wayland sin variables tuyas.
+>
+> La app se ha abierto y usado en **CachyOS con KDE Plasma, Wayland y NVIDIA**. Las demás distribuciones de la tabla solo se prueban en contenedores.
 
 Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest). Si la página da **error 404**, el repositorio no es público: inicia sesión en GitHub con una cuenta que tenga acceso.
 
@@ -174,9 +182,9 @@ Solo x86_64. Descarga con el navegador desde la [página de la última versión]
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.2.0: `KiubApp_1.2.0_amd64.deb`, `KiubApp-1.2.0-1.x86_64.rpm`, `kiubapp-1.2.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.2.0_amd64.AppImage`. La columna «Prueba automática» indica dónde instala, abre 20 segundos sin vincular cuenta y desinstala el workflow, dentro de un contenedor. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.3.0: `KiubApp_1.3.0_amd64.deb`, `KiubApp-1.3.0-1.x86_64.rpm`, `kiubapp-1.3.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.3.0_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
-El `.rpm` no está firmado (comprueba el archivo con `SHA256SUMS`). En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
+Los paquetes no llevan firma de la distribución (el `.rpm` no está firmado como paquete; comprueba la descarga con `SHA256SUMS`). El actualizador comprueba además la firma del manifiesto y del paquete antes de instalarlo. En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
 **AppImage:** descárgalo, dale permiso de ejecución (clic derecho > **Propiedades** > permitir ejecutar como programa) y ábrelo con doble clic. Para verlo en el menú de aplicaciones con su icono, descarga también `kiubapp.sh` y ejecuta `bash kiubapp.sh install ./KiubApp_*_amd64.AppImage`. Puede hacer falta FUSE 2 (`libfuse2` o `fuse2`). `kiubapp.sh` acepta igual el `.deb`, el `.rpm` y el paquete de Arch.
 
@@ -190,12 +198,12 @@ En Linux los botones de la ventana van integrados en la esquina de la app, sin b
 
 **Fluidez alta (experimental, apagada):** con NVIDIA en Wayland la app se desplaza a 60 Hz. En **Ajustes > Apariencia** se puede encender para ir hasta 120 Hz; gasta más GPU y se aplica al reiniciar.
 
-**Aspecto según el escritorio.** Nada de esto está probado todavía en un equipo real: la columna dice lo que la app intenta hacer.
+**Aspecto según el escritorio.** La app se ha abierto y usado en CachyOS con KDE Plasma (Wayland y NVIDIA); no se ha comprobado cada efecto de esta tabla en un equipo real. La columna «Probado» dice lo que se ha comprobado aparte.
 
 | Escritorio | Transparencia | Desenfoque detrás | Probado |
 |---|---|---|---|
-| KDE Plasma (Wayland o X11) | Sí | Sí, lo pide la app a KWin | No |
-| Hyprland, SwayFX, X11 con picom | Sí | Solo si tu escritorio desenfoca; activa **Mi escritorio ya desenfoca el fondo** | No |
+| KDE Plasma (Wayland) | Sí | Sí, lo pide la app a KWin | No |
+| Hyprland, SwayFX | Sí | Solo si tu escritorio desenfoca; activa **Mi escritorio ya desenfoca el fondo** | No |
 | GNOME, Cinnamon, Xfce, MATE, LXQt, Sway, COSMIC, niri, i3 | Sí, si hay compositor | Solo si el compositor lo anuncia (`ext-background-effect-v1`) | No |
 | Sin compositor o sin aceleración por GPU | No, fondo sólido | No | No |
 
@@ -226,29 +234,29 @@ En los escritorios en mosaico y sin bandeja, cerrar la ventana no sale de la app
 
 ## Actualizar
 
-- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, abre la página de la versión con el botón **Ver versiones en GitHub** (desde la 1.0.1 se llama **Descargar la nueva versión**). Descarga el archivo de tu distribución e instálalo como la primera vez.
-- **AppImage:** se actualiza desde la propia app. A mano: descarga el nuevo y sustituye el anterior (o `bash kiubapp.sh update ./archivo.AppImage`).
+- **Instalación `.deb`, `.rpm` o de Arch:** en **Ajustes > Acerca de > Actualizaciones**, pulsa **Buscar actualizaciones** y luego **Actualizar**. Escribe la contraseña del sistema cuando la pida y, al terminar, pulsa **Reiniciar para actualizar**. Si algo falla, sigues en tu versión y **Descargar la nueva versión** abre GitHub como respaldo.
+- **AppImage:** se actualiza desde la propia app con **Descargar e instalar**. A mano: descarga el nuevo y sustituye el anterior (o `bash kiubapp.sh update ./archivo.AppImage`).
 
 <details>
-<summary><b>Actualizar desde la propia app (macOS y AppImage)</b></summary>
+<summary><b>Actualizar desde la propia app (macOS, AppImage y paquetes de Linux)</b></summary>
 
-> Funciona desde la **1.0.1**, que se instala a mano (la 1.0.0 no lleva la clave de firma); las versiones siguientes ya llegan desde la app.
+> En macOS y AppImage funciona desde la **1.0.1**, que se instala a mano (la 1.0.0 no lleva la clave de firma); las versiones siguientes ya llegan desde la app. En `.deb`, `.rpm` y Arch el botón **Actualizar** llega con la **1.3.0**, que se instala a mano: desde ella se actualizan las versiones siguientes con el botón.
 
-La actualización integrada funciona en macOS (`.app`) y en Linux cuando la app se abrió desde el AppImage. Las instalaciones `.deb`, `.rpm` y de Arch no se actualizan solas: el botón **Descargar la nueva versión** abre en el navegador la página de la versión. En modo de desarrollo se puede buscar, pero no instalar.
+La actualización integrada funciona en macOS (`.app`), en Linux con el AppImage y, desde la 1.3.0, en `.deb`, `.rpm` y Arch con el botón **Actualizar**: descarga el paquete firmado de tu distribución, pide la contraseña del sistema y lo instala con `apt`, `dnf`/`zypper` o `pacman`. La **Actualización automática** de fondo sigue solo en Mac y AppImage; en los paquetes el botón es manual. En modo de desarrollo se puede buscar, pero no instalar.
 
 **Con el repositorio público no hace falta ningún permiso:** pulsa **Buscar actualizaciones** y ya está. Los pasos 1 y 2 solo son necesarios si el repositorio es privado; en ese caso la búsqueda ofrece **Configurar permiso**.
 
 1. En GitHub crea un **permiso de GitHub** de solo lectura: **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Elige como propietario `iPapiDiego`, acceso **Only select repositories > `iPapiDiego/kiubapp`** y permiso **Contents: Read-only** (el permiso de metadatos se añade solo). Cópialo.
 2. En la app abre **Ajustes > Acerca de > Actualizaciones > Permiso de GitHub**, pega el permiso y pulsa **Guardar**. La app lo comprueba contra GitHub y lo guarda en el llavero del sistema; el botón **Quitar** lo borra. La interfaz solo sabe si hay permiso o no, nunca lo muestra de vuelta.
-3. Pulsa **Buscar actualizaciones**. Si hay una versión más nueva y firmada, aparece **Descargar e instalar**; al terminar, **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
+3. Pulsa **Buscar actualizaciones**. Si hay una versión más nueva y firmada, aparece **Descargar e instalar** en Mac y AppImage, o **Actualizar** en `.deb`, `.rpm` y Arch; en los paquetes, escribe la contraseña del sistema cuando la pida y, al terminar, pulsa **Reiniciar para actualizar**. La app espera a que terminen los envíos pendientes, cierra el motor ordenadamente sin cerrar sesión y se reinicia.
 4. Con **Buscar al iniciar** (activado) la app mira si hay versión nueva al abrirse, una vez al día mientras siga abierta y, si ya toca, cuando el equipo despierta o la desbloqueas. Si no hay Internet lo reintenta a la hora, hasta tres veces; después, al día siguiente.
-5. Con **Actualizar automáticamente** (activado) la descarga y la instala sola, por detrás. No reinicia ni te interrumpe: aparece «Actualización lista» y entra cuando pulses **Reiniciar para actualizar** o cuando cierres y vuelvas a abrir la app. Si lo apagas, solo avisa. Necesita **Buscar al iniciar**.
+5. Con **Actualizar automáticamente** (activado; solo Mac y AppImage) la descarga y la instala sola, por detrás. No reinicia ni te interrumpe: aparece «Actualización lista» y entra cuando pulses **Reiniciar para actualizar** o cuando cierres y vuelvas a abrir la app. Si lo apagas, solo avisa. Necesita **Buscar al iniciar**. En los paquetes `.deb`, `.rpm` y Arch este interruptor no aparece.
 
 Si el permiso guardado caduca y el repositorio es público, la app sigue sin él, lo avisa y no lo borra. GitHub limita las consultas sin permiso (60 por hora y dirección IP): si se agotan, la app lo dice y lo reintenta más tarde.
 
-No empieza con la app bloqueada ni mientras suena una llamada, grabas o envías algo. Tampoco instala sola si la carpeta de la app no permite escribir (pediría la contraseña de administrador) o falta espacio: lo dice y deja el botón **Descargar e instalar**. Los paquetes `.deb`, `.rpm` y de Arch solo avisan.
+No empieza con la app bloqueada ni mientras suena una llamada, grabas o envías algo. En Mac y AppImage tampoco instala sola si la carpeta de la app no permite escribir (pediría la contraseña de administrador) o falta espacio: lo dice y deja el botón **Descargar e instalar**. En `.deb`, `.rpm` y Arch no hay instalación automática de fondo: se instala al pulsar **Actualizar** y la contraseña la pide el sistema por polkit; la app no la ve. Si falla (sin conexión, firma, permiso cancelado, dependencias o gestor ocupado), sigues en tu versión y **Descargar la nueva versión** abre GitHub como respaldo.
 
-La app solo acepta versiones firmadas con la clave pública configurada en `plugins.updater.pubkey` y solo descarga desde HTTPS de la API y los servidores de descargas de GitHub.
+La app solo acepta versiones firmadas con la clave pública configurada en `plugins.updater.pubkey` y solo descarga desde HTTPS de la API y los servidores de descargas de GitHub. La firma minisign la comprueba la app antes de instalar; después, ya con tu autorización de administrador, el ayudante comprueba que la copia coincide con la suma SHA-256 que le pasa la app, su nombre y su arquitectura.
 
 </details>
 
@@ -314,8 +322,9 @@ La caché guarda los archivos multimedia ya descargados (fotos, vídeos, audios,
 
 - **Ajustes > Almacenamiento** muestra el uso total de la caché sobre su límite de **10 GB**, el desglose por tipo (fotos, vídeos, audios, documentos y otros) con una barra de colores, y aparte lo que ocupan los chats y la sesión. El desglose se lee también con colores distinguibles para daltonismo y contraste suficiente.
 - La caché se gestiona como LRU: al superar los 10 GB se borra lo más antiguo. También intenta dejar libre al menos 1 GB en el disco y, si hay poco espacio, borra solo lo necesario; si aun así no cabe un archivo, lo rechaza sin dejar temporales. Cada archivo tiene un máximo de 100 MiB.
-- **Borrar caché** (con confirmación) vacía la caché multimedia sin borrar los chats ni cerrar sesión. Las fotos se vuelven a descargar al abrirlas.
-- Cerrar sesión y borrar datos elimina además la sesión, los chats, los avatares y la caché. Funciona aunque no haya conexión: en ese caso la app te pide que quites también este dispositivo desde tu teléfono, en Dispositivos vinculados. Para volver a usarla hay que escanear el QR y sincronizar de nuevo.
+- **Borrar caché** (con confirmación) vacía la caché multimedia sin borrar los chats ni cerrar sesión. Las fotos se vuelven a descargar al abrirlas. Los borradores de texto viven en `chats.db`, no en la caché: no se borran con esta acción, sino al cerrar sesión.
+- Los adjuntos pendientes y fallidos se guardan en los datos privados de la app, no en la caché: **Borrar caché** tampoco los elimina. Los fallidos tienen un máximo de **50 archivos y 1 GB por cuenta**, dejando 1 GB libre en el disco, y se borran al enviarse, descartarse o cerrar sesión. Las notas de voz no se conservan.
+- Cerrar sesión y borrar datos elimina además la sesión, los chats, los borradores, los adjuntos fallidos, los avatares y la caché. Funciona aunque no haya conexión: en ese caso la app te pide que quites también este dispositivo desde tu teléfono, en Dispositivos vinculados. Para volver a usarla hay que escanear el QR y sincronizar de nuevo.
 
 </details>
 
@@ -335,8 +344,12 @@ No. Las comunidades existentes solo se muestran.
 
 ## Lo que no hace y lo que no se ha probado
 
-- **Linux real:** ni la app ni el script de instalación se han usado en un equipo Linux.
-- **Cuenta y teléfono reales:** reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
+- **Linux:** la app se ha abierto y usado en CachyOS con KDE Plasma, Wayland y NVIDIA; las demás distribuciones de la tabla solo se prueban en contenedores. El código de Linux ya compila en GitHub; el ayudante se probó con `apt`, `dnf`, `zypper` y `pacman` reales en contenedores (Ubuntu 22.04 y 24.04, Debian 12 y 13, Fedora, openSUSE Tumbleweed y Arch), incluida una actualización real desde un paquete anterior de prueba, y la app abre en Wayland sin pantalla. Sigue sin probar el botón **Actualizar** completo (descarga y contraseña) en un equipo real.
+- **Cuenta y teléfono reales:** reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, audios y documentos nuevos (también textos que mencionan HTML), menciones (también en pies de foto, vídeo y documento), acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
+- **Pegar imágenes:** las pruebas usan archivos y portapapeles simulados; no se ha usado el portapapeles real ni la app abierta. En Linux ya compila en GitHub; sigue sin probarse pegar imágenes en un escritorio Linux real.
+- **Adjuntos fallidos:** no se ha probado en la app real ni con una cuenta real; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador. Las notas de voz no se conservan.
+- **Menciones:** la lista se comprobó en el navegador (modo demo), no en la app nativa ni en WebKitGTK.
+- **Borradores:** no se han usado en la app real; el bloqueo, la salida y la recuperación se prueban con un escritor y un supervisor simulados. Al bloquear o salir se pueden perder hasta los últimos 150 ms de escritura que aún no habían llegado a Rust.
 - **Publicación y actualización reales:** no se ha probado de principio a fin una actualización desde la app.
 - **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
 - Las bases locales todavía no están cifradas. El historial puede llegar incompleto: lo decide WhatsApp.
@@ -375,7 +388,7 @@ bun run build
 | `scripts/build-macos.sh` | Genera y verifica el `.dmg` para Apple Silicon. |
 | `scripts/build-sidecar.sh` | Genera `src-tauri/binaries/wa-sidecar-<triple>`. |
 
-El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) ejecuta en Ubuntu y macOS las pruebas, tipos, build, Go, Rust y el empaquetado Linux sin firmar (`.deb` y AppImage como artefacto `linux-bundles`). El workflow [`.github/workflows/release.yml`](./.github/workflows/release.yml) solo se lanza a mano o al subir una etiqueta `v*`.
+El workflow [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) ejecuta en Ubuntu y macOS las pruebas (incluidas las del ayudante de actualización, `scripts/linux/test-update-helper*.sh`), tipos, build, Go, Rust y el empaquetado Linux sin firmar (`.deb` y AppImage como artefacto `linux-bundles`). El workflow [`.github/workflows/release.yml`](./.github/workflows/release.yml) solo se lanza a mano o al subir una etiqueta `v*`.
 
 ## Estructura
 
@@ -418,7 +431,7 @@ Se hace una sola vez y lo hace el dueño del repositorio en su Terminal, sin peg
 
 1. Genera el par de claves fuera del repositorio: `bunx tauri signer generate -w ~/.tauri/whatsapp-app.key`. Te pedirá una contraseña para la clave privada. Guarda una copia segura de la clave privada y de la contraseña; si se pierden, las versiones nuevas no podrán actualizar a las instaladas.
 2. Copia **todo el contenido** del archivo público `~/.tauri/whatsapp-app.key.pub` dentro de `src-tauri/tauri.conf.json`, en `plugins.updater.pubkey` (una sola línea entre las comillas). El repositorio ya la trae puesta; si generas otra, las apps instaladas con la anterior no podrán actualizarse solas.
-3. La clave privada nunca se sube al repositorio. El archivo `scripts/release/latest-json.ts` prepara `latest.json` con las URLs de la API de GitHub y los artefactos firmados; `release.yml` lo sube al borrador junto con `.app.tar.gz`, `.app.tar.gz.sig` y `.AppImage.sig`.
+3. La clave privada nunca se sube al repositorio. El archivo `scripts/release/latest-json.ts` prepara `latest.json` con las URLs de la API de GitHub y los artefactos firmados; `release.yml` lo sube al borrador junto con `.app.tar.gz`, `.app.tar.gz.sig`, `.AppImage.sig`, los `.deb.sig`, `.rpm.sig` y `.pkg.tar.zst.sig` de los paquetes que pasaron sus pruebas. `latest.json` incluye los targets `darwin-aarch64`, `linux-x86_64` (AppImage) y `linux-x86_64-deb`, `linux-x86_64-rpm` y `linux-x86_64-pacman` para los paquetes de Linux.
 
 ### 3. Secretos en GitHub (solo por nombre)
 
@@ -447,7 +460,7 @@ Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el
 ### 5. Publicar la versión
 
 1. Iguala la versión en `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` y `src-tauri/tauri.conf.json`, y anota los cambios en [`CHANGELOG.md`](./CHANGELOG.md). Comprueba que coinciden con `scripts/check-version.sh vX.Y.Z` (la etiqueta debe ser `vX.Y.Z`).
-2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch, AppImage con su `.AppImage.sig`), prueba el arranque en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso) y crea un **borrador** con los instaladores, `kiubapp.sh`, `SHA256SUMS` y `latest.json`. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
+2. Sube una etiqueta `vX.Y.Z` o lanza **Actions > Release > Run workflow** a mano. El workflow `release.yml` construye macOS (`.dmg` y `.app.tar.gz` con su `.sig`) y Linux (`.deb`, `.rpm`, paquete de Arch y AppImage con su `.AppImage.sig`), prueba el arranque y el ayudante de actualización con el gestor real en contenedores limpios (si fallan el `.rpm` o el de Arch, la versión sale sin ese formato y con un aviso), firma los paquetes de Linux que pasaron sus pruebas y crea un **borrador** con los instaladores, `kiubapp.sh`, `SHA256SUMS` y `latest.json`. La casilla **Probar solo Linux** construye y prueba sin macOS ni borrador, para gastar menos minutos.
 3. Revisa el borrador y **publícalo** a mano. La app solo ve versiones publicadas: los borradores no aparecen como última versión.
 
 </details>
@@ -456,6 +469,6 @@ Crea el token fine-grained como se explica en [Actualizar](#actualizar) (solo el
 
 Este programa es **software libre con licencia GPL versión 3** (GPL-3.0-only), © 2026 Diego AP: puedes usarlo, estudiarlo, modificarlo y compartirlo. Si entregas a otra persona una copia, modificada o no, tiene que ser con esta misma licencia y dándole acceso al código fuente. Se entrega **sin ninguna garantía**. El texto completo está en [`LICENSE`](./LICENSE) y el titular en [`COPYRIGHT`](./COPYRIGHT).
 
-- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.2.0`).
+- **Código fuente de cada versión:** está en su etiqueta `vX.Y.Z` del repositorio (por ejemplo, `v1.3.0`).
 - **Componentes de terceros:** cada uno conserva su licencia; la lista revisada está en [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). El motor de WhatsApp usa `libsignal` (GPL-3.0) y whatsmeow (MPL-2.0).
 - **Proyecto no oficial:** no tiene relación con WhatsApp ni con Meta. «WhatsApp», su logotipo y «Meta» son marcas de sus dueños, y la licencia no da ningún derecho sobre ellas.

@@ -105,7 +105,10 @@ func (c *Client) reserveMedia(jid types.JID, a protocol.MediaArgs) (*store.Messa
 // deliverMedia sube y envía; el llamador marca failed si devuelve error.
 func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.MediaArgs, net *mediaNet, prior *store.Message) (any, error) {
 	if net == nil {
-		return nil, errors.New("unavailable")
+		if a.Seconds != nil {
+			return nil, errors.New("unavailable")
+		}
+		return nil, ErrOffline
 	}
 	data, mime, err := media.ReadUpload(*a.Path, *a.Kind)
 	if err != nil {
@@ -129,8 +132,11 @@ func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.
 		return nil, errors.New("invalid media")
 	}
 	imageWidth, imageHeight := applyUploadImageDimensions(body, data)
+	audioSeconds := uint32(0)
 	if a.Seconds != nil {
 		applyVoiceMetadata(body, *a.Seconds, a.Waveform)
+	} else if *a.Kind == "audio" {
+		audioSeconds = applyUploadAudioDuration(body, data, mime)
 	}
 	if body.ImageMessage != nil {
 		if preview := media.Thumbnail(data); preview != nil {
@@ -140,7 +146,7 @@ func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.
 		}
 	}
 	id, own := mediaMessageID(*a.ClientID), net.own
-	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: *a.Kind, Caption: a.Caption, Media: &store.Media{MIME: mime, Size: upload.FileLength, FileName: filepath.Base(*a.Path), Width: imageWidth, Height: imageHeight}, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
+	m := store.Message{ID: id, ChatJID: jid.String(), SenderJID: own.String(), SenderName: "Tú", FromMe: true, Timestamp: time.Now().Unix(), Kind: *a.Kind, Caption: a.Caption, Media: &store.Media{MIME: mime, Size: upload.FileLength, Duration: audioSeconds, FileName: filepath.Base(*a.Path), Width: imageWidth, Height: imageHeight}, Reactions: []store.Reaction{}, ClientID: *a.ClientID}
 	if a.Seconds != nil {
 		m.Kind = "voice"
 		m.Media.FileName = "Nota de voz.ogg"
@@ -167,6 +173,10 @@ func (c *Client) deliverMedia(parent context.Context, jid types.JID, a protocol.
 		} else if prior != nil && prior.Quoted != nil {
 			return nil, errors.New("original quote unavailable for retry")
 		}
+	}
+	if len(a.Mentions) > 0 {
+		applyMediaMentions(body, a.Mentions)
+		m.Mentions = append([]string(nil), a.Mentions...)
 	}
 	if err = c.chats.PutMessage(m); err != nil {
 		return nil, err

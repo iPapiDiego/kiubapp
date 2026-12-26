@@ -6,6 +6,7 @@ import type { UpdaterInstallKind, UpdaterPhase, UpdaterStatus } from '../types';
 
 export interface UpdaterView {
   check: { visible: boolean; label: string; disabled: boolean; action: 'check' | 'configure' };
+  install: { visible: boolean; label: string };
   release: { visible: boolean; label: string };
   /** Sustituye al texto de la fase cuando esta no explica qué pasa. */
   phaseText: string | null;
@@ -86,6 +87,7 @@ export function shouldDisableCheck(status: UpdaterStatus): boolean {
 function unconfiguredView(installKind: UpdaterInstallKind): UpdaterView {
   return {
     check: { visible: false, label: '', disabled: true, action: 'check' },
+    install: { visible: false, label: 'Descargar e instalar' },
     release: { visible: true, label: 'Ver versiones en GitHub' },
     phaseText: UNCONFIGURED_BY_KIND[installKind] ?? UNCONFIGURED_TEXT,
     showLastCheck: false,
@@ -127,15 +129,20 @@ function autoView(status: UpdaterStatus): UpdaterView['auto'] {
 export function updaterView(status: UpdaterStatus): UpdaterView {
   if (!status.configured) return unconfiguredView(status.installKind);
   const deb = status.installKind === 'linuxDeb';
+  const packageAvailable = deb && status.canInstall && !!status.packageFamily;
   return {
     check: checkView(status),
-    release: { visible: deb, label: 'Descargar la nueva versión' },
+    install: {
+      visible: !!status.update && status.phase === 'available' && status.canInstall,
+      label: deb ? 'Actualizar' : 'Descargar e instalar',
+    },
+    release: { visible: deb && (!packageAvailable || status.phase === 'error') && !['downloading', 'verifying', 'installing', 'ready'].includes(status.phase), label: 'Descargar la nueva versión' },
     phaseText: null,
     showLastCheck: true,
     showStartup: true,
     startupHint: STARTUP_HINT,
     showDevNotice: status.installKind === 'development',
-    showDebNotice: deb,
+    showDebNotice: deb && !packageAvailable,
     auto: autoView(status),
     autoNotice:
       status.phase === 'available' ? (AUTO_BLOCKED[status.autoBlocked ?? ''] ?? null) : null,
