@@ -4,10 +4,13 @@
 //! nunca cruzan la IPC. La lectura solo se pide desde el gesto de pegar.
 use super::super::staging::{DropState, Item};
 use super::*;
+#[cfg(target_os = "macos")]
 use crate::services::cache::ensure_private_dir;
+#[cfg(any(target_os = "macos", test))]
+use std::fs;
 #[cfg(any(target_os = "linux", test))]
 use std::time::Duration;
-use std::{borrow::Cow, fs, path::Path};
+use std::{borrow::Cow, path::Path};
 
 #[path = "wa_paste_clipboard.rs"]
 mod clipboard;
@@ -20,6 +23,7 @@ pub(super) async fn read_clipboard(app: &AppHandle) -> ClipboardRead {
 /// Límite de las fotos pegadas (64 MiB), igual que en el resto de adjuntos.
 pub(super) const MAX_PASTE_BYTES: u64 = 64 * 1024 * 1024;
 /// TIFF sin comprimir (p. ej. capturas 6K de ~81 MB) antes de convertirlo a PNG.
+#[cfg(any(target_os = "macos", test))]
 pub(super) const MAX_TIFF_BYTES: u64 = 256 * 1024 * 1024;
 /// Lado máximo admitido para evitar imágenes desorbitadas.
 const MAX_IMAGE_SIDE: u32 = 12_000;
@@ -205,6 +209,7 @@ pub(super) fn text_reply(text: String) -> Value {
 }
 
 /// El límite de memoria ampliado solo se aplica al TIFF antes de convertirlo.
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn tiff_input_allowed(len: u64) -> bool {
     len <= MAX_TIFF_BYTES
 }
