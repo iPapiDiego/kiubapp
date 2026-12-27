@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { indicatorDialog } from '../../../scripts/presentation-layer';
   import { onMount, tick } from 'svelte';
   import type { Chat } from '../../../types/wa';
   import { waForwardBlocked } from '../../../lib/tauri/forward';
@@ -74,6 +75,7 @@
 </script>
 
 <dialog
+  {@attach indicatorDialog}
   bind:this={dialog}
   aria-labelledby="forward-title"
   class="forward-dialog glass-menu m-auto w-full max-w-md flex-col gap-gutter-sm rounded-2xl p-gutter-lg text-on-surface"
@@ -103,7 +105,7 @@
   {/if}
   {#if confirming}
     <ul class="min-h-0 flex-1 overflow-y-auto font-body text-body-md">
-      {#each selected as chat (chat.jid)}<li class="truncate py-0.5" dir="auto">{chat.name}</li>{/each}
+      {#each selected as chat (chat.jid)}<li data-private class="truncate py-0.5" dir="auto">{chat.name}</li>{/each}
     </ul>
   {:else}
     <input

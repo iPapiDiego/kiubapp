@@ -185,7 +185,7 @@
 
 <article bind:this={cardEl} class={cardClass} aria-label={label}>
   <div class="flex items-center justify-between gap-gutter-md">
-    <div class="flex min-w-0 items-center gap-gutter-sm">
+    <div class="flex min-w-0 items-center gap-gutter-sm" data-private>
       <span class="truncate font-title text-title-md text-primary">{senderName}</span>
       <span class="shrink-0 text-body-sm text-on-surface-variant">{target}</span>
     </div>
@@ -203,6 +203,7 @@
         <Icon name="star_fill" class="h-4 w-4" />
       </button>
       <time
+        data-private
         class="font-body text-body-sm tabular-nums text-on-surface-variant"
         datetime={iso}>{time}</time
       >
@@ -213,13 +214,14 @@
     {#if preview}
       <img
         src={preview}
+        data-private
         alt=""
         loading="lazy"
         decoding="async"
         onerror={handlePreviewError}
         class="h-16 w-20 shrink-0 rounded-xl border border-glass-specular object-cover"
       />
-      <p class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
+      <p data-private class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
     {:else if isDocument}
       <span
         class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border
@@ -228,14 +230,14 @@
       >
         <Icon name="description" class="h-5 w-5" />
       </span>
-      <span class="flex min-w-0 flex-1 flex-col">
+      <span class="flex min-w-0 flex-1 flex-col" data-private>
         <span class="break-words font-title text-title-md text-on-surface">{text}</span>
         {#if docMeta}
           <span class="font-body text-body-sm tabular-nums text-on-surface-variant">{docMeta}</span>
         {/if}
       </span>
     {:else}
-      <p class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
+      <p data-private class="min-w-0 flex-1 break-words text-body-md text-on-surface">{text}</p>
     {/if}
     {#if message.kind === 'image' && photoStatus}
       <span role="status" class="inline-flex items-center gap-1 font-body text-body-sm text-on-surface-variant">

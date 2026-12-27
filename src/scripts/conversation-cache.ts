@@ -3,10 +3,17 @@ import { onSaverChange } from './background-saver';
 
 export const CONVERSATION_CACHE_LIMIT = 20;
 
-/** En ahorro solo conserva el chat abierto. */
-export function trimWhileSaving(cache: ConversationCache, activeJid: () => string | undefined): () => void {
-  return onSaverChange((saving) => {
-    if (saving) cache.keepOnly(activeJid());
+/** En ahorro solo conserva los chats abiertos (uno o varios paneles). */
+export function trimWhileSaving(
+  cache: ConversationCache,
+  activeJids: () => string | undefined | readonly (string | null | undefined)[],
+  subscribe: (listener: (saving: boolean) => void) => () => void = onSaverChange,
+): () => void {
+  return subscribe((saving) => {
+    if (!saving) return;
+    const value = activeJids();
+    const keep = Array.isArray(value) ? value : [value];
+    cache.keepOnlyMany(keep.filter((jid): jid is string => typeof jid === 'string' && jid.length > 0));
   });
 }
 
@@ -46,7 +53,13 @@ export class ConversationCache {
 
   /** Suelta todos los chats guardados menos el indicado. */
   keepOnly(jid: string | undefined): void {
-    for (const key of [...this.entries.keys()]) if (key !== jid) this.entries.delete(key);
+    this.keepOnlyMany(jid ? [jid] : []);
+  }
+
+  /** Suelta todos los chats guardados menos los indicados (los paneles abiertos). */
+  keepOnlyMany(jids: readonly string[]): void {
+    const keep = new Set(jids);
+    for (const key of [...this.entries.keys()]) if (!keep.has(key)) this.entries.delete(key);
   }
 
   delete(jid: string): void {

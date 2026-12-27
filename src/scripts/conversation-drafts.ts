@@ -12,13 +12,30 @@ export function createConversationDrafts(native: boolean, current: (jid: string)
     getMentions: (jid, text) => mentionDrafts.load(jid, text),
     setMentions: (jid, text, entries) => mentionDrafts.save(jid, text, entries),
     isCurrent: current, isLocked: locked,
-    restored: () => window.dispatchEvent(new Event('wa-draft-restored')),
+    restored: (jid) => window.dispatchEvent(new CustomEvent('wa-draft-restored', { detail: { jid } })),
   });
-  return {
+  const api = {
     get: (jid: string) => drafts.get(jid),
     set: (jid: string, text: string) => { if (native) persisted.set(jid, text); else drafts.set(jid, text); },
     clear: (jid: string) => { clearMentionDrafts(jid); if (native) persisted.clear(jid); else drafts.clear(jid); },
+    /** Traslada el borrador y sus menciones cuando el sidecar fusiona un LID en su número. */
+    move: (from: string, to: string) => {
+      if (!from || !to || from === to) return;
+      const text = drafts.get(from);
+      if (!text) return;
+      const entries = mentionDrafts.load(from, text);
+      if (!drafts.get(to)) {
+        mentionDrafts.save(to, text, entries);
+        api.set(to, text);
+      }
+      api.clear(from);
+    },
     clearAll: () => { persisted.reset(); drafts.clearAll(); clearMentionDrafts(); },
+    hold: (jid: string, id: string, text: string) => {
+      persisted.hold(jid, id, text, mentionDrafts.load(jid, text));
+    },
+    unhold: (jid: string, id: string) => persisted.unhold(jid, id),
+    restore: (jid: string, id: string) => persisted.restore(jid, id),
     open: (jid: string) => { if (native) persisted.open(jid); },
     connected: (jid: string | undefined) => { if (native) persisted.connected(jid); },
     flush: (jid: string) => { if (native) persisted.flush(jid); },
@@ -26,4 +43,5 @@ export function createConversationDrafts(native: boolean, current: (jid: string)
     start: () => { if (native) void persisted.start(); },
     dispose: () => { if (native) persisted.dispose(); },
   };
+  return api;
 }

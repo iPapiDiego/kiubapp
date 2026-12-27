@@ -91,6 +91,20 @@ pub fn handle_run_event(app: &tauri::AppHandle, event: &tauri::RunEvent) {
     let _ = (app, event);
 }
 
+/// Raíces del sistema que son enlaces simbólicos conocidos solo en macOS
+/// (`/tmp`, `/var` y `/etc` apuntan a `/private`).
+pub(crate) fn is_system_path_link(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        matches!(path.to_str(), Some("/tmp" | "/var" | "/etc"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 /// Devuelve el identificador de la plataforma actual.
 pub fn current_platform() -> &'static str {
     if cfg!(target_os = "macos") {

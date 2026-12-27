@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { indicatorDialog } from '../../../scripts/presentation-layer';
   import Icon from '../../ui/Icon.svelte';
 
   interface Props {
@@ -35,6 +36,7 @@
 </script>
 
 <dialog
+  {@attach indicatorDialog}
   bind:this={dialogEl}
   aria-labelledby="profile-qr-title"
   aria-modal="true"
@@ -73,6 +75,7 @@
           {#if png && !error}
             <img
               src={png}
+              data-private
               width="240"
               height="240"
               alt="Código QR de contacto de WhatsApp"

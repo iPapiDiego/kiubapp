@@ -3,6 +3,7 @@ import { onSaverChange } from './background-saver';
 import type { Attachment, Message, MediaSource } from '../types/wa';
 import { waMessageThumb, waMediaOpen, waMediaSaveAs, waOpenDocument } from '../lib/tauri/wa';
 import { messageIdForClient, messagePreview } from './conversation-logic';
+import { richCopyText } from './rich-message';
 
 export type SendKind = 'image' | 'video' | 'audio' | 'document';
 
@@ -201,6 +202,8 @@ export { formatFileSize } from './attachment-send';
 
 export function copyTextFor(message: Message): string {
   if (message.kind === 'deleted') return '';
+  const rich = richCopyText(message);
+  if (rich) return rich;
   return (message.text ?? message.caption ?? '').trim();
 }
 

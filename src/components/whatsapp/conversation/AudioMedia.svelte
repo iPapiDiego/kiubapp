@@ -67,7 +67,7 @@
   }
 </script>
 
-<div class="audio-card flex min-w-0 max-w-full flex-col gap-gutter-xs">
+<div data-private class="audio-card flex min-w-0 max-w-full flex-col gap-gutter-xs">
   <div class="flex min-w-0 max-w-full items-center gap-gutter-sm">
     <button
       type="button"

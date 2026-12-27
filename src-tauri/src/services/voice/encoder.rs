@@ -80,7 +80,7 @@ impl VoiceEncoder {
 
     /// Accept interleaved input and mix all channels before resampling.
     pub fn push(&mut self, input: &[f32], channels: usize) -> Result<bool, ()> {
-        if channels == 0 || input.len() % channels != 0 {
+        if channels == 0 || !input.len().is_multiple_of(channels) {
             return Err(());
         }
         for frame in input.chunks_exact(channels) {
@@ -121,7 +121,7 @@ impl VoiceEncoder {
     fn push_sample(&mut self, sample: f32) -> Result<(), ()> {
         self.peak = self.peak.max(sample.abs());
         self.samples += 1;
-        if self.samples % 4_800 == 0 {
+        if self.samples.is_multiple_of(4_800) {
             self.peaks.push(self.peak);
             self.last_peak = self.peak;
             self.peak = 0.0;
@@ -161,7 +161,7 @@ impl VoiceEncoder {
         if self.samples == 0 {
             return Err(());
         }
-        if self.samples % 4_800 != 0 {
+        if !self.samples.is_multiple_of(4_800) {
             self.peaks.push(self.peak);
         }
         let target = self.samples + u64::from(self.pre_skip);

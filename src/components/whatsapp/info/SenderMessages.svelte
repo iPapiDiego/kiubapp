@@ -47,9 +47,9 @@
   <ul class="flex flex-col">
     {#each results as result (result.id)}
       <li>
-        <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(result.id)}>
-          <span dir="auto" class="min-w-0 flex-1 truncate font-body text-body-sm">{result.snippet}</span>
-          <span class="shrink-0 font-body text-body-sm text-on-surface-variant">{formatChatTime(result.timestamp, now)}</span>
+        <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(result.id, chatJid)}>
+          <span dir="auto" data-private class="min-w-0 flex-1 truncate font-body text-body-sm">{result.snippet}</span>
+          <span data-private class="shrink-0 font-body text-body-sm text-on-surface-variant">{formatChatTime(result.timestamp, now)}</span>
         </button>
       </li>
     {/each}

@@ -334,11 +334,17 @@ impl VoiceService {
     }
     /// Cancel the active capture if the shell changes its selected chat.
     pub fn cancel_if_chat_changed(&self, chat: Option<&str>) {
+        self.cancel_unless_kept(chat, None);
+    }
+    /// Cancela la captura si el chat de la grabación ya no está en su panel.
+    pub fn cancel_if_scope_changed(&self, active_chat: Option<&str>, voice_chat: Option<&str>) {
+        self.cancel_unless_kept(active_chat, voice_chat);
+    }
+    fn cancel_unless_kept(&self, active_chat: Option<&str>, voice_chat: Option<&str>) {
         if let Ok(mut inner) = self.inner.lock() {
-            let changed = inner
-                .session
-                .as_ref()
-                .is_some_and(|s| Some(s.chat.as_str()) != chat);
+            let changed = inner.session.as_ref().is_some_and(|session| {
+                !crate::services::split_input::keeps_voice(&session.chat, active_chat, voice_chat)
+            });
             if changed && Self::cancel_capture_locked(&mut inner) {
                 (self.emit)(inner.status.clone());
             }

@@ -3,14 +3,30 @@
   import type { Message } from '../../../types/wa';
   import { canDeleteForMe } from '../../../scripts/action-rules';
   import { chatActions } from '../../../scripts/chat-actions.svelte';
+  import { focusPanelComposer } from '../../../scripts/conversation-focus';
+  import { startExportPdf } from '../../../scripts/export-print.svelte';
   import { announce, forwarding } from '../../../scripts/forward.svelte';
-  import { canForward } from '../../../scripts/forward-logic';
+  import { canForward as messageCanForward } from '../../../scripts/forward-logic';
   import { messageSelection } from '../../../scripts/message-selection.svelte';
   import { MAX_SELECTED, selectedInOrder, selectionText } from '../../../scripts/selection-logic';
   import Icon from '../../ui/Icon.svelte';
 
-  interface Props { readOnly: boolean; onstar: (message: Message) => void }
-  let { readOnly, onstar }: Props = $props();
+  interface Props {
+    readOnly: boolean;
+    onstar: (message: Message) => void;
+    /** Raíz del panel: el foco y los diálogos se buscan dentro de ella. */
+    getRoot?: () => ParentNode | null;
+    /** Con dos paneles, Esc y el foco inicial solo actúan en el activo. */
+    active?: boolean;
+    /** Panel de solo lectura: no se reenvía desde aquí. */
+    canForward?: boolean;
+  }
+  let { readOnly, onstar, getRoot, active, canForward }: Props = $props();
+  const canSend = (): boolean => canForward !== false;
+  const scope = (): ParentNode => getRoot?.() ?? document;
+  const isActive = (): boolean => active !== false;
+  let mounted = false;
+  let wasActive = false;
 
   const BUTTON = 'inline-flex min-h-10 items-center gap-gutter-xs rounded-full px-gutter-md font-label '
     + 'text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container-high '
@@ -19,17 +35,25 @@
   let cancel = $state<HTMLButtonElement>();
   const count = $derived(messageSelection.count);
   const chosen = $derived(selectedInOrder(messageSelection.items));
-  const forwardable = $derived(chosen.some(canForward));
+  const forwardable = $derived(chosen.some(messageCanForward));
   const unstarred = $derived(chosen.filter((message) => !message.starred && message.status !== 'failed' && message.status !== 'pending'));
   const deletable = $derived(chosen.some(canDeleteForMe));
   const text = $derived(selectionText(messageSelection.items));
 
+  function focusMarked(): void {
+    void tick().then(() => {
+      const marked = scope().querySelector<HTMLElement>('[data-select-row][aria-checked="true"]');
+      (marked ?? cancel)?.focus({ preventScroll: true });
+    });
+  }
+
   function leave(): void {
     messageSelection.clear();
-    void tick().then(() => document.querySelector<HTMLElement>('.composer-input')?.focus());
+    if (isActive()) void tick().then(() => { focusPanelComposer(getRoot); });
   }
 
   function forward(): void {
+    if (!canSend()) return;
     forwarding.open(chosen);
   }
 
@@ -49,20 +73,31 @@
   }
 
   function onKey(event: KeyboardEvent): void {
+    if (!isActive()) return;
     // El selector de reenvío se cierra antes que la selección.
-    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || scope().querySelector('dialog[open]')) return;
     event.preventDefault();
     event.stopPropagation();
     leave();
   }
 
   onMount(() => {
+    mounted = true;
+    wasActive = isActive();
     window.addEventListener('keydown', onKey, true);
-    void tick().then(() => {
-      const marked = document.querySelector<HTMLElement>('[data-select-row][aria-checked="true"]');
-      (marked ?? cancel)?.focus({ preventScroll: true });
-    });
+    if (wasActive) focusMarked();
     return () => window.removeEventListener('keydown', onKey, true);
+  });
+
+  $effect(() => {
+    const now = active !== false;
+    if (!mounted) return;
+    if (now && !wasActive) {
+      wasActive = true;
+      focusMarked();
+    } else if (!now) {
+      wasActive = false;
+    }
   });
 </script>
 
@@ -79,7 +114,7 @@
     {count === 1 ? '1 seleccionado' : `${count} seleccionados`}
     {#if messageSelection.full}<span class="text-error"> · Máximo {MAX_SELECTED}</span>{/if}
   </p>
-  <button type="button" class={BUTTON} disabled={!forwardable} onclick={forward}>
+  <button type="button" class={BUTTON} disabled={!forwardable || !canSend()} onclick={forward}>
     <Icon name="forward" class="h-5 w-5 text-primary" /><span>Reenviar</span>
   </button>
   {#if !readOnly}
@@ -89,6 +124,9 @@
   {/if}
   <button type="button" class={BUTTON} disabled={!text} onclick={() => void copy()}>
     <Icon name="content_copy" class="h-5 w-5 text-primary" /><span>Copiar texto</span>
+  </button>
+  <button type="button" class={BUTTON} disabled={chosen.length === 0} onclick={() => void startExportPdf()}>
+    <Icon name="download" class="h-5 w-5 text-primary" /><span>Exportar a PDF</span>
   </button>
   {#if !readOnly}
     <button type="button" class={BUTTON} disabled={!deletable}

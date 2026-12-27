@@ -24,17 +24,17 @@
 
 <div class="relative h-24 shrink-0 {visual ? 'w-24' : 'w-48'}">
   {#if visual}
-    <button type="button" aria-label={`Abrir ${file.name}`} title={file.name}
+    <button type="button" data-private aria-label={`Abrir ${file.name}`} title={file.name}
       disabled={!file.preview} onclick={onopen}
       class="glass-field relative block h-full w-full overflow-hidden rounded-[16px] text-on-surface-variant
         focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
       {#if file.preview && !broken}
         {#if file.preview.mime.startsWith('video/')}
-          <video src={`${file.preview.url}#t=0.1`} muted playsinline preload="metadata" tabindex="-1"
+          <video data-private src={`${file.preview.url}#t=0.1`} muted playsinline preload="metadata" tabindex="-1"
             onloadedmetadata={readDuration} onerror={() => (broken = true)}
             class="pointer-events-none h-full w-full object-cover"></video>
         {:else}
-          <img src={file.preview.url} alt="" draggable="false" onerror={() => (broken = true)}
+          <img src={file.preview.url} data-private alt="" draggable="false" onerror={() => (broken = true)}
             class="h-full w-full object-cover" />
         {/if}
       {:else}
@@ -54,7 +54,7 @@
       {/if}
     </button>
   {:else}
-    <div title={file.name}
+    <div data-private title={file.name}
       class="glass-field flex h-full w-full items-center gap-gutter-sm rounded-[16px] py-2 pl-2.5 pr-8">
       <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
         <Icon name={file.kind === 'audio' ? 'music_note' : 'description'} class="h-5 w-5" />
@@ -76,7 +76,7 @@
     <Icon name="close" class="h-4 w-4" />
   </button>
   {#if file.error}
-    <span role="alert" title={file.error}
+    <span role="alert" data-private title={file.error}
       class="absolute bottom-1 left-1 inline-flex rounded-full bg-error-container p-0.5 text-on-error-container">
       <Icon name="error" class="h-4 w-4" />
       <span class="sr-only">{file.error}</span>

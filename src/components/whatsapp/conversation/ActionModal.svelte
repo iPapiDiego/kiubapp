@@ -1,10 +1,18 @@
 <script lang="ts">
+  import { indicatorDialog } from '../../../scripts/presentation-layer';
   import { onMount, tick } from 'svelte';
   import type { Snippet } from 'svelte';
   import { chatActions } from '../../../scripts/chat-actions.svelte';
+  import { focusPanelComposer } from '../../../scripts/conversation-focus';
 
-  interface Props { title: string; children: Snippet; buttons: Snippet }
-  let { title, children, buttons }: Props = $props();
+  interface Props {
+    title: string;
+    children: Snippet;
+    buttons: Snippet;
+    /** Raíz del panel: al cerrar, el foco vuelve a su cuadro y no al primero. */
+    getRoot?: () => ParentNode | null;
+  }
+  let { title, children, buttons, getRoot }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
 
@@ -16,12 +24,13 @@
     return () => {
       dialog?.close();
       if (before?.isConnected) before.focus({ preventScroll: true });
-      else document.querySelector<HTMLElement>('.composer-input')?.focus();
+      else focusPanelComposer(getRoot);
     };
   });
 </script>
 
 <dialog
+  {@attach indicatorDialog}
   bind:this={dialog}
   aria-labelledby="action-title"
   class="action-dialog glass-menu m-auto w-full flex-col gap-gutter-sm rounded-2xl p-gutter-lg text-on-surface"

@@ -17,11 +17,14 @@ import {
 export interface VoiceRecorderHost {
   native: boolean;
   platform: AppPlatform;
-  getMessages: () => Message[];
-  setMessages: (messages: Message[]) => void;
-  getReply: () => Message | null;
-  clearReply: () => void;
+  /** Con `jid`, lee el panel que muestra ese chat (aunque no sea el primero). */
+  getMessages: (jid?: string) => Message[];
+  setMessages: (messages: Message[], jid?: string) => void;
+  getReply: (jid?: string) => Message | null;
+  clearReply: (jid?: string) => void;
   scheduleDemo: (id: string, jid: string) => void;
+  /** La nota de ese chat no se pudo enviar (para avisar en su panel). */
+  onSendError?: (jid: string) => void;
 }
 
 const DEMO_TICK_MS = 100;
@@ -274,7 +277,7 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     }
     const jid = chatJid;
     if (!jid) return;
-    const reply = host.getReply();
+    const reply = host.getReply(jid);
     const replyId = reply?.id ?? null;
     const clientId = crypto.randomUUID();
     const elapsedMs = view.elapsedMs;
@@ -285,8 +288,8 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
       durationMs: elapsedMs,
       replyTo: reply,
     });
-    host.setMessages(upsertMessage(host.getMessages(), pending));
-    host.clearReply();
+    host.setMessages(upsertMessage(host.getMessages(jid), pending), jid);
+    host.clearReply(jid);
     const rev = ++revision;
     sessionJid = null;
     recovered = false;
@@ -305,9 +308,8 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
     try {
       const result = await waVoiceSend(clientId, replyId);
       if (disposed) return;
-      if (chatJid === jid) {
-        host.setMessages(reconcileSent(host.getMessages(), clientId, result.message));
-      }
+      // La nota es de su chat: se confirma en el panel que lo muestre, sea cual sea.
+      host.setMessages(reconcileSent(host.getMessages(jid), clientId, result.message), jid);
       if (view.phase === 'sending' || backgroundSending) {
         applyStatus({ state: 'idle', elapsed_ms: 0, level: 0 });
       } else {
@@ -316,11 +318,12 @@ export function createVoiceRecorder(host: VoiceRecorderHost) {
       }
     } catch {
       if (disposed) return;
+      host.setMessages(markVoiceFailed(host.getMessages(jid), clientId, jid, jid), jid);
+      host.onSendError?.(jid);
       const sameChat = chatJid === jid;
       backgroundSending = false;
       busyNotice = false;
       if (sameChat) {
-        host.setMessages(markVoiceFailed(host.getMessages(), clientId, chatJid, jid));
         if (view.phase === 'sending' || view.phase === 'idle') {
           view = { ...initialVoiceView(), error: 'failed' };
         }

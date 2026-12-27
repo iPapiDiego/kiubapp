@@ -8,6 +8,8 @@ Modificaciones realizadas para este proyecto: se normalizó el `viewBox` origina
 
 Archivos: `add.svg`, `add_a_photo.svg`, `archive.svg`, `arrow_back.svg`, `arrow_downward.svg`, `arrow_upward.svg`, `backspace.svg`, `beach_access.svg`, `call.svg`, `call_made.svg`, `call_received.svg`, `campaign.svg`, `chat.svg`, `chat_bubble_fill.svg`, `check.svg`, `check_circle.svg`, `chevron_right.svg`, `close.svg`, `content_copy.svg`, `data_object.svg`, `delete.svg`, `delete_sweep.svg`, `description.svg`, `devices.svg`, `directions_car.svg`, `done.svg`, `done_all.svg`, `donut_large.svg`, `download.svg`, `edit.svg`, `edit_square.svg`, `error.svg`, `event.svg`, `folder.svg`, `grid_view.svg`, `group_add.svg`, `groups.svg`, `image.svg`, `info.svg`, `keyboard.svg`, `lightbulb.svg`, `link.svg`, `location_on.svg`, `lock.svg`, `logout.svg`, `mic.svg`, `mood.svg`, `more_horiz.svg`, `more_vert.svg`, `movie.svg`, `music_note.svg`, `notifications.svg`, `palette.svg`, `pause.svg`, `perm_media.svg`, `person.svg`, `photo.svg`, `photo_camera.svg`, `photo_library.svg`, `play_arrow_fill.svg`, `play_circle.svg`, `push_pin.svg`, `qr_code.svg`, `reply.svg`, `restaurant.svg`, `schedule.svg`, `search.svg`, `sentiment_satisfied.svg`, `settings.svg`, `share.svg`, `sort.svg`, `star.svg`, `star_fill.svg`, `storage.svg`, `thumb_up.svg`, `unarchive.svg`, `verified_user.svg`, `videocam.svg`, `visibility_off.svg`, `volume_off.svg`, `volume_up.svg`.
 
+`sticker.svg` es un icono propio de KiubApp (no proviene de Material Symbols).
+
 Licencia original: https://github.com/google/material-design-icons/blob/master/LICENSE
 
 ## Apache License, Version 2.0

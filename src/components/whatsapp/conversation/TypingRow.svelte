@@ -13,7 +13,7 @@
       <span class="typing-dot h-1.5 w-1.5 rounded-full bg-primary/70"></span>
       <span class="typing-dot h-1.5 w-1.5 rounded-full bg-primary/40"></span>
     </span>
-    <span class="font-body text-body-sm text-on-surface-variant">
+    <span data-private class="font-body text-body-sm text-on-surface-variant">
       {text}
     </span>
   </div>

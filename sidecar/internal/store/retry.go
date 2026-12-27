@@ -8,13 +8,14 @@ type storedMessage struct {
 	RetryPayload    []byte `json:"retry_payload,omitempty"`
 	OriginalChatJID string `json:"original_chat_jid,omitempty"`
 	ServerID        int    `json:"newsletter_server_id,omitempty"`
+	PollAuthor      string `json:"poll_author,omitempty"`
 }
 
 func marshalStoredMessage(m Message) ([]byte, error) {
 	m.Clamp()
 	stored := storedMessage{
 		Message: m, RetryPayload: m.RetryPayload,
-		OriginalChatJID: m.OriginalChatJID, ServerID: m.ServerID,
+		OriginalChatJID: m.OriginalChatJID, ServerID: m.ServerID, PollAuthor: m.PollAuthor,
 	}
 	if stored.Message.Kind == "deleted" || stored.Message.Status == nil ||
 		(*stored.Message.Status != "pending" && *stored.Message.Status != "failed") {
@@ -24,6 +25,7 @@ func marshalStoredMessage(m Message) ([]byte, error) {
 	stored.Message.ClientID = ""
 	stored.Message.OriginalChatJID = ""
 	stored.Message.ServerID = 0
+	stored.Message.PollAuthor = ""
 	return json.Marshal(stored)
 }
 
@@ -36,6 +38,7 @@ func unmarshalStoredMessage(data []byte, m *Message) error {
 	m.RetryPayload = stored.RetryPayload
 	m.OriginalChatJID = stored.OriginalChatJID
 	m.ServerID = stored.ServerID
+	m.PollAuthor = stored.PollAuthor
 	m.Clamp()
 	return nil
 }

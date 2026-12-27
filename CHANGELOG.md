@@ -1,5 +1,58 @@
 # Cambios
 
+## 1.6.0 — 2026-12-27
+
+Esta versión salta de la 1.3.0 a la 1.6.0: reúne los cambios preparados para las tres versiones.
+
+### Antes de actualizar
+
+- **Los chats se cifran una sola vez:** la primera vez que abras la 1.6.0, la app muestra «Protegiendo tus chats…» y cifra las bases de datos con una clave nueva que guarda en el llavero del sistema. Puede tardar unos minutos; no cierres la app mientras termina.
+- **La 1.3.0 ya no podrá abrirlos:** en cuanto termina la migración, los chats quedan cifrados y la 1.3.0 no puede leerlos. Antes de actualizar conviene copiar la carpeta de datos con la app cerrada (en macOS, `~/Library/Application Support/com.whatsapp-app.desktop`; en Linux, `~/.local/share/com.whatsapp-app.desktop`).
+- **Linux necesita llavero:** para abrir los chats hace falta `gnome-keyring` o KWallet (Secret Service). Sin llavero, la app no abre los chats y ofrece **Reintentar**. El `.deb` y el `.rpm` recomiendan uno; en Arch y con el AppImage se instala a mano.
+- **Sin probar todavía:** esta versión no se ha probado aún con una cuenta real de WhatsApp ni en un escritorio Linux real. El cifrado y su migración se han probado con bases sintéticas y un llavero simulado; faltan la app abierta, un apagón y un disco lleno reales.
+
+### Tus chats van cifrados
+
+- La sesión de WhatsApp, los chats y su historial (mensajes, borradores y sus menciones, frases rápidas, votos de encuesta y biblioteca de stickers) y las copias de los adjuntos que no se pudieron enviar se guardan **cifrados** en disco. La clave vive en el llavero del sistema (Llavero de macOS; `gnome-keyring` o KWallet en Linux), nunca en un archivo de texto.
+- La primera vez que arranca la 1.6.0 sobre datos de la 1.3.0, la app copia, comprueba y sustituye cada base; si se corta a mitad, se recupera al volver a abrir. Si no cabe la copia, no toca nada y avisa.
+- Las copias en claro de adjuntos fallidos de la 1.3.0 se cifran solas en segundo plano; una copia alterada se rechaza sin borrarla.
+- Si falta la clave o falla el llavero, la app no borra nada y ofrece **Reintentar**; cuando la clave ya no se puede recuperar ofrece **Vincular de nuevo**, que aparta los chats a una carpeta privada sin borrarlos y empieza de cero.
+- Siguen sin cifrar la caché multimedia, las vistas previas pendientes de enviar, los avatares y las copias temporales privadas de foto de estado o de importar stickers. El cifrado protege si alguien copia la carpeta o el disco, pero no si ya controla tu cuenta del equipo con el llavero abierto; tampoco detecta si alguien manipula los archivos a propósito.
+- Sin un certificado propio, macOS puede volver a pedir permiso del llavero en cada versión.
+
+### Uso diario
+
+- **Deshacer envío (textos):** al enviar un texto aparece «Enviando en N s» con Deshacer; nada llega a WhatsApp hasta que pasa el plazo. Se ajusta en **Ajustes > Chats** (5 s por defecto, 10, 20 o apagado) y también vale Cmd/Ctrl+Z con el cuadro vacío. Devuelve texto, menciones, cita y vista previa; si ya había texto nuevo, se conserva. Solo se puede deshacer el último texto de cada chat: otro envío, archivo o nota lo libera. Si la app se bloquea sola o se cierra antes del plazo, no se envía y queda como borrador (sin cita ni vista previa); «Bloquear ahora» lo envía antes de bloquear. Al cerrar sesión o cambiar de cuenta se descarta. Adjuntos y notas de voz no se deshacen.
+- **Paleta de comandos (Cmd/Ctrl+K):** va a un chat, sección, ajuste o acción sin esperar a la red y sin distinguir tildes ni mayúsculas; se maneja con flechas, Inicio/Fin, Intro y Esc y deja el foco donde estaba y el borrador intacto. Sus acciones no envían mensajes ni borran nada.
+- **Modo presentación (Cmd/Ctrl+Shift+P):** tapa nombres, números, mensajes, fotos, citas, vistas previas y estados con franjas suaves; los avisos del sistema salen sin nombre, texto ni foto. Se enciende en **Ajustes > Privacidad** y se recuerda al reiniciar, aplicándose antes del primer pintado. No es una medida de seguridad: los datos siguen guardados y se ven al apagarlo.
+- **Exportar a PDF:** con mensajes seleccionados (Cmd/Ctrl+Shift+S), «Exportar a PDF» abre el diálogo de impresión del sistema para guardarlo donde elijas (hasta 100 mensajes). Incluye autor, hora, texto con formato, cita, reacciones y fotos ya descargadas; no descarga nada, no marca como leído ni avisa. Excluye «ver una vez» y no funciona bloqueada o con el modo presentación.
+- **Frases rápidas:** en **Ajustes > Chats** se crean, editan, ordenan y borran frases con atajo (`/precio`). Al escribir `/` al inicio o tras un espacio, Intro o Tab inserta el texto sin enviarlo; sustituye `{nombre}`, `{fecha}` y `{hora}` y se guarda cifrada en `chats.db`.
+- **Dos chats lado a lado:** «Abrir al lado» en el menú del chat, Cmd/Ctrl+clic en la lista o Cmd/Ctrl+Intro en la paleta abre un segundo chat a la derecha, con su propio cuadro, borrador, adjuntos, búsqueda y desplazamiento. El divisor se arrastra o se mueve con el teclado; si la ventana es estrecha, queda solo el panel activo.
+
+### Mensajes nuevos
+
+- **Stickers:** pestaña junto al emoji con recientes y guardados; un clic envía. «Añadir sticker» acepta `.webp` de hasta 512 px y 1 MB (500 KB si es fijo); la biblioteca se guarda cifrada en `chats.db`.
+- **Encuestas y votos:** pregunta y de 2 a 12 opciones distintas, con una o varias respuestas; se vota, cambia o quita el voto en encuestas propias y recibidas y se ven los resultados que conoce el equipo. Las recibidas antes de la 1.6.0 se ven como «Encuesta».
+- **Ubicación:** coordenadas o enlace de Google Maps, Apple Maps u OpenStreetMap (también `geo:`), con nombre opcional; se interpreta en el equipo, sin internet, mapa ni conexión. Los enlaces cortos no se resuelven. La burbuja abre el mapa en el navegador.
+- **Contactos:** de 1 a 10 personas con buscador, que dice qué número se comparte; se envían como tarjeta (vCard) y desde una recibida se puede copiar el número o abrir el chat.
+- **Estados con foto:** en **Estados > Mi estado**, «Estado con foto» publica una foto JPEG o PNG con texto opcional (hasta 700 caracteres), pide confirmación con quién la verá, quita metadatos (GPS, cámara) y reduce a 1600 px. Se puede eliminar.
+
+### Visor, enlaces y estados
+
+- **Zoom en el visor de fotos:** botones, `+`/`-`, doble clic, rueda con Cmd/Ctrl o pellizco hasta 5 veces; sigue al puntero y se puede arrastrar la foto ampliada sin cerrar el visor. Al cambiar de foto o cerrar vuelve a 1x; Esc cierra, los vídeos no cambian y se respeta «reducir movimiento».
+- **Vista previa de enlaces:** al escribir un `http`/`https` aparece una tarjeta con imagen, título, descripción y dominio, que se puede quitar con la × para ese borrador; viaja con el mensaje también en citas y menciones y, si falla, el texto se envía igual. Interruptor en **Ajustes > Privacidad** (encendido por defecto); apagado o con la app bloqueada no se consulta nada. Solo comprueba IP públicas, puertos 80/443, sin cookies ni referer, máximo 3 redirecciones y 5 s; miniatura solo con JPEG, PNG o GIF.
+- **Estados desde el chat:** anillo de color en la foto de la lista y de la cabecera si hay estado nuevo, gris si ya se vio; la foto abre el estado y el resto de la fila el chat, también con el menú o el teclado. Al terminar, cerrar o pulsar Esc se vuelve al mismo chat con borrador y posición intactos; solo se marca visto lo mostrado.
+
+### Dependencias
+
+- El sidecar cambia `modernc.org/sqlite` por `ncruces/go-sqlite3` 0.39 con Adiantum (sin CGO). En Rust se declaran `ring` (ya estaba por rustls), `base64`, `zeroize` y `libc`. whatsmeow se actualiza a la revisión `64f7de68a738`.
+
+### Sin probar todavía
+
+- No se ha probado aún con una cuenta real de WhatsApp ni en un escritorio Linux real. El cifrado, la migración desde la 1.3.0 y la conversión de adjuntos fallidos se han probado con bases y archivos sintéticos, un llavero simulado y un sidecar de prueba; faltan la app abierta, un apagón, un disco lleno y un llavero real en Linux.
+- Lo visual (zoom, vistas previas de enlaces, estados desde el chat, paleta, modo presentación, dos chats, stickers, encuestas, ubicación, contactos y estados con foto) se ha probado con pruebas automáticas, el modo demo y recorridos sin ventana; faltan la revisión en pantalla y la prueba con una sesión real. El diálogo de impresión de PDF no se ha probado en Mac ni en Linux.
+- Enviar stickers, encuestas, ubicaciones, contactos y estados con foto con una cuenta real, confirmar los votos del historial con WhatsApp real y usar deshacer envío en la app abierta queda pendiente; la cola, el bloqueo y la salida se prueban con un escritor y un supervisor simulados. Las notas de voz fallidas no se conservan, y las encuestas, ubicaciones y contactos recibidos antes de la 1.6.0 no tienen datos.
+
 ## 1.3.0 — 2026-12-25
 
 ### Audios y archivos

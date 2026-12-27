@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Exportar a PDF · página de ejemplo sintética</title>
+    <!--
+      Página de ejemplo con datos 100 % inventados para revisar la zona de impresión
+      de «Exportar a PDF» sin abrir la app ni el diálogo real.
+
+      Cómo probarla:
+        1. Ábrela en un navegador (doble clic o `bunx serve tests/fixtures` y visita
+           `/export-pdf-demo.html`).
+        2. Pulsa «Abrir vista de impresión» (Cmd/Ctrl+P) y elige «Guardar como PDF».
+        3. Revisa: cabecera con chat y fecha, separadores por día, tildes, emojis,
+           texto de derecha a izquierda, enlaces subrayados, cita, editado y
+           reenviado, reacciones, foto local reducida (95 mm), miniatura a tamaño
+           natural sin ampliar, líneas de vídeo/audio/documento/sticker/encuesta,
+           fondo blanco y letra negra, y que el mensaje largo continúa en la
+           página siguiente sin cortar los cortos.
+      El CSS es el mismo que usa la app: ../../src/styles/export-print.css
+    -->
+    <link rel="stylesheet" href="../../src/styles/export-print.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #e5e5e5;
+        font-family: system-ui, sans-serif;
+      }
+      .demo-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        background: #1f2937;
+        color: #ffffff;
+        font-size: 14px;
+      }
+      .demo-toolbar button {
+        min-height: 40px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 999px;
+        background: #ffffff;
+        color: #111111;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .demo-hint {
+        color: #e5e7eb;
+      }
+      @media screen {
+        .export-print-zone {
+          display: block;
+          width: 210mm;
+          max-width: calc(100vw - 32px);
+          margin: 24px auto 48px;
+          padding: 16mm 14mm;
+          box-shadow: 0 2px 16px rgb(0 0 0 / 0.18);
+        }
+      }
+      @media print {
+        .demo-toolbar {
+          display: none !important;
+        }
+        html,
+        body {
+          background: #ffffff !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-toolbar">
+      <strong>Exportar a PDF · ejemplo sintético</strong>
+      <button type="button" onclick="window.print()">Abrir vista de impresión</button>
+      <span class="demo-hint">Datos inventados; sirve para revisar el CSS de <code>export-print.css</code>.</span>
+    </div>
+
+    <article class="export-print-zone" data-private aria-label="Exportación de Familia Ejemplo">
+      <header class="export-header">
+        <h1 class="export-chat-name">Familia Ejemplo (sintético)</h1>
+        <p class="export-date">Exportado el 26 de diciembre de 2026, 14:05</p>
+      </header>
+
+      <section class="export-day">
+        <h2 class="export-day-label">25 de diciembre de 2026</h2>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Ana Pérez</span>
+            <span class="export-meta"><span class="export-clock">10:02</span><span class="export-edited">Editado</span></span>
+          </header>
+          <blockquote class="export-quote">
+            <span class="export-quote-sender" dir="auto">Luis Gómez</span>
+            <span class="export-quote-text" dir="auto">¿Traes la tarta?</span>
+          </blockquote>
+          <div class="export-text" dir="ltr">
+            <p>¡Feliz Navidad! 🎄 Mañana nos vemos a las <strong>12:00</strong>. Más info en <a href="https://example.com/fiesta">https://example.com/fiesta</a>.</p>
+          </div>
+          <p class="export-reactions"><span class="export-reaction">❤️ 2</span><span class="export-reaction">😂 1</span></p>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Tú</span>
+            <span class="export-meta"><span class="export-forwarded">Reenviado</span><span class="export-clock">10:05</span></span>
+          </header>
+          <figure class="export-photo export-photo-local">
+            <img
+              alt="Foto sintética"
+              src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='420'%3E%3Crect width='640' height='420' fill='%2374c0fc'/%3E%3Ccircle cx='470' cy='110' r='56' fill='%23ffe066'/%3E%3Cpath d='M0 320 Q160 240 320 315 T640 300 V420 H0Z' fill='%232b8a3e'/%3E%3C/svg%3E"
+            />
+          </figure>
+          <div class="export-text" dir="ltr"><p>Foto del paseo <em>del jueves</em>.</p></div>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Ana Pérez</span>
+            <span class="export-meta"><span class="export-clock">10:08</span></span>
+          </header>
+          <figure class="export-photo export-photo-thumb">
+            <img
+              alt="Miniatura sintética sin descargar"
+              src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23ffd8a8'/%3E%3Ccircle cx='130' cy='40' r='20' fill='%23e8590c'/%3E%3C/svg%3E"
+            />
+          </figure>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">يوسف</span>
+            <span class="export-meta"><span class="export-clock">11:30</span></span>
+          </header>
+          <div class="export-text" dir="rtl"><p>مرحبا، كيف حالك اليوم؟</p></div>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Ana Pérez</span>
+            <span class="export-meta"><span class="export-clock">12:10</span></span>
+          </header>
+          <p class="export-media-line">Vídeo · cumpleaños.mp4</p>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Luis Gómez</span>
+            <span class="export-meta"><span class="export-clock">12:12</span></span>
+          </header>
+          <p class="export-media-line">Nota de voz · 0:14</p>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Tú</span>
+            <span class="export-meta"><span class="export-clock">12:20</span></span>
+          </header>
+          <p class="export-media-line">Documento · invitación.pdf</p>
+          <div class="export-text" dir="ltr"><p>Aquí os dejo la <s>antigua</s> invitación nueva.</p></div>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Ana Pérez</span>
+            <span class="export-meta"><span class="export-clock">12:25</span></span>
+          </header>
+          <p class="export-media-line">Sticker</p>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Luis Gómez</span>
+            <span class="export-meta"><span class="export-clock">12:40</span></span>
+          </header>
+          <p class="export-media-line">Encuesta</p>
+        </article>
+      </section>
+
+      <section class="export-day">
+        <h2 class="export-day-label">26 de diciembre de 2026</h2>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Ana Pérez</span>
+            <span class="export-meta"><span class="export-clock">09:15</span></span>
+          </header>
+          <div class="export-link">
+            <span class="export-link-title" dir="auto">Receta de tarta de manzana</span>
+            <span class="export-link-description" dir="auto">Ingredientes y pasos sencillos para hacerla en casa.</span>
+            <span class="export-link-domain" dir="ltr">example.org</span>
+          </div>
+          <div class="export-text" dir="ltr"><p>Mira esta receta: <a href="https://example.org/tarta">https://example.org/tarta</a></p></div>
+        </article>
+
+        <article class="export-entry export-entry-long">
+          <header class="export-entry-head">
+            <span class="export-author">Tú</span>
+            <span class="export-meta"><span class="export-clock">09:40</span></span>
+          </header>
+          <div class="export-text" dir="ltr">
+            <p>Este mensaje es largo a propósito para comprobar que el texto continúa en la página siguiente sin dejar la app en blanco. Línea de ejemplo con tildes: canción, corazón, pingüino, árbol, camión, sofá, miércoles, sábado, época, útil, rápido, difícil.
+Línea 2: texto de relleno con un enlace <a href="https://example.com/largo">https://example.com/largo</a> y números 0123456789.
+Línea 3: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 4: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 5: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 6: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 7: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 8: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 9: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 10: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 11: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 12: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 13: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 14: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 15: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 16: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 17: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 18: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 19: seguimos con más texto para que el mensaje supere con holgura el alto de una página A4 en impresión.
+Línea 20: fin del mensaje largo sintético.</p>
+          </div>
+        </article>
+
+        <article class="export-entry">
+          <header class="export-entry-head">
+            <span class="export-author">Luis Gómez</span>
+            <span class="export-meta"><span class="export-clock">10:02</span></span>
+          </header>
+          <div class="export-text" dir="ltr"><p>Mensaje corto después del largo para comprobar que no se corta entre páginas.</p></div>
+        </article>
+      </section>
+
+      <footer class="export-footer">12 mensajes exportados</footer>
+    </article>
+  </body>
+</html>

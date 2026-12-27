@@ -114,6 +114,12 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
     if let Some(files) = app.try_state::<crate::commands::wa_media::DroppedFiles>() {
         files.purge();
     }
+    if let Some(status) = app.try_state::<crate::commands::wa_status_photo::StatusPhotos>() {
+        status.purge();
+    }
+    if let Ok(data_dir) = app.path().app_data_dir() {
+        crate::commands::wa_stickers::purge_imports(&data_dir);
+    }
     if let Ok(cache) = app.path().app_cache_dir() {
         crate::commands::wa_share::purge_shared(&cache);
     }

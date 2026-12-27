@@ -8,7 +8,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.3.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.6.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -32,21 +32,23 @@ En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 
 ## Filosofía
 
 - **Ligero.** No carga la página web de WhatsApp: tiene un motor propio en Go y una interfaz local en Rust, Astro y Svelte.
-- **Privado.** Tus chats se guardan en tu equipo. El proyecto no tiene servidores propios y en su código no hay telemetría ni analítica. La app se conecta a WhatsApp y, para buscar actualizaciones, a GitHub.
+- **Privado.** Tus chats se guardan en tu equipo. El proyecto no tiene servidores propios y en su código no hay telemetría ni analítica. La app se conecta a WhatsApp, a GitHub para buscar actualizaciones y, si la vista previa de enlaces está activada, a la página del primer enlace http/https que escribas para obtener su título e imagen.
 - **Nativo.** Avisos, llavero, bandeja, micrófono y atajos del sistema.
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
-## Novedades de la 1.3.0
+## Novedades de la 1.6.0
 
-- **Más archivos:** audios `.m4a`, `.mp3`, `.wav` y `.ogg`/`.opus`, y documentos `.zip`, `.md` y `.json`, con comprobación del contenido real y el motivo si algo no vale. Los textos pueden mencionar etiquetas HTML o `<script>` dentro; solo se rechaza si el archivo es HTML de verdad o empieza por `#!`.
-- **Pegar imágenes:** copia una o varias imágenes y pulsa Cmd+V (Mac) o Ctrl+V (Linux) en el chat; se añaden a la bandeja con vista previa y nada se envía hasta pulsar Enviar. Si copias solo texto normal, se pega el texto. En Linux, si el portapapeles no responde en 5 s, avisa.
-- **Adjuntos fallidos:** si un adjunto no se puede enviar, ya no se pierde al cerrar la app: vuelve a su chat con Reintentar y Descartar, nunca se reenvía solo. Las notas de voz no se conservan.
-- **Borradores:** lo que escribes sin enviar se conserva por chat al cerrar la app, con sus menciones; se guarda en `chats.db`, sin cifrar, igual que los chats. Al bloquear se oculta y al cerrar sesión se borra de este equipo. Si el cierre de sesión no se confirma, se conservan y puedes reintentarlo.
-- **Menciones en grupos:** escribe `@` y elige a quién mencionar; llega la mención real y se conservan al responder o reintentar. También valen en el pie de fotos, vídeos y documentos.
-- **Actualizar Linux desde la app:** en `.deb`, `.rpm` y Arch, botón **Actualizar** con la contraseña del sistema y GitHub como respaldo. La 1.3.0 se instala a mano; el botón sirve desde la siguiente.
-- **Linux solo Wayland:** se quitan X11 y XWayland; sin sesión Wayland real (comprobada por su socket) muestra un aviso y se cierra. El AppImage también arranca en Wayland.
-- **Dependencias al día:** whatsmeow (el motor de WhatsApp) y las herramientas de la interfaz (Astro y svelte-check) están actualizados; sin dependencias nuevas.
+Esta versión salta de la 1.3.0 a la 1.6.0 y reúne todo lo preparado para las tres.
+
+- **Tus chats van cifrados:** la sesión, los chats y el historial (borradores, frases rápidas, stickers y votos) y las copias de adjuntos fallidos se guardan cifrados con una clave del llavero del sistema. La primera vez la app cifra las bases de la 1.3.0 y hace una copia de comprobación; puede tardar unos minutos y, al terminar, la 1.3.0 ya no puede abrir esos chats. En Linux hace falta `gnome-keyring` o KWallet. La caché multimedia, las vistas previas pendientes y los avatares siguen sin cifrar.
+- **Uso diario:** deshacer el envío de textos (5 s por defecto, configurable o apagado), paleta de comandos con Cmd/Ctrl+K, modo presentación con Cmd/Ctrl+Shift+P y exportar a PDF los mensajes elegidos.
+- **Dos chats lado a lado:** abre un segundo chat con «Abrir al lado», Cmd/Ctrl+clic o Cmd/Ctrl+Intro en la paleta; cada panel tiene su cuadro, borrador y adjuntos.
+- **Mensajes nuevos:** stickers `.webp` con biblioteca de guardados y recientes, encuestas con voto y resultados, ubicaciones por coordenadas o enlace de mapas (sin conexión) y contactos en tarjeta (de 1 a 10).
+- **Estados con foto:** publica una foto JPEG o PNG con texto opcional, sin metadatos (GPS, cámara); antes te dice quién la verá.
+- **Frases rápidas:** escribe `/` para insertar textos con `{nombre}`, `{fecha}` y `{hora}`; nunca se envían solas.
+- **Zoom, enlaces y estados desde el chat:** zoom en las fotos hasta 5 veces, vista previa de enlaces (con interruptor en **Ajustes > Privacidad**) y anillo de estado en la lista y en la cabecera.
+- **Sin probar todavía:** no se ha probado con una cuenta real de WhatsApp ni en un escritorio Linux real; faltan la revisión visual en pantalla y algunas pruebas de la app abierta.
 
 El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -54,14 +56,32 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 
 - **Chats, grupos, canales, comunidades y estados**, cada cosa en su sección. Los canales son de solo lectura.
 - **Conversación completa:** texto, fotos, vídeos, documentos, notas de voz, stickers, encuestas, ubicaciones y contactos; citas, reacciones, mensajes fijados y destacados, búsqueda en el historial y reintento de envíos fallidos.
+- **Dos chats lado a lado:** abre un segundo chat con «Abrir al lado» en el menú del chat, con Cmd/Ctrl+clic en la lista o con Cmd/Ctrl+Intro sobre un chat en la paleta (Cmd/Ctrl+K). Se escribe en los dos y cada panel tiene «Cerrar panel»: al cerrar el izquierdo, el derecho pasa a la izquierda.
+
+  Si la ventana es estrecha, se ve solo el chat activo y el otro sigue abierto. En un panel estrecho, las llamadas de voz y vídeo están en el botón «Más» de la cabecera. Solo hay una grabación de voz y una bandeja de adjuntos a la vez.
+- **Zoom en el visor de fotos:** abre una foto y acércala o aléjala con los botones, `+`/`-`, doble clic, rueda con Cmd/Ctrl o pellizco, hasta 5 veces; el zoom sigue al puntero y puedes arrastrar la foto ampliada sin cerrar el visor. Al cambiar de foto o cerrar vuelve a 1x; Esc cierra, los vídeos no cambian y se respeta «reducir movimiento».
+- **Vista previa de enlaces:** al escribir un enlace `http`/`https` aparece una tarjeta con imagen, título, descripción y dominio, que puedes quitar con la × para ese borrador. Al enviar viaja con el mensaje (también con citas y menciones); si falla, el texto se envía igual y sin esperar. Solo hay miniatura con JPEG, PNG o GIF (WebP y AVIF, sin imagen). Se enciende o apaga en **Ajustes > Privacidad**; apagada o con la app bloqueada no se consulta nada.
+- **Estados desde el chat:** la foto de la lista y la cabecera llevan un anillo de color si hay estado nuevo, gris si ya se vio y ninguno si no hay. Toca la foto para abrir el estado o el resto de la fila para el chat; también vale el menú («Ver estado») o el teclado. Al terminar, cerrar o pulsar Esc vuelves al mismo chat con borrador y posición intactos; solo se marca visto lo mostrado.
 - **Acciones de mensaje:** reenvía a hasta 5 chats, como mucho 30 envíos por vez, con pausa entre ellos y opción de cancelar (lo «Reenviado muchas veces», a uno cada vez), selecciona varios (⌘⇧S / Ctrl+Mayús+S), edita durante 15 minutos, elimina para ti (solo en este equipo) o para todos, fija, mira la información de entrega y lectura, copia imágenes, comparte archivos (Mac) y responde en privado desde un grupo.
 - **Personas y grupos:** pulsa la foto, el nombre, una mención o una cita para ver la ficha; la info del grupo muestra descripción, creador, miembros con buscador, permisos, comunidad, fotos, documentos, enlaces y el mensaje fijado.
 - **Menciones en grupos:** escribe `@` al inicio o tras un espacio y elige a quién mencionar con flechas, Enter, Tab, Esc o ratón; la lista se filtra por nombre o número sin distinguir tildes y se coloca encima de avisos, citas y adjuntos, recolocándose si aparecen o desaparecen. No ofrece a la propia persona, no repite el número cuando el nombre ya es ese número y los nombres largos se ven en dos líneas con el nombre completo al pasar el ratón y para lectores de pantalla. El mensaje llega con la mención real (teléfono o LID) y, si borras o cambias su texto, deja de contar. También funciona en el pie de fotos, vídeos y documentos (no en audios). No hay lista en chats directos ni canales.
 - **Adjuntos con vista previa:** arrastra o usa «+», hasta 20 archivos; nada se envía hasta que lo confirmas. Audios `.ogg`/`.opus`, `.mp3`, `.wav` y `.m4a`; fotos, vídeos y documentos (`.pdf`, `.txt`, `.csv`, `.md`, `.json`, `.zip` y formatos de oficina). El contenido real decide: scripts, ejecutables y archivos disfrazados se rechazan; los documentos de texto pueden contener etiquetas HTML o `<script>` como texto, y solo se rechazan si son HTML de verdad o empiezan por `#!`. Si algo no vale, dice si es formato no admitido, demasiado grande (64 MB en fotos y vídeos; 100 MB en audios y documentos) o sin conexión, y cuántos archivos no se añadieron. Los audios propios muestran su duración cuando se puede calcular.
 - **Pegar imágenes:** copia una o varias imágenes (PNG, JPEG o WebP; en Mac también TIFF, que se convierte a PNG) y pulsa Cmd+V o Ctrl+V en el chat; también vale copiarlas desde Finder o el gestor de archivos. Se añaden a la bandeja con vista previa, hasta 20, y nada se envía hasta pulsar Enviar. Si copias solo texto normal, se pega el texto. Límite de 64 MB por imagen (el PNG resultante de un TIFF de Mac también debe caber en 64 MB); no se puede pegar al editar, grabando voz, en canales o con la bandeja llena. Si el portapapeles tarda más de 5 s en Linux, avisa con el error de pegado.
-- **Adjuntos fallidos:** si un adjunto (foto, vídeo, audio, documento o imagen pegada) no se puede enviar, se guarda una copia privada **sin cifrar** en los datos de la app, igual que `chats.db`. Al volver a abrir la app o el chat aparece otra vez con Reintentar y Descartar; nunca se reenvía solo. Límites: hasta 50 archivos y 1 GB por cuenta, dejando 1 GB libre en el disco. Se borra al enviarse, descartarse o cerrar sesión; al cambiar de cuenta deja de mostrarse y se limpia al abrir chats. **Borrar caché** no lo elimina. Las notas de voz no se conservan.
-- **Borradores:** los textos sin enviar se conservan por chat al cerrar la app, también sus menciones. Se guardan en `chats.db`, sin cifrar, igual que los chats; **Borrar caché** no los elimina. Al bloquear se ocultan hasta desbloquear; al cerrar sesión se borran de este equipo. Si el cierre de sesión no se confirma, se conservan y puedes reintentarlo.
-- **Menú con clic derecho** (o Shift+F10): marcar, fijar, silenciar, archivar y ver información.
+- **Adjuntos fallidos:** si un adjunto (foto, vídeo, audio, documento o imagen pegada) no se puede enviar, se guarda una copia privada **cifrada** en los datos de la app, con la clave derivada de la del llavero. Al volver a abrir la app o el chat aparece otra vez con Reintentar y Descartar; nunca se reenvía solo. Límites: hasta 50 archivos y 1 GB por cuenta, dejando 1 GB libre en el disco. Se borra al enviarse, descartarse o cerrar sesión; al cambiar de cuenta deja de mostrarse y se limpia al abrir chats. **Borrar caché** no lo elimina. Las copias en claro que dejara una versión anterior se cifran solas al arrancar. Las vistas previas pendientes y la caché multimedia todavía no se cifran. Las notas de voz no se conservan.
+- **Borradores:** los textos sin enviar se conservan por chat al cerrar la app, también sus menciones. Se guardan en `chats.db`, cifrada junto con los chats; **Borrar caché** no los elimina. Al bloquear se ocultan hasta desbloquear; al cerrar sesión se borran de este equipo. Si el cierre de sesión no se confirma, se conservan y puedes reintentarlo.
+- **Frases rápidas:** en **Ajustes > Chats** crea, edita y borra frases con atajo (`/precio`) y texto multilínea. Escribe `/` al inicio o tras un espacio: Enter o Tab lo inserta sin enviarlo; admite `{nombre}`, `{fecha}` y `{hora}` y conserva resto, menciones y borrador (Cmd/Ctrl+Z lo deshace). Hasta 200 frases de 4.000 caracteres; atajos únicos de 1–32 letras, números, guion o guion bajo. Guardadas cifradas en `chats.db`, se borran al cerrar sesión o borrar datos y no se leen bloqueadas.
+- **Deshacer envío:** al enviar texto sale «Enviando en N s» con Deshacer; nada sale hasta el plazo (**Ajustes > Chats**, 5 s por defecto o apagado). Deshacer o Cmd/Ctrl+Z (cuadro vacío) devuelve texto, menciones, cita y vista previa. Solo el último texto por chat: otro envío, archivo o voz lo libera. Si la app se bloquea sola o se cierra antes del plazo, no se envía y queda como borrador, sin cita ni vista previa; al cerrar sesión o cambiar de cuenta se descarta. Adjuntos y notas de voz no se deshacen.
+- **Paleta de comandos (Cmd/Ctrl+K):** púlsala para ir a un chat, sección, ajuste o acción. Con el cuadro vacío muestra chats recientes; al escribir busca archivados, canales, comunidades y contactos sin tildes ni mayúsculas, sin esperar red. Se maneja con flechas, Inicio/Fin, Intro y Esc; al cerrar, el foco vuelve donde estabas y el borrador no cambia. No se abre bloqueada, en la pantalla de almacenamiento ni sobre un diálogo o menú. Sus acciones no envían mensajes ni borran nada.
+- **Modo presentación:** actívalo con Cmd/Ctrl+Shift+P, en **Ajustes > Privacidad** o en la paleta. Arriba aparece una franja de 32 px con «Apagar» que empuja el contenido; nombres, números, mensajes y fotos quedan tapados con franjas suaves que dejan intuir su longitud, pero no se pueden leer. Lo que escribes en el cuadro se sigue viendo, y copiar o usar el lector de pantalla funciona igual.
+
+  Los avisos del sistema salen sin nombre, texto ni foto; al encenderlo se retiran y borran sus fotos (en Linux, el historial del escritorio queda fuera). No es una medida de seguridad: los datos quedan guardados y se ven al apagarlo.
+- **Exportar a PDF:** selecciona mensajes con Cmd/Ctrl+Shift+S y pulsa «Exportar a PDF» (hasta 100). El diálogo del sistema permite guardarlo como PDF donde elijas; incluye chat, fecha, autor, hora, texto, cita, reacciones, enlaces y fotos ya descargadas (lo no descargado sale como línea). No descarga, marca leído ni avisa, excluye «ver una vez» y no funciona bloqueada o con presentación. La app no guarda copias y borra lo preparado; el PDF queda donde lo guardes.
+- **Stickers:** el botón de stickers junto al emoji abre **Recientes** y **Guardados**; un clic envía. «Añadir sticker» acepta `.webp` de hasta 512 px y 1 MB (500 KB si es fijo) y no convierte fotos JPEG o PNG. Los recibidos se guardan o quitan de guardados; la biblioteca vive cifrada en `chats.db`, muestra hasta 100 guardados y 40 recientes, y los recientes no guardados se van borrando. Solo se aceptan `.webp` propios o stickers recibidos.
+- **Encuestas y votos:** en el menú «+», **Encuesta** crea una pregunta con de 2 a 12 opciones distintas (hasta 100 letras) y una o varias respuestas. En encuestas propias y recibidas puedes votar, cambiar o quitar el voto desde la burbuja y ver los resultados que conoce este equipo; pueden faltar votos anteriores a vincular el equipo. Las recibidas antes de la 1.6.0 se ven como «Encuesta»; un voto que no se pueda descifrar se ignora.
+- **Ubicación:** en el menú «+», **Ubicación** acepta coordenadas o un enlace de Google Maps, Apple Maps u OpenStreetMap (también `geo:`), con nombre opcional. Se interpreta en tu equipo, sin internet, mapa ni conexión; los enlaces cortos no se resuelven y lo explica. La burbuja muestra nombre, coordenadas y «Abrir en mapas» (abre el navegador); no hay ubicación en tiempo real ni se acepta cualquier URL. Las recibidas antes de la 1.6.0 se ven como «Ubicación».
+- **Contactos:** en el menú «+», **Contacto** abre un buscador para elegir de 1 a 10 personas y te dice qué número se compartirá; se envían como tarjeta. En una tarjeta recibida puedes copiar el número o abrir el chat si esa persona está en WhatsApp. Los contactos recibidos antes de la 1.6.0 se ven como «Contacto».
+- **Estados con foto:** en **Estados > Mi estado**, «Estado con foto» deja elegir una foto JPEG o PNG, añadir texto opcional (hasta 700 caracteres) y ver la vista previa. Antes de publicar pide confirmación y dice quién lo verá según tu privacidad de estados; si no puede saberlo, no publica. Sale sin metadatos (GPS, cámara), con orientación correcta y reducida a 1600 px como máximo. Se ve en «Mi estado» y puedes eliminarla; solo admite JPEG o PNG.
+- **Menú con clic derecho** (o Shift+F10): marcar, fijar, silenciar, archivar, ver información y, si la persona tiene estado, ver su estado.
 - **Galería y destacados**, y un panel de información de cada chat.
 - **En línea, escribiendo y última vez**, solo cuando WhatsApp lo informa.
 - **Notas de voz:** grábalas con pausa y cancelación, hasta 15 minutos. Al escucharlas, las barras muestran su volumen real: pulsa o arrastra para ir a un punto, se recuerda la velocidad y sigue sola la siguiente de la misma persona.
@@ -105,23 +125,37 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 | Tema | Qué hace |
 | :--- | :--- |
 | **PIN** | Opcional. Se guarda como hash Argon2id en el llavero; tras cinco fallos hay que esperar. También bloquea al suspender el equipo o al bloquear la pantalla (en Linux, mediante `logind` y el salvapantallas del escritorio; aún sin probar). |
-| **Llavero** | El PIN y el permiso de GitHub van al llavero del sistema (macOS Keychain o Linux Secret Service), nunca en texto plano. |
-| **Permisos de archivos** | Carpetas `0700` y archivos de datos `0600`. La interfaz tiene permisos Tauri mínimos. |
+| **Llavero** | El PIN, la clave que cifra tus chats y el permiso de GitHub van al llavero del sistema (macOS Keychain o Linux Secret Service), nunca en texto plano. |
+| **Permisos de archivos** | Carpetas `0700` y archivos de datos `0600`, también sus auxiliares. La interfaz tiene permisos Tauri mínimos. |
 | **CSP** | No se cargan scripts ni imágenes remotas. Los enlaces se abren en tu navegador. |
+| **Vista previa de enlaces** | Se puede apagar en **Ajustes > Privacidad**. Tu equipo visita la página para mostrar la vista previa y ese sitio puede ver tu dirección IP; con el ajuste apagado o la app bloqueada no se consulta nada. |
 | **Visto** | Puedes apagar las confirmaciones de lectura: el visto se sincroniza solo con tus dispositivos. |
-| **Cerrar sesión** | Borra sesión, chats, avatares, borradores, adjuntos fallidos y caché, sobrescribiendo lo borrado. |
+| **Cerrar sesión** | Borra sesión, chats, avatares, borradores, adjuntos fallidos, caché y las carpetas apartadas con **Vincular de nuevo**, sobrescribiendo lo borrado. |
 | **Actualizador** | Solo HTTPS a GitHub y solo versiones con firma válida. En Mac y AppImage descarga sola la versión nueva (se puede apagar); en `.deb`, `.rpm` y Arch instala al pulsar **Actualizar**, con la contraseña que pide el sistema (la app no la ve). Nunca reinicia por su cuenta. |
 | **Sin relación oficial** | Proyecto no oficial: no tiene relación con WhatsApp ni con Meta. |
 | **Avisos y registros** | Por defecto el aviso no muestra nombre ni texto. No se registran mensajes, números, QR ni tokens. |
+
+**Tus chats van cifrados**
+
+- **Qué se cifra:** la sesión de WhatsApp, los chats y su historial (incluidos los borradores, sus menciones, las frases rápidas, la biblioteca de stickers y los votos de encuesta) y las copias de los adjuntos que no se pudieron enviar. Los archivos quedan ilegibles sin la clave.
+- **Qué no se cifra:** la caché de fotos, vídeos y otros archivos ya descargados, las vistas previas pendientes de enviar, los avatares y las copias temporales privadas de foto de estado o de importar un sticker.
+- **Dónde está la clave:** en el llavero del sistema (Llavero de macOS; `gnome-keyring` o KWallet en Linux), nunca en un archivo de texto. En Linux hace falta uno de esos dos servicios: sin él, la app no abre tus chats y muestra un aviso con **Reintentar**.
+- **Al actualizar desde la 1.3.0:** la primera vez la app muestra «Protegiendo tus chats…» mientras hace una copia cifrada y la comprueba. Es una sola vez y puede tardar unos minutos; no cierres la app mientras termina. Cuando acaba, la 1.3.0 ya no puede abrir esos chats: no vuelvas a una versión anterior esperando leerlos.
+- **Si falla el llavero o se pierde la clave:** la app no borra nada y ofrece **Reintentar** y, cuando la clave no se puede recuperar, **Vincular de nuevo**. **Vincular de nuevo** aparta los chats a una carpeta privada sin borrarlos y empieza de cero; los chats apartados no se podrán leer salvo que se recupere la clave, y tendrás que escanear el QR otra vez. Cerrar sesión y borrar datos elimina también esa carpeta.
+- **Límite:** esto protege los archivos si alguien copia la carpeta o el disco, pero no si ya controla tu cuenta del equipo con el llavero abierto y la app en marcha. El cifrado da confidencialidad, pero no detecta si alguien manipula los archivos a propósito.
 
 **Límites que conviene saber**
 
 | Límite | Qué significa |
 | :--- | :--- |
-| **`session.db`, `chats.db` y copias de adjuntos sin cifrar** | Quien entre en tu cuenta del equipo puede leerlas; `chats.db` incluye los borradores de texto y sus menciones, y los datos de la app guardan copias de adjuntos fallidos y pendientes. El PIN no cifra el disco. |
+| **Caché, vistas previas y avatares** | La caché de fotos, vídeos y documentos (`wa-media`), las vistas previas pendientes de enviar (`wa-media/staged`) y los avatares (`avatars/`) siguen sin cifrar. La sesión, los chats, los borradores, las frases rápidas y las copias de adjuntos fallidos sí se cifran con la clave del llavero. El PIN bloquea la interfaz, no cifra el disco. |
+| **Llavero y clave** | Quien controle tu cuenta del equipo con el llavero abierto puede abrir la app y leer los chats. Si se pierde la clave, los chats cifrados ya no se pueden leer y hay que vincular de nuevo. Adiantum da confidencialidad, pero no detecta si alguien manipula los archivos. |
 | **Firma ad hoc en Mac** | Sin certificado propio y sin notarizar: macOS la bloquea la primera vez. |
 | **No oficial** | Riesgo para la cuenta, y WhatsApp puede romper la compatibilidad. |
 | **Copias anteriores** | El borrado no alcanza copias de seguridad ni instantáneas del sistema. |
+| **Modo presentación** | Tapa lo que se ve en la pantalla, no lo guardado: los datos siguen en el equipo y se ven al apagarlo. Las franjas de los textos dejan intuir su longitud aproximada. No cambia lo que copias ni el lector de pantalla, y el texto del cuadro de mensaje se sigue leyendo. |
+| **Exportar a PDF** | El PDF se crea con el diálogo de impresión del sistema y queda donde lo guardes, fuera del control de la app. |
+| **Stickers y estados con foto** | La biblioteca de stickers se guarda cifrada en `chats.db`, pero los archivos ya descargados que se ven en los chats pasan por la caché sin cifrar. Las copias de importar un sticker y la foto de estado pendiente son temporales privadas sin cifrar que se borran solas al terminar, cancelar, bloquear, cerrar sesión, salir o arrancar. |
 
 Cómo avisar de un fallo: [`SECURITY.md`](./SECURITY.md). Detalle técnico: [`docs/SECURITY_AND_CACHE.md`](./docs/SECURITY_AND_CACHE.md).
 
@@ -153,7 +187,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > Quien ya tenía la app (1.0.1 o anterior) y actualiza desde ella conserva su archivo `WhatsApp.app` y el nombre «WhatsApp», que puede cambiar en **Ajustes > Apariencia**. Una instalación nueva es `KiubApp.app` y convive con la app oficial.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `KiubApp_1.3.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
+1. Descarga `KiubApp_1.6.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -182,7 +216,7 @@ Solo x86_64. Descarga con el navegador desde la [página de la última versión]
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.3.0: `KiubApp_1.3.0_amd64.deb`, `KiubApp-1.3.0-1.x86_64.rpm`, `kiubapp-1.3.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.3.0_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.6.0: `KiubApp_1.6.0_amd64.deb`, `KiubApp-1.6.0-1.x86_64.rpm`, `kiubapp-1.6.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.6.0_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 Los paquetes no llevan firma de la distribución (el `.rpm` no está firmado como paquete; comprueba la descarga con `SHA256SUMS`). El actualizador comprueba además la firma del manifiesto y del paquete antes de instalarlo. En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -228,7 +262,7 @@ En los escritorios en mosaico y sin bandeja, cerrar la ventana no sale de la app
 
 </details>
 
-- **Llavero:** para usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` y el `.rpm` recomiendan uno; en Arch y con el AppImage instálalo tú). Sin llavero la app abre si nunca activaste un PIN; si lo activaste, sigue bloqueada hasta que el llavero responda.
+- **Llavero:** para abrir los chats y usar PIN hace falta `gnome-keyring` o KWallet con Secret Service (el `.deb` y el `.rpm` recomiendan uno; en Arch y con el AppImage instálalo tú). Sin llavero la app no abre los chats ni desbloquea el PIN: muestra un aviso con **Reintentar** hasta que el llavero responda.
 - **Bandeja:** en GNOME hace falta la extensión AppIndicator para ver el icono; sin ella, abre KiubApp desde el menú de aplicaciones para recuperar la ventana.
 - **Avanzado:** con [GitHub CLI](https://cli.github.com/) y sesión iniciada, `bash kiubapp.sh install` (sin archivo) descarga la última versión y comprueba su SHA-256.
 
@@ -283,8 +317,14 @@ En Mac usa <kbd>Cmd</kbd>; en Linux, <kbd>Ctrl</kbd>.
 | <kbd>Cmd/Ctrl</kbd> + <kbd>3</kbd> | Estados |
 | <kbd>Cmd/Ctrl</kbd> + <kbd>4</kbd> | Galería |
 | <kbd>Cmd/Ctrl</kbd> + <kbd>,</kbd> | Ajustes |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd> | Paleta: ir a un chat, sección o acción |
+| <kbd>Cmd/Ctrl</kbd> + clic | Abrir ese chat en el segundo panel (al lado) |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>Intro</kbd> | En la paleta, abrir el chat elegido al lado |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | Activar o apagar el modo presentación |
+| <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | En el visor de fotos: acercar, alejar y volver a 1x |
 | <kbd>Shift</kbd> + <kbd>F10</kbd> | Menú del chat seleccionado |
 | <kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Seleccionar varios mensajes |
+| <kbd>Cmd/Ctrl</kbd> + <kbd>Z</kbd> | Con el cuadro vacío y sin editar, deshacer el último texto enviado (si «Deshacer envío» está encendido) |
 | <kbd>Intro</kbd> | Enviar los adjuntos |
 | <kbd>Esc</kbd> | Cerrar menús |
 
@@ -324,7 +364,7 @@ La caché guarda los archivos multimedia ya descargados (fotos, vídeos, audios,
 - La caché se gestiona como LRU: al superar los 10 GB se borra lo más antiguo. También intenta dejar libre al menos 1 GB en el disco y, si hay poco espacio, borra solo lo necesario; si aun así no cabe un archivo, lo rechaza sin dejar temporales. Cada archivo tiene un máximo de 100 MiB.
 - **Borrar caché** (con confirmación) vacía la caché multimedia sin borrar los chats ni cerrar sesión. Las fotos se vuelven a descargar al abrirlas. Los borradores de texto viven en `chats.db`, no en la caché: no se borran con esta acción, sino al cerrar sesión.
 - Los adjuntos pendientes y fallidos se guardan en los datos privados de la app, no en la caché: **Borrar caché** tampoco los elimina. Los fallidos tienen un máximo de **50 archivos y 1 GB por cuenta**, dejando 1 GB libre en el disco, y se borran al enviarse, descartarse o cerrar sesión. Las notas de voz no se conservan.
-- Cerrar sesión y borrar datos elimina además la sesión, los chats, los borradores, los adjuntos fallidos, los avatares y la caché. Funciona aunque no haya conexión: en ese caso la app te pide que quites también este dispositivo desde tu teléfono, en Dispositivos vinculados. Para volver a usarla hay que escanear el QR y sincronizar de nuevo.
+- Cerrar sesión y borrar datos elimina además la sesión, los chats, los borradores, los adjuntos fallidos, los avatares, la caché y las carpetas apartadas con **Vincular de nuevo**. Funciona aunque no haya conexión: en ese caso la app te pide que quites también este dispositivo desde tu teléfono, en Dispositivos vinculados. Para volver a usarla hay que escanear el QR y sincronizar de nuevo.
 
 </details>
 
@@ -347,12 +387,15 @@ No. Las comunidades existentes solo se muestran.
 - **Linux:** la app se ha abierto y usado en CachyOS con KDE Plasma, Wayland y NVIDIA; las demás distribuciones de la tabla solo se prueban en contenedores. El código de Linux ya compila en GitHub; el ayudante se probó con `apt`, `dnf`, `zypper` y `pacman` reales en contenedores (Ubuntu 22.04 y 24.04, Debian 12 y 13, Fedora, openSUSE Tumbleweed y Arch), incluida una actualización real desde un paquete anterior de prueba, y la app abre en Wayland sin pantalla. Sigue sin probar el botón **Actualizar** completo (descarga y contraseña) en un equipo real.
 - **Cuenta y teléfono reales:** reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, audios y documentos nuevos (también textos que mencionan HTML), menciones (también en pies de foto, vídeo y documento), acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
 - **Pegar imágenes:** las pruebas usan archivos y portapapeles simulados; no se ha usado el portapapeles real ni la app abierta. En Linux ya compila en GitHub; sigue sin probarse pegar imágenes en un escritorio Linux real.
-- **Adjuntos fallidos:** no se ha probado en la app real ni con una cuenta real; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador. Las notas de voz no se conservan.
+- **Adjuntos fallidos:** no se ha probado en la app real ni con una cuenta real; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador. Las copias cifradas y su conversión desde la 1.3.0 se han probado con archivos y un sidecar simulados; las vistas previas pendientes y la caché multimedia siguen sin cifrar. Las notas de voz no se conservan.
 - **Menciones:** la lista se comprobó en el navegador (modo demo), no en la app nativa ni en WebKitGTK.
+- **Zoom, vistas previas de enlaces y estados desde el chat:** se han probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla y la prueba con una sesión real de WhatsApp.
+- **Dos chats lado a lado:** se ha probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla y la prueba con una cuenta real de WhatsApp, además del arrastre real desde Finder o el escritorio Linux (escalas y dos pantallas), el micrófono real y el aviso de soltado rechazado en pantalla.
+- **Deshacer envío, paleta, modo presentación, exportar a PDF, stickers, encuestas y votos, ubicación, contactos y estados con foto:** se han probado con pruebas automáticas y datos simulados, no con una cuenta real de WhatsApp ni en la app abierta. Faltan la revisión visual en pantalla, el diálogo de impresión real en Mac y Linux y comprobar con una cuenta real los envíos nuevos, los votos y la publicación de estados con foto.
 - **Borradores:** no se han usado en la app real; el bloqueo, la salida y la recuperación se prueban con un escritor y un supervisor simulados. Al bloquear o salir se pueden perder hasta los últimos 150 ms de escritura que aún no habían llegado a Rust.
 - **Publicación y actualización reales:** no se ha probado de principio a fin una actualización desde la app.
 - **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
-- Las bases locales todavía no están cifradas. El historial puede llegar incompleto: lo decide WhatsApp.
+- **Cifrado de las bases:** la migración y el cifrado de `session.db` y `chats.db` se han probado con bases sintéticas y un llavero simulado; no se ha probado en la app abierta, con una cuenta real ni en Linux, ni con un apagón o un disco lleno reales. El historial puede llegar incompleto: lo decide WhatsApp.
 
 Las novedades de cada versión están en [`CHANGELOG.md`](./CHANGELOG.md).
 

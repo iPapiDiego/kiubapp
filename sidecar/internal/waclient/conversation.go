@@ -149,6 +149,12 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 	} else if !errors.Is(findErr, sql.ErrNoRows) {
 		return nil, findErr
 	}
+	if findErr != nil && a.LinkPreviewToken != nil {
+		if preview, ok := c.linkPreviews.Get(*a.LinkPreviewToken, *a.Text); ok {
+			body = previewBody(*a.Text, preview)
+			m.Link = previewStore(preview)
+		}
+	}
 	if a.ReplyTo != nil && len(m.RetryPayload) == 0 {
 		var ctxInfo *waE2E.ContextInfo
 		var local *store.Quoted
@@ -161,7 +167,9 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 			ctxInfo, local = c.loadQuotedContext(jid.String(), *a.ReplyTo)
 		}
 		if ctxInfo != nil && local != nil {
-			body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*m.Text)}}
+			if body.GetExtendedTextMessage() == nil {
+				body = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(*m.Text)}}
+			}
 			attachQuotedContext(body, ctxInfo)
 			m.Quoted = local
 		} else if findErr == nil && old.Quoted != nil {
@@ -194,7 +202,19 @@ func (c *Client) sendTextOnce(ctx context.Context, jid, own types.JID, a protoco
 		if err != nil {
 			return nil, err
 		}
+		thumbSaved := false
+		if m.Link != nil && m.Link.HasThumb {
+			thumb := &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{JPEGThumbnail: body.GetExtendedTextMessage().GetJPEGThumbnail()}}
+			if c.chats.SaveMedia(m.ChatJID, m.ID, thumb) != nil {
+				m.Link.HasThumb = false
+			} else {
+				thumbSaved = true
+			}
+		}
 		if err := c.chats.PutMessage(m); err != nil {
+			if thumbSaved {
+				_ = c.chats.DeleteMedia(m.ChatJID, m.ID)
+			}
 			return nil, err
 		}
 	}

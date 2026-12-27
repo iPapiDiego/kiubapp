@@ -12,7 +12,7 @@ fn context(shared: &Shared, locked: bool) -> CallContext {
     let prefs = shared.prefs();
     CallContext {
         enabled: prefs.enabled,
-        show_content: prefs.show_content,
+        show_content: prefs.show_content && !shared.presentation(),
         locked,
         window_focused: shared.focused(),
     }

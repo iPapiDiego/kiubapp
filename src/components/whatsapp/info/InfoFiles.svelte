@@ -60,8 +60,8 @@
         <ul class="flex flex-col">
           {#each items as item (item.id)}
             <li>
-              <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(item.id)}>
-                <span class="truncate font-body text-body-sm">{item.label}</span>
+              <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(item.id, jid)}>
+                <span data-private class="truncate font-body text-body-sm">{item.label}</span>
               </button>
             </li>
           {/each}

@@ -119,6 +119,12 @@ pub enum AppError {
     /// Cierre de sesión: no llegó confirmación.
     #[error("No se pudo confirmar el cierre de sesión. Inténtalo de nuevo.")]
     LogoutUnconfirmed,
+    /// El usuario canceló el diálogo nativo de confirmación.
+    #[error("cancelled")]
+    Cancelled,
+    /// No se pudieron apartar las bases locales o preparar una clave nueva.
+    #[error("storage_start_over_failed")]
+    StorageStartOver,
     /// El proceso de vinculación no está disponible o dejó de responder.
     #[error("sidecar_unavailable")]
     SidecarUnavailable,

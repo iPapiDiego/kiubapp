@@ -51,10 +51,10 @@
       <Icon name="description" class="h-5 w-5" />
     </span>
     <div class="flex min-w-0 flex-1 flex-col">
-      <span class="flex min-w-0 font-label text-label-md text-on-surface" title={name}>
+      <span data-private class="flex min-w-0 font-label text-label-md text-on-surface" title={name}>
         <span class="truncate">{nameParts[0]}</span><span class="shrink-0">{nameParts[1]}</span>
       </span>
-      <span class="font-body text-body-sm text-on-surface-variant">
+      <span data-private class="font-body text-body-sm text-on-surface-variant">
         {size}{#if busy} · {progress?.percent ?? 0}%{/if}
       </span>
     </div>

@@ -16,6 +16,7 @@ import {
 } from './conversation-media';
 import { clientIdFromMessageId } from './conversation-outbox';
 import { outgoingFromDraft } from './mentions-state';
+import { releaseSend } from './undo-send';
 
 export interface MediaActionHost {
   native: boolean;
@@ -28,7 +29,7 @@ export interface MediaActionHost {
   getCaption: (jid: string) => string;
   clearDraft: (jid: string) => void;
   dropped: () => Attachment[];
-  setDropped: (files: Attachment[]) => void;
+  setDropped: (files: Attachment[], jid?: string) => void;
   scheduleDemo: (id: string, jid: string) => void;
   /** Los fallos se reintentan desde su burbuja: la bandeja se vacía al pulsar enviar. */
   retriesInBubble?: boolean;
@@ -43,6 +44,10 @@ export interface MediaActionHost {
   setError?: (message: string) => void;
   /** Un envío terminó en un chat que ya no está a la vista. */
   forgetChat?: (jid: string) => void;
+  /** La bandeja quedó vacía por envío, quita o descarte: toca reavisar el chat activo. */
+  onDroppedCleared?: (jid: string) => void;
+  /** Controlador que ahora tiene un chat tras intercambiar paneles. */
+  ownerFor?: (jid: string) => MediaActionHost | null;
 }
 
 /** Burbujas de adjuntos sin confirmar; el historial local aún no las guarda. */
@@ -84,7 +89,11 @@ export class AttachmentUploads {
 export const uploads = new AttachmentUploads();
 
 /** Turnos de envío compartidos por textos y lotes. */
-export const sendTurn = createSendQueue();
+const queue = createSendQueue();
+export function sendTurn<T>(jid: string, task: () => Promise<T> | T): Promise<T> {
+  void releaseSend(jid);
+  return queue(jid, task);
+}
 
 const inFlight = new Set<string>();
 const flightKey = (file: Attachment): string => `${file.batchId}:${file.index}`;
@@ -111,15 +120,21 @@ function prepareJobs(jid: string, items: { file: Attachment; caption: string | n
   });
 }
 
+function ownerOf(host: MediaActionHost, jid: string): MediaActionHost {
+  return host.ownerFor?.(jid) ?? host;
+}
+
 function show(host: MediaActionHost, message: Message): void {
-  if (host.isCurrent(message.chat_jid)) host.setMessages(place(host.getMessages(), message));
+  const owner = ownerOf(host, message.chat_jid);
+  if (owner.isCurrent(message.chat_jid)) owner.setMessages(place(owner.getMessages(), message));
 }
 
 function confirmSent(host: MediaActionHost, bubble: Message, clientId: string, sent: Message): void {
   uploads.remove(bubble.id);
   forgetLocalPreview(bubble);
-  if (!host.isCurrent(bubble.chat_jid)) return host.forgetChat?.(bubble.chat_jid);
-  host.setMessages(reconcileSent(host.getMessages(), clientId, sent));
+  const owner = ownerOf(host, bubble.chat_jid);
+  if (!owner.isCurrent(bubble.chat_jid)) return owner.forgetChat?.(bubble.chat_jid);
+  owner.setMessages(reconcileSent(owner.getMessages(), clientId, sent));
 }
 
 function markFailed(host: MediaActionHost, bubble: Message, failure: AttachmentErrorCode | null = null): void {
@@ -165,13 +180,15 @@ async function handOff(
       uploads.remove(bubble.id);
       forgetLocalPreview(bubble);
       inFlight.delete(flightKey(file));
-      if (host.isCurrent(jid)) host.setMessages(removeMessage(host.getMessages(), bubble.id));
+      const target = ownerOf(host, jid);
+      if (target.isCurrent(jid)) target.setMessages(removeMessage(target.getMessages(), bubble.id));
     }
-    if (text && !host.getCaption(jid)) host.setDraft?.(jid, text);
-    if (host.isCurrent(jid)) {
-      host.setDropped(original);
-      if (reply) host.setReply?.(reply);
-      host.setError?.('No se pudieron enviar los archivos. Siguen en la bandeja.');
+    const target = ownerOf(host, jid);
+    if (text && !host.getCaption(jid)) target.setDraft?.(jid, text);
+    if (target.isCurrent(jid)) {
+      target.setDropped(original, jid);
+      if (reply) target.setReply?.(reply);
+      target.setError?.('No se pudieron enviar los archivos. Siguen en la bandeja.');
     }
     return false;
   }
@@ -219,10 +236,11 @@ export async function sendDroppedAction(
   host.clearReply();
   // El texto ya viaja en la burbuja (o sale aparte): no puede quedar también en el borrador.
   host.clearDraft(jid);
-  if (host.retriesInBubble) host.setDropped([]);
+  if (host.retriesInBubble) host.setDropped([], jid);
   if (!host.native) {
     for (const job of jobs) host.scheduleDemo(job.bubble.id, jid);
     sendText?.();
+    host.onDroppedCleared?.(jid);
     return true;
   }
   const epoch = uploads.epoch;
@@ -234,14 +252,17 @@ export async function sendDroppedAction(
   const handedOff = handOff(host, jobs, original, text, reply);
   const upload = async (): Promise<boolean> => {
     if (!(await handedOff)) return false;
+    // El lote ya está en la cola de Rust; ahora sí puede cambiar el alcance visible.
+    ownerOf(host, jid).onDroppedCleared?.(jid);
     const failed = await sendJobs(host, jobs, sendFile, epoch);
     const files = failed.map((item) => item.attachment);
-    if (!host.retriesInBubble && host.isCurrent(jid) && host.dropped() === original) host.setDropped(files);
-    if (epoch === uploads.epoch && host.isCurrent(jid)) {
+    const target = ownerOf(host, jid);
+    if (!target.retriesInBubble && target.isCurrent(jid) && target.dropped() === original) target.setDropped(files, jid);
+    if (epoch === uploads.epoch && target.isCurrent(jid)) {
       const notice = failedAttachmentsNotice(
         failed.map((item) => ({ kind: item.attachment.kind, code: item.failure })), jobs.length,
       );
-      if (notice) host.setError?.(notice);
+      if (notice) target.setError?.(notice);
     }
     // Solo audios: el texto es un mensaje aparte con su propio reintento.
     if (epoch === uploads.epoch) await sendText?.();
@@ -308,7 +329,7 @@ export function createMediaCommands(host: MediaActionHost, context: MediaCommand
     const files = host.dropped();
     if (!writable() || files.length >= ATTACHMENT_MAX) return false;
     if (!host.native) {
-      host.setDropped(demoAttachments(kind, files));
+      host.setDropped(demoAttachments(kind, files), jid);
       return false;
     }
     context.setError('');
@@ -316,25 +337,33 @@ export function createMediaCommands(host: MediaActionHost, context: MediaCommand
       const result = await waPickAttachments(kind, files[0]?.batchId ?? null);
       const next = Array.isArray(result?.files) ? result.files : [];
       const rejected = Array.isArray(result?.rejected) ? result.rejected : [];
-      if (host.isCurrent(jid)) {
+      const target = ownerOf(host, jid);
+      const fail = target.setError ?? context.setError;
+      if (target.isCurrent(jid)) {
         const cancelled = next.length === 0 && rejected.length === 0;
-        if (!cancelled) host.setDropped(withoutSending(next));
+        if (!cancelled) target.setDropped(withoutSending(next), jid);
         const selected = typeof result?.selected === 'number' && result.selected > 0
           ? result.selected : next.length + rejected.length;
         const notice = rejectedAttachmentsNotice(rejected, selected);
-        if (notice) context.setError(notice);
+        if (notice) fail(notice);
       } else if (next[0]) await waClearDropped(undefined, next[0].batchId);
     } catch (error) {
-      if (host.isCurrent(jid)) {
-        context.setError(attachmentPickErrorNotice(kind, error) ?? 'No se pudieron adjuntar los archivos.');
+      const target = ownerOf(host, jid);
+      if (target.isCurrent(jid)) {
+        (target.setError ?? context.setError)(attachmentPickErrorNotice(kind, error) ?? 'No se pudieron adjuntar los archivos.');
       }
     }
     return false;
   }
 
   function remove(file: Attachment): void {
-    host.setDropped(host.dropped().filter((item) => item.index !== file.index));
+    const jid = host.chatJid;
+    const files = host.dropped();
+    if (!files.some((item) => item.index === file.index && item.batchId === file.batchId)) return;
+    const next = files.filter((item) => item.index !== file.index);
+    host.setDropped(next, jid);
     if (host.native) void waRemoveAttachment(file.batchId, file.index).catch(() => {});
+    if (next.length === 0) host.onDroppedCleared?.(jid);
   }
 
   function send(kind: SendKind): Promise<boolean> {
@@ -367,14 +396,15 @@ export function createMediaCommands(host: MediaActionHost, context: MediaCommand
 export function toggleStarAction(host: MediaActionHost, message: Message): void {
   const jid = host.chatJid;
   const starred = !message.starred;
-  const apply = (value: boolean): void => {
-    host.setMessages(host.getMessages().map((item) =>
+  const apply = (target: MediaActionHost, value: boolean): void => {
+    target.setMessages(target.getMessages().map((item) =>
       item.id === message.id ? { ...item, starred: value } : item,
     ));
   };
-  apply(starred);
+  apply(host, starred);
   if (!host.native) return;
   void waStar(jid, message.id, starred).catch(() => {
-    if (host.isCurrent(jid)) apply(message.starred);
+    const target = ownerOf(host, jid);
+    if (target.isCurrent(jid)) apply(target, message.starred);
   });
 }

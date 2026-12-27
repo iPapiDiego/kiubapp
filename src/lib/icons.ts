@@ -74,6 +74,7 @@ import share from '../assets/icons/share.svg?raw';
 import sort from '../assets/icons/sort.svg?raw';
 import star from '../assets/icons/star.svg?raw';
 import star_fill from '../assets/icons/star_fill.svg?raw';
+import sticker from '../assets/icons/sticker.svg?raw';
 import storage from '../assets/icons/storage.svg?raw';
 import thumb_up from '../assets/icons/thumb_up.svg?raw';
 import unarchive from '../assets/icons/unarchive.svg?raw';
@@ -161,6 +162,7 @@ export const ICONS = {
   sort,
   star,
   star_fill,
+  sticker,
   storage,
   thumb_up,
   unarchive,

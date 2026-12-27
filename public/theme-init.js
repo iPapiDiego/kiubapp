@@ -71,6 +71,16 @@
     }
   }
 
+  // Modo presentación (duplicado de src/scripts/presentation-state.ts): se
+  // aplica antes del primer pintado para que nunca se vea un destello con datos.
+  var PRESENTATION_KEY = 'presentation';
+  function applyPresentation(active) {
+    if (root && typeof root.setAttribute === 'function') {
+      root.setAttribute('data-presentation', active === true || active === 'on' ? 'on' : 'off');
+    }
+  }
+  applyPresentation(readStored(PRESENTATION_KEY));
+
   // Color de acento y tono del cristal (listas cerradas, duplicadas de
   // src/scripts/accent-color.ts). El valor por defecto no pone atributo.
   var ACCENTS = ['green', 'blue', 'teal', 'purple', 'pink', 'orange'];
@@ -309,6 +319,10 @@
     window.addEventListener('wa-glass-change', scheduleMaterial);
     window.addEventListener('wa-text-scale-change', function (event) {
       applyTextScale(event && event.detail);
+    });
+    window.addEventListener('wa-presentation-change', function (event) {
+      var detail = event && event.detail;
+      applyPresentation(detail && typeof detail === 'object' ? detail.active : detail);
     });
     window.addEventListener('wa-window-material', function (event) {
       materialPreference = validMaterial(event.detail);

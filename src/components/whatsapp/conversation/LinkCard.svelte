@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { linkCardLayout } from '../../../scripts/link-preview-logic';
   import { isTauriRuntime } from '../../../lib/platform';
   import { openRichLink } from '../../../scripts/conversation-links';
   import { loadThumbnail } from '../../../scripts/conversation-media';
@@ -13,12 +14,14 @@
 
   let thumb = $state<string | null>(null);
   // Cambia al editar la tarjeta, no con reacciones ni acuses.
-  const thumbKey = $derived(link.has_thumb ? `${message.id}|${link.url}|${link.title}` : '');
+  const thumbKey = $derived(link.has_thumb ? `${message.chat_jid}|${message.id}|${link.url}|${link.title}` : '');
+  const embeddedThumb = $derived(link.thumb ?? null);
 
   $effect(() => {
     const key = thumbKey;
-    thumb = null;
-    if (!key) return;
+    const embedded = embeddedThumb;
+    thumb = embedded;
+    if (!key || embedded) return;
     let alive = true;
     void loadThumbnail(isTauriRuntime(), untrack(() => message), key).then((value) => {
       if (alive) thumb = value;
@@ -26,18 +29,20 @@
     return () => (alive = false);
   });
 
+  const large = $derived(linkCardLayout(link.width ?? 0, link.height ?? 0) === 'large');
+
   function open(event: MouseEvent): void {
     event.preventDefault();
     void openRichLink(link.url);
   }
 </script>
 
-<a href={link.url} onclick={open} class="link-card flex w-[320px] max-w-full items-center gap-gutter-sm overflow-hidden
+<a href={link.url} onclick={open} data-private class="link-card flex w-[320px] max-w-full gap-gutter-sm overflow-hidden {large ? 'flex-col items-stretch' : 'items-center'}
   rounded-lg border border-outline-variant bg-surface-container-high p-gutter-sm text-left no-underline
   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
   {#if link.has_thumb}
     <!-- La caja está reservada: la imagen no cambia el alto al llegar. -->
-    <span class="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-surface-container-highest">
+    <span class="shrink-0 overflow-hidden rounded-md bg-surface-container-highest {large ? 'h-40 w-full' : 'h-16 w-16'}">
       {#if thumb}<img src={thumb} alt="" class="h-full w-full object-cover" />{/if}
     </span>
   {/if}

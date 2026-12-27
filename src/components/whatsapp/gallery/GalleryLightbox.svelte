@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { indicatorDialog } from '../../../scripts/presentation-layer';
   import { isTauriRuntime } from '../../../lib/platform';
   import type { MediaSource, Message } from '../../../types/wa';
   import type { ChatMeta } from '../../../scripts/media-logic';
@@ -171,6 +172,7 @@
 </script>
 
 <dialog
+  {@attach indicatorDialog}
   bind:this={dialogEl}
   aria-labelledby="gallery-lightbox-title"
   aria-modal="true"
@@ -189,7 +191,7 @@
         class="flex items-start justify-between gap-gutter-md border-b border-glass-specular/60
           px-gutter-lg py-gutter-md"
       >
-        <div class="min-w-0">
+        <div class="min-w-0" data-private>
           <h2
             id="gallery-lightbox-title"
             class="truncate font-title text-title-lg text-on-surface"
@@ -210,7 +212,7 @@
           py-gutter-md"
       >
         {#if caption && !isLink}
-          <p class="text-body-md text-on-surface">{caption}</p>
+          <p data-private class="text-body-md text-on-surface">{caption}</p>
         {/if}
         <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div class="flex items-center gap-gutter-sm">
@@ -257,7 +259,7 @@
             </button>
           </div>
         </div>
-        <p role="status" aria-live="polite" class="min-h-5 text-body-sm text-on-surface-variant">
+        <p role="status" aria-live="polite" data-private class="min-h-5 text-body-sm text-on-surface-variant">
           {feedback}
         </p>
       </footer>

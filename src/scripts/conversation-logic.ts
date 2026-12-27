@@ -1,4 +1,5 @@
 import { typingText } from './group-authors';
+import { richSummary } from './rich-message';
 import type {
   Chat, ChatPresenceState, Message, MessageStatusEvent, PresenceEvent, Reaction,
 } from '../types/wa';
@@ -108,9 +109,14 @@ export function presenceFromEvent(kind: Chat['kind'] | undefined, event: Presenc
   };
 }
 
-/** La lista de mensajes está al final (o aún no existe). */
-export function atConversationBottom(): boolean {
-  const log = document.querySelector<HTMLElement>('#conversation-slot [role="log"]');
+/**
+ * La lista de mensajes está al final (o aún no existe). Con `root`, mira el
+ * registro dentro de ese panel; sin raíz, el de la conversación única.
+ */
+export function atConversationBottom(root?: ParentNode | null): boolean {
+  const log = root
+    ? root.querySelector<HTMLElement>('[role="log"]')
+    : document.querySelector<HTMLElement>('#conversation-slot [role="log"]');
   if (!log) return true;
   return log.scrollHeight - log.scrollTop - log.clientHeight < 64;
 }
@@ -214,6 +220,8 @@ export function messageIdForClient(clientId: string): string {
 export function messagePreview(message: Message): string {
   if (message.kind === 'deleted') return 'Mensaje eliminado';
   if (message.kind === 'unsupported' && message.view_once) return 'Visualización única';
+  const rich = richSummary(message);
+  if (rich) return rich;
   const body = (message.text ?? message.caption ?? '').trim();
   if (body) return Array.from(body).slice(0, 120).join('');
   return KIND_LABEL[message.kind] ?? 'Mensaje no compatible';

@@ -75,6 +75,7 @@
   {#each rows as { member, name, secondary, label }, index (member.jid)}
     <div
       id={`${id}-option-${index}`}
+      data-private
       role="option"
       tabindex="-1"
       aria-selected={index === activeIndex}

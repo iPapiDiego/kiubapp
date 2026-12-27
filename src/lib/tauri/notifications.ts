@@ -6,6 +6,7 @@ import type {
   NotificationKind,
   NotificationPreferences,
   NotificationStatus,
+  SetActiveChatArgs,
   SoundChoice,
 } from '../../types/notifications';
 
@@ -16,8 +17,10 @@ export const setNotificationPreferences = (
   prefs: NotificationPreferences,
 ): Promise<NotificationPreferences> => invoke('set_notification_preferences', { prefs });
 /** Informa del chat abierto para evitar avisos con la ventana enfocada. */
-export const waSetActiveChat = (chatJid: string | null): Promise<void> =>
-  invoke('wa_set_active_chat', { chatJid });
+export const waSetActiveChat = (chatJid: string | null, voiceChatJid?: string | null): Promise<void> => {
+  const args: SetActiveChatArgs = voiceChatJid ? { chatJid, voiceChatJid } : { chatJid };
+  return invoke('wa_set_active_chat', args);
+};
 
 /** Permiso del sistema y último error de entrega. */
 export const getNotificationStatus = (): Promise<NotificationStatus> =>

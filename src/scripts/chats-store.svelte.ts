@@ -17,12 +17,14 @@ import {
   fetchCommunityChatsPage,
 } from './chats-data';
 import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
+import { findContacts } from './contact-search';
 import {
   applySyncProgressEvent, historyProgressFromStatus, normalizeHistoryStatus, readHistoryDismissed,
   shouldResetDismissalOnState, shouldShowHistoryNotice, writeHistoryDismissed,
   type HistoryStatus,
 } from './history-notice';
 import { createLiveJournal } from './conversation-logic';
+import { recordChatMerge } from './conversation-bus';
 import { canShowData, showsConnectingNotice } from './data-state';
 import { DEMO_PRESENCE } from './demo-chats';
 import { readDemoHistory } from './demo-history';
@@ -129,30 +131,13 @@ export function createChatsStore(native: boolean) {
       contactResults = [];
       return;
     }
-    try {
-      const found: Chat[] = [];
-      const seen = new Set<string>();
-      let cursor: string | null = null;
-      for (let page = 0; page < 4; page += 1) {
-        const result = await waChatsList({
-          filter: 'all',
-          archived: false,
-          query: needle.slice(0, 100),
-          limit: 200,
-          cursor,
-        });
-        for (const chat of result.chats) {
-          if (!chat.contact_only || seen.has(chat.jid)) continue;
-          seen.add(chat.jid);
-          found.push(chat);
-        }
-        if (!result.next_cursor || result.next_cursor === cursor) break;
-        cursor = result.next_cursor;
-      }
-      if (current === contactRevision) contactResults = found;
-    } catch {
-      if (current === contactRevision) contactResults = [];
-    }
+    const found = await findContacts(
+      needle,
+      native,
+      (params) => waChatsList({ ...params }),
+      (chat) => chat.contact_only === true,
+    );
+    if (current === contactRevision) contactResults = found;
   }
 
   function clearData(): void {
@@ -256,7 +241,11 @@ export function createChatsStore(native: boolean) {
     buckets = placeChatInBuckets(buckets, chat);
   }
 
-  function removeJid(jid: string): void {
+  /** Solo `merged_into` (aviso del sidecar) relaciona un LID con su número. */
+  function removeJid(jid: string, mergedInto?: string): void {
+    if (typeof mergedInto === 'string' && mergedInto && mergedInto !== jid && jid.endsWith('@lid')) {
+      recordChatMerge(jid, mergedInto);
+    }
     journal.record((value) => removeChatFromBuckets(value, jid), jid);
     buckets = removeChatFromBuckets(buckets, jid);
   }
@@ -385,9 +374,9 @@ export function createChatsStore(native: boolean) {
           if (blocked() || !payload?.chat || typeof payload.chat.jid !== 'string') return;
           applyUpsert(payload.chat);
         }),
-        listen<{ jid?: string }>('wa://chat-remove', ({ payload }) => {
+        listen<{ jid?: string; merged_into?: string }>('wa://chat-remove', ({ payload }) => {
           if (blocked() || typeof payload?.jid !== 'string') return;
-          removeJid(payload.jid);
+          removeJid(payload.jid, typeof payload.merged_into === 'string' ? payload.merged_into : undefined);
         }),
         listen<PresenceEvent>('wa://presence', ({ payload }) => {
           if (blocked() || !payload || typeof payload.jid !== 'string') return;

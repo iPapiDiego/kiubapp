@@ -21,6 +21,9 @@ type Message struct {
 	Caption    *string      `json:"caption"`
 	Media      *Media       `json:"media"`
 	Link       *LinkPreview `json:"link,omitempty"`
+	Poll       *Poll        `json:"poll,omitempty"`
+	Location   *Location    `json:"location,omitempty"`
+	Contacts   []Contact    `json:"contacts,omitempty"`
 	Quoted     *Quoted      `json:"quoted"`
 	Reactions  []Reaction   `json:"reactions"`
 	Status     *string      `json:"status"`
@@ -37,6 +40,8 @@ type Message struct {
 	// Direccionamiento original del chat (p. ej. LID si se guardó bajo número) y server id de canal.
 	OriginalChatJID string `json:"-"`
 	ServerID        int    `json:"-"`
+	// PollAuthor es el JID original con el que se direccionó al autor de la encuesta.
+	PollAuthor string `json:"-"`
 }
 type Media struct {
 	MIME     string `json:"mime"`
@@ -99,6 +104,12 @@ func (s *Store) PutMessage(m Message) error {
 	if m.Reactions == nil {
 		m.Reactions = []Reaction{}
 	}
+	if m.Kind == "deleted" {
+		m.Poll, m.Location, m.Contacts = nil, nil, nil
+	}
+	if err := s.refreshPollVotes(&m); err != nil {
+		return err
+	}
 	b, err := marshalStoredMessage(m)
 	if err != nil {
 		return err
@@ -150,10 +161,16 @@ func (s *Store) PutMessage(m Message) error {
 			`DELETE FROM media_sources WHERE chat_jid=? AND id=? AND NOT EXISTS (SELECT 1 FROM messages WHERE chat_jid=? AND id=?)`,
 			`DELETE FROM reactions WHERE chat_jid=? AND message_id=? AND NOT EXISTS (SELECT 1 FROM messages WHERE chat_jid=? AND id=?)`,
 			`DELETE FROM pinned_messages WHERE chat_jid=? AND message_id=? AND NOT EXISTS (SELECT 1 FROM messages WHERE chat_jid=? AND id=?)`,
+			`DELETE FROM poll_votes WHERE chat_jid=? AND message_id=? AND NOT EXISTS (SELECT 1 FROM messages WHERE chat_jid=? AND id=?)`,
 		} {
 			if _, err = tx.Exec(q, replacedChat.String, replacedID.String, replacedChat.String, replacedID.String); err != nil {
 				return err
 			}
+		}
+	}
+	if m.Kind == "deleted" {
+		if _, err = tx.Exec(`DELETE FROM poll_votes WHERE chat_jid=? AND message_id=?`, m.ChatJID, m.ID); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()

@@ -38,6 +38,7 @@ pub fn run() {
         ))
         .manage(services::shell::PanelState::default())
         .manage(commands::wa_media::DroppedFiles::default())
+        .manage(commands::wa_status_photo::StatusPhotos::default())
         .on_webview_event(commands::wa_media::capture_drop)
         .on_menu_event(services::window::handle_menu_event)
         .on_window_event(services::window::handle_window_event)
@@ -55,6 +56,9 @@ pub fn run() {
                     app.path().app_data_dir()?.join("failed-attachments"),
                 ),
             ));
+            let _ = app
+                .state::<std::sync::Arc<services::failed_epochs::FailedEpochs>>()
+                .sweep_opened();
             // Lo primero que escribe en los datos: distingue una instalación anterior.
             app.manage(services::identity::IdentityService::load(
                 &app.path().app_data_dir()?,
@@ -66,6 +70,11 @@ pub fn run() {
                 .init(&staging_data);
             app.asset_protocol_scope()
                 .allow_directory(staging_data.join("wa-media/staged"), true)?;
+            app.state::<commands::wa_status_photo::StatusPhotos>()
+                .init(&staging_data);
+            app.asset_protocol_scope()
+                .allow_directory(commands::wa_status_photo::root_path(&staging_data), true)?;
+            commands::wa_stickers::purge_imports(&staging_data);
             if let Ok(cache_dir) = app.path().app_cache_dir() {
                 commands::wa_media::DroppedFiles::purge_legacy(&cache_dir);
                 commands::wa_share::purge_shared(&cache_dir);
@@ -76,6 +85,12 @@ pub fn run() {
                     .is_ok_and(|status| status["locked"] == true)
                 {
                     lock_app.state::<commands::wa_media::DroppedFiles>().purge();
+                    lock_app
+                        .state::<commands::wa_status_photo::StatusPhotos>()
+                        .purge();
+                    if let Ok(data_dir) = lock_app.path().app_data_dir() {
+                        commands::wa_stickers::purge_imports(&data_dir);
+                    }
                     if let Ok(cache_dir) = lock_app.path().app_cache_dir() {
                         commands::wa_share::purge_shared(&cache_dir);
                     }
@@ -99,6 +114,11 @@ pub fn run() {
             app.manage(notifications);
             services::notifications_system::setup(app.handle(), notify_enabled);
             let bridge = services::wa_bridge::WaBridge::new();
+            bridge.set_failed_epochs(
+                app.state::<std::sync::Arc<services::failed_epochs::FailedEpochs>>()
+                    .inner()
+                    .clone(),
+            );
             app.manage(bridge.clone());
             let updater = services::updater::UpdaterService::new(
                 data_dir.join("updater.json"),
@@ -128,9 +148,16 @@ pub fn run() {
             commands::identity::identity_pick_icon,
             commands::identity::identity_reset,
             commands::wa::wa_status,
+            commands::wa_storage::wa_storage_status,
+            commands::wa_storage::wa_storage_retry,
+            commands::wa_storage::wa_storage_start_over,
             commands::wa_drafts::wa_draft_generation,
             commands::wa_drafts::wa_draft_update,
             commands::wa_drafts::wa_draft_get,
+            commands::wa_quick_replies::wa_quick_replies_list,
+            commands::wa_quick_replies::wa_quick_reply_save,
+            commands::wa_quick_replies::wa_quick_reply_delete,
+            commands::wa_quick_replies::wa_quick_reply_order,
             commands::wa_media::failed::wa_failed_attachments,
             commands::wa::wa_pair_qr,
             commands::wa::wa_pair_phone,
@@ -176,6 +203,8 @@ pub fn run() {
             commands::wa_media::drop_files::wa_enqueue_dropped,
             commands::wa_media::drop_files::wa_send_dropped,
             commands::wa_media::drop_files::wa_clear_dropped,
+            commands::wa_media::drop_files::wa_set_drop_target,
+            commands::wa_media::drop_files::wa_set_split_panels,
             commands::wa_media::drop_files::wa_pick_attachments,
             commands::wa_media::drop_files::wa_paste_attachment,
             commands::wa_media::drop_files::wa_remove_attachment,
@@ -196,6 +225,8 @@ pub fn run() {
             commands::wa_conversation::wa_messages_around,
             commands::wa_conversation::wa_messages_older,
             commands::wa_conversation::wa_send_text,
+            commands::wa_conversation::wa_link_preview,
+            commands::wa_link_preview::wa_cancel_link_preview,
             commands::wa_conversation::wa_react,
             commands::wa_conversation::wa_mark_read,
             commands::wa_conversation::wa_subscribe_presence,
@@ -205,6 +236,8 @@ pub fn run() {
             commands::shell::show_panel,
             commands::shell::set_window_theme,
             commands::shell::set_window_material,
+            commands::export::export_print,
+            commands::export::export_photo_cached,
             commands::graphics::graphics_status,
             commands::graphics::set_graphics_mode,
             commands::graphics::set_titlebar_style,
@@ -225,6 +258,8 @@ pub fn run() {
             commands::notifications::get_notification_preferences,
             commands::notifications::set_notification_preferences,
             commands::notifications::wa_set_active_chat,
+            commands::notifications::get_presentation_mode,
+            commands::notifications::set_presentation_mode,
             commands::notifications::get_notification_status,
             commands::notification_details::send_test_notification,
             commands::notification_details::get_notification_details,
@@ -252,6 +287,23 @@ pub fn run() {
             commands::updater::updater_set_auto_update,
             commands::whatsapp::get_whatsapp_config,
             commands::whatsapp::is_allowed_whatsapp_url,
+            commands::wa_outgoing::wa_send_poll,
+            commands::wa_outgoing::wa_vote_poll,
+            commands::wa_outgoing::wa_send_location,
+            commands::wa_outgoing::wa_open_location,
+            commands::wa_outgoing::wa_contacts_preview,
+            commands::wa_outgoing::wa_send_contacts,
+            commands::wa_outgoing::wa_send_sticker,
+            commands::wa_outgoing::wa_retry_message,
+            commands::wa_stickers::wa_sticker_list,
+            commands::wa_stickers::wa_sticker_open,
+            commands::wa_stickers::wa_sticker_import,
+            commands::wa_stickers::wa_sticker_set_saved,
+            commands::wa_stickers::wa_sticker_save_message,
+            commands::wa_status_photo::wa_status_photo_pick,
+            commands::wa_status_photo::wa_status_photo_clear,
+            commands::wa_status_photo::wa_status_post_photo,
+            commands::wa_status_photo::wa_status_delete,
         ]);
 
     match builder.build(tauri::generate_context!()) {
@@ -267,6 +319,12 @@ pub fn run() {
                 app_handle
                     .state::<commands::wa_media::DroppedFiles>()
                     .purge();
+                app_handle
+                    .state::<commands::wa_status_photo::StatusPhotos>()
+                    .purge();
+                if let Ok(data_dir) = app_handle.path().app_data_dir() {
+                    commands::wa_stickers::purge_imports(&data_dir);
+                }
                 let bridge = app_handle
                     .state::<std::sync::Arc<services::wa_bridge::WaBridge>>()
                     .inner()

@@ -4,7 +4,7 @@ use crate::{
     services::wa_protocol::{valid_chat_jid, valid_writable_chat_jid},
     utils::error::{AppError, AppResult},
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
@@ -154,7 +154,8 @@ pub async fn wa_forward_blocked(window: Webview, app: AppHandle) -> AppResult<Va
     request(app, "forward_blocked", json!({})).await
 }
 
-#[derive(Serialize, Deserialize)]
+/// «Responder en privado»: texto al autor citando su mensaje del grupo.
+#[derive(serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrivateReplyParams {
     chat_jid: String,
@@ -162,7 +163,16 @@ pub struct PrivateReplyParams {
     reply_to: String,
     reply_chat_jid: String,
     client_id: String,
+    #[serde(
+        default,
+        deserialize_with = "super::wa_link_preview::deserialize_optional_token",
+        skip_serializing_if = "Option::is_none"
+    )]
+    link_preview_token: Option<String>,
 }
+
+#[cfg(test)]
+type PrivateReplyWithPreview = PrivateReplyParams;
 
 impl PrivateReplyParams {
     /// Un grupo citado desde el chat de una persona, nunca al revés.
@@ -175,10 +185,10 @@ impl PrivateReplyParams {
             && self.reply_to.len() <= 256
             && (1..=65536).contains(&self.text.chars().count())
             && uuid::Uuid::parse_str(&self.client_id).is_ok_and(|v| v.to_string() == self.client_id)
+            && super::wa_conversation::valid_preview_token(self.link_preview_token.as_deref())
     }
 }
 
-/// «Responder en privado»: texto al autor citando su mensaje del grupo.
 #[tauri::command]
 pub async fn wa_send_private_reply(
     window: Webview,
@@ -260,10 +270,32 @@ mod tests {
             reply_to: "A".into(),
             reply_chat_jid: group.into(),
             client_id: "a4d278af-4338-4c13-9861-8902f7d0f40e".into(),
+            link_preview_token: None,
         };
         let group = "120363000000000001@g.us";
         assert!(reply("1@s.whatsapp.net", group).valid());
         assert!(!reply(group, group).valid());
         assert!(!reply("1@s.whatsapp.net", "2@s.whatsapp.net").valid());
+    }
+}
+
+#[cfg(test)]
+mod link_preview_token_tests {
+    use super::*;
+    #[test]
+    fn private_reply_token_valid_invalid_and_absent() {
+        let base = serde_json::json!({"chat_jid":"123456789@s.whatsapp.net","text":"hola", "reply_to":"ABC", "reply_chat_jid":"120363000000000001@g.us", "client_id":"a4d278af-4338-4c13-9861-8902f7d0f40e"});
+        for (token, expected) in [
+            (None, true),
+            (Some("0f8b6a52-2a43-4c7e-9d3b-5b2f7c1e8a90"), true),
+            (Some("invalido"), false),
+        ] {
+            let mut value = base.clone();
+            if let Some(token) = token {
+                value["link_preview_token"] = token.into();
+            }
+            let params: PrivateReplyWithPreview = serde_json::from_value(value).unwrap();
+            assert_eq!(params.valid(), expected);
+        }
     }
 }

@@ -112,7 +112,7 @@
     class="glass-bar flex items-center justify-between gap-gutter-md border-b
       border-glass-specular/60 px-gutter-xl py-gutter-lg"
   >
-    <div class="min-w-0">
+    <div class="min-w-0" data-private>
       <div class="flex items-center gap-gutter-sm">
         <h2 class="truncate font-headline text-headline-md text-on-surface">{title}</h2>
       </div>
@@ -177,7 +177,7 @@
           {#each visibleRows as row (row.key)}
             <div class="gallery-row" style={`height: ${row.height}px`}>
               {#if row.kind === 'month'}
-                <div class="flex min-w-0 items-center justify-between gap-gutter-sm pb-gutter-sm">
+                <div class="flex min-w-0 items-center justify-between gap-gutter-sm pb-gutter-sm" data-private>
                   <h3
                     class="min-w-0 max-w-[60%] shrink-0 truncate whitespace-nowrap font-title
                       text-title-lg text-on-surface">{row.label}</h3
@@ -205,7 +205,7 @@
                   {/each}
                 </div>
               {:else if row.kind === 'docs-header'}
-                <div class="flex min-w-0 items-center pb-gutter-sm">
+                <div class="flex min-w-0 items-center pb-gutter-sm" data-private>
                   <h3
                     class="min-w-0 truncate whitespace-nowrap font-title text-title-lg
                       text-on-surface">{row.label}</h3

@@ -139,19 +139,19 @@
     </button>
     {#if photo && !largePhoto}
       <!-- Solo miniatura: sin la grande no hay visor que abrir. -->
-      <img src={photo} alt="" class="h-28 w-28 rounded-full border-2 border-glass-specular object-cover" />
+      <img data-private src={photo} alt="" class="h-28 w-28 rounded-full border-2 border-glass-specular object-cover" />
     {:else if photo}
       <button type="button" aria-label="Ver foto" onclick={() => void chatMediaViewer.openPhoto(jid, chat.name)}
         class="h-28 w-28 overflow-hidden rounded-full border-2 border-glass-specular
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-        <img src={photo} alt="" class="h-full w-full object-cover" />
+        <img data-private src={photo} alt="" class="h-full w-full object-cover" />
       </button>
     {:else}
-      <div aria-hidden="true" class="flex h-28 w-28 items-center justify-center rounded-full
+      <div data-private aria-hidden="true" class="flex h-28 w-28 items-center justify-center rounded-full
         bg-secondary-container font-title text-title-lg text-on-secondary-container">{initialsFor(chat.name)}</div>
     {/if}
-    <h2 class="max-w-full break-words text-center font-title text-title-lg">{chat.name}</h2>
-    {#if subtitle}<p class="font-body text-body-sm text-on-surface-variant">{subtitle}</p>{/if}
+    <h2 data-private class="max-w-full break-words text-center font-title text-title-lg">{chat.name}</h2>
+    {#if subtitle}<p data-private class="font-body text-body-sm text-on-surface-variant">{subtitle}</p>{/if}
     {#key jid}<InfoActions {chat} />{/key}
   </section>
 
@@ -166,20 +166,20 @@
   {/if}
   {#if current?.about}
     <section aria-label="Info" class="glass-card rounded-3xl p-gutter-md">
-      <p dir="auto" class="select-text whitespace-pre-wrap break-words font-body text-body-md">{current.about}</p>
+      <p dir="auto" data-private class="select-text whitespace-pre-wrap break-words font-body text-body-md">{current.about}</p>
     </section>
   {/if}
   {#if current?.group}{#key jid}<GroupSections group={current.group} />{/key}{/if}
   {#if current || failed}
     <section aria-label="En este chat" class="glass-card rounded-3xl p-gutter-sm">
-      <button type="button" class={ROW + PRESSABLE} onclick={searchInChat}>
+      <button type="button" class={ROW + PRESSABLE} onclick={() => searchInChat(jid)}>
         <Icon name="search" class="h-5 w-5 shrink-0 text-primary" />Buscar en el chat
       </button>
       {#if current?.pinned}
         {@const pinned = current.pinned}
-        <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(pinned.id)}>
+        <button type="button" class={ROW + PRESSABLE} onclick={() => jumpFromPanel(pinned.id, jid)}>
           <Icon name="push_pin" class="h-5 w-5 shrink-0 text-primary" />
-          <span class="min-w-0 flex-1 truncate">Fijado: {pinned.preview}</span>
+          <span data-private class="min-w-0 flex-1 truncate">Fijado: {pinned.preview}</span>
         </button>
       {/if}
     </section>

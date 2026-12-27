@@ -25,9 +25,9 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cl
 
 ## 3. Stack Tecnológico
 
-- **Desktop**: Tauri v2 (backend en **Rust**) con sidecar **Go** (`sidecar/`, whatsmeow, SQLite sin CGO, protocolo NDJSON v1) para la sesión de WhatsApp; la ventana no carga WhatsApp Web.
+- **Desktop**: Tauri v2 (backend en **Rust**) con sidecar **Go** (`sidecar/`, whatsmeow, SQLite cifrado con Adiantum sin CGO, protocolo NDJSON v1) para la sesión de WhatsApp; la ventana no carga WhatsApp Web.
 - **Frontend**: **Astro** + **Tailwind CSS** + **TypeScript/Svelte**.
-- **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; descargas multimedia en caché privada.
+- **Integración**: puente Rust↔sidecar por stdin/stdout (NDJSON v1) y eventos `wa://*`; clave de cifrado por tubería heredada (`--key-fd`), nunca en argumentos, entorno ni protocolo; descargas multimedia en caché privada.
 - **Avisos en macOS**: `UNUserNotificationCenter` (`objc2-user-notifications`), solo dentro de un `.app`; en desarrollo lo monta `src-tauri/scripts/macos-dev-run.sh`. Linux usa D-Bus (`org.freedesktop.Notifications`, con `zbus`).
 - **Notas de voz**: captura nativa CPAL y codificación Ogg/Opus en Rust; libopus se compila estáticamente con CMake y el sidecar Go permanece sin CGO.
 - **Actualizador**: `tauri-plugin-updater` 2.14.1 con firma minisign (`requireSignedVersion: true`), permiso de GitHub de solo lectura **opcional** (solo si el repositorio es privado) en el llavero (`github-updater-token`), API de GitHub con `reqwest`/`rustls` (HTTPS y hosts de GitHub permitidos) y `scripts/release/latest-json.ts` (textos de licencias de terceros con `scripts/release/third-party-licenses.ts`); instaladores `.dmg` (macOS), `.deb`, `.rpm`, `.pkg.tar.zst` (Arch) y AppImage (Linux). En `.deb`, `.rpm` y Arch el botón **Actualizar** descarga el paquete firmado (`linux-x86_64-deb`, `linux-x86_64-rpm`, `linux-x86_64-pacman`) y lo instala con el ayudante fijo `/usr/lib/kiubapp/kiubapp-update-helper` mediante `pkexec` y el gestor del sistema (`apt`, `dnf`/`zypper`, `pacman`); la contraseña la pide polkit y la app no la ve. La instalación automática de fondo sigue solo en macOS y AppImage; si falla el paquete, GitHub queda como respaldo.
@@ -68,7 +68,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cl
 
 - **Datos sensibles y secretos**:
   - Nunca loguear ni exponer cookies, tokens, contenido de mensajes ni rutas privadas en logs, errores o consola.
-  - Si se almacenan secretos propios de la app (PIN/bloqueo local, tokens de integraciones), usar el **llavero del SO** (macOS Keychain / Linux Secret Service `libsecret` vía `keyring`), nunca texto plano.
+  - Si se almacenan secretos propios de la app (clave maestra de cifrado, PIN/bloqueo local, tokens de integraciones), usar el **llavero del SO** (macOS Keychain / Linux Secret Service `libsecret` vía `keyring`), nunca texto plano. La clave maestra vive en `com.whatsapp-app.desktop` / `data-key`, solo se entrega al sidecar por `--key-fd` y nunca va a logs; sin clave o llavero no se abre ni crea una base en claro (la persona ve Reintentar o Vincular de nuevo, que aparta sin borrar hasta cerrar sesión).
 - **Seguridad al inicio y en runtime**:
   - Mantener `src-tauri/capabilities/` bajo el principio de mínimo privilegio (sin permisos wildcard innecesarios).
   - Configurar **CSP** estricta y evitar `eval` o scripts remotos no autorizados.
@@ -124,7 +124,8 @@ whatsapp-app/
 │   ├── components/
 │   │   ├── ui/                 # Botones, modales, inputs, PinPad, Toggle…
 │   │   └── whatsapp/           # Shell y secciones: chats, canales, communities, calls,
-│   │                           # conversation, info, gallery, starred, status, profile, settings
+│   │                           # conversation, info, gallery, starred, status, profile, settings,
+│   │                           # command (paleta), export (PDF), presentation (modo presentación)
 │   ├── layouts/                # Layouts base de Astro
 │   ├── pages/                  # index.astro
 │   ├── scripts/                # Lógica cliente TS/Svelte (stores, secciones, temas, updater…)
@@ -151,7 +152,10 @@ whatsapp-app/
 │       ├── waclient/           # Cliente WhatsApp: historial, medios, grupos, voz…
 │       ├── store/              # SQLite privada: chats, mensajes, historial, búsquedas
 │       ├── sync/               # Sincronización de historial, comunidades y progreso
-│       └── media/              # Caché LRU de 10 GiB y miniaturas
+│       ├── securedb/           # SQLite cifrado (Adiantum), claves y migración recuperable
+│       ├── linkpreview/        # Vista previa de enlaces: red segura, extracción y caché
+│       ├── vcard/              # Tarjetas de contacto: construcción escapada y lectura acotada
+│       └── media/              # Caché LRU de 10 GiB, miniaturas, stickers y foto de estado
 └── src-tauri/                  # Backend Tauri v2 (Rust)
     ├── Cargo.toml
     ├── tauri.conf.json         # Ventana, CSP, assets, bundle y plugins.updater

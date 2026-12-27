@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/google/uuid"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -19,6 +20,8 @@ type F5Args struct {
 	CallID     *string `json:"call_id"`
 	Before     *string `json:"before"`
 	Limit      *int    `json:"limit"`
+	Path       *string `json:"path"`
+	Caption    *string `json:"caption"`
 	// ReadReceipts solo viaja en status_seen; ausente equivale a activadas.
 	ReadReceipts *bool `json:"read_receipts"`
 }
@@ -57,6 +60,15 @@ func parseF5(cmd string, raw json.RawMessage) (F5Args, bool) {
 		return a, len(fields) == 4 && writeJid && id && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 65536
 	case "status_post_text":
 		return a, len(fields) == 3 && client && a.Text != nil && utf8.RuneCountInString(*a.Text) >= 1 && utf8.RuneCountInString(*a.Text) <= 700 && a.Background != nil && colorPattern.MatchString(*a.Background)
+	case "status_post_photo":
+		_, hasPath := fields["path"]
+		_, hasCaption := fields["caption"]
+		_, hasClient := fields["client_id"]
+		return a, len(fields) == 3 && hasPath && hasCaption && hasClient && client && a.Path != nil && len(*a.Path) >= 1 && len(*a.Path) <= 4096 && strings.HasPrefix(*a.Path, "/") && (a.Caption == nil || utf8.RuneCountInString(*a.Caption) <= 700)
+	case "status_privacy":
+		return a, len(fields) == 0
+	case "status_delete":
+		return a, len(fields) == 1 && a.ID != nil && validID(*a.ID)
 	case "calls_list":
 		return a, len(fields) == 2 && a.Limit != nil && *a.Limit >= 1 && *a.Limit <= 100 && (a.Before == nil || len(*a.Before) <= 2048)
 	case "calls_chat":

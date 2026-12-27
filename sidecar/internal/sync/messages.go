@@ -57,6 +57,10 @@ func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, 
 	out.Caption = classified.Caption
 	out.Media = classified.Media
 	out.Link = classified.Link
+	out.Poll, out.Location, out.Contacts = richFields(classified.Core)
+	if out.Poll != nil && !info.Sender.IsEmpty() {
+		out.PollAuthor = info.Sender.ToNonAD().String()
+	}
 	out.ViewOnce = classified.ViewOnce || viewOnceMedia(m)
 	out.Forwarded = forwardScore(classified.Context)
 	out.Mentions = classified.Context.GetMentionedJID()
@@ -256,6 +260,10 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 		}
 		return true
 	}
+	if core.GetPollUpdateMessage() != nil {
+		e.receivePollVote(info, chat, core)
+		return true
+	}
 	if classified.Ignored {
 		return true
 	}
@@ -272,6 +280,9 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 		out.ClientID = old.ClientID
 		out.RetryPayload = old.RetryPayload
 		out.Reactions = old.Reactions
+		if out.PollAuthor == "" {
+			out.PollAuthor = old.PollAuthor
+		}
 		if old.Status != nil && *old.Status != "pending" {
 			out.Status = old.Status
 		}
@@ -316,6 +327,9 @@ func (e *Engine) applyRevoke(jid types.JID, id string) {
 	old.Caption = nil
 	old.Media = nil
 	old.Link = nil
+	old.Poll = nil
+	old.Location = nil
+	old.Contacts = nil
 	old.Quoted = nil
 	if err = e.Store.DeleteMedia(chat, id); err != nil {
 		return

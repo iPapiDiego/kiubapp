@@ -11,7 +11,7 @@ interface Host {
   setMentions(jid: string, text: string, entries: MentionEntry[]): void;
   isCurrent(jid: string): boolean;
   isLocked(): boolean;
-  restored(): void;
+  restored(jid: string): void;
 }
 
 /** Coordina la interfaz con la cola privada del proceso nativo. */
@@ -27,6 +27,8 @@ export class DraftPersistence {
   private unread = new Set<string>();
   /** Lecturas fallidas que se repiten una vez al conectar. */
   private retryable = new Set<string>();
+  /** Envíos retenidos por «Deshacer envío», por chat y en orden de salida. */
+  private held = new Map<string, { id: string; text: string; mentions: MentionEntry[] }[]>();
   private disposed = false;
   constructor(private host: Host) {}
 
@@ -36,6 +38,46 @@ export class DraftPersistence {
       const [generation, revision] = await this.host.generation();
       if (this.epoch === epoch && !this.disposed && !this.host.isLocked()) { this.generation = generation; this.wireSequence = Math.max(this.wireSequence, revision); }
     } catch { /* Writing and sending remain available when persistence fails. */ }
+  }
+
+  /** Borrador completo: retenidos (con lo deshecho delante) y luego el cuadro. */
+  compose(jid: string, items = this.held.get(jid) ?? []): { text: string; mentions: MentionEntry[] } {
+    const visible = this.host.getText(jid);
+    const parts = [...items, ...(visible.trim() ? [{ text: visible, mentions: this.host.getMentions(jid, visible) }] : [])];
+    let text = '';
+    const mentions: MentionEntry[] = [];
+    for (const part of parts) {
+      const offset = text ? text.length + 1 : 0;
+      text = text ? `${text}\n${part.text}` : part.text;
+      mentions.push(...part.mentions.map((m) => ({ ...m, start: m.start + offset, end: m.end + offset })));
+    }
+    return { text, mentions };
+  }
+
+  hold(jid: string, id: string, text: string, mentions: MentionEntry[]): void {
+    this.held.set(jid, [...(this.held.get(jid) ?? []), { id, text, mentions }]);
+  }
+
+  /** El envío ya se entregó: el borrador retenido se sustituye por lo que haya en el cuadro. */
+  unhold(jid: string, id: string): void {
+    const rest = (this.held.get(jid) ?? []).filter((item) => item.id !== id);
+    if (rest.length) this.held.set(jid, rest); else this.held.delete(jid);
+    if (this.disposed) return;
+    this.revisions.set(jid, ++this.sequence);
+    this.send(jid, true);
+  }
+
+  /** Devuelve al cuadro un envío deshecho, delante de lo que la persona haya escrito después. */
+  restore(jid: string, id: string): void {
+    const items = this.held.get(jid) ?? [];
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const joined = this.compose(jid, [item]);
+    const rest = items.filter((entry) => entry !== item);
+    if (rest.length) this.held.set(jid, rest); else this.held.delete(jid);
+    this.host.setMentions(jid, joined.text, joined.mentions);
+    this.set(jid, joined.text);
+    this.flush(jid);
   }
 
   open(jid: string, retry = false): void {
@@ -56,10 +98,10 @@ export class DraftPersistence {
         if (this.epoch === epoch) { this.unread.delete(jid); this.retryable.delete(jid); }
         if (!draft || this.disposed || this.epoch !== epoch || this.host.isLocked()
           || !this.host.isCurrent(jid) || (this.revisions.get(jid) ?? 0) !== revision
-          || this.host.getText(jid)) return;
+          || this.host.getText(jid) || this.held.has(jid)) return;
         this.host.setMentions(jid, draft.text, draft.mentions);
         this.host.setText(jid, draft.text);
-        this.host.restored();
+        this.host.restored(jid);
       } catch { failed(); /* A draft read must not block the conversation. */ }
     })();
   }
@@ -107,6 +149,7 @@ export class DraftPersistence {
     this.dirty.clear();
     this.unread.clear();
     this.retryable.clear();
+    this.held.clear();
   }
   dispose(): void { this.flushAll(); this.disposed = true; }
 
@@ -125,8 +168,7 @@ export class DraftPersistence {
       });
       return;
     }
-    const text = this.host.getText(jid);
-    const draft = { chat_jid: jid, text, mentions: this.host.getMentions(jid, text) };
+    const draft = { chat_jid: jid, ...this.compose(jid) };
     if (this.revisions.has(jid)) void this.host.write(this.generation, ++this.wireSequence, draft, immediate).catch(() => {});
   }
 }

@@ -77,17 +77,6 @@ impl SendTextParams {
         )
     }
 }
-/// Envío de texto con el campo opcional `mentions` (solo en grupos).
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SendTextRequest {
-    chat_jid: String,
-    text: String,
-    reply_to: Option<String>,
-    client_id: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    mentions: Vec<String>,
-}
 const MAX_MENTIONS: usize = 50;
 fn valid_send_text(chat_jid: &str, text: &str, reply_to: Option<&String>, client_id: &str) -> bool {
     valid_writable_chat_jid(chat_jid)
@@ -109,6 +98,30 @@ pub(crate) fn valid_send_mentions(chat_jid: &str, mentions: &[String]) -> bool {
             && mentions.len() <= MAX_MENTIONS
             && mentions.iter().all(|jid| valid_mention_jid(jid)))
 }
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SendTextRequest {
+    chat_jid: String,
+    text: String,
+    reply_to: Option<String>,
+    client_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mentions: Vec<String>,
+    #[serde(
+        default,
+        deserialize_with = "super::wa_link_preview::deserialize_optional_token",
+        skip_serializing_if = "Option::is_none"
+    )]
+    link_preview_token: Option<String>,
+}
+
+#[cfg(test)]
+pub type SendTextWithPreview = SendTextRequest;
+
+pub(super) fn valid_preview_token(token: Option<&str>) -> bool {
+    token.is_none_or(|s| uuid::Uuid::parse_str(s).is_ok_and(|id| id.to_string() == s))
+}
+
 impl SendTextRequest {
     fn valid(&self) -> bool {
         valid_send_text(
@@ -117,6 +130,7 @@ impl SendTextRequest {
             self.reply_to.as_ref(),
             &self.client_id,
         ) && valid_send_mentions(&self.chat_jid, &self.mentions)
+            && valid_preview_token(self.link_preview_token.as_deref())
     }
 }
 impl ReactionParams {
@@ -192,6 +206,24 @@ pub async fn wa_messages_older(
     }
     execute(window, app, "messages_older", json!({"chat_jid":chat_jid})).await
 }
+/// Obtiene una vista previa sin bloquear el envío; requiere la sesión desbloqueada.
+#[tauri::command]
+pub async fn wa_link_preview(
+    window: Webview,
+    app: AppHandle,
+    url: String,
+    request_id: Option<String>,
+) -> AppResult<Value> {
+    if url.is_empty() || url.len() > 2048 || !valid_preview_token(request_id.as_deref()) {
+        return Err(invalid());
+    }
+    let mut args = json!({ "url": url });
+    if let Some(id) = request_id {
+        args["request_id"] = json!(id);
+    }
+    execute(window, app, "link_preview", args).await
+}
+
 #[tauri::command]
 pub async fn wa_send_text(
     window: Webview,
@@ -383,6 +415,7 @@ mod mention_tests {
             reply_to: None,
             client_id: valid_client(),
             mentions: mentions.into_iter().map(str::to_owned).collect(),
+            link_preview_token: None,
         }
     }
 

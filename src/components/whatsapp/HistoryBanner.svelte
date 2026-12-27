@@ -61,7 +61,7 @@
     {/if}
   </div>
   {#if !confirming && searchResult}
-    <p class="font-body text-body-sm text-on-surface">{searchResult}</p>
+    <p data-private class="font-body text-body-sm text-on-surface">{searchResult}</p>
   {/if}
   {#if confirming}
     <div class="flex items-center justify-end gap-gutter-xs">

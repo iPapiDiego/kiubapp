@@ -25,10 +25,29 @@ func linkPreview(x *waE2E.ExtendedTextMessage) *store.LinkPreview {
 	if !ok {
 		return nil
 	}
+	width, height := x.GetThumbnailWidth(), x.GetThumbnailHeight()
+	thumb := x.GetJPEGThumbnail()
+	hasThumb := media.Thumbnail(thumb) != nil
+	realWidth, realHeight := media.ImageDimensions(thumb)
+	if !hasThumb || width == 0 || height == 0 || uint64(width)*uint64(height) > media.MaxLinkPixels || realWidth < 160 || realHeight == 0 {
+		width, height = 0, 0
+	} else {
+		declared, actual := uint64(width)*uint64(realHeight), uint64(realWidth)*uint64(height)
+		var diff uint64
+		if declared > actual {
+			diff = declared - actual
+		} else {
+			diff = actual - declared
+		}
+		if diff*10 >= actual {
+			width, height = 0, 0
+		}
+	}
 	return &store.LinkPreview{
+		Width: int(width), Height: int(height),
 		URL: target, Domain: domain, Title: title,
 		Description: store.CleanLinkText(x.GetDescription(), store.MaxLinkDescriptionRunes),
-		HasThumb:    media.Thumbnail(x.GetJPEGThumbnail()) != nil,
+		HasThumb:    hasThumb,
 	}
 }
 

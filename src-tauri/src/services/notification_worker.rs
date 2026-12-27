@@ -156,7 +156,7 @@ fn react(app: &AppHandle, shared: &Shared, worker: &mut Worker, now: u64, notice
         return;
     }
     worker.reactions.insert(notice.chat_jid.clone(), now);
-    let private = !shared.prefs().show_content || delivery::locked(app);
+    let private = delivery::hides_content(app, shared);
     let outgoing = Outgoing {
         avatars: &notice.avatars,
         ..plain(
@@ -181,7 +181,7 @@ fn handle_signal(app: &AppHandle, shared: &Shared, worker: &mut Worker, now: u64
         Signal::Reaction(notice) => react(app, shared, worker, now, notice),
         Signal::Status(notice) => {
             if now >= worker.quiet_until_ms {
-                let private = !shared.prefs().show_content || delivery::locked(app);
+                let private = delivery::hides_content(app, shared);
                 let outgoing = Outgoing {
                     avatars: &notice.avatars,
                     ..plain(Kind::Statuses, notice.text(private), None)
@@ -239,9 +239,10 @@ fn deliver(
 ) {
     match due {
         Delivery::Chat { notice, count } => {
+            let presentation = shared.presentation();
             let text = notification_text(&TextInput {
-                show_content: shared.prefs().show_content,
-                locked: delivery::locked(app),
+                show_content: shared.prefs().show_content && !presentation,
+                locked: delivery::locked(app) || presentation,
                 chat_name: &notice.chat_name,
                 chat_kind: &notice.chat_kind,
                 sender_name: &notice.sender_name,

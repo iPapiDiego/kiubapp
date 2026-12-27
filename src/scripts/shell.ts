@@ -5,6 +5,7 @@ import { lockStatus } from '../lib/tauri/lock';
 import type { LockStatus, PanelChanged } from '../types';
 import { setupPinPads } from './pin';
 import { shortcutSection } from './shortcuts';
+import { handlePaletteShortcut } from './command-palette-trigger';
 import { setupSettings, updateSettings } from './settings';
 import { setupLockScreen, updateLockScreen } from './lock-screen';
 import { LOCK_STATUS_TIMEOUT_MS, lockCheckOutcome } from './lock-state';
@@ -234,7 +235,7 @@ function startInitialLockCheck(): void {
     });
 }
 
-async function navigate(section: string): Promise<void> {
+async function navigate(section: string, keepPanel = false): Promise<void> {
   if (locked) return;
   const request = ++navigationRequest;
   const message = document.querySelector<HTMLElement>('#navigation-message');
@@ -256,7 +257,7 @@ async function navigate(section: string): Promise<void> {
   } else {
     currentSection = targetSection;
     if (section === 'archived') setChatPanelView('archived');
-    else if (targetSection === 'chats') setChatPanelView('list');
+    else if (targetSection === 'chats' && !keepPanel) setChatPanelView('list');
     renderPanel('whatsapp');
   }
 }
@@ -294,8 +295,8 @@ onChatPanelViewChange(syncActiveRail);
 window.addEventListener('wa-state-change', () => renderPanel(visiblePanel));
 window.addEventListener('shell-lock-changed', () => renderPanel(visiblePanel));
 window.addEventListener('shell-navigate', (event) => {
-  const section = (event as CustomEvent<{ section?: string }>).detail?.section;
-  if (typeof section === 'string') void navigate(section);
+  const detail = (event as CustomEvent<{ section?: string; keepPanel?: boolean }>).detail;
+  if (typeof detail?.section === 'string') void navigate(detail.section, detail.keepPanel === true);
 });
 window.addEventListener('wa-chat-open', (event) => {
   const detail = (event as CustomEvent<{ chatJid?: string; name?: string }>).detail;
@@ -315,6 +316,7 @@ rail.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (locked || document.querySelector<HTMLDialogElement>('#pin-dialog')?.open) return;
+  if (handlePaletteShortcut(event, detectPlatform())) return;
   const section = shortcutSection(event, detectPlatform());
   if (section) {
     event.preventDefault();

@@ -56,6 +56,8 @@ export function createAudioPlayer(deps: AudioPlayerDeps) {
   let generation = 0;
   let frame: number | null = null;
   let queue: () => readonly Message[] = () => [];
+  const queues = new Map<string, () => readonly Message[]>();
+  const queueFor = (jid: string): () => readonly Message[] => queues.get(jid) ?? queue;
   let autoNext = true;
   const stored = Number(deps.storage?.getItem(SPEED_KEY));
   let speed: number = (PLAYBACK_SPEEDS as readonly number[]).includes(stored) ? stored : 1;
@@ -140,6 +142,12 @@ export function createAudioPlayer(deps: AudioPlayerDeps) {
     notify(id);
   }
 
+  /** Cambiar de chat solo corta el audio si pertenecía a ese chat. */
+  function stopForChat(chatJid: string): void {
+    if (!current || current.message.chat_jid !== chatJid) return;
+    stop();
+  }
+
   function fail(id: string): void {
     failed = id;
     release();
@@ -150,7 +158,7 @@ export function createAudioPlayer(deps: AudioPlayerDeps) {
     positions.delete(message.id);
     release();
     setPlaying(false);
-    const next = autoNext ? nextVoice(queue(), message) : null;
+    const next = autoNext ? nextVoice(queueFor(message.chat_jid)(), message) : null;
     if (next) {
       positions.delete(next.id);
       void play(next);
@@ -262,13 +270,20 @@ export function createAudioPlayer(deps: AudioPlayerDeps) {
   }
 
   return {
-    snapshot, toggle, seek, cycleSpeed, subscribe, watch, pause, stop, reset,
+    snapshot, toggle, seek, cycleSpeed, subscribe, watch, pause, stop, stopForChat, reset,
     /** La app pasó a segundo plano o volvió. */
     visibilityChanged(): void {
       if (!deps.hidden()) sample();
       sync();
     },
     setQueue(next: () => readonly Message[]): void { queue = next; },
+    /** Cola de la conversación de un panel; devuelve cómo darla de baja. */
+    setQueueFor(jid: string, next: () => readonly Message[]): () => void {
+      queues.set(jid, next);
+      return () => {
+        if (queues.get(jid) === next) queues.delete(jid);
+      };
+    },
     setAutoNext(value: boolean): void { autoNext = value; },
   };
 }

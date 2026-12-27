@@ -73,6 +73,19 @@ fn enqueue_is_all_or_nothing() {
 }
 
 #[test]
+fn enqueue_rejects_orders_for_another_chat_without_touching_the_batch() {
+    let (root, state) = fixture();
+    let batch = add(&root, &state, &["a.png"]);
+    let mut wrong = order(0, "c0");
+    wrong.chat_jid = "b@s.whatsapp.net".into();
+    assert!(!state.lock().enqueue(&batch, vec![wrong]));
+    assert_eq!(state.lock().list().len(), 1);
+    assert!(state.lock().enqueue(&batch, vec![order(0, "c0")]));
+    assert_eq!(state.lock().list().len(), 0);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn purge_and_discard_forget_queued_files() {
     let (root, state) = fixture();
     let batch = add(&root, &state, &["a.png", "b.png"]);

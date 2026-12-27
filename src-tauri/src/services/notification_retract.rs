@@ -87,6 +87,7 @@ mod tests {
             data_dir: dir.clone(),
             ringer: Player::default(),
             effects: Player::default(),
+            presentation: AtomicBool::new(false),
         };
         std::fs::create_dir_all(shared.photo_dir()).unwrap();
         std::fs::write(shared.photo_dir().join("foto.png"), b"x").unwrap();

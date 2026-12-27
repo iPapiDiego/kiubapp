@@ -89,7 +89,7 @@
 
   <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-lg overflow-y-auto p-gutter-xl">
     {#if error}
-      <p role="alert" class="rounded-xl border border-error bg-error-container/40 px-gutter-md py-gutter-sm text-body-sm text-error">
+      <p role="alert" data-private class="rounded-xl border border-error bg-error-container/40 px-gutter-md py-gutter-sm text-body-sm text-error">
         {error}
       </p>
     {/if}
@@ -97,6 +97,7 @@
       <p
         role="status"
         aria-live="polite"
+        data-private
         class="glass-field rounded-xl px-gutter-md py-gutter-sm text-body-sm text-primary"
       >
         {status}
@@ -127,7 +128,7 @@
             </button>
           </div>
         {:else}
-          <p class="font-title text-title-lg text-on-surface">{profile.name}</p>
+          <p data-private class="font-title text-title-lg text-on-surface">{profile.name}</p>
           <p class="text-body-sm text-on-surface-variant">
             Este nombre será visible para tus contactos de WhatsApp.
           </p>
@@ -170,7 +171,7 @@
             </button>
           </div>
         {:else if profile.about}
-          <p class="break-words font-title text-title-lg text-on-surface">{profile.about}</p>
+          <p data-private class="break-words font-title text-title-lg text-on-surface">{profile.about}</p>
         {:else}
           <button
             type="button"
@@ -197,7 +198,7 @@
     <section class={CARD}>
       <div class="min-w-0">
         <p class="font-label text-label-md text-primary">Teléfono</p>
-        <p class="font-body text-title-lg tabular-nums text-on-surface">{profile.phone_formatted}</p>
+        <p data-private class="font-body text-title-lg tabular-nums text-on-surface">{profile.phone_formatted}</p>
       </div>
       {#if demo}
         <span

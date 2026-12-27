@@ -1,6 +1,8 @@
 <script lang="ts">
   import { smoothWheel } from '../../scripts/smooth-wheel';
+  import { onMount } from 'svelte';
   import type { Chat, TypingPerson } from '../../types/wa';
+  import { statusPresence } from '../../scripts/status-presence.svelte';
   import {
     CHAT_OVERSCAN, computeVirtualWindow, paintedIndex, supportsOnlinePresence,
   } from '../../scripts/chats-logic';
@@ -74,6 +76,7 @@
       else if (event.key === 'End') focusRow(chats.length - 1);
       else if (focusedIndex < 0) focusRow(event.key === 'ArrowDown' ? 0 : chats.length - 1);
       else focusRow(focusedIndex + (event.key === 'ArrowDown' ? 1 : -1));
+      scroller?.focus({ preventScroll: true });
     } else if (event.key === 'Enter' && focusedIndex >= 0) {
       event.preventDefault();
       const target = chats[focusedIndex];
@@ -98,6 +101,10 @@
     const stop = subscribeTextScale((scale) => { textScale = scale; });
     return stop;
   });
+
+  onMount(() => {
+    statusPresence.start();
+  });
 </script>
 
 <div class="motion-section-enter flex min-h-0 flex-1 flex-col gap-gutter-md">
@@ -116,6 +123,7 @@
       <h1 class="font-headline text-headline-lg text-on-surface">Archivados</h1>
     </div>
     <span
+      data-private
       class="shrink-0 rounded-full border border-glass-specular/80 glass-tint [--glass-tint-o:60%]
         px-gutter-sm py-0.5 font-label text-label-sm tabular-nums text-primary shadow-sm"
       >{chats.length}</span

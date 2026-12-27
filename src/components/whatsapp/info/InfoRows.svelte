@@ -52,8 +52,8 @@
         <ul class="flex flex-col">
           {#each messages as message (message.id)}
             <li>
-              <button type="button" class={ROW + PRESSABLE} onclick={() => requestMessageJump(message.id)}>
-                <span class="truncate font-body text-body-sm">{starredPreview(message)}</span>
+              <button type="button" class={ROW + PRESSABLE} onclick={() => requestMessageJump(message.id, jid)}>
+                <span data-private class="truncate font-body text-body-sm">{starredPreview(message)}</span>
               </button>
             </li>
           {/each}

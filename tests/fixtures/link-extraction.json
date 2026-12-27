@@ -1,0 +1,146 @@
+[
+  {
+    "text": "mira https://example.com/a hoy",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a]",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a}",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a)",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "(https://example.com/a)",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "[https://example.com/a]",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "{https://example.com/a}",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "(ver https://example.com/a).",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a)]}",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/wiki/Foo_(bar)",
+    "url": "https://example.com/wiki/Foo_(bar)"
+  },
+  {
+    "text": "(ver https://example.com/wiki/Foo_(bar)).",
+    "url": "https://example.com/wiki/Foo_(bar)"
+  },
+  {
+    "text": "https://example.com/q?ids[0]",
+    "url": "https://example.com/q?ids[0]"
+  },
+  {
+    "text": "mira https://example.com/t/{id}, ya",
+    "url": "https://example.com/t/{id}"
+  },
+  {
+    "text": "https://example.com/a(b))",
+    "url": "https://example.com/a(b)"
+  },
+  {
+    "text": "https://example.com/a\u00a0y más",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a\u2003y más",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a\u3000y",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a\u2028y",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a\u0085y",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "uno\nhttps://example.com/a\tdos",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "<https://example.com/a>",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "\"https://example.com/a\"",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "'https://example.com/a'",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a.,!?;:",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "¿Viste https://example.com/a?",
+    "url": "https://example.com/a"
+  },
+  {
+    "text": "https://example.com/a.html?x=1&y=(2)#z.",
+    "url": "https://example.com/a.html?x=1&y=(2)#z"
+  },
+  {
+    "text": "mira https://example.com. Ya",
+    "url": "https://example.com"
+  },
+  {
+    "text": "https://uno.example.com/a y https://dos.example.com/b",
+    "url": "https://uno.example.com/a"
+  },
+  {
+    "text": "",
+    "url": null
+  },
+  {
+    "text": "hola",
+    "url": null
+  },
+  {
+    "text": "example.com",
+    "url": null
+  },
+  {
+    "text": "www.example.com",
+    "url": null
+  },
+  {
+    "text": "ftp://example.com/a",
+    "url": null
+  },
+  {
+    "text": "https://",
+    "url": null
+  },
+  {
+    "text": "(https://)",
+    "url": null
+  },
+  {
+    "text": "https:// example.com",
+    "url": null
+  }
+]

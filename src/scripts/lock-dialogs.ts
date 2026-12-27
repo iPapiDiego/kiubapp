@@ -20,7 +20,11 @@ export function resumeDialogs(): void {
   queueMicrotask(() => {
     for (const dialog of pending) {
       // Sin contenido: su componente lo dio por cerrado mientras estaba bloqueada.
-      if (dialog.isConnected && !dialog.open && dialog.firstElementChild) dialog.showModal();
+      // La franja de presentación puede vivir dentro del diálogo y no cuenta.
+      const first = dialog.firstElementChild as (Element & { matches?: (selector: string) => boolean }) | null;
+      const hasContent = Boolean(first && !(typeof first.matches === 'function'
+        && first.matches('[data-presentation-indicator]')));
+      if (dialog.isConnected && !dialog.open && hasContent) dialog.showModal();
     }
   });
 }

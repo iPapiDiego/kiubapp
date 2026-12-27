@@ -8,6 +8,7 @@ import SettingsCard from './SettingsCard.astro';
   id="settings-section-privacy"
   data-settings-section="privacy"
   aria-labelledby="settings-section-title"
+  class="flex flex-col gap-gutter-xl"
   hidden
 >
   <SettingsCard title="Bloqueo con PIN" description="Protege la app con un PIN">
@@ -53,6 +54,43 @@ import SettingsCard from './SettingsCard.astro';
       role="status"
       aria-live="polite"
       class="text-body-md text-on-surface-variant"
+    ></p>
+  </SettingsCard>
+  <SettingsCard
+    title="Enlaces"
+    description="Decide si se muestra la vista previa al escribir un enlace"
+  >
+    <div class="settings-rows">
+      <ListRow
+        title="Vista previa de enlaces"
+        description="Tu equipo visita la página para obtener el título y la imagen; ese sitio puede ver tu dirección IP."
+      >
+        <Toggle id="link-preview-toggle" label="Vista previa de enlaces" checked />
+      </ListRow>
+    </div>
+  </SettingsCard>
+  <SettingsCard
+    title="Modo presentación"
+    description="Tapa nombres, números, fotos, mensajes y avisos para mostrar la pantalla"
+  >
+    <div class="settings-rows">
+      <ListRow
+        title="Modo presentación"
+        description="Atajo: Cmd+Shift+P en macOS o Ctrl+Shift+P en Linux. Los avisos del sistema también salen sin nombre, texto ni foto."
+      >
+        <Toggle id="presentation-toggle" label="Activar modo presentación" checked={false} />
+      </ListRow>
+    </div>
+    <p class="text-body-sm text-on-surface-variant">
+      No es una medida de seguridad: tapa lo que se ve en pantalla, pero los datos siguen en este
+      equipo y se pueden ver al apagarlo. El texto que escribes en el cuadro de mensaje se sigue
+      leyendo, y copiar o usar el lector de pantalla no cambia.
+    </p>
+    <p
+      id="presentation-message"
+      role="status"
+      aria-live="polite"
+      class="min-h-5 text-body-md text-on-surface-variant"
     ></p>
   </SettingsCard>
 </section>

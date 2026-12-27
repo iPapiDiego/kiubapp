@@ -1,12 +1,15 @@
+import { setupLinkPreviewPreference } from './link-preview-settings';
 import { getAppInfo, logoutAndClearData } from '../lib/tauri/app';
 import { setupLinuxGraphics } from './linux-graphics';
 import { changePin, disablePin, enablePin, lockNow, setLockTimeout } from '../lib/tauri/lock';
 import { detectPlatform, getPrimaryModifier } from '../lib/platform';
 import type { AppPlatform, LockStatus } from '../types';
 import { validPin } from './pin';
+import { releaseAllSends, setupUndoSendSetting } from './undo-send';
 import { runLogout } from './logout-action';
 import { setupNotificationSettings } from './notification-settings';
 import { refreshStorageUsage, setupStorageUsage } from './storage-usage';
+import { refreshQuickRepliesSettings, setupQuickRepliesSettings } from './quick-replies-settings';
 import {
   parseGlassStyle,
   setupGlassPreferences,
@@ -246,6 +249,7 @@ function setupPreferences(): void {
   }
   applySpecularPreference();
   applyReadReceiptsPreference();
+  setupLinkPreviewPreference();
   setupTextScalePreference();
   setupAccentSettings();
 }
@@ -276,6 +280,7 @@ function selectCategory(id: string): void {
   const scroll = document.getElementById('settings-scroll');
   if (scroll) scroll.scrollTop = 0;
   if (id === 'storage') refreshStorageUsage();
+  if (id === 'chats') refreshQuickRepliesSettings();
 }
 
 function setupCategories(): void {
@@ -369,6 +374,8 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
   setupPreferences();
   setupNotificationSettings(native);
   setupStorageUsage(native);
+  setupUndoSendSetting(get<HTMLSelectElement>('undo-send-delay'));
+  setupQuickRepliesSettings();
   setupCategories();
   setupSearch();
   renderShortcuts();
@@ -411,6 +418,11 @@ export function setupSettings(native: boolean, onStatus: (status: LockStatus) =>
     }
   });
   get('lock-now').addEventListener('click', async () => {
+    try {
+      await releaseAllSends();
+    } catch {
+      // Bloquear no puede depender de la red.
+    }
     try {
       applyStatus(await lockNow());
     } catch {

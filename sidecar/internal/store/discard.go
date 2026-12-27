@@ -27,6 +27,7 @@ func (s *Store) DeleteFailed(chat, clientID string) (id string, removed bool, er
 		`DELETE FROM media_sources WHERE chat_jid=? AND id=?`,
 		`DELETE FROM reactions WHERE chat_jid=? AND message_id=?`,
 		`DELETE FROM pinned_messages WHERE chat_jid=? AND message_id=?`,
+		`DELETE FROM poll_votes WHERE chat_jid=? AND message_id=?`,
 	} {
 		if _, err = tx.Exec(q, chat, id); err != nil {
 			return "", false, err

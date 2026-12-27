@@ -150,6 +150,18 @@ fn validates_lid_event_identifiers() {
 }
 
 #[test]
+fn chat_remove_passes_merged_into_untouched() {
+    let bridge = BridgeState::default();
+    let line = r#"{"v":1,"event":"chat_remove","data":{"jid":"123@lid","merged_into":"456@s.whatsapp.net"}}"#;
+    let (topic, data) = bridge.handle(parse(line), false).unwrap();
+    assert_eq!(topic, "wa://chat-remove");
+    assert_eq!(
+        data,
+        json!({"jid":"123@lid","merged_into":"456@s.whatsapp.net"})
+    );
+}
+
+#[test]
 fn suppresses_conversation_content_when_locked() {
     let bridge = BridgeState::default();
     for event in [

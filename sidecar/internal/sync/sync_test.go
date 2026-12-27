@@ -154,6 +154,31 @@ func TestCanonicalLIDEmitsRemoval(t *testing.T) {
 	}
 }
 
+func TestCanonicalLIDEmitsMergedInto(t *testing.T) {
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	lid := types.NewJID("123", types.HiddenUserServer)
+	pn := types.NewJID("51912942303", types.DefaultUserServer)
+	if _, err = s.Update(lid.String(), func(*store.Chat) {}); err != nil {
+		t.Fatal(err)
+	}
+	var removed map[string]any
+	e := Engine{Store: s, Emit: func(name string, data any) {
+		if name == "chat_remove" {
+			removed, _ = data.(map[string]any)
+		}
+	}, ResolvePN: func(types.JID) types.JID { return pn }}
+	if e.Canonical(lid) != pn || removed == nil {
+		t.Fatal("merge notification missing")
+	}
+	if removed["jid"] != lid.String() || removed["merged_into"] != pn.String() {
+		t.Fatalf("unexpected merge payload: %+v", removed)
+	}
+}
+
 func TestCallsMapping(t *testing.T) {
 	s, err := store.Open(t.TempDir())
 	if err != nil {

@@ -1,29 +1,35 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import type { WaStatusGroup } from '../../../types/wa';
   import { startVisibleClock } from '../../../scripts/background-saver';
   import { isTauriRuntime } from '../../../lib/platform';
   import {
     STATUS_ITEM_MS, advanceStatusPosition, clampStatusIndex, countNewStatuses,
-    resolveStatusSelection, splitStatusGroups, statusPostError, statusProgress,
-    statusReplyError, statusShouldAdvance, statusShouldMarkSeen, statusSlideDurationMs,
-    statusTimerActive, statusViewerCanRun, statusViewerPaused, keepViewed, type StatusContentPhase,
-    type StatusViewerGate,
+    initialStatusIndex, resolveStatusSelection, splitStatusGroups, statusPostError,
+    statusProgress, statusReplyError, statusShouldAdvance, statusShouldMarkSeen,
+    statusSlideDurationMs, statusTimerActive, statusViewerCanRun, statusViewerPaused,
+    keepViewed, type StatusContentPhase, type StatusViewerGate,
   } from '../../../scripts/status-logic';
-  import {
-    markStatusSeen, onStatusUpdate, postTextStatus, replyStatus as sendStatusReply,
-    requestStatusMedia, loadStatuses, type StatusMediaRequest,
-  } from '../../../scripts/f5-data';
-  import {
-    accountGeneration, onAccountChange, revokeObjectUrl,
-  } from '../../../scripts/account-reset';
+  import { handleStatusKey } from '../../../scripts/status-keys';
+  import { StatusReplyDrafts } from '../../../scripts/status-reply-drafts';
+  import { markStatusSeen, onStatusUpdate, loadStatuses } from '../../../scripts/f5-data';
+  import { publishTextStatus, sendStatusReplyText } from '../../../scripts/status-actions';
+  import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import { observeStatusViewerGate } from '../../../scripts/status-viewer-gate';
   import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
   import { retryUntil } from '../../../scripts/retry';
   import { watchSectionData } from '../../../scripts/section-lifecycle';
+  import { createStatusMedia } from '../../../scripts/status-media.svelte';
+  import { statusPresence } from '../../../scripts/status-presence.svelte';
+  import {
+    clearStatusChatOrigin, currentStatusChatOrigin, leaveStatusForChat,
+    subscribeStatusChatOrigin, type StatusOpenRequest,
+  } from '../../../scripts/status-open';
   import StatusListPane from './StatusListPane.svelte';
   import StatusViewer from './StatusViewer.svelte';
   import StatusComposer from './StatusComposer.svelte';
+  import StatusBackButton from './StatusBackButton.svelte';
+
   const native = isTauriRuntime();
   let groups = $state<WaStatusGroup[]>([]);
   let loading = $state(true), error = $state('');
@@ -31,15 +37,10 @@
   let paused = $state(false), elapsed = $state(0);
   let now = $state(Math.floor(Date.now() / 1000));
   let replyText = $state(''), replyStatus = $state(''), sending = $state(false);
-  let mediaUrl = $state<string | null>(null);
-  let mediaThumb = $state<string | null>(null);
-  let mediaPhase = $state<StatusContentPhase>('loading');
-  let mediaKey = $state('');
-  let mediaRetry = $state(0);
-  let videoDuration = $state(0);
-  let videoTime = $state(0);
   let composerOpen = $state(false), composerBusy = $state(false);
   let composerError = $state(''), composerFeedback = $state(''), notice = $state('');
+  let chatOrigin = $state<StatusOpenRequest | null>(null);
+  let autoplayPending = $state(false);
   let gate = $state<StatusViewerGate>({
     sectionVisible: false,
     windowVisible: false,
@@ -49,14 +50,10 @@
   const viewerActive = $derived(statusViewerCanRun(gate));
   let alive = false;
   let loadSeq = 0;
-  let mediaRequestKey = '';
-  let lastMediaUrl: string | null = null;
-  let preloadKey = '';
-  const mediaRequests = new Map<string, StatusMediaRequest>();
   const split = $derived(splitStatusGroups(groups));
   const recent = $derived(split.recent);
   const viewed = $derived(split.viewed);
-  const order = $derived([...recent, ...viewed]);
+  const order = $derived([...split.own, ...recent, ...viewed]);
   const newCount = $derived(countNewStatuses(groups));
   const selectedGroup = $derived(
     selectedJid ? order.find((group) => group.jid === selectedJid) ?? null : null,
@@ -67,13 +64,23 @@
   const currentSlideKey = $derived(
     selectedGroup && currentItem ? `${selectedGroup.jid}:${currentItem.id}` : '',
   );
+  const media = createStatusMedia({
+    native,
+    appLocked: () => gate.appLocked,
+    viewerActive: () => viewerActive,
+    groupJid: () => selectedGroup?.jid ?? null,
+    item: () => currentItem,
+    items: () => items,
+    activeIndex: () => activeIndexSafe,
+    slideKey: () => currentSlideKey,
+  });
   const contentPhase = $derived<StatusContentPhase>(
     !currentItem
       ? 'loading'
       : currentItem.kind === 'text'
         ? 'ready'
-        : mediaKey === currentSlideKey
-          ? mediaPhase
+        : media.phaseKey === currentSlideKey
+          ? media.phase
           : 'loading',
   );
   const videoDriven = $derived(native && currentItem?.kind === 'video');
@@ -82,77 +89,68 @@
       ? statusSlideDurationMs({
           item: currentItem,
           videoDriven,
-          videoDurationMs: videoDuration,
+          videoDurationMs: media.videoDuration,
         })
       : 0,
   );
-  const progress = $derived(statusProgress(videoDriven ? videoTime : elapsed, slideDurationMs));
+  const progress = $derived(statusProgress(videoDriven ? media.videoTime : elapsed, slideDurationMs));
   let lastKey = '';
+  let initialIndexToken = 0;
   const seen = new Set<string>();
-
+  const replyDrafts = new StatusReplyDrafts();
   function resetSlideClock(): void {
     elapsed = 0;
-    videoTime = 0;
-    videoDuration = 0;
-  }
-
-  function statusMediaRequest(jid: string, id: string): StatusMediaRequest {
-    const key = `${jid}:${id}`;
-    const cached = mediaRequests.get(key);
-    if (cached) return cached;
-    const request = requestStatusMedia(jid, id);
-    mediaRequests.set(key, request);
-    return request;
-  }
-
-  function markMediaReady(key: string): void {
-    if (!key || key !== currentSlideKey) return;
-    mediaKey = key;
-    mediaPhase = 'ready';
-  }
-
-  function markMediaError(key: string): void {
-    if (!key || key !== currentSlideKey) return;
-    mediaKey = key;
-    mediaPhase = 'error';
-  }
-
-  function retryStatusMedia(): void {
-    if (!selectedGroup || !currentItem) return;
-    const key = `${selectedGroup.jid}:${currentItem.id}`;
-    mediaRequests.delete(key);
-    mediaRequestKey = '';
-    mediaKey = key;
-    mediaPhase = 'loading';
-    mediaRetry += 1;
-  }
-
-  function markVideoDuration(key: string, ms: number): void {
-    if (key !== currentSlideKey || !Number.isFinite(ms) || ms <= 0) return;
-    videoDuration = ms;
-  }
-
-  function markVideoTime(key: string, ms: number): void {
-    if (key !== currentSlideKey || !Number.isFinite(ms) || ms < 0) return;
-    videoTime = ms;
+    media.resetClock();
   }
 
   function markVideoEnded(key: string): void {
     if (key !== currentSlideKey || !viewerActive || paused) return;
+    if (replyText.trim() !== '') return;
     advance(1);
   }
 
+  // Abierto desde un chat: espera a que carguen los datos y no salta a otra persona.
   $effect(() => {
     const next = resolveStatusSelection(
       selectedJid,
       order.map((group) => group.jid),
       !native,
+      chatOrigin?.jid ?? null,
     );
     if (next === selectedJid) return;
     selectedJid = next;
     activeIndex = 0;
     paused = true;
     resetSlideClock();
+  });
+  $effect(() => {
+    const origin = chatOrigin;
+    if (!origin) {
+      autoplayPending = false;
+      return;
+    }
+    selectedJid = origin.jid;
+    activeIndex = 0;
+    paused = true;
+    autoplayPending = true;
+    resetSlideClock();
+  });
+  // Abierto desde un chat: primer estado sin ver de esa persona, una sola vez por apertura.
+  $effect(() => {
+    const origin = chatOrigin;
+    const group = selectedGroup;
+    if (!origin || loading || !group || group.jid !== origin.jid) return;
+    if (initialIndexToken === origin.token) return;
+    initialIndexToken = origin.token;
+    activeIndex = initialStatusIndex(group.items);
+  });
+  // La reproducción arranca sola solo cuando el visor ya está a la vista.
+  $effect(() => {
+    const origin = chatOrigin;
+    if (!origin || !autoplayPending) return;
+    if (loading || !viewerActive || !selectedGroup || !currentItem) return;
+    autoplayPending = false;
+    paused = false;
   });
   $effect(() => {
     if (statusViewerPaused(paused, gate) && !paused) paused = true;
@@ -164,9 +162,11 @@
       return;
     }
     if (key === lastKey) return;
+    const previous = lastKey;
     lastKey = key;
     resetSlideClock();
-    replyText = '';
+    replyDrafts.save(previous, replyText);
+    replyText = replyDrafts.get(key);
     replyStatus = '';
   });
   $effect(() => {
@@ -185,29 +185,29 @@
           }
         : entry,
     );
+    statusPresence.markViewed(group.jid, item.id);
     void markStatusSeen(group.jid, item.id).catch(() => {});
   });
   $effect(() => {
     const item = currentItem;
     if (!item) return;
     const driven = native && item.kind === 'video';
+    const videoDurationMs = media.videoDuration;
     if (!statusTimerActive({
       gate,
       paused,
       phase: contentPhase,
       composerOpen,
+      replyDraft: replyText.trim() !== '',
       item,
       videoDriven: driven,
-      videoDurationMs: videoDuration,
+      videoDurationMs,
     })) return;
     if (driven) return;
-    const duration = statusSlideDurationMs({
-      item,
-      videoDriven: driven,
-      videoDurationMs: videoDuration,
-    });
+    const duration = statusSlideDurationMs({ item, videoDriven: driven, videoDurationMs });
     if (duration <= 0) return;
     const timer = setInterval(() => {
+      if (replyText.trim() !== '') return;
       elapsed += 100;
       if (statusShouldAdvance(elapsed, duration)) {
         elapsed = 0;
@@ -216,122 +216,25 @@
     }, 100);
     return () => clearInterval(timer);
   });
-  $effect(() => {
-    const group = selectedGroup;
-    const item = currentItem;
-    const allowed = viewerActive;
-    const lockedApp = gate.appLocked;
-    void mediaRetry;
-    const hasMedia = Boolean(
-      group && item && (item.kind === 'image' || item.kind === 'video'),
-    );
-    if (lockedApp) {
-      mediaRequestKey = '';
-      mediaKey = '';
-      mediaPhase = 'loading';
-      mediaUrl = null;
-      mediaThumb = null;
-      videoDuration = 0;
-      videoTime = 0;
-      revokeObjectUrl(lastMediaUrl);
-      lastMediaUrl = null;
-      return;
-    }
-    if (!hasMedia || !group || !item) {
-      if (mediaRequestKey !== '') {
-        mediaRequestKey = '';
-        mediaKey = '';
-        mediaPhase = 'loading';
-        mediaUrl = null;
-        mediaThumb = null;
-        videoDuration = 0;
-        videoTime = 0;
-        revokeObjectUrl(lastMediaUrl);
-        lastMediaUrl = null;
-      }
-      return;
-    }
-    const key = `${group.jid}:${item.id}`;
-    if (key !== mediaRequestKey) {
-      mediaRequestKey = key;
-      mediaKey = key;
-      mediaPhase = 'loading';
-      mediaUrl = null;
-      mediaThumb = null;
-      videoDuration = 0;
-      videoTime = 0;
-      revokeObjectUrl(lastMediaUrl);
-      lastMediaUrl = null;
-    }
-    if (!allowed) return;
-    const phase = untrack(() => mediaPhase);
-    if (phase === 'ready' || phase === 'error') return;
-    if (!native) {
-      mediaPhase = 'ready';
-      return;
-    }
-    let active = true;
-    const generation = accountGeneration();
-    const request = statusMediaRequest(group.jid, item.id);
-    void request.thumb.then((png) => {
-      if (!active || generation !== accountGeneration() || mediaRequestKey !== key) return;
-      if (png) mediaThumb = png;
-    });
-    void request.source.then((url) => {
-      if (!active || generation !== accountGeneration() || mediaRequestKey !== key) return;
-      if (!url) {
-        mediaPhase = 'error';
-        return;
-      }
-      lastMediaUrl = url;
-      mediaUrl = url;
-    });
-    return () => {
-      active = false;
-    };
-  });
-  $effect(() => {
-    const group = selectedGroup;
-    const item = currentItem;
-    if (!native || !viewerActive || !group || !item || contentPhase !== 'ready') return;
-    const next = items[activeIndexSafe + 1];
-    if (!next || (next.kind !== 'image' && next.kind !== 'video')) return;
-    const key = `${group.jid}:${next.id}`;
-    if (preloadKey === key) return;
-    preloadKey = key;
-    statusMediaRequest(group.jid, next.id);
-  });
-
+  $effect(() => media.syncMedia());
+  $effect(() => media.syncPreload(contentPhase));
   function resetStatusView(): void {
     loadSeq += 1;
     groups = [];
-    loading = true;
-    error = '';
-    selectedJid = null;
-    activeIndex = 0;
-    paused = true;
-    elapsed = 0;
-    replyText = '';
-    replyStatus = '';
-    sending = false;
-    composerOpen = false;
-    composerBusy = false;
-    composerError = '';
-    composerFeedback = '';
-    notice = '';
+    loading = true; error = '';
+    selectedJid = null; activeIndex = 0;
+    paused = true; elapsed = 0;
+    replyText = ''; replyStatus = ''; sending = false;
+    composerOpen = false; composerBusy = false;
+    composerError = ''; composerFeedback = ''; notice = '';
     seen.clear();
+    replyDrafts.clear();
     lastKey = '';
-    mediaRequestKey = '';
-    preloadKey = '';
-    mediaKey = '';
-    mediaPhase = 'loading';
-    mediaUrl = null;
-    mediaThumb = null;
-    videoDuration = 0;
-    videoTime = 0;
-    mediaRequests.clear();
-    revokeObjectUrl(lastMediaUrl);
-    lastMediaUrl = null;
+    initialIndexToken = 0;
+    autoplayPending = false;
+    clearStatusChatOrigin();
+    chatOrigin = null;
+    media.reset();
   }
   function loadStatusList(force: boolean): Promise<void> {
     if (!alive) return Promise.resolve();
@@ -359,6 +262,11 @@
   }
   onMount(() => {
     alive = true;
+    const initialOrigin = currentStatusChatOrigin();
+    if (initialOrigin) chatOrigin = initialOrigin;
+    const stopOrigin = subscribeStatusChatOrigin((request) => {
+      chatOrigin = request;
+    });
     const stopGate = observeStatusViewerGate((next) => {
       gate = next;
     });
@@ -369,7 +277,7 @@
         loadSeq += 1;
         groups = [];
         loading = true;
-        mediaRequests.clear();
+        media.clearRequests();
       },
       // Un estado elegido es el visor abierto.
       busy: () => selectedJid !== null || composerOpen || composerBusy || sending
@@ -395,30 +303,40 @@
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       alive = false;
+      stopOrigin();
       stopGate();
       life.stop();
       stopAccount();
       stopUpdates();
       stopClock();
-      mediaRequestKey = '';
-      preloadKey = '';
-      mediaRequests.clear();
-      revokeObjectUrl(lastMediaUrl);
-      lastMediaUrl = null;
+      media.dispose();
     };
   });
   function selectGroup(jid: string): void {
+    if (chatOrigin) clearStatusChatOrigin();
     selectedJid = jid;
     activeIndex = 0;
     paused = !viewerActive;
     resetSlideClock();
   }
+  function returnToChat(): void {
+    replyDrafts.save(currentSlideKey, replyText);
+    autoplayPending = false;
+    paused = true;
+    leaveStatusForChat();
+  }
   function advance(delta: number): void {
     const group = selectedGroup;
-    if (!group) return;
-    const next = advanceStatusPosition(order, group.jid, activeIndexSafe, delta);
+    if (!group || replyText.trim() !== '') return;
+    const next = advanceStatusPosition(
+      order, group.jid, activeIndexSafe, delta, chatOrigin !== null,
+    );
     if (!next) return;
     if (next.ended) {
+      if (chatOrigin) {
+        returnToChat();
+        return;
+      }
       paused = true;
       elapsed = STATUS_ITEM_MS;
       return;
@@ -428,26 +346,17 @@
     resetSlideClock();
   }
   function handleKey(event: KeyboardEvent): void {
-    if (composerOpen || !viewerActive) return;
-    const view = document.getElementById('status-view');
-    if (!view || view.hidden) return;
-    const target = event.target as HTMLElement | null;
-    if (
-      target &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-    ) {
+    const options = {
+      event, composerOpen, viewerActive, chatOrigin: chatOrigin !== null,
+      onReturn: returnToChat, onAdvance: advance,
+      onTogglePause: () => { paused = !paused; },
+    };
+    if (event.key === 'Escape' && chatOrigin) {
+      // handleStatusKey decide si solo suelta el foco de la respuesta o vuelve al chat.
+      handleStatusKey(options);
       return;
     }
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      advance(1);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      advance(-1);
-    } else if (event.key === ' ') {
-      event.preventDefault();
-      paused = !paused;
-    }
+    handleStatusKey(options);
   }
   async function sendReply(text: string): Promise<void> {
     const group = selectedGroup;
@@ -461,21 +370,13 @@
     const generation = accountGeneration();
     sending = true;
     replyStatus = '';
-    try {
-      await sendStatusReply({
-        jid: group.jid,
-        id: item.id,
-        text: text.trim(),
-        client_id: crypto.randomUUID(),
-      });
-      if (generation !== accountGeneration()) return;
-      replyStatus = 'Respuesta enviada.';
+    const result = await sendStatusReplyText({ jid: group.jid, id: item.id, text });
+    if (generation !== accountGeneration()) return;
+    sending = false;
+    replyStatus = result.message;
+    if (result.kind === 'ok') {
+      replyDrafts.delete(currentSlideKey);
       replyText = '';
-    } catch {
-      if (generation !== accountGeneration()) return;
-      replyStatus = 'No se pudo enviar la respuesta.';
-    } finally {
-      if (generation === accountGeneration()) sending = false;
     }
   }
   async function publish(text: string, background: string): Promise<void> {
@@ -489,25 +390,14 @@
       return;
     }
     const generation = accountGeneration();
-    try {
-      const ok = await postTextStatus({
-        text: text.trim(),
-        background,
-        client_id: crypto.randomUUID(),
-      });
-      if (generation !== accountGeneration()) return;
-      if (!ok) {
-        composerFeedback = 'Publicación cancelada.';
-        return;
-      }
+    const result = await publishTextStatus({ text, background });
+    if (generation !== accountGeneration()) return;
+    composerBusy = false;
+    if (result.kind === 'ok') {
       composerOpen = false;
-      notice = 'Estado publicado.';
-    } catch {
-      if (generation !== accountGeneration()) return;
-      composerError = 'No se pudo publicar el estado.';
-    } finally {
-      if (generation === accountGeneration()) composerBusy = false;
-    }
+      notice = result.message;
+    } else if (result.kind === 'cancelled') composerFeedback = result.message;
+    else composerError = result.message;
   }
 </script>
 
@@ -517,6 +407,8 @@
   <StatusListPane
     {recent}
     {viewed}
+    own={split.own}
+    onstatuschange={() => void loadStatusList(true)}
     {newCount}
     selectedJid={selectedJid}
     {now}
@@ -528,12 +420,14 @@
     }}
   />
   {#if loading}
-    <main class="glass-main flex h-full items-center justify-center">
+    <main class="glass-main flex h-full flex-col items-center justify-center gap-gutter-md">
       <p class="text-body-sm text-on-surface-variant">Cargando estados…</p>
+      {#if chatOrigin}<StatusBackButton onback={returnToChat} />{/if}
     </main>
   {:else if error}
-    <main class="glass-main flex h-full items-center justify-center">
+    <main class="glass-main flex h-full flex-col items-center justify-center gap-gutter-md">
       <p role="alert" class="text-body-sm text-error">{error}</p>
+      {#if chatOrigin}<StatusBackButton onback={returnToChat} />{/if}
     </main>
   {:else if selectedGroup && currentItem}
     <StatusViewer
@@ -544,17 +438,20 @@
       paused={paused || !viewerActive}
       phase={contentPhase}
       {progress}
-      mediaUrl={mediaUrl}
-      mediaThumb={mediaThumb}
+      mediaUrl={media.url}
+      mediaThumb={media.thumb}
       bind:replyText
       {replyStatus}
       sending={sending}
       {now}
-      onready={() => markMediaReady(currentSlideKey)}
-      onerror={() => markMediaError(currentSlideKey)}
-      onretry={retryStatusMedia}
-      onduration={(ms) => markVideoDuration(currentSlideKey, ms)}
-      ontime={(ms) => markVideoTime(currentSlideKey, ms)}
+      onback={chatOrigin ? returnToChat : undefined}
+      enterFrom={chatOrigin?.origin ?? null}
+      enterKey={chatOrigin?.token ?? 0}
+      onready={() => media.markReady(currentSlideKey)}
+      onerror={() => media.markError(currentSlideKey)}
+      onretry={media.retry}
+      onduration={(ms) => media.markVideoDuration(currentSlideKey, ms)}
+      ontime={(ms) => media.markVideoTime(currentSlideKey, ms)}
       onended={() => markVideoEnded(currentSlideKey)}
       onpause={() => {
         if (viewerActive) paused = !paused;
@@ -562,6 +459,11 @@
       onreact={() => sendReply('❤️')}
       onreply={() => sendReply(replyText)}
     />
+  {:else if chatOrigin}
+    <main class="glass-main flex h-full flex-col items-center justify-center gap-gutter-md">
+      <p class="text-body-sm text-on-surface-variant">Este estado ya no está disponible</p>
+      <StatusBackButton onback={returnToChat} />
+    </main>
   {:else if order.length > 0}
     <main class="glass-main flex h-full items-center justify-center">
       <p class="text-body-sm text-on-surface-variant">Elige un estado para ver</p>
@@ -588,6 +490,7 @@
   <p
     role="status"
     aria-live="polite"
+    data-private
     class="glass-float fixed bottom-gutter-lg right-gutter-lg z-40 rounded-full px-gutter-lg
       py-gutter-sm text-body-sm text-primary"
   >

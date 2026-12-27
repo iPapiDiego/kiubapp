@@ -120,8 +120,14 @@ export interface Message {
   edited: boolean; starred: boolean;
   /** Solo en burbujas locales fallidas: motivo tipado, nunca llega del historial. */
   failure?: AttachmentErrorCode;
+  /** Encuesta recibida o propia; los mensajes antiguos no traen datos. */
+  poll?: import('./rich').MessagePoll | null;
+  /** Ubicación compartida; sin URL ni miniatura. */
+  location?: import('./rich').MessageLocation | null;
+  /** Tarjetas de contacto ya interpretadas; nunca la vCard cruda. */
+  contacts?: import('./rich').ContactCard[] | null;
 }
-export interface LinkPreview { url: string; domain: string; title: string; description: string; has_thumb: boolean }
+export interface LinkPreview { url: string; domain: string; title: string; description: string; has_thumb: boolean; thumb?: string | null; width?: number; height?: number }
 export interface Reaction { emoji: string; count: number; from_me: boolean }
 /** Mensaje fijado visible en la conversación. */
 export interface PinnedMessage { id: string; preview: string }
@@ -135,7 +141,7 @@ export interface MessagesSearchResult { results: MessageSearchResult[]; next_cur
 export interface MessagesAroundParams { chat_jid: string; message_id: string; limit: number }
 export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
 /** `reply_chat_jid`: grupo del mensaje citado al responder en privado. `mentions`: JID de las personas mencionadas al escribir en un grupo; opcional. */
-export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string; reply_chat_jid?: string; mentions?: string[] }
+export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string; reply_chat_jid?: string; mentions?: string[]; link_preview_token?: string }
 export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }
 export interface MessageStatusEvent { chat_jid: string; ids: string[]; status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed' }
 export interface MessageDeletedEvent { chat_jid: string; id: string; removed?: boolean }
@@ -146,6 +152,23 @@ export type MediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document' | 'st
 export interface GalleryParams { kinds: MediaKind[]; chat_jid: string | null; before: string | null; limit: number }
 export interface StarredParams { before: string | null; limit: number; chat_jid?: string | null }
 export interface GalleryResult { items: { message: Message }[]; next_before: string | null }
+/** Posición del arrastre sobre la vista en píxeles CSS; `x`/`y` solo con `active`. */
+export interface DragStateEvent {
+  active: boolean;
+  x?: number;
+  y?: number;
+}
+/** Motivo por el que Rust no añadió el archivo soltado. */
+export type DropRejectedReason = 'other_chat' | 'not_ready' | 'read_only';
+/** Aviso de soltado rechazado; nunca proviene de contenido del archivo. */
+export interface DropRejectedEvent {
+  reason: DropRejectedReason;
+  chatJid?: string | null;
+}
+/** Argumento de `wa_set_drop_target`: chat bajo el puntero o null. */
+export type SetDropTargetArgs = Record<string, unknown> & { chatJid: string | null };
+/** Argumento de `wa_set_split_panels`: si hay dos paneles abiertos. */
+export type SetSplitPanelsArgs = Record<string, unknown> & { twoPanels: boolean };
 export interface MediaProgressEvent { chat_jid: string; message_id: string; received: number; total: number }
 export interface MediaSource {
   url: string;
@@ -212,3 +235,6 @@ export interface ChatInfo {
   common_groups?: import('./people').CommonGroup[];
   pinned?: PinnedMessage;
 }
+
+/** Metadatos efímeros obtenidos por el sidecar para el compositor. */
+export interface OutgoingLinkPreview { token: string; url: string; domain: string; title: string; description: string; thumb: string | null; width: number; height: number }

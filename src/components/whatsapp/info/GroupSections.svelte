@@ -14,7 +14,7 @@
 
 <section aria-label="Descripción del grupo" class="glass-card flex flex-col gap-gutter-xs rounded-3xl p-gutter-md">
   {#if group.description}
-    <div id="group-description" dir="auto" class="break-words font-body text-body-md text-on-surface
+    <div id="group-description" dir="auto" data-private class="break-words font-body text-body-md text-on-surface
       {long && !expanded ? 'line-clamp-3' : ''}">
       <RichText text={group.description} />
     </div>
@@ -27,7 +27,7 @@
   {:else}
     <p class="font-body text-body-sm text-on-surface-variant">Sin descripción</p>
   {/if}
-  {#if created}<p class="font-body text-body-sm text-on-surface-variant">{created}</p>{/if}
+  {#if created}<p data-private class="font-body text-body-sm text-on-surface-variant">{created}</p>{/if}
 </section>
 
 <section aria-label="Ajustes del grupo" class="glass-card flex flex-col gap-gutter-xs rounded-3xl p-gutter-sm">
@@ -35,7 +35,7 @@
     <button type="button" class={ROW + PRESSABLE}
       onclick={() => group.community && openChatByJid(group.community.jid, group.community.name)}>
       <Icon name="groups" class="h-5 w-5 shrink-0 text-primary" />
-      <span class="min-w-0 flex-1 break-words">Comunidad: {group.community.name}</span>
+      <span data-private class="min-w-0 flex-1 break-words">Comunidad: {group.community.name}</span>
     </button>
   {/if}
   <p class={TEXT}>Envían mensajes: {group.admins_only_send ? 'solo administradores' : 'todos los miembros'}</p>

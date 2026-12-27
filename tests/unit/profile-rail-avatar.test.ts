@@ -38,7 +38,7 @@ describe('foto de perfil en la barra lateral', () => {
     expect(avatar).toContain('object-cover');
     expect(avatar).toContain('onerror');
     expect(avatar).toContain('failedSrc = avatar');
-    expect(avatar).toContain('aria-hidden="true">YO</span>');
+    expect(avatar).toContain('aria-hidden="true" data-private>YO</span>');
   });
 
   test('Perfil comparte el mismo componente de avatar', () => {

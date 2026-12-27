@@ -1,4 +1,5 @@
 import type { Participant } from '../types/people';
+import type { Chat } from '../types/wa';
 import { chatInfoCache } from './people-data';
 import { currentConversation } from './conversation-bus';
 import {
@@ -8,6 +9,9 @@ import {
 import { mentionDrafts, rememberOutgoingMentions } from './mentions-state';
 
 interface Options {
+  /** Chat de este cuadro; si falta, el abierto (un solo panel). */
+  chatJid?: string;
+  chatKind?: Chat['kind'];
   getText: () => string;
   setText: (value: string, caret: number) => void;
   editing: () => boolean;
@@ -27,9 +31,12 @@ let instanceSeq = 0;
 
 /** Estado y teclado de la lista de menciones, fuera de Composer.svelte. */
 export function createMentionComposer(options: Options) {
-  const chat = currentConversation();
-  const chatJid = chat?.jid ?? '';
-  const eligible = chat?.kind === 'group' && chatJid.endsWith('@g.us');
+  const selected = currentConversation();
+  const chatJid = options.chatJid ?? selected?.jid ?? '';
+  const kind = options.chatKind ?? (selected?.jid === chatJid || !options.chatJid
+    ? selected?.kind
+    : chatJid.endsWith('@g.us') ? 'group' : chatJid ? 'direct' : undefined);
+  const eligible = kind === 'group' && chatJid.endsWith('@g.us');
   const listboxId = `mention-list-${++instanceSeq}`;
   const optionId = (index: number): string => `${listboxId}-option-${index}`;
   let open = $state(false);
@@ -46,7 +53,11 @@ export function createMentionComposer(options: Options) {
   let disposed = false;
   let lastArea: HTMLTextAreaElement | null = null;
   let restoring = false;
-  const onRestore = (): void => { if (!options.getText() && !options.editing()) restoring = true; };
+  const onRestore = (event: Event): void => {
+    const detail = (event as CustomEvent<{ replace?: boolean; jid?: string }>).detail;
+    if (detail?.jid && detail.jid !== chatJid) return;
+    if ((detail?.replace || !options.getText()) && !options.editing()) restoring = true;
+  };
   if (typeof window !== 'undefined') window.addEventListener('wa-draft-restored', onRestore);
 
   function close(): void {
@@ -88,7 +99,6 @@ export function createMentionComposer(options: Options) {
   function observe(nextText: string): void {
     if (disposed || composing) return;
     if (options.editing()) { close(); return; }
-    if (nextText === lastText) return;
     if (restoring) {
       restoring = false;
       entries = eligible ? mentionDrafts.load(chatJid, nextText) : [];
@@ -96,11 +106,20 @@ export function createMentionComposer(options: Options) {
       close();
       return;
     }
+    if (nextText === lastText) return;
     entries = updateMentionEntries(entries, lastText, nextText);
     lastText = nextText;
     if (eligible) mentionDrafts.save(chatJid, nextText, entries);
     close();
     if (!nextText) entries = [];
+  }
+
+  /** Recarga las menciones guardadas del borrador (por ejemplo, al salir de editar). */
+  function reload(nextText: string): void {
+    entries = eligible ? mentionDrafts.load(chatJid, nextText) : [];
+    lastText = nextText;
+    restoring = false;
+    close();
   }
 
   function input(area: HTMLTextAreaElement | null): void {
@@ -177,7 +196,7 @@ export function createMentionComposer(options: Options) {
         'aria-activedescendant': open && items[activeIndex] ? optionId(activeIndex) : undefined,
       };
     },
-    optionId, observe, input, compositionStart, compositionEnd, handleKey, choose, outgoing, close,
+    optionId, observe, input, compositionStart, compositionEnd, handleKey, choose, reload, outgoing, close,
     destroy(): void { disposed = true; loading = false; if (typeof window !== 'undefined') window.removeEventListener('wa-draft-restored', onRestore); close(); },
   };
 }

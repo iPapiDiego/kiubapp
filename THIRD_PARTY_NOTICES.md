@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Componentes que van dentro de la app 1.3.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
+Componentes que van dentro de la app 1.6.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
 locales de cada dependencia (`node_modules`, caché de módulos Go y metadatos de Cargo). No es asesoramiento legal.
 
 ## Licencia del proyecto y avisos pendientes
@@ -48,15 +48,15 @@ La biblioteca estándar de Go (BSD-3-Clause) también va dentro del binario.
 | `filippo.io/edwards25519` | v1.2.0 | BSD-3-Clause |
 | `github.com/beeper/argo-go` | v1.1.2 | MIT |
 | `github.com/coder/websocket` | v1.8.16 | ISC |
-| `github.com/dustin/go-humanize` | v1.1.0 | MIT |
 | `github.com/elliotchance/orderedmap/v3` | v3.1.0 | MIT |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause |
 | `github.com/mattn/go-colorable` | v0.1.14 | MIT |
 | `github.com/mattn/go-isatty` | v0.0.24 | MIT |
-| `github.com/ncruces/go-strftime` | v1.1.0 | MIT |
+| `github.com/ncruces/go-sqlite3` | v0.39.0 | MIT |
+| `github.com/ncruces/go-sqlite3-wasm/v6` | v6.8.35500 | MIT-0 (MIT No Attribution) |
+| `github.com/ncruces/julianday` | v1.0.0 | MIT |
 | `github.com/nyaruka/phonenumbers` | v1.8.1 | MIT |
 | `github.com/petermattis/goid` | v0.0.0-20261216001037-62aa10022a66 | Apache-2.0 |
-| `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause |
 | `github.com/rs/zerolog` | v1.35.1 | MIT |
 | `github.com/skip2/go-qrcode` | v0.0.0-20200617195104-da1b6568686e | MIT |
 | `github.com/vektah/gqlparser/v2` | v2.5.27 | MIT |
@@ -70,14 +70,11 @@ La biblioteca estándar de Go (BSD-3-Clause) también va dentro del binario.
 | `golang.org/x/sys` | v0.51.0 | BSD-3-Clause |
 | `golang.org/x/text` | v0.45.0 | BSD-3-Clause |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause |
-| `modernc.org/libc` | v1.80.1 | BSD-3-Clause (incluye partes MIT) |
-| `modernc.org/mathutil` | v1.7.1 | BSD-3-Clause |
-| `modernc.org/memory` | v1.12.1 | BSD-3-Clause |
-| `modernc.org/sqlite` | v1.64.0 | BSD-3-Clause (SQLite, de dominio público; ver su LICENSE-3RD-PARTY.md) |
+| `lukechampine.com/adiantum` | v1.1.1 | MIT |
 
 ## Crates de Rust
 
-404 dependencias normales (sin las de pruebas) para macOS arm64 y Linux x86_64, según `cargo tree`
+405 dependencias normales (sin las de pruebas) para macOS arm64 y Linux x86_64, según `cargo tree`
 con el `Cargo.lock` actual; incluye macros que solo actúan al compilar. El código de cada una está en
 <https://crates.io>. MPL-2.0: `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` y `selectors` (sin modificar).
 No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit enlazan bibliotecas LGPL del sistema.
@@ -109,6 +106,7 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `atk-sys` | 0.19.0 | MIT |
 | `atomic-waker` | 1.1.2 | Apache-2.0 OR MIT |
 | `base64` | 0.21.7 | MIT OR Apache-2.0 |
+| `base64` | 0.22.1 | MIT OR Apache-2.0 |
 | `base64` | 0.23.1 | MIT OR Apache-2.0 |
 | `base64ct` | 1.8.3 | Apache-2.0 OR MIT |
 | `bit-set` | 0.11.1 | Apache-2.0 OR MIT |

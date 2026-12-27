@@ -1,5 +1,5 @@
 import { closeChatInfo } from '../../../scripts/chat-info-panel.svelte';
-import { requestMessageJump } from '../../../scripts/conversation-bus';
+import { requestMessageJump, type ChatSearchDetail } from '../../../scripts/conversation-bus';
 
 export const CHAT_SEARCH_EVENT = 'wa-chat-search';
 
@@ -8,14 +8,16 @@ function uncover(): void {
   if (window.matchMedia('(max-width: 1099.98px)').matches) closeChatInfo();
 }
 
-export function jumpFromPanel(messageId: string): void {
+export function jumpFromPanel(messageId: string, jid?: string): void {
   uncover();
-  requestMessageJump(messageId);
+  requestMessageJump(messageId, jid);
 }
 
-export function searchInChat(): void {
+export function searchInChat(jid?: string): void {
   uncover();
-  window.dispatchEvent(new CustomEvent(CHAT_SEARCH_EVENT));
+  window.dispatchEvent(jid
+    ? new CustomEvent<ChatSearchDetail>(CHAT_SEARCH_EVENT, { detail: { jid } })
+    : new CustomEvent(CHAT_SEARCH_EVENT));
 }
 
 /** Abre el chat de un grupo o de una persona; el nombre sirve si aún no hay conversación. */

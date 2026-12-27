@@ -26,7 +26,7 @@
   });
 </script>
 
-<button type="button" data-member={member.jid} {tabindex} {onfocus} onclick={onopen} style="height: {height}px"
+<button type="button" data-private data-member={member.jid} {tabindex} {onfocus} onclick={onopen} style="height: {height}px"
   class="flex w-full items-center gap-gutter-sm rounded-2xl px-gutter-xs text-left text-on-surface
     hover:bg-surface-container-high/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
   <span aria-hidden="true" class="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden

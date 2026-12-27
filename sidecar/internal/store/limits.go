@@ -2,7 +2,9 @@ package store
 
 import (
 	"encoding/json"
+	"math"
 	"path/filepath"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -73,6 +75,89 @@ func (m *Message) Clamp() {
 	if len(m.Mentions) > maxMentions {
 		m.Mentions = m.Mentions[:maxMentions]
 	}
+	m.clampRich()
+}
+
+// ClampBytesUTF8 recorta un texto a n bytes sin partir caracteres.
+func ClampBytesUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if b.Len()+utf8.RuneLen(r) > n {
+			break
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func (m *Message) clampRich() {
+	if p := m.Poll; p != nil {
+		p.Question = ClipRunes(p.Question, 255)
+		if len(p.Options) > 12 {
+			p.Options = p.Options[:12]
+		}
+		for i := range p.Options {
+			opt := &p.Options[i]
+			if utf8.RuneCountInString(opt.Name) > 100 {
+				if opt.Hash == "" {
+					opt.Hash = HashOptionName(opt.Name)
+				}
+				opt.Name = ClipRunes(opt.Name, 100)
+			}
+			if !ValidStickerID(opt.Hash) {
+				opt.Hash = ""
+			}
+			if opt.Votes < 0 {
+				opt.Votes = 0
+			}
+		}
+		if p.Voters < 0 {
+			p.Voters = 0
+		}
+	}
+	if loc := m.Location; loc != nil {
+		if math.IsNaN(loc.Latitude) || math.IsNaN(loc.Longitude) || math.IsInf(loc.Latitude, 0) || math.IsInf(loc.Longitude, 0) ||
+			loc.Latitude < -90 || loc.Latitude > 90 || loc.Longitude < -180 || loc.Longitude > 180 {
+			m.Location = nil
+		} else {
+			loc.Name = ClampBytesUTF8(loc.Name, 400)
+			loc.Address = ClampBytesUTF8(loc.Address, 400)
+		}
+	}
+	if m.Contacts != nil {
+		if len(m.Contacts) > 20 {
+			m.Contacts = m.Contacts[:20]
+		}
+		for i := range m.Contacts {
+			card := &m.Contacts[i]
+			card.Name = ClipRunes(card.Name, 128)
+			if len(card.Phones) > 5 {
+				card.Phones = card.Phones[:5]
+			}
+			if card.Phones == nil {
+				card.Phones = []ContactPhone{}
+			}
+			for j := range card.Phones {
+				phone := &card.Phones[j]
+				phone.Number = ClampBytesUTF8(phone.Number, 64)
+				if len(phone.WaID) < 8 || len(phone.WaID) > 15 || !allDigits(phone.WaID) {
+					phone.WaID = ""
+				}
+			}
+		}
+	}
+}
+
+func allDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // maxMentions cubre un grupo entero.

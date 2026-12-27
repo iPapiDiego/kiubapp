@@ -90,6 +90,28 @@ func KindLabel(kind string) string {
 	}
 }
 
+// richPreviewText devuelve la pregunta, el nombre del lugar o el nombre del
+// contacto de un mensaje con datos; vacío si el mensaje no los trae.
+func richPreviewText(m *Message) string {
+	switch m.Kind {
+	case "poll":
+		if m.Poll != nil {
+			return m.Poll.Question
+		}
+	case "location":
+		if m.Location != nil {
+			return m.Location.Name
+		}
+	case "contact":
+		for _, card := range m.Contacts {
+			if strings.TrimSpace(card.Name) != "" {
+				return card.Name
+			}
+		}
+	}
+	return ""
+}
+
 // PreviewMessage recalcula la vista previa a partir del mensaje guardado.
 func PreviewMessage(m Message) string {
 	if m.Kind == "deleted" {
@@ -104,6 +126,9 @@ func PreviewMessage(m Message) string {
 		if text := shortPreview(*m.Caption); text != "" {
 			return text
 		}
+	}
+	if text := richPreviewText(&m); text != "" {
+		return shortPreview(text)
 	}
 	if m.Kind == "unsupported" && m.ViewOnce {
 		return ViewOncePreview

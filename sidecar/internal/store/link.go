@@ -19,6 +19,8 @@ type LinkPreview struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	HasThumb    bool   `json:"has_thumb"`
+	Width       int    `json:"width,omitempty"`
+	Height      int    `json:"height,omitempty"`
 }
 
 // CleanLinkText deja texto plano de una línea: sin controles ni marcas de

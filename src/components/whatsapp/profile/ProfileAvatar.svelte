@@ -10,6 +10,7 @@
 {#if avatar && failedSrc !== avatar}
   <img
     src={avatar}
+    data-private
     alt=""
     class="h-full w-full object-cover"
     onerror={() => {
@@ -17,5 +18,5 @@
     }}
   />
 {:else}
-  <span aria-hidden="true">YO</span>
+  <span aria-hidden="true" data-private>YO</span>
 {/if}

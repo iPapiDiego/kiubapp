@@ -34,6 +34,7 @@
 </script>
 
 <div
+  data-private
   class="flex min-h-40 items-center justify-center glass-tint [--glass-tint-o:40%] [--glass-tint-color:var(--color-surface-container-low)] p-gutter-lg
     text-on-surface"
 >

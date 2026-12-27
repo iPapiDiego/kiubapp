@@ -1,0 +1,177 @@
+---
+import ListRow from '../../ui/ListRow.astro';
+import SettingsCard from './SettingsCard.astro';
+---
+
+<section
+  id="settings-section-chats"
+  data-settings-section="chats"
+  aria-labelledby="settings-section-title"
+  hidden
+  class="flex flex-col gap-gutter-xl"
+>
+  <SettingsCard
+    title="Deshacer envío"
+    description="Elige cuánto tiempo puedes cancelar un texto antes de que se envíe"
+  >
+    <div class="settings-rows">
+      <ListRow
+        title="Tiempo para deshacer"
+        description="Al enviar un texto verás «Enviando en N s» y el botón Deshacer. Si cierras la app antes, el texto vuelve como borrador; la cita y la vista previa no se conservan."
+      >
+        <label class="sr-only" for="undo-send-delay">Deshacer envío</label>
+        <span class="glass-select-wrap">
+          <select
+            id="undo-send-delay"
+            class="glass-field glass-select rounded-lg px-gutter-md py-gutter-md text-on-surface"
+          >
+            <option value="off">Apagado</option>
+            <option value="5" selected>5 segundos</option>
+            <option value="10">10 segundos</option>
+            <option value="20">20 segundos</option>
+          </select>
+        </span>
+      </ListRow>
+    </div>
+    <p class="text-body-sm text-on-surface-variant">
+      Con el envío deshacer apagado, los textos se envían al momento. Con el cuadro vacío también
+      puedes pulsar Cmd+Z en macOS o Ctrl+Z en Linux.
+    </p>
+  </SettingsCard>
+
+  <div id="quick-replies-card" class="scroll-mt-gutter-lg">
+    <SettingsCard
+      title="Frases rápidas"
+      description="Escribe /atajo en el cuadro de mensaje para insertar un texto; nunca se envía solo"
+    >
+      <div class="flex flex-col gap-gutter-md">
+        <p class="text-body-sm text-on-surface-variant">
+          Se guardan cifradas en chats.db, solo en este equipo. Se borran al cerrar sesión o al
+          borrar los datos. Con la app bloqueada no se pueden leer.
+        </p>
+        <form id="quick-reply-form" class="flex flex-col gap-gutter-sm" novalidate>
+          <div class="flex flex-wrap items-end gap-gutter-sm">
+            <label class="flex min-w-0 flex-1 flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-on-surface-variant">Atajo</span>
+              <span class="glass-field flex items-center gap-1 rounded-lg px-gutter-sm">
+                <span aria-hidden="true" class="font-body text-body-md text-on-surface-variant">/</span>
+                <input
+                  id="quick-reply-shortcut"
+                  name="shortcut"
+                  type="text"
+                  required
+                  maxlength="32"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="precio"
+                  aria-describedby="quick-reply-shortcut-hint"
+                  class="min-w-0 flex-1 border-none bg-transparent py-gutter-sm font-body
+                    text-body-md text-on-surface placeholder:text-on-surface-variant
+                    focus-visible:outline-none"
+                />
+              </span>
+            </label>
+            <button
+              id="quick-reply-cancel-edit"
+              type="button"
+              hidden
+              class="glass-button min-h-10 rounded-full px-gutter-md py-gutter-sm font-label
+                text-label-md text-on-surface"
+            >Cancelar edición</button>
+            <button
+              id="quick-reply-submit"
+              type="submit"
+              class="rounded-full bg-primary px-gutter-lg py-gutter-sm font-label text-label-md
+                text-on-primary shadow-sm hover:opacity-95 focus-visible:outline-2
+                focus-visible:outline-offset-2 focus-visible:outline-primary
+                disabled:cursor-not-allowed disabled:opacity-50"
+            >Añadir frase</button>
+          </div>
+          <p id="quick-reply-shortcut-hint" class="text-body-sm text-on-surface-variant">
+            De 1 a 32 letras, números, guion o guion bajo. No se repite aunque cambien
+            mayúsculas o tildes.
+          </p>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-on-surface-variant">Texto</span>
+            <textarea
+              id="quick-reply-text"
+              name="text"
+              rows="3"
+              required
+              data-private
+              placeholder={'Hola {nombre}, ¿en qué puedo ayudarte?'}
+              aria-describedby="quick-reply-vars-hint"
+              class="glass-field min-h-20 resize-y rounded-xl px-gutter-md py-gutter-sm font-body
+                text-body-md text-on-surface placeholder:text-on-surface-variant
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            ></textarea>
+          </label>
+          <p id="quick-reply-vars-hint" class="text-body-sm text-on-surface-variant">
+            Puedes usar {'{nombre}'}, {'{fecha}'} y {'{hora}'}. {'{nombre}'} toma el nombre del
+            contacto o del grupo; si solo hay un número queda vacío.
+            <span id="quick-reply-count" class="tabular-nums">0/4000</span>
+          </p>
+          <p
+            id="quick-reply-status"
+            role="status"
+            aria-live="polite"
+            class="text-body-sm text-on-surface-variant"
+          ></p>
+        </form>
+        <div class="settings-rows flex flex-col">
+          <p
+            id="quick-replies-empty"
+            hidden
+            class="py-gutter-md text-body-sm text-on-surface-variant"
+          >No tienes frases rápidas todavía.</p>
+          <ul
+            id="quick-replies-list"
+            data-private
+            aria-label="Frases rápidas guardadas"
+            class="flex flex-col"
+          ></ul>
+        </div>
+      </div>
+    </SettingsCard>
+  </div>
+
+  <dialog
+    id="quick-reply-delete-dialog"
+    aria-labelledby="quick-reply-delete-title"
+    aria-describedby="quick-reply-delete-text"
+    class="glass-menu m-auto w-[min(92vw,28rem)] rounded-2xl p-0 text-on-surface shadow-2xl
+      backdrop:bg-scrim/60"
+  >
+    <div class="flex flex-col gap-gutter-md p-gutter-lg">
+      <h3 id="quick-reply-delete-title" class="font-title text-title-lg text-on-surface">
+        Borrar frase rápida
+      </h3>
+      <p
+        id="quick-reply-delete-text"
+        data-private
+        class="text-body-md text-on-surface-variant"
+      ></p>
+      <div class="flex flex-wrap justify-end gap-gutter-sm">
+        <button
+          id="quick-reply-delete-cancel"
+          type="button"
+          class="glass-button rounded-full px-gutter-lg py-gutter-sm font-label text-label-md
+            text-on-surface"
+        >Cancelar</button>
+        <button
+          id="quick-reply-delete-confirm"
+          type="button"
+          class="rounded-full bg-error px-gutter-lg py-gutter-sm font-label text-label-md
+            text-on-error shadow-sm hover:opacity-95"
+        >Borrar frase</button>
+      </div>
+    </div>
+  </dialog>
+</section>
+
+<style>
+  #settings-section-chats #quick-reply-delete-dialog::backdrop {
+    background-color: color-mix(in srgb, var(--color-scrim) 60%, transparent);
+  }
+</style>

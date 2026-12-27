@@ -1,7 +1,6 @@
 //! Adjuntos (arrastre y selector): lote, envío y reintento sin exponer rutas.
 use super::staging::{Item, Order, Outgoing};
 use super::*;
-use tauri::Emitter;
 
 #[path = "wa_paste.rs"]
 mod paste;
@@ -17,22 +16,16 @@ fn known_kind(kind: &str) -> Option<&'static str> {
         .find(|known| *known == kind)
 }
 
-fn unlocked(app: &AppHandle) -> bool {
-    app.state::<crate::services::lock::LockService>()
-        .status()
-        .is_ok_and(|v| !v.locked)
-}
-
 /// Resultado de validar un lote elegido o soltado, sin rutas ni nombres.
-struct BatchLoad {
-    items: Vec<Item>,
-    rejected: Vec<RejectedAttachment>,
-    selected: usize,
+pub(super) struct BatchLoad {
+    pub(super) items: Vec<Item>,
+    pub(super) rejected: Vec<RejectedAttachment>,
+    pub(super) selected: usize,
 }
 
 /// Valida y copia hasta `room` archivos; separa los rechazados con motivo tipado.
 /// Toca disco: fuera del hilo principal.
-fn load_items(
+pub(super) fn load_items(
     paths: &[PathBuf],
     kind: Option<&'static str>,
     room: usize,
@@ -69,68 +62,6 @@ fn load_items(
         }
     }
     batch
-}
-
-pub fn capture_drop(view: &Webview, event: &tauri::WebviewEvent) {
-    if view.label() != "shell" {
-        return;
-    }
-    let tauri::WebviewEvent::DragDrop(event) = event else {
-        return;
-    };
-    let app = view.app_handle();
-    if !unlocked(app) || !app.state::<DroppedFiles>().lock().active {
-        return;
-    }
-    match event {
-        tauri::DragDropEvent::Enter { .. } => {
-            let _ = app.emit_to("shell", "wa://drag-state", true);
-        }
-        tauri::DragDropEvent::Leave => {
-            let _ = app.emit_to("shell", "wa://drag-state", false);
-        }
-        tauri::DragDropEvent::Drop { paths, .. } => {
-            let _ = app.emit_to("shell", "wa://drag-state", false);
-            add_dropped(app.clone(), paths.clone());
-        }
-        _ => {}
-    }
-}
-
-/// Carga en segundo plano; se descarta si el lote se vació o la app se bloqueó.
-fn add_dropped(app: AppHandle, paths: Vec<PathBuf>) {
-    let (rev, room, root, chat) = {
-        let files = app.state::<DroppedFiles>();
-        let state = files.lock();
-        (
-            state.batch_rev,
-            state.room(),
-            state.root(),
-            state.chat.clone(),
-        )
-    };
-    tauri::async_runtime::spawn_blocking(move || {
-        let loaded = load_items(&paths, None, room, root.as_deref());
-        if !unlocked(&app) {
-            return;
-        }
-        let files = app.state::<DroppedFiles>();
-        let mut state = files.lock();
-        if !state.active || state.batch_rev != rev {
-            return;
-        }
-        state.add(loaded.items);
-        let _ = app.emit_to(
-            "shell",
-            "wa://files-dropped",
-            json!({
-                "files": state.list(),
-                "chatJid": chat,
-                "rejected": loaded.rejected,
-                "selected": loaded.selected,
-            }),
-        );
-    });
 }
 
 /// Abre el selector múltiple, añade al lote (o crea uno) y devuelve el lote completo.
@@ -279,6 +210,32 @@ pub async fn wa_paste_attachment(
     }
     state.add(vec![item]);
     Ok(json!({"files": state.list(), "rejected": [], "selected": 1}))
+}
+
+/// Indica si hay dos paneles abiertos para exigir destino confirmado al soltar.
+/// Se acepta también con la app bloqueada: describe la pantalla, no el lote.
+#[tauri::command]
+pub fn wa_set_split_panels(window: Webview, app: AppHandle, two_panels: bool) -> AppResult<()> {
+    crate::commands::lock::authorize(&window)?;
+    app.state::<DroppedFiles>()
+        .lock()
+        .set_split_panels(two_panels);
+    Ok(())
+}
+
+/// Fija el chat bajo el puntero del arrastre; no toca el lote del chat activo.
+#[tauri::command]
+pub fn wa_set_drop_target(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: Option<String>,
+) -> AppResult<()> {
+    authorize(&window, &app)?;
+    if chat_jid.as_deref().is_some_and(|jid| !valid_chat_jid(jid)) {
+        return Err(invalid());
+    }
+    app.state::<DroppedFiles>().lock().set_pointer(chat_jid);
+    Ok(())
 }
 
 /// Quita un adjunto del lote y borra su copia; los demás índices no cambian.

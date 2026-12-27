@@ -1,0 +1,195 @@
+/*
+ * Modo presentación: tapa el texto y las fotos sin cambiar tamaño ni posición.
+ * Técnica barata para WebKitGTK: `color: transparent` y `opacity: 0` no crean
+ * capas ni filtros (nada de blur/backdrop-filter), no tocan el layout y dejan
+ * el texto en el DOM para que se pueda copiar y leer con lector de pantalla.
+ * El atributo `data-private` marca el contenido; `data-private="placeholder"`
+ * solo tapa el placeholder de un campo cuyo texto escrito debe seguir legible.
+ */
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']),
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']) * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+}
+
+/* Selección de texto (arrastrar o Cmd/Ctrl+A) y <mark> del buscador: tampoco
+ * pueden pintar el texto marcado con el color de selección del tema. */
+html[data-presentation='on'] [data-private]:not([data-private='placeholder'])::selection,
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']) *::selection {
+  background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+}
+
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']) mark {
+  background-color: color-mix(in srgb, var(--color-primary) 18%, transparent) !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+}
+
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']) img,
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']) video,
+html[data-presentation='on'] [data-private]:not([data-private='placeholder']) audio,
+html[data-presentation='on'] img[data-private],
+html[data-presentation='on'] video[data-private],
+html[data-presentation='on'] audio[data-private],
+html[data-presentation='on'] [data-private='photo'] {
+  opacity: 0 !important;
+}
+
+html[data-presentation='on'] [data-private='placeholder']::placeholder {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* El texto del cuadro de mensaje y de los campos de escritura sigue legible. */
+html[data-presentation='on'] textarea,
+html[data-presentation='on'] input {
+  caret-color: auto;
+}
+
+/* --- Franja superior del modo presentación ---------------------------------
+ * Ocupa su propio alto (32 px) arriba del todo y empuja el contenido solo
+ * mientras el modo está activo; sin backdrop-filter ni sombras pesadas. */
+html[data-presentation='on'] body {
+  padding-top: 32px;
+}
+/* El visor es fijo: empieza bajo la franja para que la × y los controles
+   tampoco queden bajo ella en ventanas bajas (900×600 con texto grande). */
+html[data-presentation='on'] .viewer-overlay {
+  top: 32px;
+}
+.presentation-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+  pointer-events: none;
+}
+.presentation-shell[popover] {
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+}
+.presentation-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 12px;
+  background-color: var(--color-surface-container-high);
+  color: var(--color-on-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant) 70%, transparent);
+  pointer-events: none;
+}
+.presentation-strip-label {
+  white-space: nowrap;
+}
+/* macOS: deja libre la zona de los botones de ventana; el arrastre atraviesa
+   la franja porque es pointer-events: none salvo el botón Apagar. */
+html.platform-macos .presentation-strip {
+  padding-inline: 96px;
+}
+/* Linux con barra integrada: la franja no tapa los botones de la esquina. */
+html.platform-linux.linux-titlebar .presentation-strip {
+  left: 120px;
+  right: 120px;
+  border-inline: 1px solid color-mix(in srgb, var(--color-outline-variant) 70%, transparent);
+  border-radius: 0 0 12px 12px;
+}
+.presentation-strip-error {
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(32rem, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background-color: var(--color-error-container);
+  color: var(--color-on-error-container);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* --- FRANJA sobre el texto tapado: solo CSS sobre [data-private] -----------
+ * `text-decoration` se propaga al texto de los descendientes normales, pero
+ * no entra en inline-block/inline-flex ni en elementos fuera del flujo. Para
+ * que no se duplique (dos decoraciones superpuestas se verían más oscuras):
+ *  - las hojas de texto (sin hijos) llevan la decoración, salvo las que están
+ *    dentro de un inline-flex/inline-block, que ya la reciben de su contenedor;
+ *  - los inline-flex/inline-block (horas, botones con icono, píldoras) la
+ *    llevan una sola vez y la propagan a su texto;
+ *  - avatares y contadores (data-avatar o rounded-full de altura fija/píldora
+ *    o tabular-nums) no la llevan, ni ellos ni sus descendientes.
+ * Texto sigue transparente (reglas de arriba); sin elementos nuevos, sin
+ * observadores y sin mediciones. Para volver al hueco transparente basta
+ * quitar o comentar ESTA ÚNICA REGLA (el bloque @media screen de más abajo).
+ * WebKit: `text-decoration-thickness` desde Safari 12.1 (y WebKitGTK coetáneo);
+ * `text-decoration-skip-ink` desde Safari 15.4 / WebKitGTK 2.36; `:is()`
+ * desde Safari 14 y `:has()` desde Safari 15.4 (ya se usa en linux.css);
+ * `color-mix()` desde Safari 16.2 / WebKitGTK 2.40 (ya se usa en global.css).
+ * macOS 13+ y el WebKitGTK que exige Tauri quedan por encima de ese mínimo. */
+html[data-theme='light'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 16%, transparent);
+}
+html[data-theme='dark'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 20%, transparent);
+}
+html[data-theme='grafito-oscuro'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 20%, transparent);
+}
+html[data-theme='oled'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 24%, transparent);
+}
+html[data-theme='cristal-oscuro'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 20%, transparent);
+}
+html[data-theme='cristal-puro'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 20%, transparent);
+}
+html[data-theme='macos'] {
+  --presentation-mark-color: color-mix(in srgb, var(--color-on-surface-variant) 20%, transparent);
+}
+@media screen {
+  /* ÚNICA REGLA DE LA FRANJA: quitar este bloque deja solo el hueco transparente. */
+  html[data-presentation='on'] :is(
+    [data-private]:not([data-private='placeholder']):not(:has(*)),
+    [data-private]:not([data-private='placeholder']) *:not(:has(*))
+  ):not([data-private] [class~='inline-flex'] *):not([data-private] [class~='inline-block'] *):not([data-private] [class~='inline-grid'] *):not([data-avatar], [class~='rounded-full']:is([class~='h-5'], [class~='h-6'], [class~='h-7'], [class~='h-8'], [class~='h-9'], [class~='h-10'], [class~='h-11'], [class~='h-12'], [class~='h-14'], [class~='h-16'], [class~='h-20'], [class~='h-24'], [class~='h-28'], [class~='h-32'], [class~='h-40'], [class~='py-0.5'], [class~='tabular-nums'])):not([data-avatar] *):not([class~='rounded-full']:is([class~='h-5'], [class~='h-6'], [class~='h-7'], [class~='h-8'], [class~='h-9'], [class~='h-10'], [class~='h-11'], [class~='h-12'], [class~='h-14'], [class~='h-16'], [class~='h-20'], [class~='h-24'], [class~='h-28'], [class~='h-32'], [class~='h-40'], [class~='py-0.5'], [class~='tabular-nums']) *),
+  html[data-presentation='on'] :is(
+    [data-private]:not([data-private='placeholder']),
+    [data-private]:not([data-private='placeholder']) *
+  ):is([class~='inline-flex'], [class~='inline-block'], [class~='inline-grid'], [class~='inline-table']):not([data-avatar], [class~='rounded-full']:is([class~='h-5'], [class~='h-6'], [class~='h-7'], [class~='h-8'], [class~='h-9'], [class~='h-10'], [class~='h-11'], [class~='h-12'], [class~='h-14'], [class~='h-16'], [class~='h-20'], [class~='h-24'], [class~='h-28'], [class~='h-32'], [class~='h-40'], [class~='py-0.5'], [class~='tabular-nums'])):not([data-avatar] *):not([class~='rounded-full']:is([class~='h-5'], [class~='h-6'], [class~='h-7'], [class~='h-8'], [class~='h-9'], [class~='h-10'], [class~='h-11'], [class~='h-12'], [class~='h-14'], [class~='h-16'], [class~='h-20'], [class~='h-24'], [class~='h-28'], [class~='h-32'], [class~='h-40'], [class~='py-0.5'], [class~='tabular-nums']) *) {
+    text-decoration-line: line-through !important;
+    text-decoration-color: var(--presentation-mark-color) !important;
+    text-decoration-thickness: 0.6em !important;
+    text-decoration-skip-ink: none !important;
+  }
+}

@@ -26,7 +26,7 @@
   });
 </script>
 
-<button type="button" onclick={() => void chatMediaViewer.openMedia(message.chat_jid, message.id)}
+<button type="button" data-private onclick={() => void chatMediaViewer.openMedia(message.chat_jid, message.id)}
   aria-label={message.kind === 'video' ? 'Ver video' : 'Ver foto'}
   class="relative aspect-[5/4] overflow-hidden rounded-xl bg-surface-container-high text-on-surface-variant
     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">

@@ -1,5 +1,6 @@
 import type { IconName } from '../lib/icons';
 import type { Message, MessageKind } from '../types/wa';
+import { richSummary } from './rich-message';
 
 export interface QuotedTypeMeta {
   icon: IconName;
@@ -51,7 +52,8 @@ export function quotedPreviewContent(
   if (!message) return { type: null, text: fallbackPreview, thumbnail: false };
   const type = quotedTypeMeta(message.kind);
   if (!type) return { type: null, text: fallbackPreview, thumbnail: false };
-  const text = (message.caption ?? message.text ?? '').trim();
+  const rich = richSummary(message);
+  const text = rich || (message.caption ?? message.text ?? '').trim();
   return { type, text, thumbnail: hasQuotedThumbnail(message) };
 }
 

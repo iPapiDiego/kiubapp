@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waHistorySync"
 	"go.mau.fi/whatsmeow/types"
@@ -108,6 +109,13 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 	successful := true
 	var batch []store.HistoryItem
 	var latest *store.Message
+	type historyVote struct {
+		pollID string
+		key    *waCommon.MessageKey
+		hashes [][]byte
+		tsMs   int64
+	}
+	var votes []historyVote
 	flush := func() bool {
 		if len(batch) == 0 {
 			return true
@@ -128,7 +136,7 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 	}
 	for _, hm := range h.GetMessages() {
 		web := hm.GetMessage()
-		if web == nil || web.GetMessage() == nil {
+		if web == nil {
 			continue
 		}
 		key := web.GetKey()
@@ -148,6 +156,19 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 			ID:            key.GetID(),
 			Timestamp:     time.Unix(int64(web.GetMessageTimestamp()), 0),
 			ServerID:      int(web.GetNewsletterServerID()),
+		}
+		for _, update := range web.GetPollUpdates() {
+			if key.GetID() == "" || update.GetPollUpdateMessageKey() == nil || update.GetVote() == nil {
+				continue
+			}
+			tsMs := update.GetSenderTimestampMS()
+			if tsMs <= 0 {
+				tsMs = int64(web.GetMessageTimestamp()) * 1000
+			}
+			votes = append(votes, historyVote{pollID: key.GetID(), key: update.GetPollUpdateMessageKey(), hashes: update.GetVote().GetSelectedOptions(), tsMs: tsMs})
+		}
+		if web.GetMessage() == nil {
+			continue
 		}
 		classified := classifyMessage(web.GetMessage())
 		if historyRegular(web.GetMessage(), classified) {
@@ -184,6 +205,11 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 	}
 	if !flush() {
 		successful = false
+	}
+	for _, vote := range votes {
+		if updated, ok := e.applyHistoryPollVote(chatStr, vote.pollID, vote.key, vote.hashes, vote.tsMs); ok {
+			e.emitMessage(updated, false)
+		}
 	}
 	if updateChat {
 		current, _ := e.Store.Get(chatStr)
