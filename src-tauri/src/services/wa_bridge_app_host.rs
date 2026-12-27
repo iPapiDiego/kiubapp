@@ -13,6 +13,12 @@ impl SupervisorHost for AppHost {
         let _ = self.app.emit_to("shell", topic, payload);
     }
     fn ready(&self) {
+        let lock = self.app.state::<crate::services::lock::LockService>();
+        let _ = lock.with_lock_state(|locked| {
+            if locked {
+                crate::services::lock::privacy::notify(&self.app);
+            }
+        });
         let app = self.app.clone();
         std::thread::spawn(move || {
             crate::commands::wa_media::failed::convert_legacy_after_startup(&app);

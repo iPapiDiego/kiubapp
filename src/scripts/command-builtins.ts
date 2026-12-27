@@ -1,9 +1,8 @@
 import type { IconName } from '../lib/icons';
 import type { Chat } from '../types/wa';
-import { currentConversation, openBeside, type ChatSelection } from './conversation-bus';
+import { currentConversation, type ChatSelection } from './conversation-bus';
 import { registerCommand, type PaletteCommand } from './command-registry';
 import { sectionLabels, type ShellSection } from './sections';
-import { SPLIT_ENABLED } from './split-flags';
 
 export interface SettingsCategoryCommand {
   id: string;
@@ -119,23 +118,6 @@ export function registerBuiltinCommands(deps: BuiltinCommandDeps): () => void {
       else deps.openSettingsCategory('chats');
     },
   });
-
-  if (SPLIT_ENABLED) {
-    add({
-      id: 'action:open-beside',
-      title: 'Abrir al lado',
-      subtitle: 'Conversación',
-      group: 'action',
-      icon: 'chat',
-      keywords: ['abrir al lado', 'lado a lado', 'dos chats', 'segundo panel', 'panel'],
-      available: () => currentConversation() !== null,
-      run: () => {
-        const open = currentConversation();
-        if (open) openBeside(open);
-        return undefined;
-      },
-    });
-  }
 
   add({
     id: 'action:lock-app',

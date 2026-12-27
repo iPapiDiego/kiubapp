@@ -8,7 +8,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 1.6.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 1.6.1"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -37,18 +37,12 @@ En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
-## Novedades de la 1.6.0
+## Novedades de la 1.6.1
 
-Esta versión salta de la 1.3.0 a la 1.6.0 y reúne todo lo preparado para las tres.
-
-- **Tus chats van cifrados:** la sesión, los chats y el historial (borradores, frases rápidas, stickers y votos) y las copias de adjuntos fallidos se guardan cifrados con una clave del llavero del sistema. La primera vez la app cifra las bases de la 1.3.0 y hace una copia de comprobación; puede tardar unos minutos y, al terminar, la 1.3.0 ya no puede abrir esos chats. En Linux hace falta `gnome-keyring` o KWallet. La caché multimedia, las vistas previas pendientes y los avatares siguen sin cifrar.
-- **Uso diario:** deshacer el envío de textos (5 s por defecto, configurable o apagado), paleta de comandos con Cmd/Ctrl+K, modo presentación con Cmd/Ctrl+Shift+P y exportar a PDF los mensajes elegidos.
-- **Dos chats lado a lado:** abre un segundo chat con «Abrir al lado», Cmd/Ctrl+clic o Cmd/Ctrl+Intro en la paleta; cada panel tiene su cuadro, borrador y adjuntos.
-- **Mensajes nuevos:** stickers `.webp` con biblioteca de guardados y recientes, encuestas con voto y resultados, ubicaciones por coordenadas o enlace de mapas (sin conexión) y contactos en tarjeta (de 1 a 10).
-- **Estados con foto:** publica una foto JPEG o PNG con texto opcional, sin metadatos (GPS, cámara); antes te dice quién la verá.
-- **Frases rápidas:** escribe `/` para insertar textos con `{nombre}`, `{fecha}` y `{hora}`; nunca se envían solas.
-- **Zoom, enlaces y estados desde el chat:** zoom en las fotos hasta 5 veces, vista previa de enlaces (con interruptor en **Ajustes > Privacidad**) y anillo de estado en la lista y en la cabecera.
-- **Sin probar todavía:** no se ha probado con una cuenta real de WhatsApp ni en un escritorio Linux real; faltan la revisión visual en pantalla y algunas pruebas de la app abierta.
+- **Corregido:** la app se congelaba al ver la información de un chat con fotos o vídeos; con dos chats abiertos, la información aplastaba la conversación; con dos chats abiertos ya no hay borde verde ni etiqueta «Activo» (el chat activo se marca en la lista); «Abrir al lado» seguía apareciendo en chats ya abiertos; y al volver a un chat podía verse un instante un mensaje antes de su edición.
+- **Más rápido:** la lista de chats aparece antes y se completa sin mover lo que ya se ve; la galería y los destacados cargan antes; la información de chats y personas muestra primero lo guardado y se actualiza detrás; las comunidades se ven también sin conexión; y las fotos de perfil muestran antes la guardada y se actualizan detrás.
+- **Si vienes de la 1.3.0:** la 1.6.0 cifra los chats en su primer arranque y hace una copia de comprobación; puede tardar unos minutos y, al terminar, la 1.3.0 ya no puede abrir esos chats. En Linux hace falta `gnome-keyring` o KWallet.
+- **Probado:** en macOS la app ya se usa con una cuenta real de WhatsApp, donde aparecieron estos fallos. Sigue sin probarse en un escritorio Linux.
 
 El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -56,7 +50,7 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 
 - **Chats, grupos, canales, comunidades y estados**, cada cosa en su sección. Los canales son de solo lectura.
 - **Conversación completa:** texto, fotos, vídeos, documentos, notas de voz, stickers, encuestas, ubicaciones y contactos; citas, reacciones, mensajes fijados y destacados, búsqueda en el historial y reintento de envíos fallidos.
-- **Dos chats lado a lado:** abre un segundo chat con «Abrir al lado» en el menú del chat, con Cmd/Ctrl+clic en la lista o con Cmd/Ctrl+Intro sobre un chat en la paleta (Cmd/Ctrl+K). Se escribe en los dos y cada panel tiene «Cerrar panel»: al cerrar el izquierdo, el derecho pasa a la izquierda.
+- **Dos chats lado a lado:** abre un segundo chat con «Abrir al lado» en el menú del chat (no aparece si ese chat ya está abierto), con Cmd/Ctrl+clic en la lista o con Cmd/Ctrl+Intro sobre un chat en la paleta (Cmd/Ctrl+K); sobre un chat ya abierto solo lo enfoca. Se escribe en los dos y cada panel tiene «Cerrar panel»: al cerrar el izquierdo, el derecho pasa a la izquierda.
 
   Si la ventana es estrecha, se ve solo el chat activo y el otro sigue abierto. En un panel estrecho, las llamadas de voz y vídeo están en el botón «Más» de la cabecera. Solo hay una grabación de voz y una bandeja de adjuntos a la vez.
 - **Zoom en el visor de fotos:** abre una foto y acércala o aléjala con los botones, `+`/`-`, doble clic, rueda con Cmd/Ctrl o pellizco, hasta 5 veces; el zoom sigue al puntero y puedes arrastrar la foto ampliada sin cerrar el visor. Al cambiar de foto o cerrar vuelve a 1x; Esc cierra, los vídeos no cambian y se respeta «reducir movimiento».
@@ -187,7 +181,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > Quien ya tenía la app (1.0.1 o anterior) y actualiza desde ella conserva su archivo `WhatsApp.app` y el nombre «WhatsApp», que puede cambiar en **Ajustes > Apariencia**. Una instalación nueva es `KiubApp.app` y convive con la app oficial.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `KiubApp_1.6.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
+1. Descarga `KiubApp_1.6.1_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -198,7 +192,7 @@ Sin un certificado propio («WhatsApp Dev»), macOS puede volver a pedir permiso
 > [!IMPORTANT]
 > **Linux usa solo Wayland.** La app necesita una sesión Wayland real: comprueba que exista el socket de `WAYLAND_DISPLAY` (ruta absoluta o dentro de `XDG_RUNTIME_DIR`; si falta, prueba `wayland-0`) o que esté `WAYLAND_SOCKET`; no basta `XDG_SESSION_TYPE=wayland`. En X11 o XWayland muestra un aviso claro y se cierra sin abrir ventana. El AppImage también arranca en Wayland sin variables tuyas.
 >
-> La app se ha abierto y usado en **CachyOS con KDE Plasma, Wayland y NVIDIA**. Las demás distribuciones de la tabla solo se prueban en contenedores.
+> Sigue sin probarse en un escritorio Linux: las pruebas de Linux se hacen en contenedores.
 
 Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest). Si la página da **error 404**, el repositorio no es público: inicia sesión en GitHub con una cuenta que tenga acceso.
 
@@ -216,7 +210,7 @@ Solo x86_64. Descarga con el navegador desde la [página de la última versión]
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 1.6.0: `KiubApp_1.6.0_amd64.deb`, `KiubApp-1.6.0-1.x86_64.rpm`, `kiubapp-1.6.0-1-x86_64.pkg.tar.zst` y `KiubApp_1.6.0_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 1.6.1: `KiubApp_1.6.1_amd64.deb`, `KiubApp-1.6.1-1.x86_64.rpm`, `kiubapp-1.6.1-1-x86_64.pkg.tar.zst` y `KiubApp_1.6.1_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 Los paquetes no llevan firma de la distribución (el `.rpm` no está firmado como paquete; comprueba la descarga con `SHA256SUMS`). El actualizador comprueba además la firma del manifiesto y del paquete antes de instalarlo. En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -232,7 +226,7 @@ En Linux los botones de la ventana van integrados en la esquina de la app, sin b
 
 **Fluidez alta (experimental, apagada):** con NVIDIA en Wayland la app se desplaza a 60 Hz. En **Ajustes > Apariencia** se puede encender para ir hasta 120 Hz; gasta más GPU y se aplica al reiniciar.
 
-**Aspecto según el escritorio.** La app se ha abierto y usado en CachyOS con KDE Plasma (Wayland y NVIDIA); no se ha comprobado cada efecto de esta tabla en un equipo real. La columna «Probado» dice lo que se ha comprobado aparte.
+**Aspecto según el escritorio.** Sigue sin probarse en un escritorio Linux real, así que los efectos de esta tabla en un equipo real están pendientes de revisión. La columna «Probado» dice lo que se ha comprobado aparte.
 
 | Escritorio | Transparencia | Desenfoque detrás | Probado |
 |---|---|---|---|
@@ -384,18 +378,18 @@ No. Las comunidades existentes solo se muestran.
 
 ## Lo que no hace y lo que no se ha probado
 
-- **Linux:** la app se ha abierto y usado en CachyOS con KDE Plasma, Wayland y NVIDIA; las demás distribuciones de la tabla solo se prueban en contenedores. El código de Linux ya compila en GitHub; el ayudante se probó con `apt`, `dnf`, `zypper` y `pacman` reales en contenedores (Ubuntu 22.04 y 24.04, Debian 12 y 13, Fedora, openSUSE Tumbleweed y Arch), incluida una actualización real desde un paquete anterior de prueba, y la app abre en Wayland sin pantalla. Sigue sin probar el botón **Actualizar** completo (descarga y contraseña) en un equipo real.
-- **Cuenta y teléfono reales:** reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, audios y documentos nuevos (también textos que mencionan HTML), menciones (también en pies de foto, vídeo y documento), acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas se han probado con datos simulados.
-- **Pegar imágenes:** las pruebas usan archivos y portapapeles simulados; no se ha usado el portapapeles real ni la app abierta. En Linux ya compila en GitHub; sigue sin probarse pegar imágenes en un escritorio Linux real.
-- **Adjuntos fallidos:** no se ha probado en la app real ni con una cuenta real; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador. Las copias cifradas y su conversión desde la 1.3.0 se han probado con archivos y un sidecar simulados; las vistas previas pendientes y la caché multimedia siguen sin cifrar. Las notas de voz no se conservan.
+- **Cuenta real y Linux:** en macOS la app ya se usa con una cuenta real de WhatsApp, donde aparecieron los fallos corregidos en la 1.6.1; sigue sin probarse en un escritorio Linux. Lo que sigue se ha probado sobre todo con datos simulados: reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, audios y documentos nuevos (también textos que mencionan HTML), menciones (también en pies de foto, vídeo y documento), acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas.
+- **Linux:** las pruebas de Linux se hacen en contenedores. El código de Linux ya compila en GitHub; el ayudante se probó con `apt`, `dnf`, `zypper` y `pacman` reales en contenedores (Ubuntu 22.04 y 24.04, Debian 12 y 13, Fedora, openSUSE Tumbleweed y Arch), incluida una actualización real desde un paquete anterior de prueba, y la app abre en Wayland sin pantalla. Sigue sin probar el botón **Actualizar** completo (descarga y contraseña) en un equipo real.
+- **Pegar imágenes:** las pruebas usan archivos y portapapeles simulados; no se ha usado el portapapeles real en la app abierta. En Linux ya compila en GitHub; sigue sin probarse pegar imágenes en un escritorio Linux real.
+- **Adjuntos fallidos:** no se ha comprobado el reintento de adjuntos fallidos en la app abierta; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador. Las copias cifradas y su conversión desde la 1.3.0 se han probado con archivos y un sidecar simulados; las vistas previas pendientes y la caché multimedia siguen sin cifrar. Las notas de voz no se conservan.
 - **Menciones:** la lista se comprobó en el navegador (modo demo), no en la app nativa ni en WebKitGTK.
-- **Zoom, vistas previas de enlaces y estados desde el chat:** se han probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla y la prueba con una sesión real de WhatsApp.
-- **Dos chats lado a lado:** se ha probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla y la prueba con una cuenta real de WhatsApp, además del arrastre real desde Finder o el escritorio Linux (escalas y dos pantallas), el micrófono real y el aviso de soltado rechazado en pantalla.
-- **Deshacer envío, paleta, modo presentación, exportar a PDF, stickers, encuestas y votos, ubicación, contactos y estados con foto:** se han probado con pruebas automáticas y datos simulados, no con una cuenta real de WhatsApp ni en la app abierta. Faltan la revisión visual en pantalla, el diálogo de impresión real en Mac y Linux y comprobar con una cuenta real los envíos nuevos, los votos y la publicación de estados con foto.
+- **Zoom, vistas previas de enlaces y estados desde el chat:** se han probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla y comprobar estos flujos con una cuenta real de WhatsApp.
+- **Dos chats lado a lado:** se ha probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla y el arrastre real desde Finder o el escritorio Linux (escalas y dos pantallas), el micrófono real y el aviso de soltado rechazado en pantalla.
+- **Deshacer envío, paleta, modo presentación, exportar a PDF, stickers, encuestas y votos, ubicación, contactos y estados con foto:** se han probado con pruebas automáticas y datos simulados; faltan la revisión visual en pantalla, el diálogo de impresión real en Mac y Linux y comprobar algunos envíos nuevos, los votos y la publicación de estados con foto con una cuenta real.
 - **Borradores:** no se han usado en la app real; el bloqueo, la salida y la recuperación se prueban con un escritor y un supervisor simulados. Al bloquear o salir se pueden perder hasta los últimos 150 ms de escritura que aún no habían llegado a Rust.
 - **Publicación y actualización reales:** no se ha probado de principio a fin una actualización desde la app.
 - **Suspensión y bloqueo de pantalla reales:** el bloqueo automático se probó con pruebas automáticas.
-- **Cifrado de las bases:** la migración y el cifrado de `session.db` y `chats.db` se han probado con bases sintéticas y un llavero simulado; no se ha probado en la app abierta, con una cuenta real ni en Linux, ni con un apagón o un disco lleno reales. El historial puede llegar incompleto: lo decide WhatsApp.
+- **Cifrado de las bases:** la migración y el cifrado de `session.db` y `chats.db` se han probado con bases sintéticas y un llavero simulado; el cifrado ya se usa en macOS con una cuenta real, pero faltan un apagón y un disco lleno reales y sigue sin probarse en un escritorio Linux. El historial puede llegar incompleto: lo decide WhatsApp.
 
 Las novedades de cada versión están en [`CHANGELOG.md`](./CHANGELOG.md).
 

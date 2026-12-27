@@ -4,6 +4,7 @@ mod away;
 mod away_tests;
 mod keyring;
 mod pin_state;
+pub(super) mod privacy;
 mod storage;
 
 use crate::utils::error::{AppError, AppResult};
@@ -247,6 +248,7 @@ impl LockService {
     /// Aplica una operación validada y sincroniza la visibilidad de la ventana.
     pub fn apply(&self, app: &AppHandle, operation: Operation) -> AppResult<LockStatus> {
         let mut inner = self.inner.lock().map_err(|_| AppError::LockError)?;
+        let was_locked = inner.locked;
         if self.store.is_unavailable() {
             return Err(AppError::LockError);
         }
@@ -300,6 +302,9 @@ impl LockService {
                 }
                 reschedule = inner.unfocused_at.is_some();
             }
+        }
+        if !was_locked && inner.locked {
+            privacy::notify(app);
         }
         if inner.locked {
             if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>() {
@@ -372,6 +377,7 @@ impl LockService {
                     voice.cancel_capture();
                 }
                 inner.locked = true;
+                privacy::notify(&app);
                 flush_drafts(&app);
                 retract_notices(&app);
                 let _ = crate::services::shell::sync_visibility(&app, true);

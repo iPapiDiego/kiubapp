@@ -195,8 +195,16 @@ pub async fn wa_status_post_text(
     ))
 }
 #[tauri::command]
-pub async fn wa_communities_list(window: Webview, app: AppHandle) -> AppResult<Value> {
-    run(&window, &app, "communities_list", json!({})).await
+pub async fn wa_communities_list(
+    window: Webview,
+    app: AppHandle,
+    local_only: Option<bool>,
+) -> AppResult<Value> {
+    let mut args = json!({});
+    if let Some(local_only) = local_only {
+        args["local_only"] = json!(local_only);
+    }
+    run(&window, &app, "communities_list", args).await
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

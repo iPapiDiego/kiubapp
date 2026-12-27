@@ -120,6 +120,11 @@ func (g *groupCache) clear() {
 	g.entries = nil
 }
 
+// ClearPrivacyCache forgets group answers without suspending future requests.
+func (c *Client) ClearPrivacyCache() {
+	c.groups.clear()
+}
+
 // forgetGroups invalida lo guardado cuando un grupo cambia (group_changed).
 func (c *Client) forgetGroups(event any) {
 	switch v := event.(type) {

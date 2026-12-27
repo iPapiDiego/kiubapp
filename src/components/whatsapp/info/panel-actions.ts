@@ -1,11 +1,15 @@
 import { closeChatInfo } from '../../../scripts/chat-info-panel.svelte';
 import { requestMessageJump, type ChatSearchDetail } from '../../../scripts/conversation-bus';
+import { infoPanelFloatsFor } from '../../../scripts/info-panel-layout';
 
 export const CHAT_SEARCH_EVENT = 'wa-chat-search';
 
-/** Por debajo de 1100 px el panel tapa la conversación: se cierra para ver el resultado. */
+/** Si la información flota en un panel estrecho, tapa la conversación: se cierra para ver el resultado. */
 function uncover(): void {
-  if (window.matchMedia('(max-width: 1099.98px)').matches) closeChatInfo();
+  const panel = typeof document === 'undefined'
+    ? null
+    : document.querySelector('aside.chat-info:not([data-ghost])');
+  if (panel && infoPanelFloatsFor(panel)) closeChatInfo();
 }
 
 export function jumpFromPanel(messageId: string, jid?: string): void {

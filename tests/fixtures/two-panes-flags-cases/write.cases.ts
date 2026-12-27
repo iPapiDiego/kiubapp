@@ -49,17 +49,22 @@ describe('SPLIT_WRITE activado', () => {
     await reset();
   });
 
-  test('el activo se distingue con texto y forma, no solo con color, y sigue al foco', async () => {
+  test('el activo se anuncia al lector de pantalla sin etiqueta visible y sigue al foco', async () => {
     const { left, right } = await split();
-    const active = (p: typeof left) => p.shown('span').filter((n) => n.get('data-active-panel') === 'true').length;
-    expect([active(left), active(right)]).toEqual([0, 1]);
+    const label = (p: typeof left) => String(p.nodes[0]!.get('aria-label'));
+    const badge = (p: typeof left) => p.shown('span').filter((n) => n.get('data-active-panel') === 'true').length;
+    expect([badge(left), badge(right)]).toEqual([0, 0]);
+    expect(label(right)).toContain('panel activo');
+    expect(label(left)).not.toContain('panel activo');
     expect(left.nodes.find((n) => n.tag === 'main')!.get('data-active-panel')).toBe('false');
     expect(right.nodes.find((n) => n.tag === 'main')!.get('data-active-panel')).toBe('true');
     const root = left.nodes[0]!;
     root.get('onpointerdowncapture')({});
     await wait();
     expect(bus.activePanel()).toBe('left');
-    expect([active(left), active(right)]).toEqual([1, 0]);
+    expect([badge(left), badge(right)]).toEqual([0, 0]);
+    expect(label(left)).toContain('panel activo');
+    expect(label(right)).not.toContain('panel activo');
     expect(left.nodes.find((n) => n.tag === 'main')!.get('data-active-panel')).toBe('true');
     expect(right.nodes.find((n) => n.tag === 'main')!.get('data-active-panel')).toBe('false');
   });

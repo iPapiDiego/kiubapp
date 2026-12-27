@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
   import { authorPhotos } from '../../../scripts/author-photo';
+  import { subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import { initialsFor } from '../../../scripts/chats-logic';
 
   interface Props {
@@ -15,7 +16,9 @@
 
   onMount(() => {
     if (!isTauriRuntime()) return;
-    return authorPhotos.request(jid, (png) => { photo = png; });
+    const stop = subscribeChatAvatar(jid, (png) => { photo = png ?? ''; });
+    const cancel = authorPhotos.request(jid, (png) => { photo = png; });
+    return () => { cancel(); stop(); };
   });
 </script>
 

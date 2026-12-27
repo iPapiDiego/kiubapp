@@ -46,12 +46,13 @@ describe('3e-3 · interruptores SPLIT_ENABLED y SPLIT_WRITE', () => {
     expect(run('readonly', 'readonly')).toBe('');
   });
 
-  test('el activo lleva texto e icono además del borde, con tokens de los temas', () => {
+  test('el activo no pinta franja ni etiqueta visible y se anuncia en el aria-label', () => {
     const pane = readFileSync(`${ROOT}/src/components/whatsapp/conversation/ConversationPane.svelte`, 'utf8');
-    expect(pane).toContain('data-active-panel="true"');
-    expect(pane).toContain('<Icon name="check_circle"');
-    expect(pane).toContain('<span>Activo</span>');
-    expect(pane).toMatch(/outline:\s*3px solid var\(--color-primary\)/);
-    expect(pane).not.toMatch(/data-active-panel[^>]*#[0-9a-fA-F]{3,6}/);
+    expect(pane).not.toContain('data-active-panel="true"');
+    expect(pane).not.toContain('<Icon name="check_circle"');
+    expect(pane).not.toContain('<span>Activo</span>');
+    expect(pane).not.toMatch(/outline:\s*3px solid var\(--color-primary\)/);
+    expect(pane).toContain("', panel activo'");
+    expect(pane).toContain('aria-label={twoPanels ? panelLabel : undefined}');
   });
 });

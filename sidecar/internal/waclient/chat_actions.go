@@ -30,7 +30,7 @@ func (c *Client) BeginChat(cmd string, a protocol.ChatArgs, done func(any, error
 		case "chat_action":
 			result, err = c.chatAction(ctx, a)
 		case "chat_info":
-			result, err = c.chatInfo(ctx, a.ChatJID)
+			result, err = c.chatInfo(ctx, a.ChatJID, a.LocalOnly != nil && *a.LocalOnly)
 		case "chat_avatar_full":
 			result = map[string]any{"png": c.avatarFull(ctx, a.ChatJID)}
 		default:

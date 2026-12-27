@@ -58,9 +58,26 @@ export function unarchiveInBuckets(buckets: ChatBuckets, jid: string): ChatBucke
   return placeChatInBuckets(buckets, { ...chat, archived: false });
 }
 
-/** No leídos de una sección: los silenciados no suman. */
-export function unreadTotalFor(chats: readonly Chat[]): number {
+/** Mientras la primera carga está incompleta no se publica una suma parcial como cifra real. */
+let inboxIncomplete = false;
+
+/** Marca la lista de chats como incompleta (primera carga por páginas) o completa. */
+export function setInboxIncomplete(value: boolean): void {
+  inboxIncomplete = value;
+}
+
+function sumUnread(chats: readonly Chat[]): number {
   return chats.reduce((sum, chat) => (chat.muted ? sum : sum + (chat.unread || 0)), 0);
+}
+
+/** No leídos de una sección: los silenciados no suman; 0 mientras la lista está incompleta. */
+export function unreadTotalFor(chats: readonly Chat[]): number {
+  return inboxIncomplete ? 0 : sumUnread(chats);
+}
+
+/** Suma real de una sección ajena a la carga por páginas de la lista de chats. */
+export function unreadTotalOfSection(chats: readonly Chat[]): number {
+  return sumUnread(chats);
 }
 
 export interface ChatsViewParams {
@@ -97,7 +114,8 @@ export const CHAT_ROW_HEIGHT = 64;
 const DEFAULT_VIRTUAL_ROW_HEIGHT = 78;
 export const CHAT_OVERSCAN = 5;
 export const SEARCH_DEBOUNCE_MS = 150;
-export const CHATS_PAGE_LIMIT = 200;
+/** Tamaño pedido por página; el sidecar puede devolver menos con `next_cursor` (límite máximo 500). */
+export const CHATS_PAGE_LIMIT = 500;
 
 const MONTHS = [
   'ene',
@@ -197,6 +215,28 @@ export function upsertChat(
   const rest = chats.filter((chat) => chat.jid !== incoming.jid);
   if (view && !matchesView(incoming, view)) return rest;
   return sortChats([...rest, incoming]);
+}
+
+/**
+ * Añade a la lista ya pintada solo los chats nuevos de la página siguiente,
+ * conservando las filas existentes en su sitio. `seen` evita duplicados entre páginas.
+ */
+export function appendChatPage(
+  current: readonly Chat[],
+  page: readonly Chat[],
+  seen?: Set<string>,
+): Chat[] {
+  const next = [...current];
+  const present = new Set(current.map((chat) => chat.jid));
+  for (const chat of page) {
+    if (!chat || typeof chat.jid !== 'string') continue;
+    if (seen?.has(chat.jid)) continue;
+    seen?.add(chat.jid);
+    if (present.has(chat.jid)) continue;
+    present.add(chat.jid);
+    next.push(chat);
+  }
+  return next;
 }
 
 export function removeChat(chats: readonly Chat[], jid: string): Chat[] {

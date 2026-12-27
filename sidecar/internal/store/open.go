@@ -85,5 +85,12 @@ func OpenWithKeyHooks(dir string, master securedb.Key, hooks securedb.Hooks) (*S
 		return nil, e
 	}
 	s.readDB = readDB
+	// Building the optional index can scan a large history. It is atomic and
+	// retryable, so do it after opening; queries remain correct without it.
+	indexCtx, cancelIndex := context.WithCancel(context.Background())
+	s.indexCancel = cancelIndex
+	// The index is optional and atomic: cancellation or failure leaves queries
+	// correct, and the next launch can safely retry it.
+	go func() { _ = s.createGalleryIndexContext(indexCtx) }()
 	return s, nil
 }

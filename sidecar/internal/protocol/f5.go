@@ -10,6 +10,7 @@ import (
 )
 
 type F5Args struct {
+	LocalOnly  *bool   `json:"local_only"`
 	Name       *string `json:"name"`
 	About      *string `json:"about"`
 	JID        *string `json:"jid"`
@@ -48,7 +49,10 @@ func parseF5(cmd string, raw json.RawMessage) (F5Args, bool) {
 		client = err == nil && u.String() == *a.ClientID
 	}
 	switch cmd {
-	case "profile_get", "profile_qr", "profile_qr_revoke", "statuses_list", "communities_list", "profile_set_photo":
+	case "communities_list":
+		_, hasLocal := fields["local_only"]
+		return a, len(fields) == receiptFields(a.LocalOnly) && (!hasLocal || a.LocalOnly != nil)
+	case "profile_get", "profile_qr", "profile_qr_revoke", "statuses_list", "profile_set_photo":
 		return a, len(fields) == 0
 	case "profile_set_name":
 		return a, len(fields) == 1 && a.Name != nil && utf8.RuneCountInString(*a.Name) >= 1 && utf8.RuneCountInString(*a.Name) <= 25

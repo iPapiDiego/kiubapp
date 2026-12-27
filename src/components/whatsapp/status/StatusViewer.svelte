@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { WaStatusGroup, WaStatusItem } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
-  import { loadChatAvatar } from '../../../scripts/chat-avatar';
+  import { loadChatAvatar, subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import { mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import type { StatusContentPhase } from '../../../scripts/status-logic';
   import { initialsFor } from '../../../scripts/chats-logic';
@@ -86,15 +86,21 @@
   const mediaRatio = $derived(mediaAspect > 0 ? mediaAspect : 4 / 3);
   const mediaCardStyle = $derived(`width: min(100%, calc(52vh * ${mediaRatio} + 26px));`);
 
+  let avatarJid: string | null = null;
   $effect(() => {
     const jid = group.jid;
-    avatar = null;
+    if (jid !== avatarJid) {
+      avatarJid = jid;
+      avatar = null;
+    }
     let active = true;
-    void loadChatAvatar(jid).then((png) => {
-      if (active && png) avatar = png;
+    const stop = subscribeChatAvatar(jid, (png) => {
+      if (active) avatar = png;
     });
+    void loadChatAvatar(jid);
     return () => {
       active = false;
+      stop();
     };
   });
 

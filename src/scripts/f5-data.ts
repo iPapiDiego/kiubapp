@@ -6,6 +6,7 @@ import {
   waCallsChat,
   waCallsList,
   waCommunitiesList,
+  waCommunitiesLocal,
   waMediaOpen,
   waMessageThumb,
   waOpenOfficialCall,
@@ -20,6 +21,7 @@ import {
   waStatusSeen,
 } from '../lib/tauri/wa';
 import type {
+  LocalCommunities,
   WaCall,
   WaCallEnded,
   WaCallLog,
@@ -308,4 +310,18 @@ export async function loadCommunities(force = false): Promise<WaCommunity[]> {
     return demoCommunitiesFixture();
   }
   return waCommunitiesList();
+}
+
+/** Árbol guardado (sin red): recuentos y foto desconocidos. */
+export async function loadCommunitiesLocal(): Promise<LocalCommunities> {
+  if (!isTauriRuntime()) {
+    const list = await demoCommunitiesFixture();
+    return {
+      partial: true,
+      communities: list.map((community) => ({
+        ...community, avatar_available: null, member_count: null,
+      })),
+    };
+  }
+  return waCommunitiesLocal();
 }

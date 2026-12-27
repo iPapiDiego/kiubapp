@@ -9,16 +9,22 @@
   let avatar = $state<string | null>(null);
   let mounted = false;
   let revision = 0;
+  let refreshing = false;
 
   async function refresh(): Promise<void> {
+    if (refreshing) return;
+    refreshing = true;
     const current = ++revision;
     try {
       const profile = await retryUntil(() => loadProfile(true), {
         isCancelled: () => !mounted || !isShellReady(),
+        maxAttempts: 2,
       });
       if (mounted && current === revision && isShellReady()) avatar = profile.avatar;
     } catch {
       // Sin foto disponible: ProfileAvatar conserva el respaldo «YO».
+    } finally {
+      refreshing = false;
     }
   }
 
@@ -42,9 +48,15 @@
     const stopUpdates = onProfileUpdate(() => {
       void refresh();
     });
+    const onState = (event: Event): void => {
+      const state = (event as CustomEvent<{ state?: unknown }>).detail?.state;
+      if (state === 'connected' && mounted && isShellReady()) void refresh();
+    };
+    window.addEventListener('wa-state-change', onState);
     return () => {
       mounted = false;
       window.removeEventListener('shell-lock-changed', onLock);
+      window.removeEventListener('wa-state-change', onState);
       stopAccount();
       stopReady();
       stopUpdates();

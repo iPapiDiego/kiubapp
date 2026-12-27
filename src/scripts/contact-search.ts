@@ -1,6 +1,7 @@
 import { isTauriRuntime } from '../lib/platform';
 import { waChatsList } from '../lib/tauri/wa';
 import type { Chat, ChatsListParams, ChatsListResult } from '../types/wa';
+import { CHATS_PAGE_LIMIT } from './chats-logic';
 
 export type ContactsPageFetcher = (params: ChatsListParams) => Promise<ChatsListResult>;
 
@@ -28,7 +29,7 @@ export async function findContacts(
         filter: 'all',
         archived: false,
         query: needle.slice(0, 100),
-        limit: 200,
+        limit: CHATS_PAGE_LIMIT,
         cursor,
       });
       for (const chat of result.chats) {

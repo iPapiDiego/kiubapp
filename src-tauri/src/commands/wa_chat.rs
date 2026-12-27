@@ -77,11 +77,20 @@ pub async fn wa_chat_action(
 
 /// Datos del panel de un chat; `about` y `member_count` pueden ser nulos.
 #[tauri::command]
-pub async fn wa_chat_info(window: Webview, app: AppHandle, chat_jid: String) -> AppResult<Value> {
+pub async fn wa_chat_info(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+    local_only: Option<bool>,
+) -> AppResult<Value> {
     if !valid_chat_jid(&chat_jid) {
         return Err(invalid());
     }
-    let mut info = execute(&window, &app, "chat_info", json!({"chat_jid":chat_jid})).await?;
+    let mut args = json!({"chat_jid":chat_jid});
+    if let Some(local_only) = local_only {
+        args["local_only"] = json!(local_only);
+    }
+    let mut info = execute(&window, &app, "chat_info", args).await?;
     crate::commands::wa_people::bound_people(&mut info);
     Ok(info)
 }

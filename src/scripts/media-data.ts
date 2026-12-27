@@ -1,4 +1,5 @@
 import { listen } from '@tauri-apps/api/event';
+import { untrack } from 'svelte';
 import { isTauriRuntime } from '../lib/platform';
 import {
   waChatsList,
@@ -20,16 +21,19 @@ import type {
 import type { ChatMeta } from './media-logic';
 import { normalizeChatKind } from './media-logic';
 import { accountGeneration, revokeObjectUrl } from './account-reset';
+import { CHATS_PAGE_LIMIT } from './chats-logic';
+import { getChatsStore } from './chats-store.svelte';
 import { shellReady } from './data-state';
 import { isSidecarUnavailable } from './link-device-state';
 import { PhotoThumbQueue } from './media-thumb-queue';
 import { clearStickerCache, runPhotoDownload } from './conversation-media';
 import { mediaUi } from './conversation-media-state.svelte';
 import { markPhotoGone, onPhoneRequest, photoFailureStatus, photoRetryDelay, recordPhotoAttempt, type PhotoStatus } from './conversation-media-retry';
-import { retryUntil } from './retry';
+import { LoadCancelledError, retryUntil } from './retry';
 import { onSaverChange } from './background-saver';
 
 const MEDIA_PAGE_LIMIT = 100;
+const MAX_CHAT_META_PAGES = 50;
 const GALLERY_KINDS: MediaKind[] = [
   'image',
   'video',
@@ -281,13 +285,58 @@ export async function loadStarredPage(before: string | null): Promise<GalleryRes
   return loadPage(generation, load);
 }
 
-async function fetchChatMetaNative(): Promise<Record<string, ChatMeta>> {
+function chatMetaFromStore(): Record<string, ChatMeta> | null {
+  // Se llama desde loadChatMeta dentro de $effect: leer el store sin suscribir el efecto.
+  return untrack(() => {
+    const store = getChatsStore(true);
+    if (!store.loaded || !store.archivedLoaded) return null;
+    const map: Record<string, ChatMeta> = {};
+    const lists = [store.activeChats, store.archivedChats];
+    if (store.channelsLoaded) lists.push(store.channelChats);
+    if (store.communitiesLoaded) lists.push(store.communityChats);
+    for (const chat of lists.flat()) {
+      if (!chat || typeof chat.jid !== 'string') continue;
+      map[chat.jid] = { name: chat.name, kind: normalizeChatKind(chat.kind) };
+    }
+    return map;
+  });
+}
+
+async function fetchChatMetaNative(generation: number): Promise<Record<string, ChatMeta>> {
+  const cancelled = () => generation !== accountGeneration() || !isShellReady();
+  if (cancelled()) throw new LoadCancelledError();
+  const cached = chatMetaFromStore();
+  if (cached) return cached;
+  const lists = await Promise.all([false, true].map(async (archived) => {
+    const entries: Chat[] = [];
+    let cursor: string | null = null;
+    const seenCursors = new Set<string>();
+    for (let page = 0; page < MAX_CHAT_META_PAGES; page += 1) {
+      if (cancelled()) throw new LoadCancelledError();
+      const result = await waChatsList({
+        filter: 'all',
+        archived,
+        query: '',
+        limit: CHATS_PAGE_LIMIT,
+        cursor,
+      });
+      if (cancelled()) throw new LoadCancelledError();
+      for (const chat of result?.chats ?? []) {
+        if (chat && typeof chat.jid === 'string') entries.push(chat);
+      }
+      const next = result?.next_cursor ?? null;
+      if (!next || next === cursor || seenCursors.has(next)) break;
+      seenCursors.add(next);
+      cursor = next;
+    }
+    return entries;
+  }));
   const map: Record<string, ChatMeta> = {};
-  const requests = [false, true].map((archived) =>
-    waChatsList({ filter: 'all', archived, query: '', limit: 200, cursor: null }),
-  );
-  for (const result of await Promise.all(requests)) {
-    for (const chat of result?.chats ?? []) {
+  const seen = new Set<string>();
+  for (const list of lists) {
+    for (const chat of list) {
+      if (seen.has(chat.jid)) continue;
+      seen.add(chat.jid);
       map[chat.jid] = { name: chat.name, kind: normalizeChatKind(chat.kind) };
     }
   }
@@ -303,7 +352,7 @@ export function loadChatMeta(force = false): Promise<Record<string, ChatMeta>> {
   const generation = accountGeneration();
   const load = (): Promise<Record<string, ChatMeta>> =>
     isTauriRuntime()
-      ? fetchChatMetaNative()
+      ? fetchChatMetaNative(generation)
       : import('../../tests/fixtures/chats.json?raw').then((mod) =>
           readChatMeta((mod as { default?: unknown }).default ?? mod),
         );

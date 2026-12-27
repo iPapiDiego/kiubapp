@@ -50,5 +50,8 @@ func (c *Client) Chats(q store.Query) (store.Page, error) {
 	for i := range page.Chats {
 		page.Chats[i] = c.namedChat(page.Chats[i])
 	}
-	return page, err
+	if err != nil {
+		return page, err
+	}
+	return store.LimitChatReply(page, q)
 }

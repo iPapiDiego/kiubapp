@@ -17,6 +17,7 @@
     onedit: (field: ProfileField) => void;
     oncancel: (field: ProfileField) => void;
     onsave: () => void;
+    onretry?: () => void;
     demo?: boolean;
   }
 
@@ -34,6 +35,7 @@
     onedit,
     oncancel,
     onsave,
+    onretry,
     demo = false,
   }: Props = $props();
 
@@ -89,8 +91,13 @@
 
   <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-lg overflow-y-auto p-gutter-xl">
     {#if error}
-      <p role="alert" data-private class="rounded-xl border border-error bg-error-container/40 px-gutter-md py-gutter-sm text-body-sm text-error">
-        {error}
+      <p role="alert" data-private class="flex items-center justify-between gap-gutter-sm rounded-xl border border-error bg-error-container/40 px-gutter-md py-gutter-sm text-body-sm text-error">
+        <span>{error}</span>
+        {#if onretry}
+          <button type="button" onclick={onretry} aria-label="Reintentar"
+            class="min-h-9 shrink-0 rounded-full px-gutter-sm font-label text-label-sm text-primary hover:underline
+              focus-visible:outline-2 focus-visible:outline-primary">Reintentar</button>
+        {/if}
       </p>
     {/if}
     {#if status}

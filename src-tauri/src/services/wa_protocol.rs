@@ -41,7 +41,7 @@ impl ChatsListParams {
     /// Bounds untrusted IPC input before it is sent to the sidecar.
     pub fn valid(&self) -> bool {
         self.query.chars().count() <= 100
-            && (1..=200).contains(&self.limit)
+            && (1..=500).contains(&self.limit)
             && self
                 .cursor
                 .as_ref()
@@ -138,13 +138,18 @@ mod tests {
         let mut input = valid.clone();
         input["filter"] = json!("other");
         assert!(serde_json::from_value::<ChatsListParams>(input).is_err());
-        for limit in [0, 201] {
+        for limit in [0, 501] {
             let mut input = valid.clone();
             input["limit"] = json!(limit);
             assert!(!serde_json::from_value::<ChatsListParams>(input)
                 .unwrap()
                 .valid());
         }
+        let mut maximum = valid.clone();
+        maximum["limit"] = json!(500);
+        assert!(serde_json::from_value::<ChatsListParams>(maximum)
+            .unwrap()
+            .valid());
         let mut input = valid.clone();
         input["limit"] = json!(200);
         input["query"] = json!("é".repeat(100));

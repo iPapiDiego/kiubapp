@@ -1,28 +1,31 @@
 <script lang="ts">
   import { smoothWheel } from '../../../scripts/smooth-wheel';
-  import type { Chat, WaCommunity, WaCommunityGroup } from '../../../types/wa';
+  import type { Chat, WaCommunityGroup } from '../../../types/wa';
   import { initialsFor } from '../../../scripts/chats-logic';
   import {
     communityActivityTime,
     communityGroupChat,
     communityListSummary,
     orderedGroups,
+    type CommunityView,
   } from '../../../scripts/communities-logic';
   import Icon from '../../ui/Icon.svelte';
   import ChatRow from '../ChatRow.svelte';
 
   interface Props {
-    communities: WaCommunity[];
+    communities: CommunityView[];
     knownChats: Chat[];
     activeGroupJid: string | null;
     loading: boolean;
-    error: string;
+    error?: string;
+    noticeClass?: string;
+    onretry?: () => void;
     now: number;
-    onselectgroup: (community: WaCommunity, group: WaCommunityGroup, chat: Chat) => void;
+    onselectgroup: (community: CommunityView, group: WaCommunityGroup, chat: Chat) => void;
   }
 
   let {
-    communities, knownChats, activeGroupJid, loading, error, now, onselectgroup,
+    communities, knownChats, activeGroupJid, loading, error = '', noticeClass = '', onretry, now, onselectgroup,
   }: Props = $props();
 
   function liveChat(jid: string): Chat | undefined {
@@ -46,10 +49,21 @@
     </div>
   </header>
 
+  {#if error && communities.length > 0}
+    <p data-error-notice role="status" aria-live="polite" class={noticeClass}>
+      <span>{error}</span>
+      {#if onretry}
+        <button type="button" onclick={onretry} aria-label="Reintentar"
+          class="min-h-9 shrink-0 rounded-full px-gutter-sm font-label text-label-sm text-primary hover:underline
+            focus-visible:outline-2 focus-visible:outline-primary">Reintentar</button>
+      {/if}
+    </p>
+  {/if}
+
   <div use:smoothWheel class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-md overflow-y-auto pr-0.5">
-    {#if loading}
+    {#if loading && communities.length === 0}
       <div class="motion-skeleton" role="status"><span class="sr-only">Cargando comunidades…</span></div>
-    {:else if error}
+    {:else if error && communities.length === 0}
       <p role="alert" class="px-gutter-xs py-gutter-lg text-center text-body-sm text-error">
         {error}
       </p>

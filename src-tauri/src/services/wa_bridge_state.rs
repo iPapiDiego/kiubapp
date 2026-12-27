@@ -233,6 +233,15 @@ impl BridgeState {
             }
             "status_update" => Some(("wa://status-update", data)),
             "profile_update" => Some(("wa://profile-update", data)),
+            "avatar_changed"
+                if !locked
+                    && data
+                        .get("jid")
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid) =>
+            {
+                Some(("wa://avatar-changed", json!({"jid": data["jid"]})))
+            }
             "media_progress" if !locked => Some(("wa://media-progress", data)),
             "media_retry" if !locked => Some(("wa://media-retry", data)),
             "message_upsert" if !locked => Some(("wa://message-upsert", data)),
@@ -325,3 +334,11 @@ mod wa_bridge_media_tests;
 #[cfg(test)]
 #[path = "wa_bridge_attachment_tests.rs"]
 mod wa_bridge_attachment_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_avatar_tests.rs"]
+mod avatar_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_privacy_clear_tests.rs"]
+mod privacy_clear_tests;

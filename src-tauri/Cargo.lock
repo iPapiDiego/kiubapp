@@ -4985,7 +4985,7 @@ dependencies = [
 
 [[package]]
 name = "whatsapp-app"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "argon2",
  "base64 0.22.1",

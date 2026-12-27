@@ -13,6 +13,7 @@ import (
 const senderPage = "messages_by_sender"
 
 type personInfo struct {
+	Partial bool `json:"partial,omitempty"`
 	personRef
 	Alias        string              `json:"alias,omitempty"`
 	About        *string             `json:"about"`
@@ -66,7 +67,7 @@ func (c *Client) BeginPeople(cmd string, a protocol.PeopleArgs, done func(any, e
 func (c *Client) peopleRequest(ctx context.Context, cmd string, a protocol.PeopleArgs) (any, error) {
 	switch cmd {
 	case "person_info":
-		return c.personInfo(ctx, a.JID)
+		return c.personInfo(ctx, a.JID, a.LocalOnly != nil && *a.LocalOnly)
 	case senderPage:
 		jid, err := types.ParseJID(a.Sender)
 		if err != nil {
@@ -80,7 +81,7 @@ func (c *Client) peopleRequest(ctx context.Context, cmd string, a protocol.Peopl
 	return nil, errors.New("unknown command")
 }
 
-func (c *Client) personInfo(parent context.Context, raw string) (personInfo, error) {
+func (c *Client) personInfo(parent context.Context, raw string, localOnly bool) (personInfo, error) {
 	jid, err := types.ParseJID(raw)
 	if err != nil {
 		return personInfo{}, err
@@ -90,31 +91,33 @@ func (c *Client) personInfo(parent context.Context, raw string) (personInfo, err
 	cli := c.currentWA()
 	who := c.people(ctx, cli)
 	pn, lid := who.ids(jid)
-	out := personInfo{personRef: who.ref(pn, lid)}
+	out := personInfo{personRef: who.ref(pn, lid), Partial: true}
 	if !pn.IsEmpty() && !lid.IsEmpty() {
 		out.Alias = lid.String()
 	}
 	if out.CommonGroups, err = c.chats.SenderGroups(senderIDs(jid, pn, lid)); err != nil {
 		return personInfo{}, err
 	}
-	if cli != nil && cli.IsConnected() {
-		out.About = userAbout(ctx, cli, jid)
+	if !localOnly && cli != nil && cli.IsConnected() {
+		var complete bool
+		out.About, complete = userAbout(ctx, cli, jid)
+		out.Partial = !complete
 	}
 	return out, nil
 }
 
 // userAbout devuelve la «Info» de una persona si está visible.
-func userAbout(ctx context.Context, cli *whatsmeow.Client, jid types.JID) *string {
+func userAbout(ctx context.Context, cli *whatsmeow.Client, jid types.JID) (*string, bool) {
 	users, err := cli.GetUserInfo(ctx, []types.JID{jid})
-	if err != nil {
-		return nil
+	if err != nil || len(users) == 0 {
+		return nil, false
 	}
 	for _, user := range users {
 		if about := store.ClipRunes(user.Status, maxAboutRunes); about != "" {
-			return &about
+			return &about, true
 		}
 	}
-	return nil
+	return nil, true
 }
 
 // mentions pone nombre a los números que siguen a una @; los desconocidos se omiten.

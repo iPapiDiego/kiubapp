@@ -33,6 +33,10 @@ type Client struct {
 	operations           *operationGate
 	groupAdmins          *groupAdminVerifier
 	groups               groupCache
+	avatarMu             sync.Mutex
+	avatarSeq            uint64
+	avatarSession        uint64
+	avatarInFlight       map[avatarDownloadKey]uint64
 	mu                   sync.Mutex
 	presenceMu           sync.Mutex
 	watched              types.JID // chat directo abierto; protegido por mu
@@ -136,7 +140,6 @@ func OpenWithKey(dir, cacheDir string, master securedb.Key, emit Emit) (*Client,
 	if err != nil {
 		return nil, err
 	}
-
 	container := sqlstore.NewWithDB(db, "sqlite3", nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	if err = container.Upgrade(ctx); err != nil {
@@ -239,7 +242,6 @@ func (c *Client) emit(event string, data any) {
 		c.scheduleUnread()
 	}
 }
-
 func (c *Client) setState(state string) {
 	c.mu.Lock()
 	c.state = state
@@ -312,7 +314,6 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 		c.setState("disconnected")
 		return
 	}
-
 	if v, ok := event.(*events.PushNameSetting); ok && v.Action != nil {
 		c.mu.Lock()
 		c.profileName = v.Action.GetName()
@@ -322,6 +323,7 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 		// Sin nombre visible SendPresence fallaba; se repite fuera del manejador.
 		c.retryPresence()
 	}
+	c.invalidatePictureEvent(event)
 	c.forgetGroups(event)
 	if c.syncer != nil {
 		c.syncer.Handle(event)
@@ -383,6 +385,8 @@ func (c *Client) beginLogoutForEpoch(remote bool, epoch uint64, done func(error)
 	c.operations.block()
 	c.wg.Add(1)
 	c.mu.Unlock()
+	c.invalidateAvatarSession()
+	c.emit("avatar_clear", nil)
 	if remote {
 		c.setState("logged_out")
 	}
@@ -398,6 +402,7 @@ func (c *Client) beginLogoutForEpoch(remote bool, epoch uint64, done func(error)
 			err = c.logout(logoutTimeout)
 		}
 		c.operations.reopen()
+		c.emit("avatar_reopen", nil)
 		c.mu.Lock()
 		c.loggingOut = false
 		closing := c.closing
@@ -462,6 +467,7 @@ func (c *Client) Close() {
 	c.mu.Lock()
 	c.closing = true
 	c.mu.Unlock()
+	c.invalidateAvatarSession()
 	c.operations.block()
 	c.cancel()
 	c.resetMuteTimer(true)

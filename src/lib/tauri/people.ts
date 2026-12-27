@@ -3,7 +3,7 @@ import type { MentionPerson, MessagesBySenderParams, PersonInfo } from '../../ty
 import type { MessagesSearchResult } from '../../types/wa';
 
 /** Ficha de una persona (teléfono o LID). */
-export const waPersonInfo = (jid: string): Promise<PersonInfo> => invoke('wa_person_info', { jid });
+export const waPersonInfo = (jid: string, localOnly?: boolean): Promise<PersonInfo> => invoke('wa_person_info', { jid, localOnly });
 /** Mensajes locales de una persona en un chat; `before` es el `next_cursor` anterior. */
 export const waMessagesBySender = (params: MessagesBySenderParams): Promise<MessagesSearchResult> =>
   invoke('wa_messages_by_sender', { params });

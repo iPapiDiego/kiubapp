@@ -36,8 +36,8 @@ describe('findContacts sin estado', () => {
     const first = await findContacts('  ana  ', true, fetchPage);
     expect(first.map((chat) => chat.name)).toEqual(['Ana', 'Luis']);
     expect(calls).toEqual([
-      { filter: 'all', archived: false, query: 'ana', limit: 200, cursor: null },
-      { filter: 'all', archived: false, query: 'ana', limit: 200, cursor: 'next-1' },
+      { filter: 'all', archived: false, query: 'ana', limit: 500, cursor: null },
+      { filter: 'all', archived: false, query: 'ana', limit: 500, cursor: 'next-1' },
     ]);
     const second = await findContacts('luis', true, async (params) => {
       expect(params.query).toBe('luis');

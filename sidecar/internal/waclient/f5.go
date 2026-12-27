@@ -49,6 +49,10 @@ func (c *Client) F5(cmd string, a protocol.F5Args) (any, error) {
 }
 func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Args) (any, error) {
 	switch cmd {
+	case "communities_list":
+		if a.LocalOnly != nil && *a.LocalOnly {
+			return c.localCommunities()
+		}
 	case "profile_set_photo":
 		return nil, ErrUnsupported
 	case "statuses_list":

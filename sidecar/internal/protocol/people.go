@@ -17,12 +17,13 @@ var mentionPattern = regexp.MustCompile(`^[0-9]{5,20}$`)
 
 // PeopleArgs son los argumentos de person_info, messages_by_sender y resolve_mentions.
 type PeopleArgs struct {
-	JID     string   `json:"jid"`
-	ChatJID string   `json:"chat_jid"`
-	Sender  string   `json:"sender"`
-	Limit   int      `json:"limit"`
-	Before  *string  `json:"before"`
-	IDs     []string `json:"ids"`
+	JID       string   `json:"jid"`
+	LocalOnly *bool    `json:"local_only"`
+	ChatJID   string   `json:"chat_jid"`
+	Sender    string   `json:"sender"`
+	Limit     int      `json:"limit"`
+	Before    *string  `json:"before"`
+	IDs       []string `json:"ids"`
 }
 
 // personJID admite solo identificadores de una persona: teléfono o LID.
@@ -43,7 +44,8 @@ func parsePeople(cmd string, raw json.RawMessage) (PeopleArgs, bool) {
 	}
 	switch cmd {
 	case "person_info":
-		return a, len(fields) == 1 && personJID(a.JID)
+		_, hasLocal := fields["local_only"]
+		return a, len(fields) == 1+receiptFields(a.LocalOnly) && (!hasLocal || a.LocalOnly != nil) && personJID(a.JID)
 	case "messages_by_sender":
 		return a, len(fields) == 4 && validJID(a.ChatJID) && personJID(a.Sender) && a.Limit >= 1 && a.Limit <= maxSenderLimit && (a.Before == nil || len(*a.Before) <= 2048)
 	case "resolve_mentions":

@@ -1,7 +1,9 @@
 import { waSetActiveChat } from '../lib/tauri/notifications';
 import { waSetTyping } from '../lib/tauri/wa';
 import * as waTauri from '../lib/tauri/wa';
-import type { ChatPresenceState, Message, PinnedMessage, PresenceEvent } from '../types/wa';
+import type {
+  ChatPresenceState, Message, PinnedMessage, PresenceEvent,
+} from '../types/wa';
 import { onAccountChange } from './account-reset';
 import { applyDeletion } from './action-rules';
 import { rejectedAttachmentsNotice } from './attachment-errors';
@@ -10,7 +12,9 @@ import {
   activatePanel, activePanel, onActivePanelChange, onPanelChange, onPanelsReset, panelSelection,
   resetConversationPanels, selectConversation, singlePanelOpen, type ChatSelection, type PanelSide,
 } from './conversation-bus';
-import { trimWhileSaving, type ConversationCache } from './conversation-cache';
+import {
+  startConversationCacheEvents, trimWhileSaving, type ConversationCache,
+} from './conversation-cache';
 import type { createConversationDrafts } from './conversation-drafts';
 import { startConversationEvents } from './conversation-events';
 import { clearHeights } from './conversation-heights';
@@ -40,25 +44,15 @@ export interface ConversationLifecycleHost {
   side: PanelSide;
   /** Raíz del panel para medir su registro de mensajes y escuchar su scroll. */
   root?: () => ParentNode | null;
-  get chat(): ChatSelection | null;
-  set chat(value: ChatSelection | null);
-  get waState(): string | null;
-  set waState(value: string | null);
-  get locked(): boolean;
-  set locked(value: boolean);
-  get painted(): boolean;
-  get online(): boolean;
-  get presence(): ChatPresenceState;
-  set presence(value: ChatPresenceState);
-  get olderPhase(): OlderPhase;
-  set olderPhase(value: OlderPhase);
-  get historical(): boolean;
-  get pendingRead(): boolean;
-  set pendingRead(value: boolean);
-  get messages(): Message[];
-  set messages(value: Message[]);
-  get pinned(): PinnedMessage | null;
-  set pinned(value: PinnedMessage | null);
+  get painted(): boolean; get online(): boolean; get historical(): boolean;
+  get chat(): ChatSelection | null; set chat(value: ChatSelection | null);
+  get waState(): string | null; set waState(value: string | null);
+  get locked(): boolean; set locked(value: boolean);
+  get presence(): ChatPresenceState; set presence(value: ChatPresenceState);
+  get olderPhase(): OlderPhase; set olderPhase(value: OlderPhase);
+  get pendingRead(): boolean; set pendingRead(value: boolean);
+  get messages(): Message[]; set messages(value: Message[]);
+  get pinned(): PinnedMessage | null; set pinned(value: PinnedMessage | null);
   get demoTimers(): ReturnType<typeof setTimeout>[];
   setActionError(message: string): void;
   openSelection(selection: ChatSelection | null): void;
@@ -85,6 +79,7 @@ const livePanels = new Set<LivePanel>();
 let stopPresenceAll: (() => void) | null = null;
 let stopMediaAll: (() => void) | null = null;
 let stopSaverAll: (() => void) | null = null;
+let stopCacheEvents: (() => void) | null = null;
 let stopDroppedListener: (() => void) | null = null;
 let stopSplitPanels: (() => void) | null = null;
 let splitModeDriver: SplitPanelModeDriver | null = null;
@@ -205,6 +200,13 @@ function startGlobalMedia(native: boolean): () => void {
 
 function acquirePanel(panel: LivePanel): void {
   livePanels.add(panel);
+  if (!stopCacheEvents) {
+    const merge = (jid: string, list: readonly Message[]) => {
+      const live = livePanels.values().next().value as LivePanel | undefined;
+      return live ? live.host.merge(jid, [...list]) : [...list];
+    };
+    stopCacheEvents = startConversationCacheEvents(panel.host.native, panel.host.cache, merge);
+  }
   if (!stopSplitPanels) {
     // Abrir o cerrar el segundo panel cambia la exigencia de destino en Rust.
     const send = (waTauri as unknown as {
@@ -245,6 +247,7 @@ function acquirePanel(panel: LivePanel): void {
 function releasePanel(panel: LivePanel): void {
   livePanels.delete(panel);
   if (livePanels.size === 0) {
+    stopCacheEvents?.(); stopCacheEvents = null;
     stopPresenceAll?.();
     stopPresenceAll = null;
     stopMediaAll?.();
@@ -435,7 +438,7 @@ export function createConversationLifecycle(host: ConversationLifecycleHost) {
         host.messages.filter((m) => event.ids.includes(m.id)).forEach((m) => host.outbox.put(m));
       },
       removeMessage: (jid, id, removed) => {
-        host.outbox.remove(jid, id); uploads.remove(id); host.cache.delete(jid);
+        host.outbox.remove(jid, id); uploads.remove(id);
         if (host.locked || host.chat?.jid !== jid) return;
         if (host.pinned?.id === id) host.pinned = null;
         host.apply((list) => applyDeletion(list, id, removed));

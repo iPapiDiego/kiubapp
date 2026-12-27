@@ -185,6 +185,12 @@ export interface WaStatusReply { jid: string; id: string; text: string; client_i
 export interface WaStatusPost { text: string; background: string; client_id: string }
 export interface WaCommunityGroup { jid: string; name: string; last: Chat['last']; is_announcement: boolean }
 export interface WaCommunity { jid: string; name: string; avatar_available: boolean; groups: WaCommunityGroup[]; member_count: number }
+export interface WaAvatarChanged { jid: string }
+/** Árbol guardado; las fotos, recuentos y grupos no unidos aún son desconocidos. */
+export interface LocalCommunities {
+  partial: true;
+  communities: Array<Omit<WaCommunity, 'avatar_available' | 'member_count'> & { avatar_available: null; member_count: null }>;
+}
 export interface WaCall { id: string; chat_jid: string; name: string; direction: 'in' | 'out' | 'missed'; kind: 'voice' | 'video'; timestamp: number; duration_s: number | null }
 export interface WaCallsParams { before: string | null; limit: number }
 export interface WaIncomingCall { call_id: string; chat_jid: string; name: string; kind: 'voice' | 'video'; muted: boolean }
@@ -221,6 +227,8 @@ export type DroppedFile = Attachment;
 export type ChatActionKind = 'mute' | 'unmute' | 'pin' | 'unpin' | 'archive' | 'unarchive' | 'mark_read' | 'mark_unread';
 /** Datos del panel de información; los campos null no están disponibles. */
 export interface ChatInfo {
+  /** Cuando es true, about, member_count y group aún esperan la red. */
+  partial?: true;
   jid: string;
   name: string;
   kind: ChatKind;
