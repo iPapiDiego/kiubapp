@@ -366,43 +366,121 @@ fn the_pipe_delivers_32_bytes_and_end_of_data() {
     }
 }
 
-/// Cuenta las tuberías heredadas en cualquier descriptor que no sea estándar.
-fn inherited_pipes() -> String {
+/// Informe de tuberías heredadas: `(descriptor, "dispositivo:inodo")` por cada
+/// descriptor no estándar que sea una tubería vista desde un proceso hijo.
+fn inherited_pipe_report() -> Vec<(u32, String)> {
+    let stat = if cfg!(target_os = "macos") {
+        "stat -f '%d:%i'"
+    } else {
+        "stat -L -c '%d:%i'"
+    };
     let output = Command::new("/bin/sh")
         .arg("-c")
-        .arg("i=3; while [ $i -le 200 ]; do [ -p /dev/fd/$i ] && echo $i; i=$((i+1)); done; true")
+        .arg(format!(
+            "i=3; while [ $i -le 200 ]; do if [ -p /dev/fd/$i ]; then echo \"$i $({stat} /dev/fd/$i)\"; fi; i=$((i+1)); done; true"
+        ))
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .output()
         .unwrap();
-    String::from_utf8_lossy(&output.stdout).into_owned()
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            let (fd, identity) = line.split_once(' ')?;
+            Some((fd.parse().ok()?, identity.to_owned()))
+        })
+        .collect()
+}
+
+/// Como `reader`, pero imprime antes la identidad `dispositivo:inodo` de la tubería de la clave.
+fn identified_reader(then: &str) -> Command {
+    let stat = if cfg!(target_os = "macos") {
+        "stat -f '%d:%i'"
+    } else {
+        "stat -L -c '%d:%i'"
+    };
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg(format!(
+            "printf 'pipe %s\\n' \"$({stat} /dev/fd/$2)\"; printf '%s\\n' \"$@\"; env; echo --; od -An -v -tx1 \"/dev/fd/$2\"; {then}"
+        ))
+        .arg("sh")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped());
+    command
+}
+
+fn identified_delivery(output: &[u8]) -> (String, String, String) {
+    let text = String::from_utf8_lossy(output).into_owned();
+    let (identity, rest) = text.split_once('\n').expect("sin identidad de tubería");
+    let identity = identity
+        .strip_prefix("pipe ")
+        .expect("identidad de tubería con formato inesperado")
+        .to_owned();
+    let (arguments_and_env, received) = delivered(rest.as_bytes());
+    (identity, arguments_and_env, received)
 }
 
 #[test]
 fn another_process_started_meanwhile_does_not_inherit_the_pipe() {
     let key = known_key();
-    // El hijo con clave sigue vivo mientras se lanza el otro.
-    let mut command = reader("sleep 1");
-    let child = spawn_with_key(&mut command, &key).unwrap();
-    assert_eq!(inherited_pipes(), "", "después de entregar la clave");
-    assert!(child.wait_with_output().unwrap().status.success());
-
-    // Lanzamientos a la vez que la entrega.
+    // Base tomada antes de crear la clave: tuberías que el proceso de pruebas ya
+    // heredó del lanzador (por ejemplo, del runner de CI) y que no son fugas.
+    let baseline = inherited_pipe_report();
     let done = AtomicBool::new(false);
-    std::thread::scope(|scope| {
+    let mut key_pipes = Vec::new();
+    let observed = std::thread::scope(|scope| {
         let probe = scope.spawn(|| {
-            let mut leaked = String::new();
+            let mut seen = Vec::new();
             while !done.load(Ordering::Acquire) {
-                leaked.push_str(&inherited_pipes());
+                seen.extend(inherited_pipe_report());
             }
-            leaked
+            seen
         });
+
+        // El hijo con clave sigue vivo mientras se lanza el otro.
+        let mut command = identified_reader("sleep 1");
+        let child = spawn_with_key(&mut command, &key).unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success());
+        let (pipe_id, arguments_and_env, received) = identified_delivery(&output.stdout);
+        let mut lines = arguments_and_env.lines();
+        assert_eq!(lines.next(), Some("--key-fd"));
+        let fd: i32 = lines.next().unwrap().parse().expect("descriptor numérico");
+        assert!(fd > 2, "no puede usar la entrada o las salidas estándar");
+        assert_eq!(received, hex(KNOWN));
+        key_pipes.push(pipe_id);
+
+        // Lanzamientos a la vez que la entrega.
         for _ in 0..50 {
-            let mut command = reader("true");
+            let mut command = identified_reader("true");
             let child = spawn_with_key(&mut command, &key).unwrap();
             let output = child.wait_with_output().unwrap();
-            assert_eq!(delivered(&output.stdout).1, hex(KNOWN));
+            assert!(output.status.success());
+            let (pipe_id, _, received) = identified_delivery(&output.stdout);
+            assert_eq!(received, hex(KNOWN));
+            key_pipes.push(pipe_id);
         }
         done.store(true, Ordering::Release);
-        assert_eq!(probe.join().unwrap(), "", "otro proceso heredó la tubería");
+        probe.join().unwrap()
     });
+
+    // Descontar solo los descriptores que ya eran heredables antes de crear la clave.
+    let nuevas: Vec<_> = observed
+        .into_iter()
+        .filter(|entry| !baseline.contains(entry))
+        .collect();
+    let leaked: Vec<_> = nuevas
+        .iter()
+        .filter(|entry| key_pipes.contains(&entry.1))
+        .collect();
+    assert!(
+        leaked.is_empty(),
+        "otro proceso heredó la tubería de la clave: {leaked:?}"
+    );
+    assert!(
+        nuevas.is_empty(),
+        "otro proceso heredó una tubería nueva: {nuevas:?}"
+    );
 }
