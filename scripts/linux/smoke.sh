@@ -356,7 +356,8 @@ keyring_helper="$script_dir/smoke-keyring.sh"
 [[ -f "$keyring_helper" ]] || die "falta el ayudante del llavero de prueba: $keyring_helper"
 
 # Bus de sesión mínimo sin directorios de servicios: nada se activa por D-Bus y el único
-# Secret Service es el gnome-keyring de prueba que arranca el ayudante.
+# Secret Service es el gnome-keyring de prueba que arranca el ayudante. La política deja
+# conectar al usuario sin privilegios que ejecuta el llavero y poseer org.freedesktop.secrets.
 bus_conf="$profile/session.conf"
 cat >"$bus_conf" <<'DBUSCONF'
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -368,7 +369,9 @@ cat >"$bus_conf" <<'DBUSCONF'
   <policy context="default">
     <allow send_destination="*" eavesdrop="true"/>
     <allow eavesdrop="true"/>
+    <allow user="*"/>
     <allow own="*"/>
+    <allow own="org.freedesktop.secrets"/>
   </policy>
 </busconfig>
 DBUSCONF
