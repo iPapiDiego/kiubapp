@@ -1,4 +1,5 @@
 import type { Message, Reaction } from '../types/wa';
+import { infoPanelFloatsFor } from './info-panel-layout';
 
 /** Un mensaje solo «llega» si es reciente; lo demás es historial. */
 const RECENT_SECONDS = 120;
@@ -12,8 +13,6 @@ export const ENTER_MS = 200;
 /** Margen tras `ENTER_MS` para retirar la entrada si el motor no avisa. */
 const ENTER_GRACE_MS = 80;
 const EASE_ENTER = 'cubic-bezier(0.2, 0, 0, 1)';
-/** Debe coincidir con el `@media` del panel de información (`ChatInfoPanel`). */
-const PANEL_OVERLAY_QUERY = '(max-width: 1099.98px)';
 
 export interface MotionInput {
   chat: string;
@@ -206,7 +205,7 @@ export function enterOnce(node: HTMLElement, kind: EntryKind): void {
   if (kind === 'panel') clearPanelGhosts();
   if (reducedMotion() || !node.animate) return;
   const entry = ENTRIES[kind];
-  const from = kind === 'panel' && window.matchMedia(PANEL_OVERLAY_QUERY).matches ? 'translateX(100%)' : entry.from;
+  const from = kind === 'panel' && infoPanelFloatsFor(node) ? 'translateX(100%)' : entry.from;
   node.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
     { duration: entry.ms, easing: EASE_ENTER, fill: 'backwards' });
 }
@@ -233,9 +232,9 @@ export function leaveAsGhost(node: HTMLElement): void {
   ghost.querySelectorAll('[id]').forEach((child) => child.removeAttribute('id'));
   ghost.style.cssText += `;position:absolute;top:0;right:0;bottom:0;width:${node.offsetWidth}px;`
     + 'z-index:30;pointer-events:none';
-  const scroll = node.scrollTop;
+  const scroll = (node.querySelector<HTMLElement>('[data-chat-info-scroll]') ?? node).scrollTop;
   node.parentElement.appendChild(ghost);
-  ghost.scrollTop = scroll;
+  (ghost.querySelector<HTMLElement>('[data-chat-info-scroll]') ?? ghost).scrollTop = scroll;
   panelGhosts.add(ghost);
   const done = (): void => { ghost.remove(); panelGhosts.delete(ghost); };
   const exit = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }],

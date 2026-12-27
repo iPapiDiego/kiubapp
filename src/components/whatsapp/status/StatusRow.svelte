@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { WaStatusGroup } from '../../../types/wa';
-  import { loadChatAvatar } from '../../../scripts/chat-avatar';
+  import { loadChatAvatar, subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { statusGroupSummary } from '../../../scripts/status-logic';
 
@@ -16,15 +16,21 @@
   const summary = $derived(statusGroupSummary(group, now));
   let avatar = $state<string | null>(null);
 
+  let avatarJid: string | null = null;
   $effect(() => {
     const jid = group.jid;
-    avatar = null;
+    if (jid !== avatarJid) {
+      avatarJid = jid;
+      avatar = null;
+    }
     let activeLoad = true;
-    void loadChatAvatar(jid).then((png) => {
-      if (activeLoad && png) avatar = png;
+    const stop = subscribeChatAvatar(jid, (png) => {
+      if (activeLoad) avatar = png;
     });
+    void loadChatAvatar(jid);
     return () => {
       activeLoad = false;
+      stop();
     };
   });
 

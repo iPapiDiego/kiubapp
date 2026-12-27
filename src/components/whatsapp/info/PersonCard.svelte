@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { chatMediaViewer } from '../../../scripts/chat-media-viewer';
   import { closePerson } from '../../../scripts/chat-info-panel.svelte';
   import { officialCallError } from '../../../scripts/call-log';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { openOfficialCall } from '../../../scripts/f5-data';
-  import { chatInfoCache, personCache } from '../../../scripts/people-data';
+  import { chatInfoCache, personCache, requestChatInfo, requestPersonInfo } from '../../../scripts/people-data';
   import { findMember, roleLabel } from '../../../scripts/people-logic';
   import type { GroupDetails, PersonInfo, PersonTarget } from '../../../types/people';
   import Icon from '../../ui/Icon.svelte';
@@ -20,9 +20,12 @@
   let photo = $state<string | null>(null);
   let large = $state(false);
   let failed = $state(false);
+  let networkFailed = $state(false);
+  let attempt = $state(0);
   let showMessages = $state(false);
   let error = $state('');
   let backButton = $state<HTMLButtonElement>();
+  let lastRequestJid: string | null = null;
   const inGroup = $derived(target.chatJid.endsWith('@g.us'));
   const member = $derived(findMember(group, [target.jid, info?.jid, info?.alias]));
   const role = $derived(roleLabel(group, member));
@@ -33,22 +36,71 @@
   const BUTTON = 'glass-button flex min-h-11 items-center justify-center gap-gutter-sm rounded-full px-gutter-md '
     + 'font-label text-label-md text-on-surface focus-visible:outline-2 focus-visible:outline-primary';
 
+  // Ficha local primero (nombre, teléfono y grupos en común) y la red detrás.
+  $effect(() => {
+    const targetJid = target.jid;
+    if (attempt < 0) return;
+    let alive = true;
+    const first = lastRequestJid !== targetJid;
+    lastRequestJid = targetJid;
+    if (first) info = null;
+    failed = false;
+    networkFailed = false;
+    const cancel = untrack(() => requestPersonInfo(targetJid, {
+      update: (value, stage, definitive) => {
+        if (!alive) return;
+        info = value;
+        if (stage === 'full' && definitive) networkFailed = false;
+      },
+      fail: (stage) => {
+        if (!alive) return;
+        if (stage === 'local' && !personCache.peek(targetJid)) failed = true;
+        else networkFailed = true;
+      },
+    }, { local: first }));
+    return () => { alive = false; cancel(); };
+  });
+
+  // La misma caché que usa la información del grupo; si ya está completa no se vuelve a pedir.
+  $effect(() => {
+    if (!inGroup) { group = null; return; }
+    const chatJid = target.chatJid;
+    let alive = true;
+    const cached = chatInfoCache.peek(chatJid);
+    if (cached?.jid === chatJid) {
+      group = cached.group ?? null;
+      if (cached.partial !== true) return () => { alive = false; };
+    }
+    const cancel = untrack(() => requestChatInfo(chatJid, {
+      update: (value) => {
+        if (alive && value.jid === chatJid) group = value.group ?? group;
+      },
+      fail: () => {},
+    }, { local: false }));
+    return () => { alive = false; cancel(); };
+  });
+
   onMount(() => {
     let alive = true;
     backButton?.focus({ preventScroll: true });
-    loadPanelPhoto(target.jid, (url, full) => {
-      if (alive) { photo = url; large = full; }
+    const cancelPhoto = loadPanelPhoto(target.jid, (url, full) => {
+      if (alive) { photo = url || null; large = full && Boolean(url); }
     });
-    personCache.get(target.jid).then((value) => { if (alive) info = value; }, () => { if (alive) failed = true; });
-    // La misma petición (en caché) que usa la información del grupo.
-    if (inGroup) {
-      chatInfoCache.get(target.chatJid).then((value) => { if (alive) group = value.group ?? null; }, () => {});
-    }
     const release = personCache.subscribe((key) => {
-      if (key === null) { info = null; group = null; photo = null; closePerson(); }
+      if (key === null) {
+        info = null;
+        group = null;
+        photo = null;
+        lastRequestJid = null;
+        closePerson();
+      }
     });
-    return () => { alive = false; release(); };
+    return () => { alive = false; cancelPhoto(); release(); };
   });
+
+  function retry(): void {
+    attempt += 1;
+  }
 
   async function call(): Promise<void> {
     error = '';
@@ -82,11 +134,26 @@
   {#if info?.about}
     <p dir="auto" data-private class="max-w-full select-text whitespace-pre-wrap break-words text-center font-body text-body-md">
       <span class="sr-only">Info: </span>{info?.about}</p>
+  {:else if info?.partial && !networkFailed}
+    <p role="status" class="font-body text-body-sm text-on-surface-variant">Cargando información…</p>
   {/if}
   {#if failed}
-    <p role="alert" class="font-body text-body-sm text-error">No se pudieron cargar sus datos.</p>
+    <p role="alert" class="flex items-center gap-gutter-sm font-body text-body-sm text-error">
+      <span>No se pudieron cargar sus datos.</span>
+      <button type="button" onclick={retry} aria-label="Reintentar"
+        class="min-h-9 shrink-0 rounded-full px-gutter-sm font-label text-label-sm text-primary hover:underline
+          focus-visible:outline-2 focus-visible:outline-primary">Reintentar</button>
+    </p>
   {:else if !info}
     <p role="status" class="font-body text-body-sm text-on-surface-variant">Cargando…</p>
+  {/if}
+  {#if networkFailed && !failed}
+    <p role="status" class="flex items-center gap-gutter-sm font-body text-body-sm text-on-surface-variant">
+      <span>No se pudo actualizar la información.</span>
+      <button type="button" onclick={retry} aria-label="Reintentar"
+        class="min-h-9 shrink-0 rounded-full px-gutter-sm font-label text-label-sm text-primary hover:underline
+          focus-visible:outline-2 focus-visible:outline-primary">Reintentar</button>
+    </p>
   {/if}
 </section>
 
@@ -108,4 +175,11 @@
 </div>
 
 {#if showMessages}<SenderMessages chatJid={target.chatJid} sender={jid} />{/if}
-{#if info && !me}<CommonGroups groups={info.common_groups} />{/if}
+{#if info && !me && !info.partial}
+  <CommonGroups groups={info.common_groups} />
+{:else if info?.partial && !me && !networkFailed}
+  <section aria-label="Grupos en común" aria-busy="true" data-partial
+    class="glass-card rounded-3xl p-gutter-sm">
+    <p role="status" class="px-gutter-sm font-body text-body-sm text-on-surface-variant">Cargando grupos en común…</p>
+  </section>
+{/if}

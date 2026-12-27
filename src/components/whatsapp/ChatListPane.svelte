@@ -11,11 +11,12 @@
   } from '../../scripts/chats-logic';
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../scripts/text-scale';
   import { getChatsStore } from '../../scripts/chats-store.svelte';
+  import { reconcileOpenPanels } from '../../scripts/list-panel-reconcile';
   import { statusPresence } from '../../scripts/status-presence.svelte';
   import { reconcileChatSelection, resolveArchivedSelection } from '../../scripts/chats-selection';
   import {
     chatPanelView, currentConversation, onChatPanelViewChange, onConversationChange,
-    onUnarchiveRequest, reconcileOpenPanels, refreshOpenConversations, selectConversation,
+    onUnarchiveRequest, refreshOpenConversations, selectConversation,
     setChatPanelView, singlePanelOpen, type ChatPanelView,
   } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
@@ -223,7 +224,6 @@
       ? `${base} text-on-secondary-container`
       : `${base} text-on-surface hover:bg-surface-container-lowest/85`;
   }
-
   $effect(() => {
     if (panelView !== 'archived') return;
     const next = resolveArchivedSelection(
@@ -251,7 +251,7 @@
 
   $effect(() => {
     const chats = [...lists.active, ...lists.archived];
-    if (store.loaded || store.archivedLoaded || chats.length > 0) reconcileOpenPanels(chats.map((chat) => chat.jid));
+    reconcileOpenPanels(chats.map((chat) => chat.jid), store.loaded);
     const meta = chats.map(selectionFor);
     if (panelView === 'list' && selectedContact) meta.push({ jid: selectedContact.jid, name: selectedContact.name, kind: 'direct', archived: false });
     refreshOpenConversations(meta);

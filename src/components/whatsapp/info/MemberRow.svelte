@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { isTauriRuntime } from '../../../lib/platform';
   import { authorPhotos } from '../../../scripts/author-photo';
+  import { subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { memberName } from '../../../scripts/people-logic';
   import type { Participant } from '../../../types/people';
@@ -22,7 +23,9 @@
   // Solo las filas montadas (visibles) piden foto, por la cola compartida.
   onMount(() => {
     if (!isTauriRuntime() || member.me) return;
-    return authorPhotos.request(member.jid, (png) => { photo = png; });
+    const stop = subscribeChatAvatar(member.jid, (png) => { photo = png ?? ''; });
+    const cancel = authorPhotos.request(member.jid, (png) => { photo = png; });
+    return () => { cancel(); stop(); };
   });
 </script>
 

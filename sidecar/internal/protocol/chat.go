@@ -8,6 +8,7 @@ import (
 // ChatArgs son los argumentos de las órdenes chat_action, chat_info y chat_avatar_full.
 type ChatArgs struct {
 	ChatJID   string  `json:"chat_jid"`
+	LocalOnly *bool   `json:"local_only"`
 	Action    string  `json:"action"`
 	DurationS *uint32 `json:"duration_s"`
 	// ReadReceipts solo acompaña a mark_read; ausente equivale a activadas.
@@ -33,6 +34,10 @@ func parseChat(cmd string, raw json.RawMessage) (ChatArgs, bool) {
 	}
 	if _, ok := fields["chat_jid"]; !ok {
 		return a, false
+	}
+	if cmd == "chat_info" {
+		_, hasLocal := fields["local_only"]
+		return a, len(fields) == 1+receiptFields(a.LocalOnly) && (!hasLocal || a.LocalOnly != nil) && validJID(a.ChatJID)
 	}
 	if cmd != "chat_action" {
 		return a, len(fields) == 1 && validJID(a.ChatJID)

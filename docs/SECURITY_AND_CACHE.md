@@ -166,7 +166,7 @@ object-src 'none'; frame-ancestors 'none'; base-uri 'self'
 Proyecto no oficial, sin relación con WhatsApp ni con Meta.
 
 - **Notas de voz:** la onda calculada vive solo en memoria (tope 300) y se borra al bloquear o vaciar la caché.
-- **Personas y grupos:** solo en memoria; se sueltan al bloquear, cerrar sesión y en ahorro. Topes en sidecar y Rust; un LID nunca se muestra como teléfono.
+- **Personas y grupos:** solo en memoria; se sueltan al bloquear, cerrar sesión y en ahorro. Topes en sidecar y Rust; un LID nunca se muestra como teléfono. La caché de fotos de la interfaz (`scripts/chat-avatar.ts`) está acotada a 512 entradas LRU, comparte un único listener de `wa://avatar-changed` y revoca las URLs `blob:` al sustituirlas o vaciarse; se limpia al bloquear, cerrar sesión, cambiar de cuenta y en ahorro, y las imágenes llevan `data-private` para el modo presentación.
 - **Reenviar y compartir:** solo usan la caché propia; `wa-share` guarda como mucho un documento y se borra al arrancar, bloquear y cerrar sesión.
 - **Recibos:** se guardan en `chats.db` las horas de entrega, lectura y reproducción de tus mensajes (hasta 1025 por mensaje y 100 000 en total); se borran con el mensaje o al cerrar sesión.
 - **Eliminar para mí:** actúa solo en este equipo y borra también la miniatura, la onda y la caché del mensaje.
@@ -277,3 +277,9 @@ De la etapa 3: `Message.clampRich` y `richFields` acotan encuestas (pregunta 255
 El IPC `set_window_material` acepta únicamente el enum de materiales documentado en `THEMES.md` y exige la webview local autorizada; no recibe rutas ni código y en Linux no aplica efectos.
 
 El comando autorizado `set_window_material` valida `transparency` como entero opcional de 0 a 100; no amplía capacidades ni accede a datos de sesión. Los temas sin fondo de escritorio omiten el campo y restauran el alpha nativo a 1.
+
+### Lecturas rápidas y datos volátiles
+
+Las nuevas lecturas locales de información, comunidades, galería y destacados usan únicamente `chats.db`; no crean archivos ni cachés persistentes nuevos. El índice parcial de destacados está dentro de la base cifrada y SQLite lo construye de forma atómica y reintentable. Los resultados parciales no representan como cero los recuentos aún desconocidos.
+
+El refresco de fotos reutiliza los PNG privados ya existentes, que siguen **sin cifrar**, y conserva los límites de concurrencia; los pendientes de fondo están limitados a 1.500, inician como máximo uno por segundo y solo retienen el JID y una huella de la imagen previa. Una foto retirada o que deja de ser visible se elimina al confirmarse; un error transitorio conserva la copia. El evento de cambio contiene únicamente el JID y Rust lo descarta mientras la interfaz está bloqueada. Al bloquear, Rust solicita en segundo plano al sidecar vaciar la caché de grupos y los refrescos de foto pendientes; la orden no suspende peticiones, por lo que una señal perdida o tardía no impide cargar fotos tras desbloquear. La señal puede retrasarse o perderse si el puente no responde; el filtrado de eventos y la autorización de IPC en Rust siguen siendo la barrera mientras está bloqueada. En el cierre de sesión o cambio de cuenta se bloquean solicitudes y se cancela la cola antes de limpiar los datos, y se descartan los resultados tardíos.

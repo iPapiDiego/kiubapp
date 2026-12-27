@@ -74,7 +74,10 @@
     draftAbout = draft.about;
   }
 
+  let refreshing = false;
   async function refresh(force: boolean, keepDraft: boolean): Promise<void> {
+    if (refreshing) return;
+    refreshing = true;
     const seq = ++loadSeq;
     const generation = accountGeneration();
     const current = (): boolean =>
@@ -82,6 +85,7 @@
     try {
       const next = await retryUntil(() => loadProfile(force), {
         isCancelled: () => !mounted || seq !== loadSeq || !isShellReady(),
+        maxAttempts: 2,
       });
       if (!current()) return;
       error = '';
@@ -90,6 +94,7 @@
     } catch {
       if (current()) error = 'No se pudo cargar el perfil.';
     } finally {
+      refreshing = false;
       if (current()) loading = false;
     }
   }
@@ -117,12 +122,20 @@
     const stopUpdates = onProfileUpdate(() => {
       if (!saving && !life.isReleased()) void refresh(true, editing !== null);
     });
+    const onState = (event: Event): void => {
+      const state = (event as CustomEvent<{ state?: unknown }>).detail?.state;
+      if (state === 'connected' && mounted && !life.isReleased() && isShellReady()) {
+        void refresh(true, editing !== null);
+      }
+    };
+    window.addEventListener('wa-state-change', onState);
     return () => {
       mounted = false;
       life.stop();
       stopAccount();
       stopReady();
       stopUpdates();
+      window.removeEventListener('wa-state-change', onState);
     };
   });
 
@@ -237,6 +250,7 @@
       {status}
       {error}
       {demo}
+      onretry={() => void refresh(true, editing !== null)}
       onedit={startEdit}
       oncancel={cancelEdit}
       onsave={save}

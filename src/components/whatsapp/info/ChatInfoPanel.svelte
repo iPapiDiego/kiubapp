@@ -5,7 +5,7 @@
   import { chatInfoPanel, closeChatInfo, closePerson } from '../../../scripts/chat-info-panel.svelte';
   import { chatMediaViewer } from '../../../scripts/chat-media-viewer';
   import { onSaverChange } from '../../../scripts/background-saver';
-  import { chatInfoCache } from '../../../scripts/people-data';
+  import { chatInfoCache, requestChatInfo } from '../../../scripts/people-data';
   import { initialsFor } from '../../../scripts/chats-logic';
   import type { Chat, ChatInfo } from '../../../types/wa';
   import { enterOnce } from '../../../scripts/message-motion';
@@ -28,46 +28,67 @@
   let info = $state<ChatInfo | null>(null);
   let photo = $state<string | null>(null);
   let failed = $state(false);
+  /** La red no respondió o devolvió partial: se conserva lo local y se avisa sin taparlo. */
+  let networkFailed = $state(false);
   /** null: no disponible (ni chat_info ni la base local). */
   let counts = $state<{ media: number | null; starred: number | null }>({ media: null, starred: null });
   let largePhoto = $state(false);
   let attempt = $state(0);
   let closeButton = $state<HTMLButtonElement>();
   let panel = $state<HTMLElement>();
+  let lastRequestJid: string | null = null;
   const jid = $derived(chat.jid);
   const current = $derived(info?.jid === jid ? info : null);
   const subtitle = $derived(infoSubtitle(current));
+  const mediaCount = $derived(current ? current.media_count : null);
+  const starredCount = $derived(current ? current.starred_count : null);
+  const hasInfo = $derived(current !== null);
 
   $effect(() => {
     const target = jid;
     let alive = true;
     photo = null;
     largePhoto = false;
-    loadPanelPhoto(target, (url, full) => {
+    const cancelPhoto = loadPanelPhoto(target, (url, full) => {
       if (!alive) return;
-      photo = url;
-      largePhoto = full;
+      photo = url || null;
+      largePhoto = full && Boolean(url);
     });
-    return () => { alive = false; };
+    return () => { alive = false; cancelPhoto(); };
   });
 
-  // Solo al abrir, cambiar de chat o reintentar; nombre y silencio salen del chat en vivo.
+  // Al abrir o cambiar de chat: una petición local y una completa; al reintentar, solo la completa.
   $effect(() => {
-    void jid;
-    void attempt;
+    const target = jid;
+    if (attempt < 0) return;
     let alive = true;
+    const first = lastRequestJid !== target;
+    lastRequestJid = target;
+    if (first) info = null;
     failed = false;
-    void untrack(() => chatInfoCache.get(chat.jid))
-      .then((value) => { if (alive) info = value; })
-      .catch(() => { if (alive) failed = true; });
-    return () => { alive = false; };
+    networkFailed = false;
+    const cancel = untrack(() => requestChatInfo(target, {
+      update: (value, stage, definitive) => {
+        if (!alive || value.jid !== target) return;
+        info = value;
+        if (stage === 'full' && definitive) networkFailed = false;
+      },
+      fail: (stage) => {
+        if (!alive) return;
+        if (stage === 'local' && !chatInfoCache.peek(target)) failed = true;
+        else networkFailed = true;
+      },
+    }, { local: first }));
+    return () => { alive = false; cancel(); };
   });
 
   // Un cambio del grupo recarga; al soltar la caché (bloqueo, sesión o ahorro) no queda nada aquí.
   onMount(() => {
     const stopCache = chatInfoCache.subscribe((key) => {
-      if (key === null) info = null;
-      else if (key === jid) attempt += 1;
+      if (key === null) {
+        info = null;
+        lastRequestJid = null;
+      } else if (key === jid) attempt += 1;
     });
     const stopSaver = onSaverChange((saving) => { if (!saving) attempt += 1; });
     return () => { stopCache(); stopSaver(); };
@@ -76,11 +97,15 @@
   // Los contadores se mantienen con los eventos de mensajes, sin repetir chat_info.
   // Sin chat_info, Multimedia y Destacados salen de la base local.
   $effect(() => {
-    const value = current;
     const target = jid;
     const unavailable = failed;
-    counts = { media: null, starred: null };
-    if (!value && !unavailable) return;
+    const mediaBase = mediaCount;
+    const starredBase = starredCount;
+    const has = hasInfo;
+    if (!has && !unavailable) {
+      counts = { media: null, starred: null };
+      return;
+    }
     let alive = true;
     let stop = (): void => {};
     const follow = (base: typeof counts): void => {
@@ -94,10 +119,14 @@
         };
       });
     };
-    if (value) follow({ media: value.media_count, starred: value.starred_count });
+    if (has) follow({ media: mediaBase, starred: starredBase });
     else void loadLocalCounts(target).then(follow);
     return () => { alive = false; stop(); };
   });
+
+  function retry(): void {
+    attempt += 1;
+  }
 
   const escape = createEscapeGuard(hasOpenLayer);
 
@@ -122,21 +151,24 @@
 
 <svelte:window onkeydowncapture={escape.capture} onkeydown={onKey} />
 
-<aside use:smoothWheel bind:this={panel} use:enterOnce={'panel'} aria-label="Información del chat"
-  class="chat-info glass-panel flex h-full min-h-0 w-[320px] shrink-0 flex-col gap-gutter-md
-    overflow-y-auto border-l p-gutter-md text-on-surface">
+<aside bind:this={panel} use:enterOnce={'panel'} aria-label="Información del chat"
+  class="chat-info glass-panel relative flex h-full min-h-0 w-[320px] shrink-0 flex-col overflow-hidden
+    border-l text-on-surface">
+  <button bind:this={closeButton} type="button" onclick={closeChatInfo} aria-label="Cerrar información"
+    title="Cerrar información"
+    class="chat-info-close absolute right-[calc(var(--spacing-gutter-md)+8px)] top-[calc(var(--spacing-gutter-md)+8px)] z-20
+      inline-flex h-11 w-11 items-center justify-center rounded-full
+      hover:bg-surface-container-high/50 focus-visible:outline-2 focus-visible:outline-primary">
+    <Icon name="close" class="h-5 w-5" />
+  </button>
+  <div use:smoothWheel data-chat-info-scroll
+    class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-md overflow-y-auto p-gutter-md">
   {#if chatInfoPanel.person}
     {#key `${chatInfoPanel.person.chatJid}|${chatInfoPanel.person.jid}`}
       <PersonCard target={chatInfoPanel.person} />
     {/key}
   {:else}
   <section class="glass-card relative flex shrink-0 flex-col items-center gap-gutter-sm rounded-3xl p-gutter-md">
-    <button bind:this={closeButton} type="button" onclick={closeChatInfo} aria-label="Cerrar información"
-      title="Cerrar información"
-      class="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-full
-        hover:bg-surface-container-high/50 focus-visible:outline-2 focus-visible:outline-primary">
-      <Icon name="close" class="h-5 w-5" />
-    </button>
     {#if photo && !largePhoto}
       <!-- Solo miniatura: sin la grande no hay visor que abrir. -->
       <img data-private src={photo} alt="" class="h-28 w-28 rounded-full border-2 border-glass-specular object-cover" />
@@ -151,25 +183,41 @@
         bg-secondary-container font-title text-title-lg text-on-secondary-container">{initialsFor(chat.name)}</div>
     {/if}
     <h2 data-private class="max-w-full break-words text-center font-title text-title-lg">{chat.name}</h2>
-    {#if subtitle}<p data-private class="font-body text-body-sm text-on-surface-variant">{subtitle}</p>{/if}
+    {#if subtitle}
+      <p data-private class="font-body text-body-sm text-on-surface-variant">{subtitle}</p>
+    {:else if current?.partial && chat.kind === 'group' && !networkFailed}
+      <p role="status" class="font-body text-body-sm text-on-surface-variant">Cargando miembros…</p>
+    {/if}
     {#key jid}<InfoActions {chat} />{/key}
   </section>
 
   {#if failed}
     <p role="alert" class="flex items-center justify-between gap-gutter-sm font-body text-body-sm text-error">
       <span>{chat.kind === 'direct' ? 'No se pudo cargar el teléfono.' : 'No se pudieron cargar los miembros.'}</span>
-      <button type="button" onclick={() => (attempt += 1)}
+      <button type="button" onclick={retry}
         class="glass-button min-h-11 rounded-full px-gutter-md text-on-surface">Reintentar</button>
     </p>
   {:else if !current}
     <p role="status" class="text-center font-body text-body-sm text-on-surface-variant">Cargando…</p>
   {/if}
+  {#if networkFailed && !failed}
+    <p role="status" class="glass-field flex items-center justify-between gap-gutter-sm rounded-2xl px-gutter-md py-gutter-xs font-body text-body-sm text-on-surface-variant">
+      <span>{chat.kind === 'direct' ? 'No se pudo actualizar la información.' : 'No se pudieron cargar los miembros.'}</span>
+      <button type="button" onclick={retry} aria-label="Reintentar"
+        class="min-h-9 shrink-0 rounded-full px-gutter-sm font-label text-label-sm text-primary hover:underline
+          focus-visible:outline-2 focus-visible:outline-primary">Reintentar</button>
+    </p>
+  {/if}
   {#if current?.about}
     <section aria-label="Info" class="glass-card rounded-3xl p-gutter-md">
       <p dir="auto" data-private class="select-text whitespace-pre-wrap break-words font-body text-body-md">{current.about}</p>
     </section>
+  {:else if current?.partial && !networkFailed}
+    <section aria-label="Info" aria-busy="true" data-partial class="glass-card rounded-3xl p-gutter-md">
+      <p role="status" class="font-body text-body-sm text-on-surface-variant">Cargando información…</p>
+    </section>
   {/if}
-  {#if current?.group}{#key jid}<GroupSections group={current.group} />{/key}{/if}
+  {#if current?.group && !current.partial}{#key jid}<GroupSections group={current.group} />{/key}{/if}
   {#if current || failed}
     <section aria-label="En este chat" class="glass-card rounded-3xl p-gutter-sm">
       <button type="button" class={ROW + PRESSABLE} onclick={() => searchInChat(jid)}>
@@ -189,24 +237,45 @@
     {#key jid}<InfoFiles {jid} />{/key}
     {#key jid}<InfoRows {jid} kind={chat.kind} starred={counts.starred} />{/key}
   {/if}
-  {#if current?.group}
+  {#if chat.kind === 'group' && current?.partial && !networkFailed}
+    <section aria-label="Miembros" aria-busy="true" data-partial
+      class="glass-card flex min-h-[19rem] flex-col gap-gutter-sm rounded-3xl p-gutter-sm">
+      <h3 class="px-gutter-sm font-title text-title-md text-on-surface">Miembros</h3>
+      <p role="status" class="px-gutter-sm font-body text-body-sm text-on-surface-variant">Cargando miembros…</p>
+      <div class="mx-gutter-sm h-11 rounded-full motion-skeleton" aria-hidden="true"></div>
+      <div class="mx-gutter-sm flex flex-col gap-gutter-sm" aria-hidden="true">
+        {#each [0, 1, 2, 3] as row (row)}
+          <div class="h-11 rounded-2xl motion-skeleton"></div>
+        {/each}
+      </div>
+    </section>
+  {:else if chat.kind === 'group' && current?.partial && networkFailed}
+    <section aria-label="Miembros" data-partial
+      class="glass-card flex min-h-[19rem] flex-col gap-gutter-sm rounded-3xl p-gutter-sm">
+      <h3 class="px-gutter-sm font-title text-title-md text-on-surface">Miembros</h3>
+      <p role="status" class="px-gutter-sm font-body text-body-sm text-on-surface-variant">Sin conexión.</p>
+    </section>
+  {:else if current?.group && !current.partial}
     {#key jid}
       <MemberList group={current.group} chatJid={jid} total={current.member_count ?? current.group.participants.length} />
     {/key}
   {/if}
   {#if current?.common_groups}<CommonGroups groups={current.common_groups} />{/if}
   {/if}
+  </div>
 </aside>
 
 <style>
-  /* Flota encima del chat: casi opaco, porque el desenfoque anidado no tapa el texto de debajo. */
-  @media (max-width: 1099.98px) {
+  /* Flota encima de SU conversación cuando el PANEL es estrecho (no según la ventana):
+     coincide con INFO_PANEL_FLOAT_MAX_WIDTH en scripts/info-panel-layout.ts. */
+  @container (max-width: 699.98px) {
     :global(html) aside.chat-info {
       position: absolute;
       inset: 0 0 0 auto;
       z-index: 30;
       max-width: 100%;
-      background-color: color-mix(in srgb, var(--color-surface) 97%, transparent) !important;
+      background-color: var(--color-surface) !important;
+      background-image: none !important;
       box-shadow: var(--glass-shadow-float);
     }
   }

@@ -18,6 +18,7 @@ func (c *Client) remoteLogout() error {
 
 func (c *Client) resetAccountMemory() {
 	c.linkPreviews.Clear()
+	c.invalidateAvatarSession()
 	if c.groupAdmins != nil {
 		c.groupAdmins.clear()
 	}

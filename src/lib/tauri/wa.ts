@@ -76,6 +76,7 @@ export const waStatusSeen = (jid: string, id: string): Promise<Record<string, ne
 export const waStatusReply = (params: import('../../types/wa').WaStatusReply): Promise<{ message: import('../../types/wa').Message }> => invoke('wa_status_reply', { params });
 export const waStatusPostText = (params: import('../../types/wa').WaStatusPost): Promise<Record<string, never> | null> => invoke('wa_status_post_text', { params });
 export const waCommunitiesList = (): Promise<import('../../types/wa').WaCommunity[]> => invoke('wa_communities_list');
+export const waCommunitiesLocal = (): Promise<import('../../types/wa').LocalCommunities> => invoke('wa_communities_list', { localOnly: true });
 export const waCallsList = (params: import('../../types/wa').WaCallsParams): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_list', { params });
 /** Llamadas de una conversación, de la más reciente a la más antigua (hasta 200). */
 export const waCallsChat = (chatJid: string): Promise<import('../../types/wa').WaCall[]> => invoke('wa_calls_chat', { chatJid });
@@ -110,7 +111,7 @@ export const waDiscardAttachment = (clientId: string, chatJid: string): Promise<
 /** Cambia un chat en WhatsApp; durationS solo con mute (28800, 604800 o null = siempre). Después llega chat_upsert. */
 export const waChatAction = (chatJid: string, action: import('../../types/wa').ChatActionKind, durationS: number | null): Promise<Record<string, never>> => invoke('wa_chat_action', { chatJid, action, durationS, ...receipts() });
 /** Datos del panel de un chat; about y member_count son null sin conexión. */
-export const waChatInfo = (chatJid: string): Promise<import('../../types/wa').ChatInfo> => invoke('wa_chat_info', { chatJid });
+export const waChatInfo = (chatJid: string, localOnly?: boolean): Promise<import('../../types/wa').ChatInfo> => invoke('wa_chat_info', { chatJid, localOnly });
 /** Foto de perfil grande en caché privada; png es null si no hay o falla. */
 export const waChatAvatarFull = (jid: string): Promise<{ png: string | null }> => invoke('wa_chat_avatar_full', { jid });
 

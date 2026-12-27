@@ -6,6 +6,7 @@ import (
 	"errors"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"google.golang.org/protobuf/proto"
+	"strings"
 )
 
 // SaveMedia guarda el descriptor privado que whatsmeow necesita para descargar.
@@ -49,8 +50,8 @@ type galleryCursor struct {
 
 // Gallery pagina por fecha, ID y chat; el cursor está ligado al filtro.
 func (s *Store) Gallery(kinds []string, chat *string, starred bool, limit int, before *string) (GalleryPage, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.readMu.RLock()
+	defer s.readMu.RUnlock()
 	out := GalleryPage{Items: []GalleryItem{}}
 	if limit < 1 || limit > 100 {
 		return out, errors.New("invalid limit")
@@ -68,7 +69,24 @@ func (s *Store) Gallery(kinds []string, chat *string, starred bool, limit int, b
 			return out, errors.New("invalid cursor")
 		}
 	}
-	rows, err := s.db.Query(`SELECT data FROM messages WHERE (timestamp<? OR (timestamp=? AND id<?) OR (timestamp=? AND id=? AND chat_jid<?)) ORDER BY timestamp DESC,id DESC,chat_jid DESC`, cur.Timestamp, cur.Timestamp, cur.ID, cur.Timestamp, cur.ID, cur.Chat)
+	query := `SELECT data FROM messages WHERE (timestamp<? OR (timestamp=? AND id<?) OR (timestamp=? AND id=? AND chat_jid<?))`
+	args := []any{cur.Timestamp, cur.Timestamp, cur.ID, cur.Timestamp, cur.ID, cur.Chat}
+	if chat != nil {
+		query += ` AND chat_jid=?`
+		args = append(args, *chat)
+	}
+	if starred {
+		query += ` AND json_extract(data,'$.starred')=1`
+	} else if len(kinds) == 0 {
+		return out, nil
+	} else {
+		query += ` AND json_extract(data,'$.kind') IN (` + strings.TrimRight(strings.Repeat("?,", len(kinds)), ",") + `)`
+		for _, kind := range kinds {
+			args = append(args, kind)
+		}
+	}
+	query += ` ORDER BY timestamp DESC,id DESC,chat_jid DESC`
+	rows, err := s.readDB.Query(query, args...)
 	if err != nil {
 		return out, err
 	}

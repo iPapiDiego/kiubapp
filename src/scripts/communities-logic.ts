@@ -1,29 +1,35 @@
 import type { Chat, WaCommunity, WaCommunityGroup } from '../types/wa';
 import { formatCallListTime } from './calls-logic';
 
-export function latestGroupActivity(community: WaCommunity): number {
+/** Comunidad visible: los recuentos/foto pueden ser desconocidos (null) mientras es local. */
+export type CommunityView = Omit<WaCommunity, 'member_count' | 'avatar_available'> & {
+  member_count: number | null;
+  avatar_available: boolean | null;
+};
+
+export function latestGroupActivity(community: Pick<CommunityView, 'groups'>): number {
   return community.groups.reduce(
     (max, group) => Math.max(max, group.last?.timestamp ?? 0),
     0,
   );
 }
 
-export function sortCommunities(communities: readonly WaCommunity[]): WaCommunity[] {
+export function sortCommunities(communities: readonly CommunityView[]): CommunityView[] {
   return [...communities].sort(
     (a, b) => latestGroupActivity(b) - latestGroupActivity(a) || a.name.localeCompare(b.name, 'es'),
   );
 }
 
-export function findAnnouncement(community: WaCommunity): WaCommunityGroup | null {
+export function findAnnouncement(community: Pick<WaCommunity, 'groups'>): WaCommunityGroup | null {
   return community.groups.find((group) => group.is_announcement) ?? null;
 }
 
-export function regularGroups(community: WaCommunity): WaCommunityGroup[] {
+export function regularGroups(community: Pick<WaCommunity, 'groups'>): WaCommunityGroup[] {
   return community.groups.filter((group) => !group.is_announcement);
 }
 
 /** Grupos con los avisos (is_announcement) siempre primero. */
-export function orderedGroups(community: WaCommunity): WaCommunityGroup[] {
+export function orderedGroups(community: Pick<WaCommunity, 'groups'>): WaCommunityGroup[] {
   return [...community.groups].sort(
     (a, b) => Number(b.is_announcement) - Number(a.is_announcement),
   );
@@ -31,15 +37,15 @@ export function orderedGroups(community: WaCommunity): WaCommunityGroup[] {
 
 /** Aplica los chats en vivo (altas, bajas, cambios de comunidad) al árbol de comunidades. */
 export function mergeCommunityTree(
-  communities: readonly WaCommunity[],
+  communities: readonly CommunityView[],
   communityChats: readonly Chat[],
   knownChats: readonly Chat[] = [],
-): WaCommunity[] {
+): CommunityView[] {
   const all = new Map<string, Chat>();
   for (const chat of knownChats) all.set(chat.jid, chat);
   for (const chat of communityChats) all.set(chat.jid, chat);
   const live = new Map(communityChats.map((chat) => [chat.jid, chat]));
-  const merged: WaCommunity[] = [];
+  const merged: CommunityView[] = [];
   for (const community of communities) {
     const parent = all.get(community.jid);
     if (parent?.archived) continue;
@@ -98,26 +104,28 @@ export function communityGroupChat(
 }
 
 /** Línea de cabecera del detalle: «Comunidad · 18 participantes · 4 grupos». */
-export function communityMeta(community: WaCommunity): string {
+export function communityMeta(community: Pick<CommunityView, 'groups' | 'member_count'>): string {
   const groups = community.groups.length;
   const members = community.member_count;
   const parts = ['Comunidad'];
-  if (members > 0) parts.push(`${members} ${members === 1 ? 'participante' : 'participantes'}`);
+  if (typeof members === 'number' && members > 0) {
+    parts.push(`${members} ${members === 1 ? 'participante' : 'participantes'}`);
+  }
   parts.push(`${groups} ${groups === 1 ? 'grupo' : 'grupos'}`);
   return parts.join(' · ');
 }
 
-/** Subtítulo de la lista: «Avisos · 4 grupos · 18 miembros». */
-export function communityListSummary(community: WaCommunity): string {
+/** Subtítulo de la lista: «Avisos · 4 grupos · 18 miembros». Desconocido no se pinta. */
+export function communityListSummary(community: Pick<CommunityView, 'groups' | 'member_count' | 'jid' | 'name' | 'avatar_available'>): string {
   const groups = community.groups.length;
   const members = community.member_count;
   const prefix = findAnnouncement(community) ? 'Avisos · ' : '';
   const base = `${prefix}${groups} ${groups === 1 ? 'grupo' : 'grupos'}`;
-  if (members <= 0) return base;
+  if (typeof members !== 'number' || members <= 0) return base;
   return `${base} · ${members} ${members === 1 ? 'miembro' : 'miembros'}`;
 }
 
-export function communityActivityTime(community: WaCommunity, nowSeconds: number): string {
+export function communityActivityTime(community: Pick<WaCommunity, 'groups'>, nowSeconds: number): string {
   const active = community.groups
     .map((group) => group.last?.timestamp ?? 0)
     .reduce((max, timestamp) => Math.max(max, timestamp), 0);

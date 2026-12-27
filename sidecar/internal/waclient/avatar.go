@@ -146,15 +146,29 @@ func newsletterPictureURL(meta *types.NewsletterMetadata) string {
 	return meta.ThreadMeta.Preview.URL
 }
 
+func avatarAbsent(err error) bool {
+	return errors.Is(err, whatsmeow.ErrProfilePictureNotSet) || errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized)
+}
+
 // Avatar devuelve una miniatura privada y reutiliza la caché durante 24 horas.
 func (c *Client) Avatar(raw string) (*string, error) {
-	parent, finish, ok := c.startOperation()
+	return c.AvatarWithContext(context.Background(), raw)
+}
+
+// AvatarWithContext cancels a superseded background fetch before a new one.
+func (c *Client) AvatarWithContext(parent context.Context, raw string) (*string, error) {
+	operation, finish, ok := c.startOperation()
 	if !ok {
 		return nil, errors.New("operation unavailable")
 	}
 	defer finish()
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	ctx, cancel := context.WithTimeout(operation, 10*time.Second)
 	defer cancel()
+	stop := context.AfterFunc(parent, cancel)
+	defer stop()
+	if err := parent.Err(); err != nil {
+		return nil, err
+	}
 	return c.picture(ctx, raw, true)
 }
 
@@ -190,6 +204,13 @@ func (c *Client) picture(ctx context.Context, raw string, preview bool) (*string
 			return &s, nil
 		}
 	}
+	token, session := c.beginAvatarDownload(raw, preview)
+	defer c.finishAvatarDownload(raw, preview, token)
+	thumbPath := filepath.Join(dir, hex.EncodeToString(sum[:])+".png")
+	fullPath := filepath.Join(dir, hex.EncodeToString(sum[:])+"-full.png")
+	removeCached := func() {
+		c.removeAvatarCache(raw, preview, token, session, thumbPath, fullPath)
+	}
 	conn, ok := c.client.(*whatsmeowConnection)
 	if !ok {
 		return nil, nil
@@ -211,6 +232,10 @@ func (c *Client) picture(ctx context.Context, raw string, preview bool) (*string
 	} else {
 		info, infoErr := conn.client.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{Preview: preview})
 		if infoErr != nil {
+			if avatarAbsent(infoErr) {
+				removeCached()
+				return nil, nil
+			}
 			return nil, infoErr
 		}
 		if info != nil {
@@ -218,6 +243,7 @@ func (c *Client) picture(ctx context.Context, raw string, preview bool) (*string
 		}
 	}
 	if pictureURL == "" {
+		removeCached()
 		return nil, nil
 	}
 	body, err := downloadAvatarImage(ctx, pictureURL)
@@ -228,11 +254,13 @@ func (c *Client) picture(ctx context.Context, raw string, preview bool) (*string
 	if err != nil {
 		return nil, err
 	}
-	if err = os.WriteFile(path, out, 0600); err != nil {
+	written, err := c.writeAvatarCache(raw, preview, token, session, path, out)
+	if err != nil {
 		return nil, err
 	}
-	if err = os.Chmod(path, 0600); err != nil {
-		return nil, err
+	if !written {
+		// La foto cambió o se cerró la sesión mientras descargaba: no se guarda ni se sirve.
+		return nil, nil
 	}
 	s := "data:image/png;base64," + base64.StdEncoding.EncodeToString(out)
 	return &s, nil

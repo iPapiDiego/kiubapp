@@ -36,6 +36,8 @@ func (c *Client) purgeLocalData(setAside bool) error {
 }
 
 func (c *Client) purgeOnce(setAside bool) error {
+	// Ninguna descarga de foto anterior al borrado puede escribir después.
+	c.invalidateAvatarSession()
 	if err := removeMigrationLeftovers(c.dataDir); err != nil {
 		return ErrLocalDelete
 	}

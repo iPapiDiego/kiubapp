@@ -1,6 +1,7 @@
 import { isTauriRuntime } from '../lib/platform';
 import { waChatsList } from '../lib/tauri/wa';
 import type { Chat, ChatsListParams, ChatsListResult } from '../types/wa';
+import { CHATS_PAGE_LIMIT } from './chats-logic';
 
 export const MAX_SHARED_CONTACTS = 10;
 
@@ -58,7 +59,7 @@ export async function findContactCandidates(
       filter: 'all',
       archived: false,
       query: needle,
-      limit: 200,
+      limit: CHATS_PAGE_LIMIT,
       cursor: null,
     });
     return contactCandidates(page.chats);

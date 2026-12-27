@@ -8,19 +8,24 @@
   import Icon from '../../ui/Icon.svelte';
 
   let { message }: { message: Message } = $props();
-  let src = $state<string | null>(null);
+  const native = isTauriRuntime();
+  let thumb = $state<string | null>(null);
+  let real = $state<string | null>(null);
+  // La foto real gana siempre a la miniatura incrustada; el efecto no lee `src`.
+  const src = $derived(native ? (real ?? thumb) : previewFor(message));
 
   $effect(() => {
     const item = message;
-    if (!isTauriRuntime()) {
-      src = previewFor(item);
-      return;
-    }
+    if (!isTauriRuntime()) return;
     let alive = true;
-    src = peekPhotoThumb(item);
-    if (!src) {
-      void loadMessageThumb(item.chat_jid, item.id).then((png) => { if (alive && png && !src) src = png; });
-      void requestPhotoThumb(item).then((url) => { if (alive && url) src = url; });
+    thumb = null;
+    real = null;
+    const known = peekPhotoThumb(item);
+    if (known) {
+      real = known;
+    } else {
+      void loadMessageThumb(item.chat_jid, item.id).then((png) => { if (alive && png) thumb = png; });
+      void requestPhotoThumb(item).then((url) => { if (alive && url) real = url; });
     }
     return () => { alive = false; cancelPhotoThumb(item); };
   });

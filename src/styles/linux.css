@@ -230,9 +230,12 @@ html.platform-linux.linux-titlebar:root .conversation-top > header {
 html.platform-linux.linux-titlebar:root main:has(aside.chat-info) .conversation-top > header {
   margin-right: 0;
 }
-html.platform-linux.linux-titlebar:root aside.chat-info,
+html.platform-linux.linux-titlebar:root aside.chat-info [data-chat-info-scroll],
 html.platform-linux.linux-titlebar:root .viewer-overlay {
   padding-top: calc(var(--linux-controls-y) + 22px);
+}
+html.platform-linux.linux-titlebar:root aside.chat-info > .chat-info-close {
+  top: calc(var(--linux-controls-y) + 22px + 8px);
 }
 /* Botones a la izquierda: caben en el ancho del rail, que les reserva la parte de arriba. */
 html.platform-linux.linux-titlebar.linux-controls-left #linux-titlebar {

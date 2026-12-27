@@ -1,6 +1,7 @@
 import { waMarkRead, waMessagesAround, waMessagesList } from '../lib/tauri/wa';
 import type { Message, MessagesListResult, PinnedMessage } from '../types/wa';
 import type { ChatSelection } from './conversation-bus';
+import { mergeReloadedMessages } from './conversation-cache';
 import { demoConversation } from './conversation-demo';
 import { chatViewHidden } from './conversation-logic';
 import type { OlderPhase } from './conversation-older';
@@ -118,10 +119,19 @@ export function createConversationPages(
     }
     const target = ownerFor(active.jid);
     if (target.chat?.jid !== active.jid || current !== target.revision) return;
+    const wasHistorical = target.historical;
     target.historical = false;
+    const reloaded = wasHistorical
+      ? { messages: result.messages, nextBefore: result.next_before }
+      : mergeReloadedMessages(
+        target.messages,
+        result.messages,
+        target.nextBefore,
+        result.next_before,
+      );
     // La página pudo generarse antes de lo que llegó en vivo mientras tanto.
-    target.messages = target.journal.replay(target.merge(active.jid, result.messages));
-    target.nextBefore = result.next_before;
+    target.messages = target.journal.replay(target.merge(active.jid, reloaded.messages));
+    target.nextBefore = reloaded.nextBefore;
     target.pinned = result.pinned ?? null;
     target.loadingFirst = false;
     target.loadError = false;

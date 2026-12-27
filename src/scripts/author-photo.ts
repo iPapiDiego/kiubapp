@@ -1,5 +1,5 @@
 import { isAccountResetState } from './account-reset';
-import { loadChatAvatar } from './chat-avatar';
+import { loadChatAvatar, onChatAvatarUpdated } from './chat-avatar';
 
 type Done = (png: string) => void;
 
@@ -54,6 +54,9 @@ export function createPhotoQueue(
         if (listeners.size === 0 && waiting.get(jid) === listeners) waiting.delete(jid);
       };
     },
+    forget(jid: string): void {
+      missing.delete(jid);
+    },
     reset(): void {
       epoch += 1;
       if (timer !== null) clearTimeout(timer);
@@ -66,6 +69,7 @@ export function createPhotoQueue(
 }
 
 export const authorPhotos = createPhotoQueue(loadChatAvatar);
+onChatAvatarUpdated((jid) => { authorPhotos.forget(jid); });
 
 if (typeof window !== 'undefined') {
   let connection = '';

@@ -30,6 +30,8 @@
   const target = $derived(chatMenu.target);
   const chat = $derived(target ? (store.findChat(target.chat.jid) ?? target.chat) : null);
   const hasStatus = $derived(chat ? statusPresence.tone(chat.jid) !== null : false);
+  /** Ya abierto en cualquiera de los paneles: se omite la opción lateral. */
+  const alreadyOpen = $derived(chat !== null && (panelUi.left?.jid === chat.jid || panelUi.right?.jid === chat.jid));
   const items = $derived.by(() => {
     if (!target || !chat) return [];
     const { jid, name, kind, archived } = chat;
@@ -40,7 +42,7 @@
       onstatus: hasStatus ? () => openStatusFromChat(jid, origin) : undefined,
       onphoto: target.photo ? () => void chatMediaViewer.openPhoto(jid, name) : undefined,
       oninfo: () => void openChatInfo(jid),
-      onopenbeside: SPLIT_ENABLED
+      onopenbeside: SPLIT_ENABLED && !alreadyOpen
         ? () => openBeside({ jid, name, kind, archived })
         : undefined,
       onaction: (action, durationS) => void run(jid, action, durationS),

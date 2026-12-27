@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	"syscall"
 
 	"whatsapp-app/sidecar/internal/protocol"
@@ -27,7 +28,33 @@ func main() {
 		_ = w.Event("storage_state", map[string]any{"phase": "error", "code": storageErrorCode(err)})
 		os.Exit(1)
 	}
-	client, err := waclient.OpenWithKey(*dir, *cacheDir, key, func(event string, data any) { _ = w.Event(event, data) })
+	var avatarRef atomic.Pointer[avatarPool]
+	client, err := waclient.OpenWithKey(*dir, *cacheDir, key, func(event string, data any) {
+		if event == "avatar_clear" {
+			if pool := avatarRef.Load(); pool != nil {
+				pool.blockAccount()
+			}
+			return
+		}
+		if event == "avatar_reopen" {
+			if pool := avatarRef.Load(); pool != nil {
+				pool.unblockAccount()
+			}
+			return
+		}
+		if event == "avatar_invalidate" {
+			if pool := avatarRef.Load(); pool != nil {
+				if fields, ok := data.(map[string]any); ok {
+					if jid, ok := fields["jid"].(string); ok {
+						pool.invalidate(jid)
+						_ = w.Event("avatar_changed", map[string]any{"jid": jid})
+					}
+				}
+			}
+			return
+		}
+		_ = w.Event(event, data)
+	})
 	clear(key[:])
 	if err != nil {
 		_ = w.Event("storage_state", map[string]any{"phase": "error", "code": storageErrorCode(err)})
@@ -36,6 +63,9 @@ func main() {
 	}
 	_ = w.Event("storage_state", map[string]any{"phase": "ready"})
 	avatars := newAvatarPool(client.Avatar, filepath.Join(*dir, "avatars"), avatarWorkers)
+	avatars.fetchContext = client.AvatarWithContext
+	avatars.changed = func(jid string) { _ = w.Event("avatar_changed", map[string]any{"jid": jid}) }
+	avatarRef.Store(avatars)
 	defer avatars.close()
 	defer client.Close()
 	client.Start()
@@ -47,6 +77,10 @@ func main() {
 		}
 		empty := map[string]any{}
 		switch command.Cmd {
+		case "privacy_state":
+			avatars.clearVolatile()
+			client.ClearPrivacyCache()
+			_ = w.Success(command.ID, empty)
 		case "account_epoch":
 			epoch, err := client.AccountEpoch()
 			if err != nil {

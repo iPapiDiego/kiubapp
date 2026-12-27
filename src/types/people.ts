@@ -30,6 +30,8 @@ export interface GroupDetails {
 }
 
 export interface PersonInfo extends PersonRef {
+  /** Cuando es true, about aún espera la red. */
+  partial?: true;
   alias?: string;
   about: string | null;
   /** Grupos donde ha escrito según el historial de este equipo. */

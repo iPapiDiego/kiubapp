@@ -2,13 +2,16 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Chat, ChatPresenceState, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
 import { isTauriRuntime } from '../lib/platform';
 import {
+  appendChatPage,
   answeredTyping,
   emptyChatBuckets,
   isDirectPresenceJid,
   placeChatInBuckets,
   removeChatFromBuckets,
+  setInboxIncomplete,
   unarchiveInBuckets,
   unreadTotalFor,
+  unreadTotalOfSection,
   type ChatBuckets,
 } from './chats-logic';
 import {
@@ -24,7 +27,7 @@ import {
   type HistoryStatus,
 } from './history-notice';
 import { createLiveJournal } from './conversation-logic';
-import { recordChatMerge } from './conversation-bus';
+import { recordChatMerge, resetConversationPanels } from './conversation-bus';
 import { canShowData, showsConnectingNotice } from './data-state';
 import { DEMO_PRESENCE } from './demo-chats';
 import { readDemoHistory } from './demo-history';
@@ -68,8 +71,8 @@ export function createChatsStore(native: boolean) {
   const connected = $derived(waState === 'connected');
   const connecting = $derived(showsConnectingNotice(waState));
   const unreadTotal = $derived(unreadTotalFor(buckets.chats));
-  const channelsUnreadTotal = $derived(unreadTotalFor(buckets.channels));
-  const communitiesUnreadTotal = $derived(unreadTotalFor(buckets.communities));
+  const channelsUnreadTotal = $derived(unreadTotalOfSection(buckets.channels));
+  const communitiesUnreadTotal = $derived(unreadTotalOfSection(buckets.communities));
   const effectiveSyncPercent = $derived(
     syncPhase === 'stalled' && syncStallDismissed ? null : syncPercent,
   );
@@ -145,6 +148,10 @@ export function createChatsStore(native: boolean) {
     contactRevision += 1;
     buckets = emptyChatBuckets();
     journal.clear();
+    setInboxIncomplete(false);
+    // Al soltar los datos también se olvida la lista conocida por los paneles:
+    // una primera carga por páginas no debe parecer que sus chats desaparecieron.
+    resetConversationPanels(false);
     contactResults = [];
     presence = {};
     syncPercent = null;
@@ -172,8 +179,11 @@ export function createChatsStore(native: boolean) {
   function applyLoaded(kind: BucketKind, list: Chat[]): void {
     buckets = journal.replay({ ...buckets, [kind]: list });
     if (kind === 'chats') {
-      if (!loaded && native && waState === 'connected') loadHistoryStatus();
-      loaded = true;
+      if (!loaded) {
+        setInboxIncomplete(false);
+        loaded = true;
+        if (native && waState === 'connected') loadHistoryStatus();
+      }
     } else if (kind === 'archived') {
       archivedLoaded = true;
     } else if (kind === 'channels') {
@@ -183,7 +193,16 @@ export function createChatsStore(native: boolean) {
     }
   }
 
+  /** Primera carga: pinta cada página al llegar sin reordenar lo ya visible. */
+  function applyPartialPage(kind: BucketKind, page: Chat[]): void {
+    const list = kind === 'chats' ? appendChatPage(buckets.chats, page) : buckets[kind];
+    buckets = journal.replay({ ...buckets, [kind]: list });
+  }
+
   async function loadBucket(kind: BucketKind, current: number): Promise<void> {
+    // Si la primera carga se reinicia con una página ya pintada, se conserva tal cual
+    // hasta que la lista completa la sustituya (no se mezclan páginas nuevas).
+    const incremental = kind === 'chats' && !loaded && buckets.chats.length === 0;
     const collected: Chat[] = [];
     const seen = new Set<string>();
     let cursor: string | null = null;
@@ -198,11 +217,14 @@ export function createChatsStore(native: boolean) {
         return;
       }
       if (!canLoad(current)) return;
+      const fresh: Chat[] = [];
       for (const chat of result.chats) {
         if (!chat || typeof chat.jid !== 'string' || seen.has(chat.jid)) continue;
         seen.add(chat.jid);
         collected.push(chat);
+        fresh.push(chat);
       }
+      if (incremental && fresh.length > 0) applyPartialPage(kind, fresh);
       const hasNext = Boolean(result.next_cursor && result.next_cursor !== cursor);
       if (!hasNext) break;
       cursor = result.next_cursor;
@@ -218,6 +240,11 @@ export function createChatsStore(native: boolean) {
     }
     const current = ++revision;
     const end = journal.begin();
+    if (!loaded) {
+      // Una primera carga que se reinicia mantiene lo ya pintado y oculta los
+      // contadores parciales hasta que llegue la lista completa.
+      setInboxIncomplete(true);
+    }
     try {
       await Promise.allSettled([
         loadBucket('chats', current),
@@ -403,6 +430,7 @@ export function createChatsStore(native: boolean) {
     return () => {
       disposed = true;
       revision += 1;
+      setInboxIncomplete(false);
       window.removeEventListener('wa-state-change', onState);
       window.removeEventListener('shell-lock-changed', onLock);
       listeners.forEach((unlisten) => unlisten());

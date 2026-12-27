@@ -1,5 +1,5 @@
 /** Dos ConversationPane reales: izquierdo con «a», derecho con «b» (activo). */
-import { element, emptyConversation, invokes, messagesByChat, mount, roots, wait, type Mounted } from './mount';
+import { element, emptyConversation, invokeOverrides, invokes, messagesByChat, mount, roots, wait, type Mounted } from './mount';
 
 // Importaciones dinámicas: el compilador de runas se registra al cargar './mount'.
 const bus = await import('../../../src/scripts/conversation-bus');
@@ -45,7 +45,7 @@ export async function reset(): Promise<void> {
   mediaUi.viewer = null; setDroppedFor(null, []); mediaUi.dragging = false;
   audioPlayer.reset();
   bus.resetConversationPanels();
-  roots.length = 0; invokes.length = 0; messagesByChat.clear();
+  roots.length = 0; invokes.length = 0; messagesByChat.clear(); invokeOverrides.clear();
   emptyConversation.hidden = false; (document as any).activeElement = element();
   await wait(1);
 }

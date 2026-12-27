@@ -34,6 +34,12 @@ export interface Invocation { cmd: string; args: any }
 export const invokes: Invocation[] = [];
 const events = new Map<string, Set<(e: { payload: unknown }) => void>>();
 export const messagesByChat = new Map<string, any[]>();
+/** Respuestas propias por comando (se limpian en `reset` de panes.ts). */
+export const invokeOverrides = new Map<string, (args: any) => unknown>();
+export function overrideInvoke(cmd: string, handler: ((args: any) => unknown) | null): void {
+  if (handler) invokeOverrides.set(cmd, handler);
+  else invokeOverrides.delete(cmd);
+}
 export const msg = (id: string, jid: string, extra: Record<string, unknown> = {}): any => ({
   id, chat_jid: jid, sender_jid: 'otro@s.whatsapp.net', sender_name: 'Otro', from_me: false, timestamp: 1,
   kind: 'text', text: id, caption: null, media: null, quoted: null, reactions: [], status: null,
@@ -41,6 +47,8 @@ export const msg = (id: string, jid: string, extra: Record<string, unknown> = {}
 });
 async function invoke(cmd: string, args: any = {}): Promise<any> {
   invokes.push({ cmd, args });
+  const override = invokeOverrides.get(cmd);
+  if (override) return await override(args);
   const jid = args?.params?.chat_jid ?? args?.chatJid;
   if (cmd === 'wa_messages_list') return { messages: messagesByChat.get(jid) ?? [msg('m-' + jid, jid)], next_before: null, pinned: null };
   if (cmd === 'wa_send_text') return { message: msg('sent', jid, { from_me: true, status: 'sent' }) };
@@ -63,6 +71,8 @@ mock.module('@tauri-apps/api/event', () => ({
   once: async () => () => {}, emit: async () => {},
 }));
 export const emit = (name: string, payload: unknown): void => { for (const fn of [...(events.get(name) ?? [])]) fn({ payload }); };
+/** Cuántos oyentes hay registrados por evento (pruebas de un solo oyente global). */
+export const listenerCount = (name: string): number => events.get(name)?.size ?? 0;
 export const sent = (cmd: string): Invocation[] => invokes.filter((i) => i.cmd === cmd);
 export const last = (cmd: string): any => sent(cmd).at(-1)?.args;
 

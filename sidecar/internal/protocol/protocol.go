@@ -72,7 +72,7 @@ func Parse(line []byte) (Command, *Error) {
 		return c, fault("invalid_args", "Invalid command arguments")
 	}
 	switch c.Cmd {
-	case "status", "account_epoch", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage", "free_memory":
+	case "privacy_state", "status", "account_epoch", "pair_qr", "logout", "shutdown", "clear_media_cache", "storage_usage", "free_memory":
 		if len(args) != 0 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
@@ -105,7 +105,7 @@ func Parse(line []byte) (Command, *Error) {
 		}
 		decoder := json.NewDecoder(bytes.NewReader(c.Args))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&fields) != nil || fields.Filter == nil || fields.Archived == nil || fields.Query == nil || fields.Limit == nil || (*fields.Filter != "all" && *fields.Filter != "unread" && *fields.Filter != "favorites" && *fields.Filter != "groups" && *fields.Filter != "channels" && *fields.Filter != "communities") || utf8.RuneCountInString(*fields.Query) > 100 || *fields.Limit < 1 || *fields.Limit > 200 || fields.Cursor != nil && len(*fields.Cursor) > 2048 {
+		if decoder.Decode(&fields) != nil || fields.Filter == nil || fields.Archived == nil || fields.Query == nil || fields.Limit == nil || (*fields.Filter != "all" && *fields.Filter != "unread" && *fields.Filter != "favorites" && *fields.Filter != "groups" && *fields.Filter != "channels" && *fields.Filter != "communities") || utf8.RuneCountInString(*fields.Query) > 100 || *fields.Limit < 1 || *fields.Limit > 500 || fields.Cursor != nil && len(*fields.Cursor) > 2048 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 		c.List = store.Query{Filter: *fields.Filter, Archived: *fields.Archived, Query: *fields.Query, Limit: *fields.Limit, Cursor: fields.Cursor}

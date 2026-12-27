@@ -3,31 +3,34 @@
   import { onMount } from 'svelte';
   import { startVisibleClock } from '../../../scripts/background-saver';
   import { isTauriRuntime } from '../../../lib/platform';
-  import type { Chat, WaCommunity } from '../../../types/wa';
+  import type { Chat } from '../../../types/wa';
   import {
-    communityGroupChat, mergeCommunityTree, orderedGroups, sortCommunities,
+    communityGroupChat, mergeCommunityTree, orderedGroups, sortCommunities, type CommunityView,
   } from '../../../scripts/communities-logic';
   import { getChatsStore } from '../../../scripts/chats-store.svelte';
   import {
     currentConversation, onConversationChange, refreshOpenConversations, selectConversation,
     singlePanelOpen,
   } from '../../../scripts/conversation-bus';
-  import { loadCommunities } from '../../../scripts/f5-data';
+  import * as f5data from '../../../scripts/f5-data';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
-  import { retryUntil } from '../../../scripts/retry';
   import { watchSectionData } from '../../../scripts/section-lifecycle';
   import CommunitiesList from './CommunitiesList.svelte';
 
   const native = isTauriRuntime();
   const store = getChatsStore(native);
-  let communities = $state<WaCommunity[]>([]);
+  let communities = $state<CommunityView[]>([]);
   let loading = $state(true);
   let error = $state('');
   let selectedGroupJid = $state<string | null>(null);
   let now = $state(Math.floor(Date.now() / 1000));
   let sectionActive = $state(false);
   let pendingDemoOpen = $state(false);
+  /** Reintento manual (botón): una sola petición de red, sin bucle. */
+  let refreshRemote: () => Promise<void> = () => Promise.resolve();
+  /** Estilo del aviso de error; CommunitiesList lo coloca debajo del título. */
+  const errorNoticeClass = 'glass-bar mx-gutter-xs flex items-center justify-between gap-gutter-sm rounded-xl px-gutter-sm py-gutter-xs font-body text-body-sm text-on-surface-variant';
 
   const knownChats = $derived<Chat[]>([
     ...store.activeChats,
@@ -127,50 +130,126 @@
   onMount(() => {
     const stopStore = store.start();
     let active = true;
-    let loadSeq = 0;
+    let localSeq = 0;
+    let remoteSeq = 0;
+    let remoteInFlight: Promise<void> | null = null;
+    let localInFlight: Promise<void> | null = null;
+    let localLoaded = false;
 
     function clearView(): void {
-      loadSeq += 1;
+      localSeq += 1;
+      remoteSeq += 1;
+      remoteInFlight = null;
+      localInFlight = null;
+      localLoaded = false;
       communities = [];
       loading = true;
       error = '';
       selectedGroupJid = null;
     }
 
-    function loadData(force: boolean): Promise<void> {
-      if (!active) return Promise.resolve();
+    function loadLocal(force = false): Promise<void> {
+      if (!active || (localLoaded && !force)) return Promise.resolve();
+      if (localInFlight && !force) return localInFlight;
       const generation = accountGeneration();
-      const seq = ++loadSeq;
-      return retryUntil(() => loadCommunities(force), {
-        isCancelled: () => !active || seq !== loadSeq || generation !== accountGeneration()
-          || !isShellReady(),
-      })
-        .then((list) => {
-          if (!active || seq !== loadSeq || generation !== accountGeneration()) return;
-          communities = list;
-          error = '';
-        })
-        .catch(() => {
-          // Cancelado por bloqueo o cambio de cuenta: se recargará al volver.
-        })
-        .finally(() => {
-          if (active && seq === loadSeq && generation === accountGeneration() && isShellReady()) {
+      const seq = ++localSeq;
+      let request: Promise<void>;
+      request = (async () => {
+        try {
+          const local = await f5data.loadCommunitiesLocal();
+          if (!active || seq !== localSeq || generation !== accountGeneration()) return;
+          if (local && Array.isArray(local.communities)) {
+            communities = local.communities as CommunityView[];
+            localLoaded = true;
+            error = '';
             loading = false;
           }
-        });
+        } catch {
+          // Sin árbol local se intenta la red; si también falla se muestra el aviso.
+        }
+      })().finally(() => {
+        if (localInFlight === request) localInFlight = null;
+      });
+      localInFlight = request;
+      return request;
     }
+
+    // Una sola petición de red por intento, sin bucle: se repite al conectar o con Reintentar.
+    function refreshRemoteNative(): Promise<void> {
+      if (!active) return Promise.resolve();
+      if (remoteInFlight) return remoteInFlight;
+      const generation = accountGeneration();
+      const seq = ++remoteSeq;
+      let request: Promise<void>;
+      request = (async () => {
+        try {
+          const list = await f5data.loadCommunities(false);
+          if (!active || seq !== remoteSeq || generation !== accountGeneration()) return;
+          communities = list as CommunityView[];
+          localLoaded = true;
+          error = '';
+          loading = false;
+        } catch {
+          if (!active || seq !== remoteSeq || generation !== accountGeneration()) return;
+          loading = false;
+          error = communities.length > 0
+            ? 'No se pudieron actualizar las comunidades.'
+            : 'No se pudieron cargar las comunidades.';
+        }
+      })().finally(() => {
+        if (remoteInFlight === request) remoteInFlight = null;
+      });
+      remoteInFlight = request;
+      return request;
+    }
+
+    async function loadDemo(force: boolean): Promise<void> {
+      if (!active) return;
+      const generation = accountGeneration();
+      const seq = ++remoteSeq;
+      try {
+        const list = await f5data.loadCommunities(force);
+        if (!active || seq !== remoteSeq || generation !== accountGeneration()) return;
+        communities = list as CommunityView[];
+        error = '';
+        loading = false;
+      } catch {
+        if (!active || seq !== remoteSeq || generation !== accountGeneration()) return;
+        loading = false;
+        error = communities.length > 0
+          ? 'No se pudieron actualizar las comunidades.'
+          : 'No se pudieron cargar las comunidades.';
+      }
+    }
+
+    async function loadSnapshot(): Promise<void> {
+      if (native) {
+        await loadLocal();
+        if (active) await refreshRemoteNative();
+      } else {
+        await loadDemo(false);
+      }
+    }
+    refreshRemote = () => (native ? refreshRemoteNative() : loadDemo(true));
 
     const life = watchSectionData({
       section: 'communities',
       release: clearView,
       unload: () => {
-        loadSeq += 1;
+        localSeq += 1;
+        remoteSeq += 1;
+        remoteInFlight = null;
+        localInFlight = null;
+        localLoaded = false;
         communities = [];
         loading = true;
         error = '';
       },
-      restore: () => loadData(false),
-      revalidate: () => (loading ? undefined : loadData(false)),
+      restore: () => loadSnapshot(),
+      revalidate: () => {
+        if (loading) return undefined;
+        return native ? loadSnapshot() : loadDemo(false);
+      },
     });
     const stopAccount = onAccountChange((change) => {
       if (!active) return;
@@ -179,9 +258,12 @@
         clearView();
         return;
       }
-      if (isShellReady() && !life.isReleased()) void loadData(true);
+      if (isShellReady() && !life.isReleased()) {
+        if (native) void loadSnapshot();
+        else void loadDemo(true);
+      }
     });
-    if (isShellReady()) void loadData(false);
+    if (isShellReady()) void loadSnapshot();
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const stopConversation = onConversationChange(() => {
       if (!sectionActive) return;
@@ -215,6 +297,7 @@
     window.addEventListener('shell-lock-changed', onLock);
     return () => {
       active = false;
+      refreshRemote = () => Promise.resolve();
       stopStore();
       life.stop();
       stopAccount();
@@ -225,21 +308,19 @@
       window.removeEventListener('shell-lock-changed', onLock);
     };
   });
+
 </script>
 
-<div class="h-full min-h-0">
-  {#if error}
-    <p role="alert" class="glass-bar mx-gutter-md my-gutter-sm rounded-xl p-gutter-sm text-center text-body-sm text-error">
-      {error}
-    </p>
-  {/if}
-  <div class="h-full min-h-0">
+<div class="flex h-full min-h-0 flex-col">
+  <div class="min-h-0 flex-1">
     <CommunitiesList
       communities={merged}
       {knownChats}
       activeGroupJid={selectedGroupJid}
       {loading}
       {error}
+      noticeClass={errorNoticeClass}
+      onretry={() => void refreshRemote()}
       {now}
       onselectgroup={(_community, _group, chat) => selectGroup(chat)}
     />

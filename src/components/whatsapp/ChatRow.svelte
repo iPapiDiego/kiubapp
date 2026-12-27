@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import type { Chat, TypingPerson } from '../../types/wa';
   import { isTauriRuntime } from '../../lib/platform';
-  import { loadChatAvatar } from '../../scripts/chat-avatar';
+  import { loadChatAvatar, subscribeChatAvatar } from '../../scripts/chat-avatar';
   import { typingText } from '../../scripts/group-authors';
   import { openChatMenuFromRow } from '../../scripts/chat-menu.svelte';
   import { openBesideFromRowClick } from '../../scripts/split-actions';
@@ -67,15 +67,19 @@
   }));
 
   onMount(() => {
+    if (!isTauriRuntime()) return;
+    const stop = subscribeChatAvatar(chat.jid, (png) => { avatar = png; });
+    return stop;
+  });
+
+  onMount(() => {
     if (!isTauriRuntime() || !rowEl) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (requested || !entries.some((entry) => entry.isIntersecting)) return;
         requested = true;
         observer.disconnect();
-        void loadChatAvatar(chat.jid).then((png) => {
-          if (png) avatar = png;
-        });
+        void loadChatAvatar(chat.jid);
       },
       { rootMargin: '120px' },
     );

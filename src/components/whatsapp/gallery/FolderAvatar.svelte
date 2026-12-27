@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isTauriRuntime } from '../../../lib/platform';
-  import { loadChatAvatar } from '../../../scripts/chat-avatar';
+  import { loadChatAvatar, subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import { initialsFor } from '../../../scripts/chats-logic';
 
   interface Props {
@@ -25,18 +25,20 @@
     let active = true;
     let requested = false;
     let observer: IntersectionObserver | null = null;
+    const stop = subscribeChatAvatar(currentJid, (png) => {
+      if (active) avatar = png;
+    });
     const request = (): void => {
       if (requested) return;
       requested = true;
       observer?.disconnect();
-      void loadChatAvatar(currentJid).then((png) => {
-        if (active && png) avatar = png;
-      });
+      void loadChatAvatar(currentJid);
     };
     if (typeof IntersectionObserver === 'undefined') {
       request();
       return () => {
         active = false;
+        stop();
       };
     }
     observer = new IntersectionObserver(
@@ -48,6 +50,7 @@
     observer.observe(root);
     return () => {
       active = false;
+      stop();
       observer?.disconnect();
     };
   });

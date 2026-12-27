@@ -98,11 +98,20 @@ async fn execute(
 
 /// Ficha de una persona: nombre, teléfono real, «Info» visible y grupos en común.
 #[tauri::command]
-pub async fn wa_person_info(window: Webview, app: AppHandle, jid: String) -> AppResult<Value> {
+pub async fn wa_person_info(
+    window: Webview,
+    app: AppHandle,
+    jid: String,
+    local_only: Option<bool>,
+) -> AppResult<Value> {
     if !valid_person_jid(&jid) {
         return Err(invalid());
     }
-    execute(window, app, "person_info", json!({"jid":jid})).await
+    let mut args = json!({"jid":jid});
+    if let Some(local_only) = local_only {
+        args["local_only"] = json!(local_only);
+    }
+    execute(window, app, "person_info", args).await
 }
 
 /// Mensajes locales de una persona dentro de un chat, del más reciente al más antiguo.

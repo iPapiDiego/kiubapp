@@ -5,7 +5,7 @@
   import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
   import { callsInWindow, officialCallError } from '../../../scripts/call-log';
   import { showChatCalls } from '../../../scripts/chat-calls';
-  import { loadChatAvatar } from '../../../scripts/chat-avatar';
+  import { loadChatAvatar, subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import {
     activatePanel, activePanel, chatSearchForChat, closePanel, requestMessageJump, requestUnarchive,
     swapPanels,
@@ -18,7 +18,7 @@
   import { clearDropped, droppedFor, mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { openOfficialCall } from '../../../scripts/f5-data';
   import { loadChatCalls, onCallLog } from '../../../scripts/f5-data';
-  import type { WaCall } from '../../../types/wa';
+  import type { Chat, WaCall } from '../../../types/wa';
   import { supportsOnlinePresence } from '../../../scripts/chats-logic';
   import { acquirePanelVoice } from '../../../scripts/conversation-panel-voice';
   import Icon from '../../ui/Icon.svelte';
@@ -105,23 +105,30 @@
     const modifier = detectPlatform() === 'macos' ? event.metaKey : event.ctrlKey;
     const view = document.querySelector<HTMLElement>('#chats-view');
     const area = document.querySelector<HTMLElement>('#shell-content-area');
-    if (chat && !view?.hidden && !area?.hidden && modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
+    if (activeChat && !view?.hidden && !area?.hidden && modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
       event.preventDefault(); openSearch();
     }
   }
   function onChatSearch(event: Event): void {
-    if (!chat || !chatSearchForChat(event, chat.jid)) return;
+    if (!activeChat || !chatSearchForChat(event, activeChat.jid)) return;
     openSearch();
   }
 
-  const chat = $derived(store.chat);
+  const activeChat = $derived(store.chat);
+  const activeJid = $derived(activeChat?.jid ?? null);
+  /** Objeto seguro para los getters de props hijos que Svelte evalúa al desmontar al bloquear. */
+  const fallbackChat: Chat = {
+    jid: '', name: '', kind: 'direct', last: null, unread: 0, pinned: false,
+    archived: false, muted: false, favorite: false,
+  };
+  const chat = $derived(activeChat ?? fallbackChat);
   const twoPanels = $derived(twoPanelsOpen());
   const panelActive = $derived(panelUi.active === side);
   const editablePanel = $derived(SPLIT_WRITE || side !== 'right');
-  const readOnly = $derived(chat !== null && (isReadOnlyKind(chat.kind) || !editablePanel));
+  const readOnly = $derived(activeChat !== null && (isReadOnlyKind(activeChat.kind) || !editablePanel));
   // Primer fotograma tras cambiar de chat: hueco vacío, nunca la conversación anterior.
-  const ready = $derived(chat !== null && store.painted);
-  const actions = $derived(chat ? conversationHeaderActions(chat) : null);
+  const ready = $derived(activeChat !== null && store.painted);
+  const actions = $derived(conversationHeaderActions(chat));
   const narrowPanel = $derived(panelWidth > 0 && panelWidth <= NARROW_PANEL);
   const moreItems = $derived<ContextMenuItem[]>(actions?.videoCall ? [
     { id: 'video', label: 'Videollamada', icon: 'videocam', onselect: () => void startCall() },
@@ -131,29 +138,27 @@
   let undoReserve = $state<{ jid: string; height: number } | null>(null);
   const undoInset = $derived(undoReserve && undoReserve.jid === chat?.jid ? undoReserve.height : 0);
   const statusText = $derived(
-    chat ? conversationStatusText(chat.kind, store.presence) : '',
+    activeChat ? conversationStatusText(activeChat.kind, store.presence) : '',
   );
-  const panelLabel = $derived(twoPanels && chat
-    ? `Conversación con ${chat.name}${panelActive ? ', panel activo' : ''}`
+  const panelLabel = $derived(twoPanels && activeChat
+    ? `Conversación con ${activeChat.name}${panelActive ? ', panel activo' : ''}`
     : 'Conversación activa');
   const searchInputId = $derived(twoPanels ? `chat-search-${side}` : undefined);
-  const editingForChat = $derived(chat ? chatActions.editingFor(chat.jid) : null);
+  const editingForChat = $derived(activeChat ? chatActions.editingFor(activeChat.jid) : null);
 
+  // La foto depende solo del jid: sustituir el objeto chat con el mismo jid no reejecuta el efecto.
   $effect(() => {
-    const active = store.chat;
+    const jid = activeJid;
     avatar = null;
-    if (!active || !native) return;
-    let alive = true;
-    void loadChatAvatar(active.jid).then((png) => {
-      if (alive && png) avatar = png;
-    });
-    return () => { alive = false; };
+    if (!jid || !native) return;
+    const stop = subscribeChatAvatar(jid, (png) => { avatar = png; });
+    void loadChatAvatar(jid);
+    return stop;
   });
 
   let chatCalls = $state.raw<{ jid: string; calls: WaCall[] } | null>(null);
-  const callsJid = $derived(chat?.jid ?? null);
   $effect(() => {
-    const jid = callsJid;
+    const jid = activeJid;
     chatCalls = null;
     // Con la app bloqueada no hay chat: nada queda en memoria.
     if (!jid) return;
@@ -170,8 +175,8 @@
     return () => { alive = false; stop(); };
   });
   $effect(() => {
-    const loaded = chatCalls?.jid === callsJid ? chatCalls : null;
-    showChatCalls(callsJid, loaded ? callsInWindow(loaded.calls, store.messages, {
+    const loaded = chatCalls?.jid === activeJid ? chatCalls : null;
+    showChatCalls(activeJid, loaded ? callsInWindow(loaded.calls, store.messages, {
       loading: store.loadingFirst,
       failed: store.loadError,
       hasMore: store.nextBefore !== null,
@@ -180,7 +185,7 @@
   });
 
   $effect(() => {
-    const jid = chat?.jid ?? null;
+    const jid = activeJid;
     if (jid === lastVoiceJid) return;
     const previous = lastVoiceJid;
     lastVoiceJid = jid;
@@ -189,12 +194,12 @@
     if (previous) untrack(() => audioPlayer.stopForChat(previous));
   });
   $effect(() => {
-    const jid = chat?.jid ?? null;
+    const jid = activeJid;
     if (!jid) return;
     return audioPlayer.setQueueFor(jid, () => store.messages);
   });
   $effect(() => {
-    if (voice.active && chat) { const jid = chat.jid; untrack(() => void releaseSend(jid)); }
+    if (voice.active && activeChat) { const jid = activeChat.jid; untrack(() => void releaseSend(jid)); }
     if (voice.active) untrack(() => audioPlayer.stop());
   });
 
@@ -248,37 +253,24 @@
 >
 <main
   aria-label="Conversación activa"
-  hidden={!chat}
-  aria-busy={chat !== null && !ready}
+  hidden={!activeChat}
+  aria-busy={activeChat !== null && !ready}
   data-active-panel={twoPanels ? (panelActive ? 'true' : 'false') : undefined}
   class="glass-main absolute inset-0 z-10 flex h-full min-h-0 min-w-0 text-on-surface"
 >
+  <div class="chat-panel-frame relative flex h-full min-h-0 min-w-0 flex-1">
   <div class="@container flex h-full min-h-0 min-w-0 flex-1 flex-col justify-between">
-  {#if mediaUi.dragging && chat && ready && !readOnly
+  {#if mediaUi.dragging && activeChat && ready && !readOnly
     && (mediaUi.dragChatJid === undefined || mediaUi.dragChatJid === chat.jid)}
     <DropOverlay name={chat.name} />
   {/if}
-  {#if chat && ready}
+  {#if activeChat && ready}
     <div class="conversation-top z-20 {narrowPanel ? 'mx-gutter-md' : 'mx-gutter-lg'} mt-gutter-sm flex flex-col gap-gutter-xs">
-      {#if twoPanels}
-        <div class="flex h-6 items-center justify-end">
-          {#if panelActive}
-            <span
-              data-active-panel="true"
-              class="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-primary px-2
-                font-label text-label-sm text-on-primary shadow-sm"
-            >
-              <Icon name="check_circle" class="h-3.5 w-3.5" />
-              <span>Activo</span>
-            </span>
-          {/if}
-        </div>
-      {/if}
       <header
         class="glass-float flex items-center justify-between rounded-full
           {narrowPanel ? 'gap-gutter-xs px-gutter-md' : 'gap-gutter-md px-gutter-lg'} py-gutter-sm"
       >
-        <HeaderIdentity {chat} {avatar} status={statusText}
+        <HeaderIdentity chat={chat} {avatar} status={statusText}
           online={store.presence.online === true && supportsOnlinePresence(chat.kind)} />
         <div class="flex shrink-0 items-center {narrowPanel ? 'gap-0.5' : 'gap-gutter-xs'}">
           {#if actions?.unarchive}
@@ -467,17 +459,20 @@
     {/key}
   {/if}
   </div>
-  {#if chat && ready && panelActive}
+  {#if activeChat && ready && panelActive}
     <ConversationInfo selection={chat} />
   {/if}
+  </div>
 </main>
 <ContextMenu open={moreMenu !== null} x={moreMenu?.x ?? 0} y={moreMenu?.y ?? 0}
   items={moreItems} label="Más opciones" onclose={() => (moreMenu = null)} />
 </div>
 
 <style>
-  main[data-active-panel='true'] {
-    outline: 3px solid var(--color-primary);
-    outline-offset: -3px;
+  /* El panel de información decide si flota por el ancho de SU panel (@container).
+     El contenedor es un envoltorio de conversación + información, no <main>, para
+     no convertir main en bloque contenedor de elementos position: fixed ajenos. */
+  .chat-panel-frame {
+    container-type: inline-size;
   }
 </style>

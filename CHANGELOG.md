@@ -1,5 +1,32 @@
 # Cambios
 
+## 1.6.1 — 2026-12-27
+
+### Corregido
+
+- La app se congelaba al ver la información de un chat con fotos o vídeos.
+- Con dos chats abiertos, la información aplastaba la conversación.
+- Con dos chats abiertos ya no hay borde verde ni etiqueta «Activo»; el chat activo se marca en la lista.
+- «Abrir al lado» seguía apareciendo en chats ya abiertos.
+- Al volver a un chat podía verse un instante un mensaje antes de su edición.
+- La ficha de una persona tiene su botón de cerrar, y la información abierta sobre un chat ya no deja ver el texto de detrás.
+
+### Más rápido
+
+- La lista de chats aparece antes: la primera página se pinta en cuanto llega y el resto se completa debajo sin mover lo que ya se ve.
+- La galería y los destacados cargan antes.
+- La información de chats y personas muestra primero lo guardado y se actualiza después.
+- Las comunidades se ven también sin conexión.
+- Las fotos de perfil muestran antes la que ya estaba guardada y se actualizan detrás.
+
+### Antes de actualizar desde la 1.3.0
+
+- La 1.6.0 cifra tus chats en su primer arranque y hace una copia de comprobación; puede tardar unos minutos y, al terminar, la 1.3.0 ya no puede abrir esos chats. En Linux hace falta `gnome-keyring` o KWallet. El detalle está en la entrada de la 1.6.0.
+
+### Probado
+
+- En macOS la app ya se usa con una cuenta real de WhatsApp, donde aparecieron estos fallos corregidos. Sigue sin probarse en un escritorio Linux.
+
 ## 1.6.0 — 2026-12-27
 
 Esta versión salta de la 1.3.0 a la 1.6.0: reúne los cambios preparados para las tres versiones.
@@ -9,7 +36,7 @@ Esta versión salta de la 1.3.0 a la 1.6.0: reúne los cambios preparados para l
 - **Los chats se cifran una sola vez:** la primera vez que abras la 1.6.0, la app muestra «Protegiendo tus chats…» y cifra las bases de datos con una clave nueva que guarda en el llavero del sistema. Puede tardar unos minutos; no cierres la app mientras termina.
 - **La 1.3.0 ya no podrá abrirlos:** en cuanto termina la migración, los chats quedan cifrados y la 1.3.0 no puede leerlos. Antes de actualizar conviene copiar la carpeta de datos con la app cerrada (en macOS, `~/Library/Application Support/com.whatsapp-app.desktop`; en Linux, `~/.local/share/com.whatsapp-app.desktop`).
 - **Linux necesita llavero:** para abrir los chats hace falta `gnome-keyring` o KWallet (Secret Service). Sin llavero, la app no abre los chats y ofrece **Reintentar**. El `.deb` y el `.rpm` recomiendan uno; en Arch y con el AppImage se instala a mano.
-- **Sin probar todavía:** esta versión no se ha probado aún con una cuenta real de WhatsApp ni en un escritorio Linux real. El cifrado y su migración se han probado con bases sintéticas y un llavero simulado; faltan la app abierta, un apagón y un disco lleno reales.
+- **Probado en macOS:** la 1.6.0 ya se usa con una cuenta real de WhatsApp en macOS, donde aparecieron los fallos que corrige la 1.6.1. Sigue sin probarse en un escritorio Linux real. El cifrado y su migración se han probado con bases sintéticas y un llavero simulado; faltan un apagón y un disco lleno reales.
 
 ### Tus chats van cifrados
 
@@ -49,9 +76,9 @@ Esta versión salta de la 1.3.0 a la 1.6.0: reúne los cambios preparados para l
 
 ### Sin probar todavía
 
-- No se ha probado aún con una cuenta real de WhatsApp ni en un escritorio Linux real. El cifrado, la migración desde la 1.3.0 y la conversión de adjuntos fallidos se han probado con bases y archivos sintéticos, un llavero simulado y un sidecar de prueba; faltan la app abierta, un apagón, un disco lleno y un llavero real en Linux.
-- Lo visual (zoom, vistas previas de enlaces, estados desde el chat, paleta, modo presentación, dos chats, stickers, encuestas, ubicación, contactos y estados con foto) se ha probado con pruebas automáticas, el modo demo y recorridos sin ventana; faltan la revisión en pantalla y la prueba con una sesión real. El diálogo de impresión de PDF no se ha probado en Mac ni en Linux.
-- Enviar stickers, encuestas, ubicaciones, contactos y estados con foto con una cuenta real, confirmar los votos del historial con WhatsApp real y usar deshacer envío en la app abierta queda pendiente; la cola, el bloqueo y la salida se prueban con un escritor y un supervisor simulados. Las notas de voz fallidas no se conservan, y las encuestas, ubicaciones y contactos recibidos antes de la 1.6.0 no tienen datos.
+- La versión 1.6.0 ya se usa con una cuenta real de WhatsApp en macOS; los fallos encontrados se corrigen en la 1.6.1. Sigue sin probarse en un escritorio Linux real. El cifrado, la migración desde la 1.3.0 y la conversión de adjuntos fallidos se han probado con bases y archivos sintéticos, un llavero simulado y un sidecar de prueba; faltan un apagón, un disco lleno y un llavero real en Linux.
+- Lo visual (zoom, vistas previas de enlaces, estados desde el chat, paleta, modo presentación, dos chats, stickers, encuestas, ubicación, contactos y estados con foto) se ha probado con pruebas automáticas, el modo demo y recorridos sin ventana; faltan la revisión en pantalla y algunas pruebas en la app abierta. El diálogo de impresión de PDF no se ha probado en Mac ni en Linux.
+- Enviar stickers, encuestas, ubicaciones, contactos y estados con foto, confirmar los votos del historial con WhatsApp y usar deshacer envío en la app abierta queda pendiente; la cola, el bloqueo y la salida se prueban con un escritor y un supervisor simulados. Las notas de voz fallidas no se conservan, y las encuestas, ubicaciones y contactos recibidos antes de la 1.6.0 no tienen datos.
 
 ## 1.3.0 — 2026-12-25
 

@@ -63,12 +63,13 @@ type Page struct {
 	NextCursor *string `json:"next_cursor"`
 }
 type Store struct {
-	db     *sql.DB
-	readDB *sql.DB
-	readMu sync.RWMutex
-	path   string
-	key    securedb.Key
-	mu     sync.Mutex
+	indexCancel context.CancelFunc
+	db          *sql.DB
+	readDB      *sql.DB
+	readMu      sync.RWMutex
+	path        string
+	key         securedb.Key
+	mu          sync.Mutex
 	// lastMu serializa la sincronización de Chat.Last.Status y su emisión.
 	lastMu        sync.Mutex
 	receiptWrites int
@@ -76,6 +77,9 @@ type Store struct {
 
 // Close cierra las conexiones de lectura y escritura y borra la clave en memoria.
 func (s *Store) Close() error {
+	if s.indexCancel != nil {
+		s.indexCancel()
+	}
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
 	readErr := s.readDB.Close()
@@ -222,6 +226,9 @@ func (s *Store) Clear() error { return s.ClearContext(context.Background()) }
 
 // ClearContext borra los datos de la cuenta y permite cancelar el VACUUM.
 func (s *Store) ClearContext(ctx context.Context) error {
+	if s.indexCancel != nil {
+		s.indexCancel()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, e := s.db.Exec("DELETE FROM sticker_pending; DELETE FROM quick_replies; DELETE FROM poll_votes; DELETE FROM sticker_library; DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
@@ -248,6 +255,7 @@ type cursor struct {
 	A bool   `json:"a"`
 	Q string `json:"q"`
 	C bool   `json:"c,omitempty"`
+	E *bool  `json:"e"`
 }
 
 // ApplyGroupInfo guarda en un chat de grupo su pertenencia a una comunidad.
@@ -313,7 +321,7 @@ func (s *Store) List(q Query) (Page, error) {
 	var cur cursor
 	if q.Cursor != nil {
 		b, e := base64.RawURLEncoding.DecodeString(*q.Cursor)
-		if e != nil || json.Unmarshal(b, &cur) != nil || cur.J == "" || cur.F != q.Filter || cur.A != q.Archived || cur.Q != q.Query {
+		if e != nil || json.Unmarshal(b, &cur) != nil || cur.J == "" || cur.E == nil || cur.F != q.Filter || cur.A != q.Archived || cur.Q != q.Query {
 			return result, errors.New("invalid cursor")
 		}
 	}
@@ -322,6 +330,7 @@ func (s *Store) List(q Query) (Page, error) {
 		return result, e
 	}
 	searching := strings.TrimSpace(q.Query) != ""
+	searchTerm := folded(q.Query)
 	var all []Chat
 	for rows.Next() {
 		var b []byte
@@ -391,7 +400,7 @@ func (s *Store) List(q Query) (Page, error) {
 				continue
 			}
 		}
-		if c.Archived != q.Archived || !strings.Contains(folded(c.Name), folded(q.Query)) {
+		if c.Archived != q.Archived || q.Query != "" && !strings.Contains(folded(c.Name), searchTerm) {
 			continue
 		}
 		if filter == "unread" && c.Unread == 0 || filter == "favorites" && !c.Favorite || filter == "groups" && c.Kind != "group" {
@@ -413,6 +422,10 @@ func (s *Store) List(q Query) (Page, error) {
 		key := Chat{
 			JID: cur.J, Pinned: cur.P, Last: &Last{Timestamp: cur.T}, ContactOnly: cur.C,
 		}
+		if *cur.E {
+			key.Kind = "group"
+			key.Last = nil
+		}
 		i := 0
 		for i < len(all) && !before(key, all[i]) {
 			i++
@@ -422,9 +435,7 @@ func (s *Store) List(q Query) (Page, error) {
 	if len(all) > q.Limit {
 		all = all[:q.Limit]
 		last := all[len(all)-1]
-		b, _ := json.Marshal(cursor{
-			last.Pinned, stamp(last), last.JID, q.Filter, q.Archived, q.Query, last.ContactOnly,
-		})
+		b, _ := json.Marshal(makeChatCursor(last, q))
 		v := base64.RawURLEncoding.EncodeToString(b)
 		result.NextCursor = &v
 	}
