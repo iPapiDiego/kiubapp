@@ -35,7 +35,8 @@ Es un proyecto personal: no hay plazo de respuesta garantizado ni recompensas.
 
 ## Límites ya conocidos
 
-- `session.db` y `chats.db` **no están cifradas**. El PIN bloquea la interfaz, no cifra el disco.
+- `session.db` y `chats.db` se cifran en disco con Adiantum mediante `ncruces/go-sqlite3` (Go sin CGO) y una clave de 32 bytes guardada en el llavero del sistema (`com.whatsapp-app.desktop`, cuenta `data-key`); las copias de adjuntos fallidos se cifran con ChaCha20-Poly1305. La caché multimedia, las vistas previas pendientes (`wa-media/staged`) y los avatares (`avatars/`) **no** se cifran. En Linux hace falta un servicio Secret Service (`gnome-keyring` o KWallet); sin él la app no abre los chats y no sigue en claro.
+- El cifrado da confidencialidad, pero **Adiantum no detecta manipulación** de los archivos. No protege a quien ya controla tu cuenta del equipo con el llavero abierto y la app en marcha. Si se pierde la clave del llavero, los chats cifrados no se pueden leer y hay que **Vincular de nuevo** (aparta los datos sin borrarlos; cerrar sesión borra esa carpeta). El PIN bloquea la interfaz, no cifra el disco.
 - Los instaladores de macOS no están notarizados; sin certificado propio se firman *ad hoc*.
 - Es un cliente **no oficial**: usarlo puede tener riesgo para la cuenta.
 

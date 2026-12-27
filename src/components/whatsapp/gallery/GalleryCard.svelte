@@ -189,6 +189,7 @@
 
 <button
   bind:this={cardEl}
+  data-private
   type="button"
   aria-label={label}
   aria-haspopup={selectionMode ? undefined : 'dialog'}

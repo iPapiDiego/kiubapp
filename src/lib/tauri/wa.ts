@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
-  AttachmentKind, AttachmentPickResult, ChatsListParams, ChatsListResult, WaStateEvent,
+  AttachmentKind, AttachmentPickResult, ChatsListParams, ChatsListResult, SetDropTargetArgs,
+  SetSplitPanelsArgs, WaStateEvent,
 } from '../../types/wa';
 import { readReadReceipts } from '../../scripts/receipts-preference';
 import { isTauriRuntime } from '../platform';
@@ -85,6 +86,16 @@ export const waOpenOfficialCall = (): Promise<boolean> => invoke('wa_open_offici
 
 /** Descarta el lote de adjuntos; no toca los que esperan reintento. */
 export const waClearDropped = (active?: boolean, batchId?: string, chatJid?: string | null): Promise<void> => invoke('wa_clear_dropped', { active, batchId, chatJid });
+/** Chat bajo el puntero durante un arrastre (null fuera de los paneles). */
+export const waSetDropTarget = (chatJid: string | null): Promise<void> => {
+  const args: SetDropTargetArgs = { chatJid };
+  return invoke('wa_set_drop_target', args);
+};
+/** Avisa a Rust si hay dos paneles abiertos (por defecto, uno). */
+export const waSetSplitPanels = (twoPanels: boolean): Promise<void> => {
+  const args: SetSplitPanelsArgs = { twoPanels };
+  return invoke('wa_set_split_panels', args);
+};
 /** Selector múltiple: añade al lote (o crea uno) y devuelve el lote y los rechazados con su motivo. */
 export const waPickAttachments = (kind: AttachmentKind, batchId: string | null): Promise<AttachmentPickResult> => invokeAttachment('wa_pick_attachments', { kind, batchId });
 /** Lee la imagen del portapapeles tras Cmd/Ctrl+V y la suma al lote del chat activo. */
@@ -102,3 +113,7 @@ export const waChatAction = (chatJid: string, action: import('../../types/wa').C
 export const waChatInfo = (chatJid: string): Promise<import('../../types/wa').ChatInfo> => invoke('wa_chat_info', { chatJid });
 /** Foto de perfil grande en caché privada; png es null si no hay o falla. */
 export const waChatAvatarFull = (jid: string): Promise<{ png: string | null }> => invoke('wa_chat_avatar_full', { jid });
+
+/** Consulta el enlace fuera de la interfaz y devuelve un token efímero. */
+export const waLinkPreview = (url: string, requestId?: string): Promise<{ preview: import('../../types/wa').OutgoingLinkPreview | null }> => invoke('wa_link_preview', { url, requestId });
+export const waCancelLinkPreview = (requestId: string): Promise<void> => invoke('wa_cancel_link_preview', { requestId });

@@ -53,20 +53,28 @@ export function isGroupUnviewed(group: WaStatusGroup): boolean {
   return group.items.some((item) => !item.viewed);
 }
 
-export function countNewStatuses(groups: readonly WaStatusGroup[]): number {
-  return groups.filter(isGroupUnviewed).length;
+/** El sidecar guarda los estados propios como un grupo llamado «Tú». */
+export function isOwnStatusGroup(group: WaStatusGroup): boolean {
+  return group.name === 'Tú';
 }
 
-/** Separa Recientes (sin ver) y Vistos, ordenados por actividad más reciente. */
+export function countNewStatuses(groups: readonly WaStatusGroup[]): number {
+  return groups.filter((group) => !isOwnStatusGroup(group) && isGroupUnviewed(group)).length;
+}
+
+/** Separa Mi estado (propio), Recientes (sin ver) y Vistos, por actividad más reciente. */
 export function splitStatusGroups(groups: readonly WaStatusGroup[]): {
+  own: WaStatusGroup[];
   recent: WaStatusGroup[];
   viewed: WaStatusGroup[];
 } {
   const sort = (list: WaStatusGroup[]): WaStatusGroup[] =>
     [...list].sort((a, b) => latestTimestamp(b) - latestTimestamp(a));
+  const others = groups.filter((group) => !isOwnStatusGroup(group));
   return {
-    recent: sort(groups.filter(isGroupUnviewed)),
-    viewed: sort(groups.filter((group) => !isGroupUnviewed(group))),
+    own: sort(groups.filter(isOwnStatusGroup)),
+    recent: sort(others.filter(isGroupUnviewed)),
+    viewed: sort(others.filter((group) => !isGroupUnviewed(group))),
   };
 }
 
@@ -147,12 +155,16 @@ export function statusPreviewDataUrl(item: WaStatusItem): string {
 /**
  * Conserva el estado elegido mientras siga disponible. En modo real nunca
  * elige otro estado sin acción del usuario; en demo mantiene el primero.
+ * Si se abrió desde un chat (`requestedJid`), espera a que cargue esa persona
+ * y nunca salta a otra mientras siga siendo la solicitada.
  */
 export function resolveStatusSelection(
   currentJid: string | null,
   availableJids: readonly string[],
   allowAutoSelect: boolean,
+  requestedJid: string | null = null,
 ): string | null {
+  if (requestedJid !== null) return requestedJid;
   if (currentJid !== null && availableJids.includes(currentJid)) return currentJid;
   if (allowAutoSelect) return availableJids[0] ?? null;
   return null;
@@ -172,6 +184,8 @@ export interface StatusTimerInput {
   paused: boolean;
   phase: StatusContentPhase;
   composerOpen: boolean;
+  /** Hay texto a medio escribir en la respuesta: el avance queda pausado. */
+  replyDraft?: boolean;
   item: Pick<WaStatusItem, 'kind'>;
   videoDriven: boolean;
   videoDurationMs: number;
@@ -180,9 +194,27 @@ export interface StatusTimerInput {
 /** El temporizador solo corre con contenido listo, visible, desenfocado y sin compositor. */
 export function statusTimerActive(input: StatusTimerInput): boolean {
   if (!statusViewerCanRun(input.gate) || input.paused || input.composerOpen) return false;
+  if (input.replyDraft === true) return false;
   if (input.phase !== 'ready') return false;
   if (!input.videoDriven) return true;
   return Number.isFinite(input.videoDurationMs) && input.videoDurationMs > 0;
+}
+
+/** Primer estado sin ver de una persona; si ya no queda ninguno, empieza por el primero. */
+export function initialStatusIndex(items: readonly Pick<WaStatusItem, 'viewed'>[]): number {
+  const index = items.findIndex((item) => !item.viewed);
+  return index < 0 ? 0 : index;
+}
+
+export type StatusEscapeAction = 'ignore' | 'blur' | 'return';
+
+/**
+ * Decisión de Esc en Estados: sin chat de origen no hace nada; con el foco en
+ * la respuesta solo suelta el foco para conservar el texto; después vuelve.
+ */
+export function statusEscapeAction(chatOrigin: boolean, editingReply: boolean): StatusEscapeAction {
+  if (!chatOrigin) return 'ignore';
+  return editingReply ? 'blur' : 'return';
 }
 
 /** Duración del estado: la del vídeo real o 5 s para textos, fotos y demo. */
@@ -228,12 +260,17 @@ export interface StatusPosition {
   ended: boolean;
 }
 
-/** Calcula el siguiente estado entre grupos; `ended` indica fin de la lista. */
+/**
+ * Calcula el siguiente estado entre grupos; `ended` indica fin de la lista.
+ * Con `single`, abierto desde un chat, no sale de esa persona: al acabar avisa
+ * con `ended` y hacia atrás no cruza al grupo anterior.
+ */
 export function advanceStatusPosition(
   groups: readonly WaStatusGroup[],
   currentJid: string,
   index: number,
   delta: number,
+  single = false,
 ): StatusPosition | null {
   const groupIndex = groups.findIndex((group) => group.jid === currentJid);
   if (groupIndex < 0) return null;
@@ -241,6 +278,10 @@ export function advanceStatusPosition(
   const next = index + delta;
   if (next >= 0 && next < group.items.length) {
     return { jid: currentJid, index: next, ended: false };
+  }
+  if (single) {
+    if (delta > 0) return { jid: currentJid, index, ended: true };
+    return null;
   }
   if (delta > 0 && groupIndex === groups.length - 1) {
     return { jid: currentJid, index, ended: true };

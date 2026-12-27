@@ -2,16 +2,19 @@ package waclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+	"whatsapp-app/sidecar/internal/securedb"
 )
 
 // purgeLocalData borra la cuenta. Si quedan operaciones canceladas sin terminar,
-// las espera un plazo y borra otra vez lo que hayan escrito.
-func (c *Client) purgeLocalData() error {
+// las espera un plazo y borra otra vez lo que hayan escrito. Las copias
+// apartadas solo se borran cuando la persona cierra sesión.
+func (c *Client) purgeLocalData(setAside bool) error {
 	drained := c.operations.idle()
 	straggling := false
 	select {
@@ -19,25 +22,28 @@ func (c *Client) purgeLocalData() error {
 	default:
 		straggling = true
 	}
-	if err := c.purgeOnce(); err != nil || !straggling {
+	if err := c.purgeOnce(setAside); err != nil || !straggling {
 		return err
 	}
 	timer := time.NewTimer(logoutDrainTimeout)
 	defer timer.Stop()
 	select {
 	case <-drained:
-		return c.purgeOnce()
+		return c.purgeOnce(setAside)
 	case <-timer.C:
 		return nil
 	}
 }
 
-func (c *Client) purgeOnce() error {
+func (c *Client) purgeOnce(setAside bool) error {
+	if err := removeMigrationLeftovers(c.dataDir); err != nil {
+		return ErrLocalDelete
+	}
 	if err := c.clearSessionData(); err != nil {
 		return ErrLocalDelete
 	}
 	if c.chats != nil {
-		if err := c.chats.Clear(); err != nil {
+		if err := c.chats.ClearContext(c.ctx); err != nil {
 			return ErrLocalDelete
 		}
 	}
@@ -47,6 +53,49 @@ func (c *Client) purgeOnce() error {
 	if c.media != nil {
 		if err := c.media.Clear(); err != nil {
 			return ErrLocalDelete
+		}
+	}
+	if setAside {
+		if err := removeSetAsideFolders(c.dataDir); err != nil {
+			return ErrLocalDelete
+		}
+	}
+	return nil
+}
+
+// removeMigrationLeftovers borra primero las copias y diarios de la migración,
+// sin tocar las bases cifradas activas.
+func removeMigrationLeftovers(dir string) error {
+	for _, name := range []string{"session.db", "chats.db"} {
+		for _, suffix := range []string{".plain", ".encrypting"} {
+			base := filepath.Join(dir, name) + suffix
+			for _, extra := range []string{"", "-wal", "-shm", "-journal"} {
+				if err := os.Remove(base + extra); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// removeSetAsideFolders borra las copias apartadas por «vincular de nuevo»,
+// terminadas (sin-clave-*) o interrumpidas (.apartando-*).
+func removeSetAsideFolders(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || !(strings.HasPrefix(name, "sin-clave-") || strings.HasPrefix(name, ".apartando-")) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -96,6 +145,8 @@ func (c *Client) clearSessionData() error {
 	}
 	// Fuera de la transacción y sin condicionar el cierre: las filas ya están
 	// borradas; VACUUM solo elimina restos anteriores a secure_delete.
-	_, _ = c.db.ExecContext(ctx, "VACUUM")
+	vacuumCtx, cancelVacuum := context.WithTimeout(c.ctx, securedb.VacuumLimit)
+	_ = securedb.Vacuum(vacuumCtx, c.db)
+	cancelVacuum()
 	return nil
 }

@@ -1,4 +1,5 @@
 import type { Message, MessagesListResult, MessagesOlderResult, OlderStatus } from '../types/wa';
+import type { ConversationPagesHost, PagesOwnerResolver } from './conversation-controller-pages';
 import { isTauriRuntime } from '../lib/platform';
 import { waMessagesList, waMessagesOlder } from '../lib/tauri/wa';
 import { retryUntil } from './retry';
@@ -141,4 +142,64 @@ export async function runLoadOlder(host: OlderHost): Promise<void> {
   });
   if (host.isCancelled()) return;
   host.applyPhone(outcome);
+}
+
+/** Carga mensajes anteriores sobre el controlador que tenga el chat (aunque cambie de panel). */
+export function runLoadOlderInPanel(
+  host: ConversationPagesHost,
+  ownerForChat: PagesOwnerResolver,
+  options: {
+    isOnline: () => boolean;
+    demoPhase: () => OlderPhase | null;
+    mergeOlder?: (older: readonly Message[], current: readonly Message[]) => Message[];
+  },
+): () => Promise<void> {
+  return async function loadOlder(): Promise<void> {
+    if (!host.chat || host.loadingOlder) return;
+    const active = host.chat;
+    const current = host.revision;
+    const target = (): ConversationPagesHost | null => {
+      const owner = ownerForChat(active.jid) ?? host;
+      return owner.chat?.jid === active.jid && owner.revision === current ? owner : null;
+    };
+    await runLoadOlder({
+      native: host.native,
+      chatJid: active.jid,
+      nextBefore: host.nextBefore,
+      isCancelled: () => {
+        const owner = target();
+        return !owner || owner.locked;
+      },
+      getPhase: () => target()?.olderPhase ?? 'idle',
+      setPhase: (phase) => { const owner = target(); if (owner) owner.olderPhase = phase; },
+      setLoadingLocal: (loading) => { const owner = target(); if (owner) owner.loadingOlder = loading; },
+      isOnline: options.isOnline,
+      demoPhase: options.demoPhase(),
+      applyLocal: (result) => {
+        const owner = target();
+        if (!owner) return;
+        const mergeOlder = options.mergeOlder ?? mergeOlderMessages;
+        owner.messages = mergeOlder(result.messages, owner.messages);
+        owner.nextBefore = result.next_before;
+        owner.rememberActive();
+      },
+      applyPhone: (outcome) => {
+        const owner = target();
+        if (!owner) return;
+        if (outcome.phase === 'idle') {
+          if (outcome.messages.length === 0) {
+            owner.olderPhase = 'done';
+            return;
+          }
+          const mergeOlder = options.mergeOlder ?? mergeOlderMessages;
+          owner.messages = mergeOlder(outcome.messages, owner.messages);
+          owner.nextBefore = outcome.nextBefore;
+          owner.rememberActive();
+          owner.olderPhase = 'idle';
+          return;
+        }
+        owner.olderPhase = outcome.phase;
+      },
+    });
+  };
 }

@@ -38,6 +38,7 @@
     <div class="flex min-w-0 items-center gap-gutter-sm">
       <h1 class="font-headline text-headline-lg text-on-surface">Comunidades</h1>
       <span
+        data-private
         class="shrink-0 rounded-full border border-glass-specular/80 glass-tint [--glass-tint-o:60%]
           px-gutter-sm py-0.5 font-label text-label-sm tabular-nums text-primary shadow-sm"
         >{communities.length}</span
@@ -63,6 +64,7 @@
     {:else}
       {#each communities as community (community.jid)}
         <section
+          data-private
           class="glass-card flex flex-col gap-gutter-xs rounded-2xl border border-glass-specular/70 p-gutter-sm"
           aria-label={community.name}
         >

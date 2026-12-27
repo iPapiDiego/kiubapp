@@ -106,6 +106,7 @@
 >
   {#if url && native}
     <video
+      data-private
       controls
       autoplay
       playsinline
@@ -126,6 +127,7 @@
       {#if thumb}
         <img
           src={thumb}
+          data-private
           alt="Vídeo"
           draggable="false"
           use:fadeInOnce={message.id}

@@ -12,6 +12,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
         Arc, Mutex, MutexGuard, PoisonError,
     },
+    time::Instant,
 };
 
 /// Máximo de adjuntos visibles en un lote.
@@ -63,6 +64,17 @@ impl Item {
             kind,
             preview,
         })
+    }
+
+    /// Reconstruye la vista de un fallido recuperado del disco sin tocar archivos.
+    pub(super) fn stored(name: &str, kind: &'static str, size: u64, path: PathBuf) -> Self {
+        Self {
+            path,
+            name: name.into(),
+            kind,
+            size,
+            preview: None,
+        }
     }
 
     /// Guarda una imagen pegada como copia privada (`0600` dentro de `0700`) y la
@@ -196,6 +208,11 @@ pub(super) struct DropState {
     pub(super) batch_id: Option<String>,
     /// Chat en pantalla: un lote pertenece al chat donde se soltó.
     pub(super) chat: Option<String>,
+    /// Chat bajo el puntero durante el arrastre; no toca el lote al cambiar.
+    pub(super) pointer: Option<String>,
+    pub(super) two_panels: bool,
+    /// Último aviso de movimiento emitido al puente (freno de `Over`).
+    pub(super) drag_emitted: Option<Instant>,
     files: Vec<Option<Item>>,
     /// Archivos ya separados del lote que esperan turno para subir.
     queued: Vec<Outgoing>,
@@ -268,6 +285,34 @@ impl DropState {
         self.batch_rev += 1;
     }
 
+    /// Archivos que aún esperan en la bandeja.
+    pub(super) fn pending_count(&self) -> usize {
+        self.files.iter().flatten().count()
+    }
+
+    /// Hasta cuándo se puede emitir un `Over` nuevo (freno del puente).
+    pub(super) fn over_allowed(&mut self, now: Instant, min: std::time::Duration) -> bool {
+        if self
+            .drag_emitted
+            .is_some_and(|last| now.duration_since(last) < min)
+        {
+            return false;
+        }
+        self.drag_emitted = Some(now);
+        true
+    }
+
+    /// Fija el chat bajo el puntero sin vaciar el lote en espera.
+    pub(super) fn set_pointer(&mut self, chat: Option<String>) {
+        self.pointer = chat;
+    }
+    pub(super) fn set_split_panels(&mut self, two: bool) {
+        if self.two_panels != two {
+            self.pointer = None;
+            self.two_panels = two;
+        }
+    }
+
     /// Cambia la pantalla activa: otro chat descarta el lote y sus copias en curso.
     pub(super) fn set_scope(&mut self, active: bool, chat: Option<String>) {
         if active == self.active && chat == self.chat {
@@ -286,7 +331,9 @@ impl DropState {
                 <= MAX_RETRY
             && orders.iter().all(|order| {
                 let item = self.files.get(order.index).and_then(Option::as_ref);
-                seen.insert(order.index) && item.is_some_and(|item| item.kind == order.kind)
+                seen.insert(order.index)
+                    && item.is_some_and(|item| item.kind == order.kind)
+                    && self.chat.as_deref() == Some(order.chat_jid.as_str())
             });
         if !valid {
             return false;
@@ -377,6 +424,9 @@ impl DropState {
     /// Olvida lote y reintentos y borra todas las copias.
     pub(super) fn purge(&mut self) {
         self.clear_batch();
+        // `two_panels` describe la pantalla, no el lote: se conserva al bloquear.
+        self.pointer = None;
+        self.drag_emitted = None;
         self.queued.clear();
         self.retry.clear();
         // `sending` se conserva: la subida sigue y no debe recuperarse como fallida.
@@ -443,3 +493,7 @@ mod failed_state_tests;
 #[cfg(test)]
 #[path = "wa_staging_legacy_tests.rs"]
 mod legacy_tests;
+
+#[cfg(test)]
+#[path = "wa_failed_encrypted_tests.rs"]
+mod failed_encrypted_tests;

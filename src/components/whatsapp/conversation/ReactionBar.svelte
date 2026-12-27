@@ -130,6 +130,7 @@
     {#if interactive}
       <button
         type="button"
+        data-private
         aria-pressed={reaction.from_me}
         aria-label={`${reaction.from_me ? 'Quitar mi reacción' : 'Reaccionar con'} ${reaction.emoji} (${reaction.count})`}
         title={reaction.from_me ? 'Quitar mi reacción' : `Reaccionar con ${reaction.emoji}`}
@@ -143,6 +144,7 @@
       </button>
     {:else}
       <span
+        data-private
         onanimationend={onpopped}
         class="{PILL} {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
         class:reaction-pop={popped.includes(reaction.emoji)}

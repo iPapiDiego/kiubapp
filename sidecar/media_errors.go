@@ -17,6 +17,8 @@ func mediaProblem(err error) *protocol.Error {
 		return &protocol.Error{Code: "media_too_large", Message: "File too large"}
 	case errors.Is(err, media.ErrUnsupportedFormat):
 		return &protocol.Error{Code: "media_unsupported_format", Message: "Unsupported format"}
+	case errors.Is(err, waclient.ErrInvalidArgs):
+		return &protocol.Error{Code: "invalid_args", Message: "Invalid command arguments"}
 	default:
 		return &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"}
 	}

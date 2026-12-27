@@ -88,7 +88,7 @@
         size="sm"
       />
       <div class="min-w-0">
-        <p id="incoming-call-title" class="line-clamp-2 break-words font-title text-title-md">{incoming.name}</p>
+        <p id="incoming-call-title" data-private class="line-clamp-2 break-words font-title text-title-md">{incoming.name}</p>
         <p id="incoming-call-desc" class="text-body-sm text-on-surface-variant">
           {incoming.kind === 'video' ? 'Videollamada entrante' : 'Llamada de voz entrante'}.
           Contesta en tu teléfono
@@ -96,7 +96,7 @@
       </div>
     </div>
     {#if error}
-      <p role="alert" class="text-body-sm text-error">{error}</p>
+      <p role="alert" data-private class="text-body-sm text-error">{error}</p>
     {/if}
     <div class="flex flex-wrap justify-end gap-gutter-sm">
       {#if officialApp}

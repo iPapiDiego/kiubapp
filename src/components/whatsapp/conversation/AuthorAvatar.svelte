@@ -22,6 +22,7 @@
 <!-- Atajo de ratón: con teclado y lector de pantalla se usa el nombre. Tamaño fijo: cargar no mueve nada. -->
 <button
   type="button"
+  data-private
   tabindex="-1"
   aria-hidden="true"
   title={`Ver ficha de ${name}`}
@@ -31,7 +32,7 @@
   style="font-size: 11px"
 >
   {#if photo}
-    <img src={photo} alt="" decoding={isLinux() ? 'async' : 'auto'} class="h-full w-full object-cover" />
+    <img src={photo} data-private alt="" decoding={isLinux() ? 'async' : 'auto'} class="h-full w-full object-cover" />
   {:else}
     {initialsFor(name)}
   {/if}

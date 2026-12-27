@@ -65,8 +65,23 @@ pub(super) async fn send_outgoing(
     outgoing: &Outgoing,
 ) -> AppResult<Value> {
     let item = &outgoing.item;
-    validate_attachment(&item.path, item.kind).map_err(AttachmentProblem::error)?;
-    let real = item.path.canonicalize().map_err(|_| invalid())?;
+    let manager = app.state::<Arc<FailedEpochs>>().inner().clone();
+    // Un reintento de una copia guardada se descifra fuera del hilo de interfaz.
+    let opened = if manager.owns(&item.path) {
+        let manager = manager.clone();
+        let id = outgoing.client_id.clone();
+        Some(
+            tauri::async_runtime::spawn_blocking(move || manager.open_stored(&id))
+                .await
+                .map_err(|_| invalid())?
+                .ok_or_else(invalid)?,
+        )
+    } else {
+        None
+    };
+    let source = opened.as_ref().map_or(item.path.as_path(), |o| o.path());
+    validate_attachment(source, item.kind).map_err(AttachmentProblem::error)?;
+    let real = source.canonicalize().map_err(|_| invalid())?;
     let mut args = json!({
         "chat_jid": outgoing.chat_jid, "path": real.to_str().ok_or_else(invalid)?,
         "kind": item.kind, "caption": outgoing.caption, "reply_to": outgoing.reply_to,
@@ -131,6 +146,7 @@ fn copy(
 ) -> Option<FailedStoreError> {
     let id = &outgoing.client_id;
     let account = epoch(bridge)?;
+    manager.set_key(bridge.attachments_key());
     let store = manager.activate_for(&account, id, token)?;
     let generation = store.generation();
     // La limpieza es oportunista: si falla no impide conservar este adjunto.
@@ -183,6 +199,40 @@ pub(super) fn remove(app: &AppHandle, id: &str) {
     }
 }
 
+/// Un registro guardado se acepta por su ruta cifrada; los de la 1.3.0, por su archivo.
+fn listable(path: &Path, kind: &str) -> bool {
+    path.file_name() == Some("data.enc".as_ref()) || valid_attachment(path, kind)
+}
+
+/// Activa la cuenta tras el arranque y convierte en segundo plano las copias de la 1.3.0.
+fn activate_and_convert(manager: &Arc<FailedEpochs>, bridge: &WaBridge) {
+    manager.set_key(bridge.attachments_key());
+    let Some(account) = epoch(bridge) else {
+        return;
+    };
+    let Some(store) = manager.activate(&account) else {
+        return;
+    };
+    let _ = store.convert_legacy();
+}
+
+/// Lanzado por el supervisor cuando el sidecar termina de abrir el almacenamiento.
+pub(crate) fn convert_legacy_after_startup(app: &AppHandle) {
+    let Some(manager) = app
+        .try_state::<Arc<FailedEpochs>>()
+        .map(|state| state.inner().clone())
+    else {
+        return;
+    };
+    let Some(bridge) = app
+        .try_state::<Arc<WaBridge>>()
+        .map(|state| state.inner().clone())
+    else {
+        return;
+    };
+    activate_and_convert(&manager, &bridge);
+}
+
 /// Recupera los fallidos del chat abierto tras validar la cuenta y cada archivo.
 #[tauri::command]
 pub async fn wa_failed_attachments(
@@ -200,11 +250,12 @@ pub async fn wa_failed_attachments(
     let jid = chat_jid.clone();
     let out = tauri::async_runtime::spawn_blocking(move || {
         let account = epoch(&bridge)?;
+        manager.set_key(bridge.attachments_key());
         let store = manager.activate(&account)?;
         let generation = store.generation();
         let _ = store.cleanup();
         let _ = manager.cleanup_other_epochs(&account);
-        let records = store.list(valid_attachment).ok()?;
+        let records = store.list(listable).ok()?;
         let mut result = Vec::new();
         for record in records.into_iter().filter(|r| r.metadata.chat_jid == jid) {
             let id = &record.metadata.client_id;
@@ -230,13 +281,20 @@ pub async fn wa_failed_attachments(
                 _ => continue,
             };
             // Sin vista previa: la interfaz no la recibe y copiarla retendría el bloqueo.
-            if let Some(item) = Item::load(&record.path, kind, None) {
-                result.push((record.metadata, item));
-            }
+            let item = Item::stored(
+                &record.metadata.name,
+                kind,
+                record.metadata.size,
+                record.path.clone(),
+            );
+            result.push((record.metadata, item));
         }
         if store.generation() != generation || epoch(&bridge).as_deref() != Some(account.as_str()) {
             return None;
         }
+        std::thread::spawn(move || {
+            let _ = store.convert_legacy();
+        });
         Some(result)
     })
     .await
@@ -277,3 +335,7 @@ pub async fn wa_failed_attachments(
 #[cfg(test)]
 #[path = "wa_failed_status_tests.rs"]
 mod status_tests;
+
+#[cfg(test)]
+#[path = "wa_failed_extra_tests.rs"]
+mod extra_tests;

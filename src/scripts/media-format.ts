@@ -1,4 +1,5 @@
 import type { Message } from '../types/wa';
+import { richSummary } from './rich-message';
 
 export type MediaFilter = 'all' | 'image' | 'video' | 'audio' | 'document' | 'link';
 
@@ -117,6 +118,8 @@ export function fileExtension(message: Message): string {
 export function messagePreviewText(message: Message): string {
   if (message.caption) return message.caption;
   if (message.text) return message.text;
+  const rich = richSummary(message);
+  if (rich) return rich;
   if (message.media?.file_name) return message.media.file_name;
   if (message.kind === 'image') return 'Foto';
   if (message.kind === 'video') return 'Vídeo';

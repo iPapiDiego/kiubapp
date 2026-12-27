@@ -41,6 +41,7 @@
 
 <button
   type="button"
+  data-private
   aria-pressed={active}
   onclick={() => onselect(group.jid)}
   class={rowClass(active)}

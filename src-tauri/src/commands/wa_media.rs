@@ -409,9 +409,11 @@ pub async fn wa_open_document(
 #[path = "wa_staging.rs"]
 mod staging;
 pub use staging::DroppedFiles;
+#[path = "wa_drop_events.rs"]
+pub mod drop_events;
 #[path = "wa_drop.rs"]
 pub mod drop_files;
-pub use drop_files::capture_drop;
+pub use drop_events::capture_drop;
 
 #[cfg(test)]
 #[path = "wa_media_formats_tests.rs"]

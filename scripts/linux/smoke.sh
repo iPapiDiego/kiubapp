@@ -3,7 +3,9 @@
 #   docker run --rm --init -v "$PWD:/w:ro" IMAGEN bash /w/scripts/linux/smoke.sh /w/dist [appimage]
 # Elige el paquete según la distribución (.deb, .rpm o .pkg.tar.zst); con «appimage», el AppImage.
 # Instala, revisa bibliotecas y archivos de menú, abre la app 20 s con un perfil vacío
-# en Wayland sin pantalla (weston headless; no vincula ninguna cuenta) y la desinstala.
+# en Wayland sin pantalla (weston headless; no vincula ninguna cuenta) con un gnome-keyring
+# de prueba desbloqueado, comprueba que sin Secret Service la app sigue viva pero no arranca
+# el sidecar ni crea bases, y la desinstala.
 set -euo pipefail
 
 die() { echo "FALLO: $*" >&2; exit 1; }
@@ -28,11 +30,12 @@ only() {
 # Primero el paquete y después las herramientas: así no tapan dependencias que falten.
 tools() {
   case "$family" in
-    deb) apt-get install -y weston dbus procps util-linux ;;
-    rpm-dnf) dnf install -y /usr/bin/weston /usr/bin/dbus-run-session /usr/bin/pgrep /usr/bin/setpriv ;;
+    deb) apt-get install -y weston dbus procps util-linux gnome-keyring ;;
+    rpm-dnf) dnf install -y /usr/bin/weston /usr/bin/dbus-run-session /usr/bin/dbus-send \
+      /usr/bin/pgrep /usr/bin/setpriv /usr/bin/gnome-keyring-daemon ;;
     # zypper no resuelve rutas de archivo: aquí van nombres de paquete.
-    rpm-zypper) zypper -n install weston dbus-1-daemon procps util-linux ;;
-    arch) pacman -S --noconfirm --needed weston dbus procps-ng util-linux ;;
+    rpm-zypper) zypper -n install weston dbus-1-daemon dbus-1-tools procps util-linux gnome-keyring ;;
+    arch) pacman -S --noconfirm --needed weston dbus procps-ng util-linux gnome-keyring ;;
   esac
 }
 
@@ -303,14 +306,75 @@ fi
 
 # Perfil vacío. Sin GPU en el contenedor, WebKit se pinta por software.
 profile="$(mktemp -d)"
+no_keyring_home=
+weston_pid=
+runner=
+stop_runner() {
+  local attempt
+  pkill -x whatsapp-app 2>/dev/null || true
+  if [[ -n "$runner" ]]; then
+    for ((attempt = 0; attempt < 50; attempt++)); do
+      if ! kill -0 "$runner" 2>/dev/null; then break; fi
+      sleep 0.1
+    done
+    kill "$runner" 2>/dev/null || true
+    wait "$runner" 2>/dev/null || true
+    runner=
+  fi
+  for ((attempt = 0; attempt < 20; attempt++)); do
+    if ! pgrep -x whatsapp-app >/dev/null && ! pgrep -x wa-sidecar >/dev/null; then return 0; fi
+    sleep 0.1
+  done
+  pkill -KILL -x whatsapp-app 2>/dev/null || true
+  pkill -KILL -x wa-sidecar 2>/dev/null || true
+}
+cleanup() {
+  local status=$?
+  trap - EXIT INT TERM HUP
+  if [[ -n "$runner" ]]; then stop_runner; fi
+  if [[ -n "$weston_pid" ]]; then
+    kill "$weston_pid" 2>/dev/null || true
+    wait "$weston_pid" 2>/dev/null || true
+    weston_pid=
+  fi
+  if [[ -n "$profile" ]]; then rm -rf "$profile"; fi
+  if [[ -n "$no_keyring_home" ]]; then rm -rf "$no_keyring_home"; fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
 export HOME="$profile" XDG_RUNTIME_DIR="$profile/run"
 export WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1
 unset DISPLAY GDK_BACKEND WAYLAND_DISPLAY
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+keyring_helper="$script_dir/smoke-keyring.sh"
+[[ -f "$keyring_helper" ]] || die "falta el ayudante del llavero de prueba: $keyring_helper"
+
+# Bus de sesión mínimo sin directorios de servicios: nada se activa por D-Bus y el único
+# Secret Service es el gnome-keyring de prueba que arranca el ayudante.
+bus_conf="$profile/session.conf"
+cat >"$bus_conf" <<'DBUSCONF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=/tmp</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+DBUSCONF
+
 # Weston sin pantalla: Wayland puro, sin Xvfb ni XWayland. El backend se llamó
 # headless-backend.so hasta Weston 13 y headless desde Weston 14.
-weston_pid=
 start_weston() {
   local backend attempt
   for backend in headless-backend.so headless; do
@@ -333,8 +397,23 @@ if ! start_weston; then
   die 'weston no arrancó en Wayland sin pantalla'
 fi
 
-WAYLAND_DISPLAY=kiub dbus-run-session -- "${app[@]}" >"$profile/app.log" 2>&1 &
+# Gnome-keyring de prueba dentro del bus, con contraseña al azar y HOME temporal que
+# el ayudante borra al salir. Solo abre la app cuando org.freedesktop.secrets responde.
+WAYLAND_DISPLAY=kiub dbus-run-session --config-file="$bus_conf" -- \
+  bash "$keyring_helper" "$profile/keyring.ready" -- "${app[@]}" \
+  >"$profile/app.log" 2>&1 &
 runner=$!
+keyring_ready=no
+for ((attempt = 0; attempt < 150; attempt++)); do
+  if [[ -f "$profile/keyring.ready" ]]; then keyring_ready=si; break; fi
+  if ! kill -0 "$runner" 2>/dev/null; then break; fi
+  sleep 0.1
+done
+if [[ "$keyring_ready" != si ]]; then
+  tail -n 40 "$profile/app.log" || true
+  stop_runner
+  die 'el llavero de prueba no respondió (org.freedesktop.secrets) antes de abrir la app'
+fi
 sleep 20
 alive=yes
 pgrep -x whatsapp-app >/dev/null || alive=app
@@ -344,11 +423,38 @@ if [[ "$alive" != yes ]]; then
   tail -n 40 "$profile/weston.log" || true
   die "no sigue vivo tras 20 s: ${alive#yes }"
 fi
-pkill -x whatsapp-app || true
-kill "$runner" 2>/dev/null || true
-wait "$runner" 2>/dev/null || true
+stop_runner
+
+# Sin Secret Service en un perfil nuevo: la app sigue viva, el sidecar no arranca y
+# no se crea session.db ni chats.db.
+no_keyring_home="$(mktemp -d)"
+chmod 700 "$no_keyring_home"
+env -u GNOME_KEYRING_CONTROL -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME \
+  HOME="$no_keyring_home" WAYLAND_DISPLAY=kiub \
+  dbus-run-session --config-file="$bus_conf" -- "${app[@]}" \
+  >"$no_keyring_home/app.log" 2>&1 &
+runner=$!
+sleep 10
+alive=yes
+pgrep -x whatsapp-app >/dev/null || alive=app
+if pgrep -x wa-sidecar >/dev/null; then alive="$alive sidecar"; fi
+tail -n 40 "$no_keyring_home/app.log" || true
+if [[ "$alive" != yes ]]; then
+  stop_runner
+  die "sin Secret Service: ${alive#yes }"
+fi
+bases="$(find "$no_keyring_home" -type f \( -name session.db -o -name chats.db \) -print -quit 2>/dev/null || true)"
+if [[ -n "$bases" ]]; then
+  stop_runner
+  die "sin Secret Service se creó una base: ${bases#"$no_keyring_home"/}"
+fi
+stop_runner
+rm -rf "$no_keyring_home"
+no_keyring_home=
+
 kill "$weston_pid" 2>/dev/null || true
 wait "$weston_pid" 2>/dev/null || true
+weston_pid=
 
 # Sin sesión Wayland: aviso claro en español y salida ordenada, sin pánico.
 if env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY -u GDK_BACKEND \

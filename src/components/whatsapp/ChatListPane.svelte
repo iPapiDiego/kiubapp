@@ -11,10 +11,12 @@
   } from '../../scripts/chats-logic';
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../scripts/text-scale';
   import { getChatsStore } from '../../scripts/chats-store.svelte';
+  import { statusPresence } from '../../scripts/status-presence.svelte';
   import { reconcileChatSelection, resolveArchivedSelection } from '../../scripts/chats-selection';
   import {
-    chatPanelView, onChatPanelViewChange, onUnarchiveRequest, selectConversation,
-    setChatPanelView, type ChatPanelView,
+    chatPanelView, currentConversation, onChatPanelViewChange, onConversationChange,
+    onUnarchiveRequest, reconcileOpenPanels, refreshOpenConversations, selectConversation,
+    setChatPanelView, singlePanelOpen, type ChatPanelView,
   } from '../../scripts/conversation-bus';
   import ChatRow from './ChatRow.svelte';
   import ArchivedPane from './ArchivedPane.svelte';
@@ -54,6 +56,7 @@
   let menuEl = $state<HTMLDivElement | null>(null);
   let textScale = $state<TextScale>(currentTextScale());
   let sectionActive = $state(true);
+  let pendingDemoOpen = $state(false);
 
   const lists = $derived(splitArchived(store.activeChats, store.archivedChats));
   const unreadTotal = $derived(unreadTotalFor(lists.active));
@@ -91,34 +94,42 @@
     filter = next;
     resetScroll();
   }
+  const selectionFor = (chat: Chat) => ({ jid: chat.jid, name: chat.name, kind: chat.kind, archived: chat.archived });
+  const findListChat = (jid: string): Chat | null => lists.active.find((c) => c.jid === jid) ?? lists.archived.find((c) => c.jid === jid) ?? null;
   function selectChat(jid: string): void {
     activeJid = jid;
     focusedJid = jid;
     selectedContactJid = null;
+    pendingDemoOpen = false;
+    const chat = findListChat(jid);
+    selectConversation(chat ? selectionFor(chat) : null);
     scroller?.focus({ preventScroll: true });
   }
   function selectContact(jid: string): void {
     selectedContactJid = jid;
     activeJid = null;
+    pendingDemoOpen = false;
+    const contact = contactMatches.find((c) => c.jid === jid) ?? (looseContact?.jid === jid ? looseContact : null);
+    if (contact) selectConversation({ jid: contact.jid, name: contact.name, kind: 'direct' });
   }
   function openArchivedChat(jid: string): void {
     activeJid = jid;
     selectedContactJid = null;
     focusedJid = null;
+    const chat = lists.archived.find((item) => item.jid === jid) ?? null;
+    if (chat) selectConversation(selectionFor(chat));
   }
   function applyPanelView(view: ChatPanelView): void {
     menuOpen = false;
     panelView = view;
     if (view !== 'archived') {
       if (activeJid && !lists.active.some((chat) => chat.jid === activeJid)) activeJid = null;
-      return;
+    } else {
+      selectedContactJid = null; focusedJid = null;
+      activeJid = resolveArchivedSelection(null, lists.archived.map((chat) => chat.jid));
     }
-    selectedContactJid = null;
-    focusedJid = null;
-    activeJid = resolveArchivedSelection(
-      null,
-      lists.archived.map((chat) => chat.jid),
-    );
+    const chat = activeJid ? findListChat(activeJid) : null;
+    selectConversation(chat ? selectionFor(chat) : null);
   }
 
   function openArchived(): void {
@@ -195,6 +206,7 @@
       else if (event.key === 'End') focusRow(visible.length - 1);
       else if (focusedIndex < 0) focusRow(event.key === 'ArrowDown' ? 0 : visible.length - 1);
       else focusRow(focusedIndex + (event.key === 'ArrowDown' ? 1 : -1));
+      scroller?.focus({ preventScroll: true });
     } else if (event.key === 'Enter' && focusedIndex >= 0) {
       event.preventDefault();
       const target = visible[focusedIndex];
@@ -238,25 +250,16 @@
   });
 
   $effect(() => {
-    if (!sectionActive) return;
-    if (panelView === 'list' && selectedContact) {
-      selectConversation({
-        jid: selectedContact.jid,
-        name: selectedContact.name,
-        kind: 'direct',
-      });
-      return;
-    }
-    if (!activeChat) {
-      selectConversation(null);
-      return;
-    }
-    selectConversation({
-      jid: activeChat.jid,
-      name: activeChat.name,
-      kind: activeChat.kind,
-      archived: activeChat.archived,
-    });
+    const chats = [...lists.active, ...lists.archived];
+    if (store.loaded || store.archivedLoaded || chats.length > 0) reconcileOpenPanels(chats.map((chat) => chat.jid));
+    const meta = chats.map(selectionFor);
+    if (panelView === 'list' && selectedContact) meta.push({ jid: selectedContact.jid, name: selectedContact.name, kind: 'direct', archived: false });
+    refreshOpenConversations(meta);
+  });
+  $effect(() => {
+    if (!pendingDemoOpen || native || !sectionActive || !activeChat) return;
+    pendingDemoOpen = false;
+    selectConversation(selectionFor(activeChat));
   });
   $effect(() => {
     const value = query;
@@ -279,15 +282,26 @@
   });
   onMount(() => {
     const stop = store.start();
+    statusPresence.start();
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const stopPanelView = onChatPanelViewChange(applyPanelView);
+    // Al cambiar de panel activo, la lista sigue al chat activo sin reabrirlo.
+    const stopConversation = onConversationChange(() => {
+      const jid = currentConversation()?.jid ?? null;
+      if (!jid) { activeJid = null; selectedContactJid = null; return; }
+      const archived = lists.archived.some((chat) => chat.jid === jid);
+      const active = lists.active.some((chat) => chat.jid === jid);
+      if (archived) { panelView = 'archived'; activeJid = jid; selectedContactJid = null; return; }
+      if (active) { panelView = 'list'; activeJid = jid; selectedContactJid = null; return; }
+      if (looseContact?.jid === jid) { selectedContactJid = jid; activeJid = null; return; }
+      activeJid = null; selectedContactJid = null;
+    });
     const stopUnarchive = onUnarchiveRequest((jid) => {
       if (!store.unarchive(jid)) return;
       if (panelView === 'archived' && activeJid === jid) {
-        activeJid = resolveArchivedSelection(
-          null,
-          lists.archived.map((chat) => chat.jid),
-        );
+        activeJid = resolveArchivedSelection(null, lists.archived.map((chat) => chat.jid));
+        const next = activeJid ? findListChat(activeJid) : null;
+        selectConversation(next ? selectionFor(next) : null);
       }
     });
     const onLock = (event: Event): void => {
@@ -301,15 +315,18 @@
     const stopTextScale = subscribeTextScale((scale) => { textScale = scale; });
     const pane = document.querySelector<HTMLElement>('#chats-pane');
     sectionActive = Boolean(pane && !pane.hidden);
+    if (!native && singlePanelOpen()) pendingDemoOpen = true;
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
       sectionActive = detail?.section === 'chats' && detail?.panel === 'whatsapp';
+      pendingDemoOpen = sectionActive && !native && singlePanelOpen();
     };
     const onOpen = (event: Event): void => {
       const { chatJid: jid, name } = (event as CustomEvent<{ chatJid?: string; name?: string }>).detail ?? {};
       if (!jid) return;
       const archived = lists.archived.find((chat) => chat.jid === jid);
       const active = lists.active.find((chat) => chat.jid === jid);
+      pendingDemoOpen = false;
       if (!archived && !active) {
         if (!name || jid.endsWith('@g.us')) return;
         looseContact = { jid, name };
@@ -319,8 +336,8 @@
       }
       if (menuOpen) closeMenu(false);
       selectedContactJid = null;
-      if (archived) { panelView = 'archived'; activeJid = jid; focusedJid = null; }
-      else { panelView = 'list'; activeJid = jid; focusedJid = jid; }
+      if (archived) { panelView = 'archived'; activeJid = jid; focusedJid = null; selectConversation(selectionFor(archived)); }
+      else if (active) { panelView = 'list'; activeJid = jid; focusedJid = jid; selectConversation(selectionFor(active)); }
     };
     window.addEventListener('shell-lock-changed', onLock);
     window.addEventListener('shell-view-changed', onView);
@@ -328,6 +345,7 @@
     return () => {
       stop();
       stopPanelView();
+      stopConversation();
       stopUnarchive();
       stopTextScale();
       stopClock();
@@ -384,6 +402,7 @@
         {/if}
         {#if unreadTotal > 0 && !store.connecting}
           <span
+            data-private
             class="shrink-0 rounded-full border border-glass-specular/80
               glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label
               text-label-sm tabular-nums text-primary shadow-sm"
@@ -409,7 +428,7 @@
             <span class="flex items-center gap-gutter-sm">
               <Icon name="archive" class="h-[18px] w-[18px] text-primary" /><span>Archivados</span>
             </span>
-            <span class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums text-on-surface-variant">{lists.archived.length}</span>
+            <span data-private class="shrink-0 px-1.5 py-0.5 font-label text-label-sm tabular-nums text-on-surface-variant">{lists.archived.length}</span>
           </button>
         </div>
       {/if}

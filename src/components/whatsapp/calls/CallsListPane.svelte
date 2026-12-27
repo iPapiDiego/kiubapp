@@ -70,6 +70,7 @@
       <h1 class="font-headline text-headline-lg text-on-surface">Llamadas</h1>
       {#if missed > 0}
         <span
+          data-private
           class="shrink-0 rounded-full border border-error/40 bg-error-container px-gutter-sm py-0.5
             font-label text-label-sm tabular-nums text-error shadow-sm"
           >{missed} {missed === 1 ? 'perdida' : 'perdidas'}</span
@@ -132,6 +133,7 @@
         {@const missedCall = call.direction === 'missed'}
         <button
           type="button"
+          data-private
           aria-pressed={active}
           onclick={() => onselect(group.chatJid)}
           class={rowClass(active)}

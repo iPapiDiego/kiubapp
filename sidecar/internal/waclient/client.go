@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -18,14 +17,18 @@ import (
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
-	_ "modernc.org/sqlite"
+	"whatsapp-app/sidecar/internal/linkpreview"
 	"whatsapp-app/sidecar/internal/media"
+	"whatsapp-app/sidecar/internal/securedb"
 	"whatsapp-app/sidecar/internal/store"
 	chatsync "whatsapp-app/sidecar/internal/sync"
 )
 
 type Emit func(string, any)
 type Client struct {
+	fetchLinkPreview     func(context.Context, string) (*linkpreview.Preview, error)
+	previewRequests      previewRequests
+	linkPreviews         *linkpreview.Cache
 	eventEpoch           uint64
 	operations           *operationGate
 	groupAdmins          *groupAdminVerifier
@@ -88,8 +91,22 @@ func Open(dir string, emit Emit) (*Client, error) {
 
 // OpenWithCache separa la caché de multimedia de los datos de sesión.
 func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
+	return OpenWithKey(dir, cacheDir, store.TestKey(), emit)
+}
+
+// OpenWithKey opens the session and chat databases using independent derived keys.
+func OpenWithKey(dir, cacheDir string, master securedb.Key, emit Emit) (*Client, error) {
+	if master == (securedb.Key{}) {
+		return nil, securedb.ErrKey
+	}
+	defer clear(master[:])
 	if dir == "" {
 		return nil, errors.New("data directory required")
+	}
+	for _, name := range []string{"session.db", "chats.db"} {
+		if err := securedb.Check(context.Background(), filepath.Join(dir, name), master.Derive(name)); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
@@ -97,24 +114,29 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		return nil, err
 	}
+	migrationReported := false
+	hooks := securedb.Hooks{Step: func(step string) error {
+		if step == "copy" && emit != nil && !migrationReported {
+			migrationReported = true
+			emit("storage_state", map[string]any{"phase": "migrating"})
+		}
+		return nil
+	}}
+	if err := checkMigrationSpace(dir, hooks); err != nil {
+		return nil, err
+	}
 	path := filepath.Join(dir, "session.db")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	key := master.Derive("session.db")
+	if _, err := securedb.Migrate(context.Background(), path, key, hooks); err != nil {
+		clear(key[:])
+		return nil, err
+	}
+	db, err := securedb.Open(path, key, securedb.Options{WAL: true, MaxConns: 1})
+	clear(key[:])
 	if err != nil {
 		return nil, err
 	}
-	if err = f.Chmod(0600); err != nil {
-		f.Close()
-		return nil, err
-	}
-	if err = f.Close(); err != nil {
-		return nil, err
-	}
-	uri := (&url.URL{Scheme: "file", Path: path}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
-	db, err := sql.Open("sqlite", uri)
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
+
 	container := sqlstore.NewWithDB(db, "sqlite3", nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	if err = container.Upgrade(ctx); err != nil {
@@ -128,7 +150,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		db.Close()
 		return nil, err
 	}
-	chats, err := store.Open(dir)
+	chats, err := store.OpenWithKeyHooks(dir, master, hooks)
 	if err != nil {
 		cancel()
 		db.Close()
@@ -144,6 +166,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 	configureHistoryDeviceProps()
 	cli := whatsmeow.NewClient(device, nil)
 	c := &Client{operations: newOperationGate(ctx), eventEpoch: 1, state: "starting", client: &whatsmeowConnection{cli}, db: db, container: container, emitRaw: emit, ctx: ctx, cancel: cancel, unreadWake: make(chan struct{}, 1), unreadDone: make(chan struct{}), unreadLoopEnd: make(chan struct{}), unreadFlush: make(chan chan struct{}), unreadInterval: unreadInterval}
+	c.linkPreviews = linkpreview.NewCache()
 	c.groupAdmins = newGroupAdminVerifier(func(ctx context.Context, group types.JID) (*types.GroupInfo, error) {
 		cli := c.currentWA()
 		if cli == nil || !cli.IsConnected() {
@@ -186,6 +209,7 @@ func OpenWithCache(dir, cacheDir string, emit Emit) (*Client, error) {
 		return c.contactName(ctx, current, jid)
 	}}
 	c.syncer.VerifyGroupAdmin = c.verifyGroupAdmin
+	c.syncer.DecryptVote = c.decryptPollVote
 	c.syncer.Removed = func(chat, id string) { _ = mediaCache.Remove(chat, id) }
 	c.syncer.FetchGroup = c.fetchGroupInfo
 	cli.EmitAppStateEventsOnFullSync = true
@@ -397,6 +421,7 @@ func (c *Client) resumeAfterFailedLogout() {
 
 // logout cierra en WhatsApp y borra en local; el borrado ocurre aunque la red falle.
 func (c *Client) logout(timeout time.Duration) error {
+	c.linkPreviews.Clear()
 	c.stopPair()
 	if c.syncer != nil {
 		c.syncer.ClearPresence()
@@ -422,7 +447,7 @@ func (c *Client) logout(timeout time.Duration) error {
 			return ErrLocalDelete
 		}
 	}
-	if err := c.purgeLocalData(); err != nil {
+	if err := c.purgeLocalData(true); err != nil {
 		return err
 	}
 	c.replaceConnection()

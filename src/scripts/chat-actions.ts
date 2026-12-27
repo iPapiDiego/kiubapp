@@ -13,8 +13,12 @@ export interface ChatMenuHandlers {
   online: boolean;
   onopen: () => void;
   oninfo: () => void;
+  /** Solo cuando el chat tiene algún estado disponible. */
+  onstatus?: () => void;
   /** Solo cuando el menú se abrió sobre la foto de perfil. */
   onphoto?: () => void;
+  /** Abrir el chat en el segundo panel, a la derecha. */
+  onopenbeside?: () => void;
   onaction: (action: ChatActionKind, durationS: number | null) => void;
 }
 
@@ -30,6 +34,11 @@ export function chatMenuItems(chat: Chat, handlers: ChatMenuHandlers): ContextMe
   const items: ContextMenuItem[] = [
     { id: 'open', label: 'Abrir', icon: 'chat', onselect: handlers.onopen },
   ];
+  if (handlers.onopenbeside) {
+    items.push({
+      id: 'open-beside', label: 'Abrir al lado', icon: 'chat', onselect: handlers.onopenbeside,
+    });
+  }
   // El backend solo admite chat_action en directos y grupos.
   if (full) {
     items.push(
@@ -60,6 +69,9 @@ export function chatMenuItems(chat: Chat, handlers: ChatMenuHandlers): ContextMe
       : action('archive', 'Archivar', 'archive'));
   }
   items.push({ id: 'info', label: 'Ver información', icon: 'info', onselect: handlers.oninfo });
+  if (handlers.onstatus) {
+    items.unshift({ id: 'status', label: 'Ver estado', icon: 'donut_large', onselect: handlers.onstatus });
+  }
   if (handlers.onphoto) {
     items.unshift({ id: 'photo', label: 'Ver foto', icon: 'photo_library', onselect: handlers.onphoto });
   }

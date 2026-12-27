@@ -39,7 +39,7 @@
     <div class="flex min-w-0 items-center gap-gutter-md">
       <CallAvatar jid={group.chatJid} name={group.name} group={groupChat} />
       <div class="min-w-0">
-        <h2 class="truncate font-headline text-headline-md text-on-surface">{group.name}</h2>
+        <h2 data-private class="truncate font-headline text-headline-md text-on-surface">{group.name}</h2>
         <p class="truncate text-body-sm text-on-surface-variant">Se abre en la app oficial de WhatsApp</p>
       </div>
     </div>
@@ -53,12 +53,12 @@
 
   <div class="scrollbar-overlay flex min-h-0 flex-1 flex-col gap-gutter-lg overflow-y-auto p-gutter-xl">
     {#if error}
-      <p role="alert" class="rounded-xl border border-error bg-error-container/40 px-gutter-md py-gutter-sm text-body-sm text-error">
+      <p role="alert" data-private class="rounded-xl border border-error bg-error-container/40 px-gutter-md py-gutter-sm text-body-sm text-error">
         {error}
       </p>
     {/if}
     {#if status}
-      <p role="status" aria-live="polite"
+      <p role="status" aria-live="polite" data-private
         class="glass-field rounded-xl px-gutter-md py-gutter-sm text-body-sm text-primary">
         {status}
       </p>
@@ -74,7 +74,7 @@
           <Icon name="videocam" class="h-5 w-5" />
         </span>
         <div class="min-w-0">
-          <h3 class="font-title text-title-lg text-on-surface">Iniciar llamada con {first}</h3>
+          <h3 data-private class="font-title text-title-lg text-on-surface">Iniciar llamada con {first}</h3>
           <p class="text-body-sm text-on-surface-variant">
             Se abre en la app oficial de WhatsApp
           </p>
@@ -105,7 +105,7 @@
     </section>
 
     <section class="flex flex-col gap-gutter-md">
-      <h3 class="font-title text-title-lg text-on-surface">Historial reciente con {first}</h3>
+      <h3 data-private class="font-title text-title-lg text-on-surface">Historial reciente con {first}</h3>
       {#if group.calls.length === 0}
         <p class="text-body-sm text-on-surface-variant">Sin llamadas registradas.</p>
       {:else}
@@ -127,7 +127,7 @@
                     class="h-5 w-5"
                   />
                 </span>
-                <div class="min-w-0">
+                <div class="min-w-0" data-private>
                   <p class="truncate font-title text-title-md text-on-surface">
                     {callTitle(call)}
                   </p>
@@ -136,7 +136,7 @@
                   </p>
                 </div>
               </div>
-              <span class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
+              <span data-private class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
                 {formatCallDuration(call.duration_s)}
               </span>
             </article>

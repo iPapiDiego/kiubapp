@@ -68,20 +68,20 @@
     <button type="button" aria-label="Ver foto" onclick={() => void chatMediaViewer.openPhoto(target.jid, name)}
       class="h-28 w-28 overflow-hidden rounded-full border-2 border-glass-specular
         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-      <img src={photo} alt="" class="h-full w-full object-cover" />
+      <img data-private src={photo} alt="" class="h-full w-full object-cover" />
     </button>
   {:else if photo}
-    <img src={photo} alt="" class="h-28 w-28 rounded-full border-2 border-glass-specular object-cover" />
+    <img data-private src={photo} alt="" class="h-28 w-28 rounded-full border-2 border-glass-specular object-cover" />
   {:else}
-    <div aria-hidden="true" class="flex h-28 w-28 items-center justify-center rounded-full
+    <div data-private aria-hidden="true" class="flex h-28 w-28 items-center justify-center rounded-full
       bg-secondary-container font-title text-title-lg text-on-secondary-container">{initialsFor(name)}</div>
   {/if}
-  <h2 dir="auto" class="max-w-full break-words text-center font-title text-title-lg">{name}</h2>
-  {#if phone && phone !== name}<p class="select-text font-body text-body-sm text-on-surface-variant">{phone}</p>{/if}
-  {#if role}<p class="rounded-full bg-primary-container px-gutter-md font-label text-label-md text-on-primary-container">{role}</p>{/if}
+  <h2 dir="auto" data-private class="max-w-full break-words text-center font-title text-title-lg">{name}</h2>
+  {#if phone && phone !== name}<p data-private class="select-text font-body text-body-sm text-on-surface-variant">{phone}</p>{/if}
+  {#if role}<p data-private class="rounded-full bg-primary-container px-gutter-md font-label text-label-md text-on-primary-container">{role}</p>{/if}
   {#if info?.about}
-    <p dir="auto" class="max-w-full select-text whitespace-pre-wrap break-words text-center font-body text-body-md">
-      <span class="sr-only">Info: </span>{info.about}</p>
+    <p dir="auto" data-private class="max-w-full select-text whitespace-pre-wrap break-words text-center font-body text-body-md">
+      <span class="sr-only">Info: </span>{info?.about}</p>
   {/if}
   {#if failed}
     <p role="alert" class="font-body text-body-sm text-error">No se pudieron cargar sus datos.</p>

@@ -34,8 +34,13 @@ fn persists_private_copy_and_deletes_it_without_the_original() {
     fs::remove_file(&source).unwrap();
     let records = store.list(|_, _| true).unwrap();
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0].path.file_name().unwrap(), "synthetic.pdf");
-    assert_eq!(fs::read(&records[0].path).unwrap(), b"%PDF-synthetic");
+    assert_eq!(records[0].path.file_name().unwrap(), "data.enc");
+    assert_eq!(records[0].metadata.name, "synthetic.pdf");
+    assert_ne!(fs::read(&records[0].path).unwrap(), b"%PDF-synthetic");
+    assert_eq!(
+        fs::read(store.open(&metadata.client_id).unwrap().path()).unwrap(),
+        b"%PDF-synthetic"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

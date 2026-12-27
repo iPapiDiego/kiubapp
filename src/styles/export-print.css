@@ -1,0 +1,316 @@
+/*
+ * Zona de impresión de «Exportar a PDF».
+ * En pantalla está oculta; solo se pinta al imprimir la webview «shell».
+ * Fondo blanco y letra negra con cualquier tema, sin degradados ni cristal.
+ */
+
+.export-print-zone {
+  display: none;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #000000;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, Cantarell,
+    "Noto Sans", "DejaVu Sans", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.export-print-zone *,
+.export-print-zone *::before,
+.export-print-zone *::after {
+  box-sizing: border-box;
+}
+
+.export-print-zone a {
+  color: #000000;
+  text-decoration: underline;
+}
+
+.export-print-zone .export-header {
+  margin: 0 0 4mm;
+  padding-bottom: 3mm;
+  border-bottom: 1.2pt solid #000000;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.export-print-zone .export-chat-name {
+  margin: 0 0 1mm;
+  font-size: 18pt;
+  line-height: 1.2;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-date {
+  margin: 0;
+  font-size: 9.5pt;
+}
+
+.export-print-zone .export-day {
+  margin-top: 6mm;
+}
+
+.export-print-zone .export-day:first-of-type {
+  margin-top: 0;
+}
+
+.export-print-zone .export-day-label {
+  margin: 0 0 2mm;
+  padding-bottom: 1mm;
+  border-bottom: 0.8pt solid #000000;
+  font-size: 11pt;
+  line-height: 1.3;
+  font-weight: 700;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.export-print-zone .export-entry {
+  padding: 2.4mm 0;
+  border-bottom: 0.5pt solid #b8b8b8;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.export-print-zone .export-entry:last-child {
+  border-bottom: 0;
+}
+
+/* Los textos que no caben en una página sí pueden continuar en la siguiente. */
+.export-print-zone .export-entry-long {
+  break-inside: auto;
+  page-break-inside: auto;
+}
+
+.export-print-zone .export-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1mm 3mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.export-print-zone .export-author {
+  font-size: 10.5pt;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2mm;
+  font-size: 8.8pt;
+  white-space: nowrap;
+}
+
+.export-print-zone .export-forwarded,
+.export-print-zone .export-edited {
+  font-style: italic;
+}
+
+.export-print-zone .export-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.export-print-zone .export-quote {
+  margin: 1.4mm 0 0;
+  padding: 0.6mm 0 0.6mm 2.8mm;
+  border-left: 2pt solid #000000;
+  font-size: 9.3pt;
+  line-height: 1.4;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.export-print-zone .export-quote-sender {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-quote-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-photo {
+  margin: 1.6mm 0 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Foto ya descargada (vista previa 800 px u original): se reduce en el papel. */
+.export-print-zone .export-photo-local img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 60%;
+  max-width: min(60%, 95mm);
+  max-height: 70mm;
+  object-fit: contain;
+}
+
+/* Miniatura incrustada (máx. 256 px): se imprime a su tamaño natural, sin ampliar. */
+.export-print-zone .export-photo-thumb img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 70mm;
+  object-fit: contain;
+}
+
+.export-print-zone .export-media-line {
+  margin: 1.2mm 0 0;
+  font-size: 9.8pt;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-text {
+  margin-top: 1.2mm;
+  font-size: 10.5pt;
+  line-height: 1.45;
+}
+
+.export-print-zone .export-text p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  orphans: 2;
+  widows: 2;
+}
+
+.export-print-zone .export-text a {
+  color: #000000;
+  text-decoration: underline;
+}
+
+.export-print-zone .export-link {
+  margin-top: 1.4mm;
+  padding: 0.8mm 0 0.8mm 2.8mm;
+  border-left: 1.5pt solid #000000;
+  font-size: 9pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.export-print-zone .export-link-title {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-link-description,
+.export-print-zone .export-link-domain {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.export-print-zone .export-reactions {
+  margin: 1.4mm 0 0;
+  font-size: 9.3pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.export-print-zone .export-reaction {
+  display: inline-block;
+  margin-right: 2mm;
+  padding: 0 1.6mm;
+  border: 0.6pt solid #000000;
+  border-radius: 2.5mm;
+  white-space: nowrap;
+}
+
+.export-print-zone .export-footer {
+  margin-top: 6mm;
+  padding-top: 1.5mm;
+  border-top: 0.8pt solid #000000;
+  font-size: 8.8pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@page {
+  margin: 16mm 14mm;
+
+  @bottom-center {
+    content: "Página " counter(page) " de " counter(pages);
+    font-family: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+    font-size: 8.5pt;
+    color: #000000;
+  }
+}
+
+@media print {
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  #app-shell,
+  #lock-screen,
+  .prism-backdrop,
+  .mac-window-drag,
+  #presentation-indicator-root,
+  .export-screen-notice {
+    display: none !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .export-print-zone,
+  .export-print-zone * {
+    visibility: visible !important;
+  }
+
+  .export-print-zone {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .export-print-zone,
+  .export-print-zone * {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+
+  /* Si el modo presentación estuviera activo, la copia impresa sigue legible. */
+  html[data-presentation='on'] .export-print-zone,
+  html[data-presentation='on'] .export-print-zone *,
+  html[data-presentation='on'] .export-print-zone [data-private],
+  html[data-presentation='on'] .export-print-zone [data-private] * {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    opacity: 1 !important;
+  }
+}

@@ -146,6 +146,15 @@ func (s *Store) Status(jid, id string) (StatusItem, []byte, error) {
 	}
 	return item, src, err
 }
+
+// DeleteStatus quita un estado propio que se acaba de eliminar en WhatsApp.
+func (s *Store) DeleteStatus(jid, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`DELETE FROM statuses WHERE jid=? AND id=?`, jid, id)
+	return err
+}
+
 func (s *Store) GetCall(id string) (Call, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

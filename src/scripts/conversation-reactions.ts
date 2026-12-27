@@ -143,6 +143,8 @@ export interface ReactionHost {
   setMessages: (messages: Message[]) => void;
   setError: (message: string) => void;
   clearError: () => void;
+  /** Controlador que ahora tiene un chat tras intercambiar paneles. */
+  ownerFor?: (jid: string) => ReactionHost | null;
 }
 
 export type ReactionSender = (params: ReactionParams) => Promise<unknown>;
@@ -176,18 +178,22 @@ export function reactToMessage(
     tracker.finish(current.id, token);
     return;
   }
+  const ownerFor = (): ReactionHost => host.ownerFor?.(jid) ?? host;
   void send({ chat_jid: jid, message_id: current.id, emoji: wireEmoji }).then(() => {
     tracker.finish(current.id, token);
     const confirmed = tracker.confirmSuccess(current.id, token, applied);
     if (!confirmed || tracker.hasNewerPending(current.id, token)) return;
-    const latest = host.getMessages().find((item) => item.id === current.id);
+    const target = ownerFor();
+    if (!target.isCurrent(jid)) return;
+    const latest = target.getMessages().find((item) => item.id === current.id);
     if (!latest || sameReactions(latest.reactions, applied)) return;
-    host.setMessages(host.getMessages().map((item) =>
+    target.setMessages(target.getMessages().map((item) =>
       item.id === current.id ? { ...item, reactions: cloneReactions(applied) } : item,
     ));
   }).catch(() => {
     tracker.finish(current.id, token);
-    const latest = host.getMessages().find((item) => item.id === current.id);
+    const target = ownerFor();
+    const latest = target.getMessages().find((item) => item.id === current.id);
     const outcome = resolveReactionFailure(
       {
         chatJid: jid,
@@ -197,15 +203,15 @@ export function reactToMessage(
         previous: tracker.confirmedState(current.id),
       },
       tracker.latest(current.id),
-      { chatMatches: host.isCurrent(jid), reactions: latest?.reactions ?? null },
+      { chatMatches: target.isCurrent(jid), reactions: latest?.reactions ?? null },
     );
     if (outcome === 'ignore') return;
     if (outcome !== 'keep') {
-      host.setMessages(host.getMessages().map((item) =>
+      target.setMessages(target.getMessages().map((item) =>
         item.id === current.id ? { ...item, reactions: outcome.revert } : item,
       ));
     }
-    host.setError(REACTION_FAILED_ERROR);
+    target.setError(REACTION_FAILED_ERROR);
   });
 }
 

@@ -44,7 +44,7 @@
   }
 </script>
 
-<p class="whitespace-pre-wrap break-words text-pretty">
+<p data-private class="whitespace-pre-wrap break-words text-pretty">
   {#each nodes as node}
     {#if node.type === 'link' && node.href}
       <a

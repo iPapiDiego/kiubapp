@@ -13,8 +13,18 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 	defer s.mu.Unlock()
 	source, err := s.get(lid)
 	if errors.Is(err, sql.ErrNoRows) {
-		_, err = s.db.Exec(`INSERT INTO chat_aliases(lid,pn) VALUES(?,?) ON CONFLICT(lid) DO UPDATE SET pn=excluded.pn WHERE pn!=excluded.pn`, lid, pn)
-		return false, err
+		tx, e := s.db.Begin()
+		if e != nil {
+			return false, e
+		}
+		defer tx.Rollback()
+		if _, e = tx.Exec(`INSERT INTO chat_aliases(lid,pn) VALUES(?,?) ON CONFLICT(lid) DO UPDATE SET pn=excluded.pn WHERE pn!=excluded.pn`, lid, pn); e != nil {
+			return false, e
+		}
+		if e = rekeyPollVotesTx(tx, lid, pn); e != nil {
+			return false, e
+		}
+		return false, tx.Commit()
 	}
 	if err != nil {
 		return false, err
@@ -80,6 +90,9 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 	}
 	_, err = tx.Exec(`UPDATE OR IGNORE messages SET chat_jid=?,data=json_set(CAST(data AS TEXT),'$.chat_jid',?) WHERE chat_jid=?`, pn, pn, lid)
 	if err != nil {
+		return false, err
+	}
+	if err = rekeyPollVotesTx(tx, lid, pn); err != nil {
 		return false, err
 	}
 	if _, err = tx.Exec(`UPDATE OR IGNORE media_sources SET chat_jid=? WHERE chat_jid=?`, pn, lid); err != nil {

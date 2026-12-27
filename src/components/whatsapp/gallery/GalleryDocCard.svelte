@@ -31,6 +31,7 @@
 
 <button
   type="button"
+  data-private
   aria-label={label}
   aria-haspopup={selectionMode ? undefined : 'dialog'}
   aria-pressed={selectionMode ? selected : undefined}

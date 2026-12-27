@@ -4,7 +4,7 @@
 use crate::services::lock::LockService;
 use crate::services::notification_details::{write_private, Kind};
 use crate::services::notification_dnd::quiet_now;
-use crate::services::notification_state::Shared;
+use crate::services::notification_state::{content_hidden, Shared};
 use crate::services::notifications_rules::NotificationText;
 use crate::services::notifications_system::{self, Extras, Permission, SystemNotification};
 use crate::services::wa_protocol::valid_writable_chat_jid;
@@ -32,6 +32,15 @@ pub(crate) fn locked(app: &AppHandle) -> bool {
     app.try_state::<LockService>()
         .and_then(|service| service.status().ok())
         .is_none_or(|status| status.locked)
+}
+
+/// Contenido oculto ahora: preferencia, bloqueo o modo presentación.
+pub(crate) fn hides_content(app: &AppHandle, shared: &Shared) -> bool {
+    content_hidden(
+        shared.prefs().show_content,
+        locked(app),
+        shared.presentation(),
+    )
 }
 
 /// Indica si un aviso de este tipo puede mostrarse ahora.
@@ -65,8 +74,8 @@ pub(crate) fn send(app: &AppHandle, shared: &Shared, outgoing: Outgoing<'_>) {
 pub(crate) fn deliver(app: &AppHandle, shared: &Shared, outgoing: Outgoing<'_>) -> Result<(), ()> {
     let prefs = shared.prefs();
     let details = shared.details();
-    // Bloqueada o sin contenido: ni foto ni acciones, y nada identifica el chat.
-    let private = !prefs.show_content || locked(app);
+    // Bloqueada, sin contenido o en modo presentación: ni foto ni acciones.
+    let private = hides_content(app, shared);
     let choice = details.sound_for(outgoing.kind, outgoing.chat_jid.as_deref());
     let sound = (prefs.sound && !outgoing.silent)
         .then(|| {

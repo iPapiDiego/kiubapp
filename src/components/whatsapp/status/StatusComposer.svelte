@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { indicatorDialog } from '../../../scripts/presentation-layer';
   import {
     STATUS_COLORS,
     statusPostError,
@@ -48,6 +49,7 @@
 </script>
 
 <dialog
+  {@attach indicatorDialog}
   bind:this={dialogEl}
   aria-labelledby="status-composer-title"
   aria-modal="true"

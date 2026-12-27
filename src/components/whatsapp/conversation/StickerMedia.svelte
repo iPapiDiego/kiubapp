@@ -132,6 +132,7 @@
     >
       <img
         src={image}
+        data-private
         alt={alt}
         draggable="false"
         use:fadeInOnce={message.id}

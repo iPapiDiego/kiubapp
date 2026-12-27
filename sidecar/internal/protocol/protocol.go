@@ -17,21 +17,26 @@ import (
 const MaxLine = 1 << 20
 
 type Command struct {
-	V            int             `json:"v"`
-	ID           string          `json:"id"`
-	Cmd          string          `json:"cmd"`
-	Args         json.RawMessage `json:"args"`
-	Phone        string          `json:"-"`
-	List         store.Query     `json:"-"`
-	JID          string          `json:"-"`
-	Conversation Conversation    `json:"-"`
-	Media        MediaArgs       `json:"-"`
-	F5           F5Args          `json:"-"`
-	Chat         ChatArgs        `json:"-"`
-	People       PeopleArgs      `json:"-"`
-	Forward      ForwardArgs     `json:"-"`
-	Action       ActionArgs      `json:"-"`
-	Draft        store.Draft     `json:"-"`
+	V                int                   `json:"v"`
+	ID               string                `json:"id"`
+	Cmd              string                `json:"cmd"`
+	Args             json.RawMessage       `json:"args"`
+	PreviewRequestID string                `json:"-"`
+	URL              string                `json:"-"`
+	Phone            string                `json:"-"`
+	List             store.Query           `json:"-"`
+	JID              string                `json:"-"`
+	Conversation     Conversation          `json:"-"`
+	Media            MediaArgs             `json:"-"`
+	F5               F5Args                `json:"-"`
+	Chat             ChatArgs              `json:"-"`
+	People           PeopleArgs            `json:"-"`
+	Forward          ForwardArgs           `json:"-"`
+	Action           ActionArgs            `json:"-"`
+	Draft            store.Draft           `json:"-"`
+	QuickReply       store.QuickReplyInput `json:"-"`
+	QuickReplyIDs    []string              `json:"-"`
+	Send             SendArgs              `json:"-"`
 }
 type Error struct {
 	Code    string `json:"code"`
@@ -71,6 +76,21 @@ func Parse(line []byte) (Command, *Error) {
 		if len(args) != 0 {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
+	case "link_preview":
+		if len(args) < 1 || len(args) > 2 || json.Unmarshal(args["url"], &c.URL) != nil || len(c.URL) == 0 || len(c.URL) > 2048 {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+		if raw, ok := args["request_id"]; ok {
+			if json.Unmarshal(raw, &c.PreviewRequestID) != nil || !validPreviewRequestID(c.PreviewRequestID) {
+				return c, fault("invalid_args", "Invalid command arguments")
+			}
+		} else if len(args) != 1 {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "link_preview_cancel":
+		if len(args) != 1 || json.Unmarshal(args["request_id"], &c.PreviewRequestID) != nil || !validPreviewRequestID(c.PreviewRequestID) {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
 	case "pair_phone":
 		if len(args) != 1 || json.Unmarshal(args["phone"], &c.Phone) != nil || !phonePattern.MatchString(c.Phone) {
 			return c, fault("invalid_args", "Invalid command arguments")
@@ -92,6 +112,16 @@ func Parse(line []byte) (Command, *Error) {
 	case "draft_get", "draft_put", "draft_delete":
 		var ok bool
 		c.Draft, ok = parseDraft(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "quick_replies_list":
+		if len(args) != 0 {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "quick_reply_save", "quick_reply_delete", "quick_reply_order":
+		var ok bool
+		c.QuickReply, c.QuickReplyIDs, ok = parseQuickReply(c.Cmd, c.Args)
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
@@ -135,7 +165,13 @@ func Parse(line []byte) (Command, *Error) {
 		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
-	case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "calls_chat", "call_reject":
+	case "send_poll", "vote_poll", "send_location", "contacts_preview", "send_contacts", "sticker_list", "sticker_open", "sticker_import", "sticker_set_saved", "sticker_save_message", "send_sticker", "retry_message":
+		var ok bool
+		c.Send, ok = parseSend(c.Cmd, c.Args)
+		if !ok {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "calls_chat", "call_reject", "status_post_photo", "status_privacy", "status_delete":
 		var ok bool
 		c.F5, ok = parseF5(c.Cmd, c.Args)
 		if !ok {

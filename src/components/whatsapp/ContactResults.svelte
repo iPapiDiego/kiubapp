@@ -21,6 +21,7 @@
       {#each contacts as contact (contact.jid)}
         <button
           type="button"
+          data-private
           onclick={() => onselect(contact.jid)}
           class="flex w-full select-none items-center gap-gutter-md rounded-lg border p-gutter-sm
             text-left transition-colors duration-state-change

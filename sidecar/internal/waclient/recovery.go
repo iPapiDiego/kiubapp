@@ -73,6 +73,9 @@ func (c *Client) reconcileNewsletters(ctx context.Context, cli *whatsmeow.Client
 	}
 }
 func (c *Client) reconcileContacts(ctx context.Context, cli *whatsmeow.Client) {
+	if cli == nil || cli.Store == nil || cli.Store.Contacts == nil {
+		return
+	}
 	contacts, err := cli.Store.Contacts.GetAllContacts(ctx)
 	if err != nil {
 		return
@@ -173,14 +176,19 @@ func (c *Client) reconcileWith(jid types.JID, name string, settings types.LocalC
 }
 
 func (c *Client) contactName(ctx context.Context, cli *whatsmeow.Client, jid types.JID) string {
+	if cli == nil || cli.Store == nil || cli.Store.ID == nil || cli.Store.Contacts == nil {
+		return ""
+	}
 	ids := []types.JID{jid}
-	if jid.Server == types.HiddenUserServer {
-		if pn, err := cli.Store.LIDs.GetPNForLID(ctx, jid); err == nil && !pn.IsEmpty() {
-			ids = append(ids, pn)
-		}
-	} else if jid.Server == types.DefaultUserServer {
-		if lid, err := cli.Store.LIDs.GetLIDForPN(ctx, jid); err == nil && !lid.IsEmpty() {
-			ids = append(ids, lid)
+	if cli.Store.LIDs != nil {
+		if jid.Server == types.HiddenUserServer {
+			if pn, err := cli.Store.LIDs.GetPNForLID(ctx, jid); err == nil && !pn.IsEmpty() {
+				ids = append(ids, pn)
+			}
+		} else if jid.Server == types.DefaultUserServer {
+			if lid, err := cli.Store.LIDs.GetLIDForPN(ctx, jid); err == nil && !lid.IsEmpty() {
+				ids = append(ids, lid)
+			}
 		}
 	}
 	var infos []types.ContactInfo

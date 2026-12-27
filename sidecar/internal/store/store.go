@@ -2,13 +2,11 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/url"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -17,7 +15,7 @@ import (
 
 	"go.mau.fi/whatsmeow/types"
 	"golang.org/x/text/unicode/norm"
-	_ "modernc.org/sqlite"
+	"whatsapp-app/sidecar/internal/securedb"
 )
 
 type Last struct {
@@ -69,86 +67,21 @@ type Store struct {
 	readDB *sql.DB
 	readMu sync.RWMutex
 	path   string
-	uri    string
+	key    securedb.Key
 	mu     sync.Mutex
 	// lastMu serializa la sincronización de Chat.Last.Status y su emisión.
 	lastMu        sync.Mutex
 	receiptWrites int
 }
 
-// Open crea una base privada y aplica las migraciones idempotentes.
-func Open(dir string) (*Store, error) {
-	p := filepath.Join(dir, "chats.db")
-	f, e := os.OpenFile(p, os.O_CREATE|os.O_RDWR, 0600)
-	if e != nil {
-		return nil, e
-	}
-	e = f.Chmod(0600)
-	if e != nil {
-		f.Close()
-		return nil, e
-	}
-	if e = f.Close(); e != nil {
-		return nil, e
-	}
-	uri := (&url.URL{Scheme: "file", Path: p}).String() + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
-	db, e := sql.Open("sqlite", uri)
-	if e != nil {
-		return nil, e
-	}
-	db.SetMaxOpenConns(1)
-	if _, e = db.Exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL`); e != nil {
-		db.Close()
-		return nil, e
-	}
-	_, e = db.Exec(draftSchema + `CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL);`)
-	if e != nil {
-		db.Close()
-		return nil, e
-	}
-	s := &Store{db: db, path: p, uri: uri}
-	if e = s.migrateMessages(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	if e = s.migrateF5(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	if e = s.migrateCalls(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	if e = s.migratePinned(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	if e = s.migrateHistoryPending(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	if e = s.migrateActions(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	if e = s.repairAllPreviews(); e != nil {
-		db.Close()
-		return nil, e
-	}
-	readDB, e := sql.Open("sqlite", uri)
-	if e != nil {
-		db.Close()
-		return nil, e
-	}
-	readDB.SetMaxOpenConns(4)
-	s.readDB = readDB
-	return s, nil
-}
+// Close cierra las conexiones de lectura y escritura y borra la clave en memoria.
 func (s *Store) Close() error {
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
 	readErr := s.readDB.Close()
-	if err := s.db.Close(); err != nil {
+	err := s.db.Close()
+	clear(s.key[:])
+	if err != nil {
 		return err
 	}
 	return readErr
@@ -276,21 +209,26 @@ func (s *Store) Delete(jid string) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, q := range []string{"DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
+	for _, q := range []string{"DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM poll_votes WHERE chat_jid=?", "DELETE FROM sticker_pending WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
 		if _, err = tx.Exec(q, jid); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
-func (s *Store) Clear() error {
+
+// Clear vacía los datos de la cuenta con el plazo máximo del VACUUM.
+func (s *Store) Clear() error { return s.ClearContext(context.Background()) }
+
+// ClearContext borra los datos de la cuenta y permite cancelar el VACUUM.
+func (s *Store) ClearContext(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
+	_, e := s.db.Exec("DELETE FROM sticker_pending; DELETE FROM quick_replies; DELETE FROM poll_votes; DELETE FROM sticker_library; DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
 	if e != nil {
 		return e
 	}
-	return s.resetWAL()
+	return s.resetWAL(ctx)
 }
 func folded(x string) string {
 	var b strings.Builder

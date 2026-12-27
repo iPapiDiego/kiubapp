@@ -63,8 +63,8 @@ func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Ar
 		return c.chats.ChatCalls(c.syncer.Canonical(jid).String())
 	}
 	cli := c.currentWA()
-	if cli == nil || !cli.IsConnected() {
-		return nil, errors.New("unavailable")
+	if cli == nil || !cli.IsConnected() || cli.Store == nil {
+		return nil, ErrOffline
 	}
 	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 	defer cancel()
@@ -120,6 +120,15 @@ func (c *Client) f5Operation(parent context.Context, cmd string, a protocol.F5Ar
 		return c.replyStatus(ctx, cli, a)
 	case "status_post_text":
 		return c.postStatus(ctx, cli, own, a)
+	case "status_post_photo":
+		photoCtx, cancelPhoto := context.WithTimeout(parent, 2*time.Minute)
+		defer cancelPhoto()
+		net := &mediaNet{own: own, upload: cli.Upload, send: cli.SendMessage}
+		return c.postStatusPhoto(photoCtx, a, net)
+	case "status_privacy":
+		return c.statusPrivacy(ctx, cli)
+	case "status_delete":
+		return c.deleteStatus(ctx, cli, *a.ID)
 	case "call_reject":
 		call, err := c.chats.GetCall(*a.CallID)
 		if err != nil {

@@ -153,6 +153,11 @@ ON CONFLICT(chat_jid,id) DO UPDATE SET
 		if m.ChatJID == "" || m.ID == "" {
 			continue
 		}
+		if m.Kind == "poll" && m.Poll != nil {
+			if err = recomputePollTx(tx, m.ChatJID, m.ID, m.Poll); err != nil {
+				return out, err
+			}
+		}
 		b, err := marshalStoredMessage(m)
 		if err != nil {
 			return out, err

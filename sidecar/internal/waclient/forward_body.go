@@ -129,6 +129,10 @@ func textCopy(m store.Message, thumb []byte) *waE2E.Message {
 		body.Title = proto.String(m.Link.Title)
 		body.Description = proto.String(m.Link.Description)
 		body.JPEGThumbnail = thumb
+		if m.Link.Width > 0 && m.Link.Height > 0 {
+			body.ThumbnailWidth = proto.Uint32(uint32(m.Link.Width))
+			body.ThumbnailHeight = proto.Uint32(uint32(m.Link.Height))
+		}
 	}
 	return &waE2E.Message{ExtendedTextMessage: body}
 }

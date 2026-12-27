@@ -71,6 +71,9 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 		if err != nil {
 			return map[string]any{"png": nil}, nil
 		}
+		if m.Kind == "text" && m.Link != nil && source.GetExtendedTextMessage() != nil {
+			return map[string]any{"png": media.LinkThumbnail(thumbnail(source))}, nil
+		}
 		return map[string]any{"png": media.Thumbnail(thumbnail(source))}, nil
 	}
 	conn := c.currentWA()
@@ -106,6 +109,9 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 			info, err := os.Stat(path)
 			if err != nil {
 				return nil, errors.New("cache unavailable")
+			}
+			if m.Kind == "sticker" {
+				c.noteStickerPath(path)
 			}
 			return c.mediaResult(chat, m.ID, m.Media.MIME, path, info.Size()), nil
 		}
@@ -180,6 +186,9 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 			return nil, err
 		}
 		c.emit("media_progress", map[string]any{"chat_jid": chat, "message_id": m.ID, "received": size, "total": size})
+		if m.Kind == "sticker" {
+			c.noteStickerPath(path)
+		}
 		return c.mediaResult(chat, m.ID, m.Media.MIME, path, size), nil
 	}
 	return nil, errors.New("unknown command")

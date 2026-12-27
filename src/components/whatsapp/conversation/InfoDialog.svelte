@@ -23,7 +23,7 @@
   {:else if !info}
     <p role="status">Cargando…</p>
   {:else}
-    <p><strong>Enviado:</strong> {infoTime(info.sent_at)}</p>
+    <p data-private><strong>Enviado:</strong> {infoTime(info.sent_at)}</p>
     {#if info.entries.length === 0}
       <p class="text-on-surface-variant">
         {info.complete
@@ -37,7 +37,7 @@
       {#each sections as section (section.title)}
         <section aria-label={section.title}>
           <p class="font-label text-primary">{section.title}{info.group ? ` (${section.rows.length})` : ''}</p>
-          <dl class="m-0">
+          <dl class="m-0" data-private>
             {#each section.rows as row, index (index)}
               <div class="flex flex-wrap justify-between gap-x-gutter-md py-0.5">
                 <dt class="min-w-0 truncate" dir="auto">{row.name}</dt>

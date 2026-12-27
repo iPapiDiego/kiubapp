@@ -10,6 +10,7 @@
 
 <div class="flex justify-center">
   <span
+    data-private
     class="glass-chip inline-flex items-center gap-gutter-xs rounded-full px-gutter-md
       py-gutter-xs font-label text-label-sm text-on-surface"
   >

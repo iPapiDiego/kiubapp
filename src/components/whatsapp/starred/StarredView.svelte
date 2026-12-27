@@ -228,6 +228,7 @@
       <div class="flex min-w-0 items-center gap-gutter-sm">
         <h1 class="font-headline text-headline-lg text-on-surface">Destacados</h1>
         <span
+          data-private
           class="shrink-0 rounded-full border border-glass-specular/80
             glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
             tabular-nums text-primary shadow-sm"
@@ -273,6 +274,7 @@
         {@const active = senderJid === item.senderJid}
         <button
           type="button"
+          data-private
           aria-pressed={active}
           onclick={() => {
             senderJid = item.senderJid;
@@ -320,6 +322,7 @@
       </div>
       {#if activeSummary}
         <span
+          data-private
           class="hidden shrink-0 rounded-full border border-glass-specular/80
             glass-tint [--glass-tint-o:60%] px-gutter-sm py-0.5 font-label text-label-sm
             text-primary shadow-sm xl:inline-flex"

@@ -30,7 +30,7 @@
           onchange={() => ontoggle(chat)}
         />
         <Icon name={chat.jid.endsWith('@g.us') ? 'groups' : 'person'} class="h-5 w-5 shrink-0 text-on-surface-variant" />
-        <span class="min-w-0 flex-1 truncate font-body text-on-surface" dir="auto">{chat.name}</span>
+        <span data-private class="min-w-0 flex-1 truncate font-body text-on-surface" dir="auto">{chat.name}</span>
       </label>
     {/each}
   </fieldset>

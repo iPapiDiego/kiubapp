@@ -114,9 +114,9 @@
 
 {#snippet body()}
   {#if thumb}
-    <img src={thumb} alt="" class="quote-thumb" />
+    <img src={thumb} data-private alt="" class="quote-thumb" />
   {/if}
-  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+  <span data-private class="flex min-w-0 flex-1 flex-col gap-0.5">
     <span class="quote-sender truncate font-label text-primary">{content.sender}</span>
     {#if content.type}
       <span class="quote-line flex min-w-0 items-center gap-1 font-label">
@@ -139,7 +139,7 @@
     type="button"
     aria-label="Ir al mensaje citado"
     title="Ir al mensaje citado"
-    onclick={() => quotedId && requestMessageJump(quotedId)}
+    onclick={() => quotedId && (chatJid ? requestMessageJump(quotedId, chatJid) : requestMessageJump(quotedId))}
     class="quote-frame quote-button"
   >
     {@render body()}
@@ -150,7 +150,7 @@
   <!-- El nombre lleva su propio botón encima: no se pueden anidar. -->
   <div class="relative">
     {@render jump()}
-    <button type="button" class="quote-author {thumb ? 'with-thumb' : ''}" aria-label={`Ver ficha de ${content.sender}`}
+    <button type="button" data-private class="quote-author {thumb ? 'with-thumb' : ''}" aria-label={`Ver ficha de ${content.sender}`}
       onclick={() => openPerson(author, content.sender, chatJid)}>{content.sender}</button>
   </div>
 {:else if quotedId}

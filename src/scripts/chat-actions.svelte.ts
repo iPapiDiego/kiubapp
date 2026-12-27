@@ -7,6 +7,7 @@ import type { Message } from '../types/wa';
 import { onAccountChange } from './account-reset';
 import { editableText } from './action-rules';
 import { messagePreview } from './conversation-logic';
+import { currentConversation } from './conversation-bus';
 import { announce } from './forward.svelte';
 import { messageSelection } from './message-selection.svelte';
 
@@ -19,6 +20,7 @@ let dialog = $state.raw<ActionDialog | null>(null);
 let editing = $state.raw<Message | null>(null);
 let permissions = $state.raw<ChatPermissions>({ admin: false, can_pin: false });
 let pinnedId = $state<string | null>(null);
+let pinnedByChat = $state<Record<string, string | null>>({});
 /** Grupo cuyos permisos están cargados, y el que se está consultando. */
 let permissionsJid = $state<string | null>(null);
 let loadingJid: string | null = null;
@@ -44,9 +46,28 @@ async function remove(message: Message, scope: DeleteScope): Promise<void> {
 export const chatActions = {
   get dialog() { return dialog; },
   get editing() { return editing; },
+  /** Edición en curso si es de este chat; el compositor de otro panel no la ve. */
+  editingFor(jid: string): Message | null {
+    return editing && editing.chat_jid === jid ? editing : null;
+  },
   get permissions() { return permissions; },
-  get pinnedId() { return pinnedId; },
-  setPinned(id: string | null): void { pinnedId = id; },
+  get pinnedId() {
+    const activeJid = currentConversation()?.jid;
+    if (activeJid) {
+      const stored = pinnedByChat[activeJid];
+      if (stored !== undefined) return stored;
+    }
+    return pinnedId;
+  },
+  pinnedFor(jid: string): string | null { return pinnedByChat[jid] ?? null; },
+  setPinned(id: string | null, jid?: string | null): void {
+    if (jid) {
+      pinnedByChat = { ...pinnedByChat, [jid]: id };
+      const activeJid = currentConversation()?.jid;
+      if (activeJid && activeJid !== jid) return;
+    }
+    pinnedId = id;
+  },
   /** Aún no se sabe qué permite este chat. */
   permissionsPending(jid: string): boolean { return isGroup(jid) && permissionsJid !== jid; },
   /**
@@ -78,10 +99,13 @@ export const chatActions = {
   startEdit(message: Message): void { editing = message; },
   cancelEdit(): void { editing = null; },
   /** Devuelve falso si no se pudo: el redactor conserva lo escrito. */
-  async saveEdit(text: string): Promise<boolean> {
-    const message = editing;
+  async saveEdit(text: string, jid?: string | null): Promise<boolean> {
+    const message = jid ? (editing && editing.chat_jid === jid ? editing : null) : editing;
     if (!message) return false;
-    if (!text.trim() || text === editableText(message)) { editing = null; return true; }
+    if (!text.trim() || text === editableText(message)) {
+      if (editing?.id === message.id) editing = null;
+      return true;
+    }
     try {
       if (isTauriRuntime()) {
         await waEditMessage({
@@ -135,6 +159,7 @@ export const chatActions = {
     dialog = null;
     editing = null;
     pinnedId = null;
+    pinnedByChat = {};
     permissionRequest += 1;
     permissionsJid = null;
     loadingJid = null;

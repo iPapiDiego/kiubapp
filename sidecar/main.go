@@ -8,21 +8,33 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"syscall"
 
 	"whatsapp-app/sidecar/internal/protocol"
+	"whatsapp-app/sidecar/internal/store"
 	"whatsapp-app/sidecar/internal/waclient"
 )
 
 func main() {
+	syscall.Umask(0o077)
 	dir := flag.String("data-dir", "", "private session directory")
 	cacheDir := flag.String("cache-dir", "", "private media cache")
+	keyFD := flag.Int("key-fd", -1, "inherited key descriptor")
 	flag.Parse()
 	w := protocol.NewWriter(os.Stdout)
-	client, err := waclient.OpenWithCache(*dir, *cacheDir, func(event string, data any) { _ = w.Event(event, data) })
+	key, err := readKeyFD(*keyFD)
 	if err != nil {
+		_ = w.Event("storage_state", map[string]any{"phase": "error", "code": storageErrorCode(err)})
+		os.Exit(1)
+	}
+	client, err := waclient.OpenWithKey(*dir, *cacheDir, key, func(event string, data any) { _ = w.Event(event, data) })
+	clear(key[:])
+	if err != nil {
+		_ = w.Event("storage_state", map[string]any{"phase": "error", "code": storageErrorCode(err)})
 		logTechnical("error", "Could not initialize session store")
 		os.Exit(1)
 	}
+	_ = w.Event("storage_state", map[string]any{"phase": "ready"})
 	avatars := newAvatarPool(client.Avatar, filepath.Join(*dir, "avatars"), avatarWorkers)
 	defer avatars.close()
 	defer client.Close()
@@ -42,6 +54,18 @@ func main() {
 			} else {
 				_ = w.Success(command.ID, map[string]any{"epoch": epoch})
 			}
+		case "link_preview":
+			c := command
+			client.BeginLinkPreview(c.URL, c.PreviewRequestID, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
+		case "link_preview_cancel":
+			client.CancelLinkPreview(command.PreviewRequestID)
+			_ = w.Success(command.ID, empty)
 		case "status":
 			_ = w.Success(command.ID, client.StatusData())
 		case "pair_qr", "pair_phone":
@@ -60,6 +84,15 @@ func main() {
 		case "draft_get", "draft_put", "draft_delete":
 			data, err := client.Draft(command.Cmd, command.Draft)
 			if err != nil {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+			} else {
+				_ = w.Success(command.ID, data)
+			}
+		case "quick_replies_list", "quick_reply_save", "quick_reply_delete", "quick_reply_order":
+			data, err := client.QuickReply(command.Cmd, command.QuickReply, command.QuickReplyIDs)
+			if errors.Is(err, store.ErrQuickReplyFull) {
+				_ = w.Failure(command.ID, &protocol.Error{Code: "quick_reply_full", Message: store.ErrQuickReplyFull.Error()})
+			} else if err != nil {
 				_ = w.Failure(command.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
 			} else {
 				_ = w.Success(command.ID, data)
@@ -141,13 +174,22 @@ func main() {
 					_ = w.Success(c.ID, data)
 				}
 			})
-		case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "calls_chat", "call_reject":
+		case "send_poll", "vote_poll", "send_location", "contacts_preview", "send_contacts", "sticker_list", "sticker_open", "sticker_import", "sticker_set_saved", "sticker_save_message", "send_sticker", "retry_message":
+			c := command
+			client.BeginSend(c.Cmd, c.Send, func(data any, err error) {
+				if err != nil {
+					_ = w.Failure(c.ID, mediaProblem(err))
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			})
+		case "profile_get", "profile_qr", "profile_qr_revoke", "profile_set_name", "profile_set_about", "profile_set_photo", "statuses_list", "status_seen", "status_reply", "status_post_text", "communities_list", "calls_list", "calls_chat", "call_reject", "status_post_photo", "status_privacy", "status_delete":
 			c := command
 			client.BeginF5(c.Cmd, c.F5, func(data any, err error) {
 				if errors.Is(err, waclient.ErrUnsupported) {
 					_ = w.Failure(c.ID, &protocol.Error{Code: "unsupported", Message: "Unsupported operation"})
 				} else if err != nil {
-					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+					_ = w.Failure(c.ID, mediaProblem(err))
 				} else {
 					_ = w.Success(c.ID, data)
 				}

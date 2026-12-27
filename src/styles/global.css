@@ -14,6 +14,8 @@
 @import "./motion-panels.css";
 @import "./accent.css";
 @import "./linux.css";
+@import "./presentation.css";
+@import "./export-print.css";
 
 :root {
   --color-storage-photos: #0b2e66;

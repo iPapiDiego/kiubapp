@@ -362,6 +362,11 @@ func finalizePreview(out *classifiedMessage) {
 			return
 		}
 	}
+	if out.Kind == "poll" || out.Kind == "location" || out.Kind == "contact" {
+		poll, location, contacts := richFields(out.Core)
+		out.Preview = store.PreviewMessage(store.Message{Kind: out.Kind, Poll: poll, Location: location, Contacts: contacts})
+		return
+	}
 	if out.Kind != "" {
 		out.Preview = store.KindLabel(out.Kind)
 		return

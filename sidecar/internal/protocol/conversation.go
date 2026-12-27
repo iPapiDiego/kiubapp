@@ -10,16 +10,17 @@ import (
 )
 
 type Conversation struct {
-	ChatJID   string  `json:"chat_jid"`
-	Limit     *int    `json:"limit"`
-	Before    *string `json:"before"`
-	Text      *string `json:"text"`
-	ReplyTo   *string `json:"reply_to"`
-	ClientID  *string `json:"client_id"`
-	MessageID *string `json:"message_id"`
-	Emoji     *string `json:"emoji"`
-	Typing    *bool   `json:"typing"`
-	Available *bool   `json:"available"`
+	LinkPreviewToken *string `json:"link_preview_token,omitempty"`
+	ChatJID          string  `json:"chat_jid"`
+	Limit            *int    `json:"limit"`
+	Before           *string `json:"before"`
+	Text             *string `json:"text"`
+	ReplyTo          *string `json:"reply_to"`
+	ClientID         *string `json:"client_id"`
+	MessageID        *string `json:"message_id"`
+	Emoji            *string `json:"emoji"`
+	Typing           *bool   `json:"typing"`
+	Available        *bool   `json:"available"`
 	// ReplyChatJID es el grupo del mensaje citado al responder en privado (send_text).
 	ReplyChatJID *string `json:"reply_chat_jid"`
 	// Mentions son los JID mencionados al escribir en un grupo; ausente equivale a ninguno.
@@ -138,7 +139,18 @@ func parseConversation(cmd string, raw json.RawMessage) (Conversation, bool) {
 	case "mark_read":
 		return v, read && len(fields) == 1+receiptFields(v.ReadReceipts)
 	case "send_text":
-		if !write || len(fields) != 4+replyChatFields(v)+mentionFields(fields) || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) || !validSendMentions(v.ChatJID, v.Mentions) {
+		extra := 0
+		if _, present := fields["link_preview_token"]; present {
+			if v.LinkPreviewToken == nil {
+				return v, false
+			}
+			id, err := uuid.Parse(*v.LinkPreviewToken)
+			if err != nil || id.String() != *v.LinkPreviewToken {
+				return v, false
+			}
+			extra = 1
+		}
+		if !write || len(fields) != 4+replyChatFields(v)+mentionFields(fields)+extra || v.Text == nil || v.ClientID == nil || utf8.RuneCountInString(*v.Text) < 1 || utf8.RuneCountInString(*v.Text) > 65536 || v.ReplyTo != nil && !validID(*v.ReplyTo) || !validSendMentions(v.ChatJID, v.Mentions) {
 			return v, false
 		}
 		id, err := uuid.Parse(*v.ClientID)

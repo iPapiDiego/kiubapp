@@ -8,5 +8,5 @@
   justify-center gap-gutter-sm rounded-2xl border-2 border-dashed border-primary glass-tint p-gutter-lg
   [--glass-tint-o:90%] [--glass-tint-color:var(--color-surface-container)] text-on-surface">
   <Icon name="add" class="h-10 w-10 text-primary" />
-  <p class="max-w-full truncate font-title text-title-md">Suelta para enviar a {name}</p>
+  <p data-private class="max-w-full truncate font-title text-title-md">Suelta para enviar a {name}</p>
 </div>

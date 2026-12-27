@@ -8,7 +8,10 @@
     communityGroupChat, mergeCommunityTree, orderedGroups, sortCommunities,
   } from '../../../scripts/communities-logic';
   import { getChatsStore } from '../../../scripts/chats-store.svelte';
-  import { selectConversation } from '../../../scripts/conversation-bus';
+  import {
+    currentConversation, onConversationChange, refreshOpenConversations, selectConversation,
+    singlePanelOpen,
+  } from '../../../scripts/conversation-bus';
   import { loadCommunities } from '../../../scripts/f5-data';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import { clearMediaCaches, isShellReady } from '../../../scripts/media-data';
@@ -24,6 +27,7 @@
   let selectedGroupJid = $state<string | null>(null);
   let now = $state(Math.floor(Date.now() / 1000));
   let sectionActive = $state(false);
+  let pendingDemoOpen = $state(false);
 
   const knownChats = $derived<Chat[]>([
     ...store.activeChats,
@@ -47,6 +51,7 @@
 
   function selectGroup(chat: Chat): void {
     selectedGroupJid = chat.jid;
+    pendingDemoOpen = false;
     selectConversation({ jid: chat.jid, name: chat.name, kind: 'group' });
   }
 
@@ -62,6 +67,7 @@
     if (!sectionActive) return;
     const current = selectedGroupJid ? findGroup(selectedGroupJid) : null;
     if (current) {
+      pendingDemoOpen = false;
       selectConversation({ jid: current.jid, name: current.name, kind: 'group' });
       return;
     }
@@ -73,6 +79,11 @@
       selectGroup(first);
       return;
     }
+    if (!native) {
+      if (!singlePanelOpen()) return;
+      pendingDemoOpen = true;
+      return;
+    }
     selectConversation(null);
   }
 
@@ -80,18 +91,33 @@
     if (!loading && selectedGroupJid && !findGroup(selectedGroupJid)) selectedGroupJid = null;
   });
 
+  let knownGroupJids: Set<string> | null = null;
+  $effect(() => {
+    const chats = merged.flatMap((community) => orderedGroups(community).map((group) => {
+      const live = knownChats.find((chat) => chat.jid === group.jid);
+      const chat = communityGroupChat(community.jid, group, live);
+      return { jid: chat.jid, name: chat.name, kind: 'group' as const };
+    }));
+    const jids = new Set(chats.map((chat) => chat.jid));
+    const current = currentConversation()?.jid ?? null;
+    const disappeared = knownGroupJids !== null && current !== null
+      && knownGroupJids.has(current) && !jids.has(current);
+    knownGroupJids = jids;
+    refreshOpenConversations(chats);
+    if (disappeared && !native && sectionActive && singlePanelOpen()) {
+      const first = firstGroupChat();
+      if (first) selectGroup(first);
+    }
+  });
+
   $effect(() => {
     sectionActive;
     merged;
     knownChats;
-    if (!sectionActive) return;
-    const current = selectedGroupJid ? findGroup(selectedGroupJid) : null;
-    if (current) {
-      selectConversation({ jid: current.jid, name: current.name, kind: 'group' });
-    } else if (!native && !selectedGroupJid) {
-      const first = firstGroupChat();
-      if (first) selectGroup(first);
-    }
+    loading;
+    if (!sectionActive || !pendingDemoOpen || native || selectedGroupJid) return;
+    const first = firstGroupChat();
+    if (first) selectGroup(first);
   });
 
   $effect(() => {
@@ -157,9 +183,17 @@
     });
     if (isShellReady()) void loadData(false);
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
+    const stopConversation = onConversationChange(() => {
+      if (!sectionActive) return;
+      const selection = currentConversation();
+      const group = selection ? findGroup(selection.jid) : null;
+      if (group) pendingDemoOpen = false;
+      selectedGroupJid = group ? group.jid : null;
+    });
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
       sectionActive = detail?.section === 'communities' && detail?.panel === 'whatsapp';
+      pendingDemoOpen = sectionActive && !native && singlePanelOpen();
       syncSectionConversation();
     };
     const onOpen = (event: Event): void => {
@@ -175,6 +209,7 @@
     };
     const pane = document.querySelector<HTMLElement>('#communities-pane');
     sectionActive = Boolean(pane && !pane.hidden);
+    if (sectionActive && !native && singlePanelOpen()) pendingDemoOpen = true;
     window.addEventListener('shell-view-changed', onView);
     window.addEventListener('shell-open-chat', onOpen);
     window.addEventListener('shell-lock-changed', onLock);
@@ -184,6 +219,7 @@
       life.stop();
       stopAccount();
       stopClock();
+      stopConversation();
       window.removeEventListener('shell-view-changed', onView);
       window.removeEventListener('shell-open-chat', onOpen);
       window.removeEventListener('shell-lock-changed', onLock);

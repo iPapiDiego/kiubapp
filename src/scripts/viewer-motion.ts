@@ -108,26 +108,104 @@ function originBox(image: HTMLImageElement): Box | null {
     : box;
 }
 
-function targetBox(image: HTMLImageElement): Box | null {
+/**
+ * Caja sin transformar de la foto ajustada. Dentro del escenario de zoom la
+ * foto conserva su tamaño de 1x centrada, aunque el escenario haya crecido.
+ */
+function layoutBox(image: HTMLImageElement): Box | null {
+  const stage = image.closest<HTMLElement>('[data-viewer-stage]');
+  if (stage) {
+    const rect = stage.getBoundingClientRect();
+    const width = image.offsetWidth;
+    const height = image.offsetHeight;
+    if (!(rect.width > 0) || !(rect.height > 0) || !(width > 0) || !(height > 0)) return null;
+    return {
+      left: rect.left + (rect.width - width) / 2,
+      top: rect.top + (rect.height - height) / 2,
+      width,
+      height,
+      radius: radiusOf(stage, width, height),
+    };
+  }
   const rect = image.getBoundingClientRect();
   if (!(rect.width > 0) || !(rect.height > 0)) return null;
-  const box = {
+  return {
     left: rect.left, top: rect.top, width: rect.width, height: rect.height,
     radius: radiusOf(image, rect.width, rect.height),
   };
+}
+
+/** Caja visible del escenario de zoom (la que recorta la foto ampliada). */
+function stageBox(image: HTMLImageElement, fallback: Box): Box {
+  const stage = image.closest<HTMLElement>('[data-viewer-stage]');
+  const rect = stage?.getBoundingClientRect();
+  if (!stage || !rect || !(rect.width > 0) || !(rect.height > 0)) return fallback;
+  return {
+    left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+    radius: radiusOf(stage, rect.width, rect.height),
+  };
+}
+
+function targetBox(image: HTMLImageElement): Box | null {
+  const box = layoutBox(image);
+  if (!box) return null;
   return containBox(box, image.naturalWidth, image.naturalHeight);
+}
+
+interface ZoomVisual {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+/** Zoom que el visor pinta en la foto; `null` si está a 1x sin desplazar. */
+function zoomVisual(image: HTMLImageElement): ZoomVisual | null {
+  const scale = Number(image.dataset.zoomScale ?? '1');
+  const x = Number(image.dataset.zoomX ?? '0');
+  const y = Number(image.dataset.zoomY ?? '0');
+  if (!Number.isFinite(scale) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (Math.abs(scale - 1) < 0.001 && Math.abs(x) < 0.01 && Math.abs(y) < 0.01) return null;
+  return { scale, x, y };
 }
 
 function copyOf(image: HTMLImageElement, box: Box, host: Element): HTMLImageElement {
   const copy = document.createElement('img');
   copy.src = image.currentSrc || image.src;
   copy.alt = '';
+  copy.setAttribute('data-private', '');
   copy.setAttribute('aria-hidden', 'true');
   copy.dataset.viewerGhost = 'true';
   copy.style.cssText = `position:fixed;z-index:60;pointer-events:none;margin:0;max-width:none;object-fit:fill;`
     + `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
   host.appendChild(copy);
   return copy;
+}
+
+/**
+ * Copia con zoom: el envoltorio mide lo que el escenario visible y dentro va la
+ * foto a su tamaño de 1x, centrada y ampliada igual que en pantalla. Así el
+ * cierre parte de lo visible y termina en la foto completa, sin deformarla.
+ */
+function zoomCopyOf(
+  image: HTMLImageElement, visible: Box, photo: Box, host: Element, zoom: ZoomVisual,
+): { wrap: HTMLDivElement; inner: HTMLImageElement } {
+  const wrap = document.createElement('div');
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.dataset.viewerGhost = 'true';
+  wrap.style.cssText = `position:fixed;z-index:60;pointer-events:none;margin:0;overflow:hidden;`
+    + `display:flex;align-items:center;justify-content:center;`
+    + `left:${visible.left}px;top:${visible.top}px;width:${visible.width}px;height:${visible.height}px`;
+  const inner = document.createElement('img');
+  inner.src = image.currentSrc || image.src;
+  inner.alt = '';
+  inner.setAttribute('data-private', '');
+  inner.setAttribute('aria-hidden', 'true');
+  inner.style.cssText = `display:block;flex:none;width:${photo.width}px;height:${photo.height}px;`
+    + `max-width:none;object-fit:fill;transform-origin:center center;`
+    + `transform:translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`;
+  wrap.appendChild(inner);
+  host.appendChild(wrap);
+  return { wrap, inner };
 }
 
 /** Anima un elemento temporal y ejecuta `end` una sola vez, acabe o se interrumpa. */
@@ -247,11 +325,47 @@ export function leaveViewer(overlay: HTMLElement | null): void {
   const image = shown?.image;
   const from = image && image.naturalWidth > 0 ? targetBox(image) : null;
   if (!image || !from) return;
-  const copy = copyOf(image, from, host);
   const origin = shown.origin;
   const to = origin ? originBox(origin) : null;
   if (origin && to) origin.style.opacity = '0';
   const end = to ? flightFrame(to, from) : { transform: 'scale(0.96)', opacity: 0 };
   const start = to ? { transform: 'none', clipPath: `inset(0px 0px round ${from.radius}px)` } : { transform: 'none', opacity: 1 };
+  const zoom = zoomVisual(image);
+  if (zoom) {
+    // Con zoom, el vuelo parte del escenario visible y acaba en la miniatura
+    // con la foto ya a 1x: recorta lo que sobra sin saltar ni deformar.
+    const visible = stageBox(image, from);
+    const { wrap, inner } = zoomCopyOf(image, visible, from, host, zoom);
+    let startZoom: Keyframe;
+    let endZoom: Keyframe;
+    if (to) {
+      const scale = Math.max(to.width / from.width, to.height / from.height);
+      const insetX = Math.max(0, (visible.width - to.width / scale) / 2);
+      const insetY = Math.max(0, (visible.height - to.height / scale) / 2);
+      startZoom = { transform: 'none', clipPath: `inset(0px 0px round ${visible.radius}px)` };
+      endZoom = {
+        transform: flightFrame(to, from).transform,
+        clipPath: `inset(${insetY}px ${insetX}px round ${to.radius / scale}px)`,
+      };
+    } else {
+      wrap.style.borderRadius = `${visible.radius}px`;
+      startZoom = { transform: 'none', opacity: 1 };
+      endZoom = { transform: 'scale(0.96)', opacity: 0 };
+    }
+    const innerAnimation = inner.animate(
+      [
+        { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` },
+        { transform: 'translate(0px, 0px) scale(1)' },
+      ],
+      { duration: CLOSE_MS, easing: EASE, fill: 'both' },
+    );
+    run(wrap, [startZoom, endZoom], CLOSE_MS, () => {
+      innerAnimation.cancel();
+      wrap.remove();
+      if (origin) origin.style.opacity = '';
+    });
+    return;
+  }
+  const copy = copyOf(image, from, host);
   run(copy, [start, end], CLOSE_MS, () => { copy.remove(); if (origin) origin.style.opacity = ''; });
 }

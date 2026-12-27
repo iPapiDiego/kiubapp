@@ -22,7 +22,8 @@ type Engine struct {
 	OwnJID           func() types.JID
 	VerifyGroupAdmin func(types.MessageInfo, func(bool))
 	// Removed borra los archivos en caché de un mensaje eliminado «para mí».
-	Removed        func(chat, id string)
+	Removed func(chat, id string)
+	voteDecryptor
 	presenceMu     stdsync.Mutex
 	presence       map[string]*presenceState
 	presenceTTL    time.Duration
@@ -490,7 +491,7 @@ func (e *Engine) Canonical(jid types.JID) types.JID {
 		e.Emit("status_update", map[string]any{})
 	}
 	if moved, err := e.Store.MergeChat(lid.String(), pn.String()); err == nil && moved {
-		e.Emit("chat_remove", map[string]any{"jid": lid.String()})
+		e.Emit("chat_remove", map[string]any{"jid": lid.String(), "merged_into": pn.String()})
 		if c, err := e.Store.Get(pn.String()); err == nil {
 			e.Emit("chat_upsert", map[string]any{"chat": c})
 		}

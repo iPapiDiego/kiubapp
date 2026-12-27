@@ -1,43 +1,90 @@
 import { waSetActiveChat } from '../lib/tauri/notifications';
 import {
-  waClearDropped, waEnqueueDropped, waMarkRead, waMessagesList, waMessagesAround, waSetTyping, waSubscribePresence,
+  waClearDropped, waEnqueueDropped, waSetTyping, waSubscribePresence,
 } from '../lib/tauri/wa';
-import type { ChatPresenceState, Message, MessagesListResult, PinnedMessage, PresenceEvent } from '../types/wa';
-import { onAccountChange } from './account-reset';
-import { ConversationCache, trimWhileSaving } from './conversation-cache';
+import type { ChatPresenceState, Message, PinnedMessage } from '../types/wa';
+import { ConversationCache } from './conversation-cache';
 import { clientIdFromMessageId, ConversationOutbox } from './conversation-outbox';
-import { createTextSender } from './conversation-text';
+import { createTextSender, type TextSenderHost } from './conversation-text';
+import { releaseSend } from './undo-send';
 import { createConversationDrafts } from './conversation-drafts';
 import { createFailedAttachmentUi } from './failed-attachment-ui';
 import { retryForward } from './forward.svelte'; import { takePrivateReply } from './private-reply';
-import { receiveInWindow } from './conversation-history';
-import { clearStickerCache } from './conversation-media';
 import {
-  currentConversation, onConversationChange, selectConversation, type ChatSelection,
+  activePanel, chatMergeTarget, movingPanelChatJid, singlePanelOpen,
+  type ChatSelection, type PanelSide,
 } from './conversation-bus';
+import {
+  registerSideMediaHost, registerSideReactionHost, registerSideTextHost, registerSwapParticipant,
+  mediaHostForChat, reactionHostForChat, textHostForChat, type ControllerSwapState,
+} from './conversation-panel-swap';
 import { demoConversation } from './conversation-demo';
-import { startConversationEvents } from './conversation-events';
-import { watchPendingRead } from './conversation-read-watch';
 import { createMediaCommands, sendTurn, uploads, type MediaActionHost } from './conversation-media-actions';
-import { rejectedAttachmentsNotice } from './attachment-errors';
-import { clearDropped, clearMediaUi, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
+import { clearMediaUi, mediaUi } from './conversation-media-state.svelte';
 import { createReactions } from './conversation-reactions';
-import { startPresence } from './presence'; import { presenceAfterMessage } from './group-authors';
 import {
-  applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, createLiveJournal,
-  isReadOnlyKind, presenceFromEvent, sortMessages, upsertMessage,
+  applyStatusEvent, chatViewHidden, createLiveJournal, isReadOnlyKind, sortMessages,
 } from './conversation-logic';
-import { retryUntil } from './retry';
 import {
-  canRetryOlder, mergeOlderMessages, runLoadOlder, type OlderPhase,
+  canRetryOlder, mergeOlderMessages, runLoadOlderInPanel, type OlderPhase,
 } from './conversation-older';
-import { applyDeletion } from './action-rules';
-import { clearHeights } from './conversation-heights';
 import { createPaintGate } from './paint-gate';
 import { readDemoHistory } from './demo-history';
-const FIRST_PAGE_ATTEMPTS = 4;
-/** Estado y efectos de la conversación activa, separado de la vista Svelte. */
-export function createConversationController(native: boolean) {
+import {
+  createConversationLifecycle, otherPanelHasChat, reportActiveChatNow,
+} from './conversation-controller-lifecycle';
+import { createConversationPages, nextRevision, type ConversationPagesHost } from './conversation-controller-pages';
+import { recordingVoiceChatJid } from './conversation-panel-voice';
+import { SPLIT_WRITE } from './split-flags';
+
+interface ControllerRef { chatJid: () => string | null; locked: () => boolean }
+interface SharedResources {
+  native: boolean;
+  drafts: ReturnType<typeof createConversationDrafts>;
+  cache: ConversationCache;
+  outbox: ConversationOutbox;
+}
+
+const liveControllers = new Map<object, ControllerRef>();
+/** Vista actual de cada panel para resolver respuestas en curso tras un intercambio. */
+const pagesHosts = new Map<PanelSide, ConversationPagesHost>();
+function pagesHostForChat(jid: string): ConversationPagesHost | null {
+  for (const host of pagesHosts.values()) {
+    if (host.chat?.jid === jid) return host;
+  }
+  return null;
+}
+let sharedResources: SharedResources | null = null;
+/** Cita en curso de un chat que se traslada de panel al cerrar el izquierdo. */
+const carriedReplies = new Map<string, Message>();
+
+function acquireShared(native: boolean, token: object, ref: ControllerRef): SharedResources {
+  liveControllers.set(token, ref);
+  if (!sharedResources) {
+    const drafts = createConversationDrafts(
+      native,
+      (jid) => {
+        for (const item of liveControllers.values()) if (item.chatJid() === jid) return true;
+        return false;
+      },
+      () => {
+        for (const item of liveControllers.values()) if (item.locked()) return true;
+        return false;
+      },
+    );
+    sharedResources = {
+      native, drafts, cache: new ConversationCache(), outbox: new ConversationOutbox(),
+    };
+  }
+  return sharedResources;
+}
+
+/** Estado y efectos de la conversación de un panel, separado de la vista Svelte. */
+export function createConversationController(
+  native: boolean,
+  side: PanelSide = 'left',
+  root?: () => ParentNode | null,
+) {
   let chat = $state<ChatSelection | null>(null);
   let messages = $state<Message[]>([]);
   let nextBefore = $state<string | null>(null);
@@ -50,16 +97,21 @@ export function createConversationController(native: boolean) {
   let waState = $state<string | null>(native ? null : 'connected');
   let locked = $state(native);
   let actionError = $state('');
-  let revision = 0; let aroundRevision = 0;
+  let revision = nextRevision(); let aroundRevision = nextRevision();
   // La conversación ya puede montarse: hasta entonces no se ve ni cuenta como leída.
   let painted = $state(true);
   const gate = createPaintGate((value) => { painted = value; });
   let demoTimers: ReturnType<typeof setTimeout>[] = [];
   let pendingRead = false; let readOnPaint = false; // la primera página llegó con el hueco aún vacío
-  const drafts = createConversationDrafts(native, (jid) => chat?.jid === jid, () => locked);
-  const cache = new ConversationCache();
-  const outbox = new ConversationOutbox();
-  const journal = createLiveJournal<Message[]>();
+  const token = {};
+  const shared = acquireShared(native, token, {
+    chatJid: () => chat?.jid ?? null,
+    locked: () => locked,
+  });
+  const drafts = shared.drafts;
+  const cache = shared.cache;
+  const outbox = shared.outbox;
+  let journal = createLiveJournal<Message[]>();
   let historical = $state(false);
   let olderPhase = $state<OlderPhase>('idle');
   const online = $derived(waState === 'connected');
@@ -68,100 +120,101 @@ export function createConversationController(native: boolean) {
     if (!native || locked || !chat || historical || loadingFirst) return;
     cache.set(chat.jid, { messages, nextBefore });
   }
-  function clearConversation(): void {
-    revision += 1;
+  function clearConversation(preserveDroppedFor?: string | null): void {
+    revision = nextRevision();
     demoTimers.forEach((timer) => clearTimeout(timer));
     demoTimers = [];
     messages = []; nextBefore = null; replyTo = null; historical = false;
     pinned = null; loadingOlder = false; loadingFirst = false; loadError = false;
     actionError = ''; olderPhase = 'idle';
-    clearMediaUi();
+    if (!otherPanelHasChat(side)) clearMediaUi(preserveDroppedFor);
     journal.clear();
     presence = { typing: false, online: null };
     pendingRead = readOnPaint = false;
   }
+  const pagesHost: ConversationPagesHost = {
+    native,
+    isActive: () => activePanel() === side,
+    get chat() { return chat; },
+    get locked() { return locked; },
+    get painted() { return painted; },
+    get revision() { return revision; }, set revision(value) { revision = value; },
+    get aroundRevision() { return aroundRevision; }, set aroundRevision(value) { aroundRevision = value; },
+    get loadingFirst() { return loadingFirst; }, set loadingFirst(value) { loadingFirst = value; },
+    get loadingOlder() { return loadingOlder; }, set loadingOlder(value) { loadingOlder = value; },
+    get loadError() { return loadError; }, set loadError(value) { loadError = value; },
+    get historical() { return historical; }, set historical(value) { historical = value; },
+    get messages() { return messages; }, set messages(value) { messages = value; },
+    get nextBefore() { return nextBefore; }, set nextBefore(value) { nextBefore = value; },
+    get pinned() { return pinned; }, set pinned(value) { pinned = value; },
+    get olderPhase() { return olderPhase; }, set olderPhase(value) { olderPhase = value; },
+    get pendingRead() { return pendingRead; }, set pendingRead(value) { pendingRead = value; },
+    get readOnPaint() { return readOnPaint; }, set readOnPaint(value) { readOnPaint = value; },
+    get journal() { return journal; },
+    merge, rememberActive,
+  };
+  const pages = createConversationPages(pagesHost, (jid) => pagesHostForChat(jid));
   function isReadOnly(): boolean {
     return chat !== null && isReadOnlyKind(chat.kind);
   }
-  function canMarkRead(): boolean {
-    if (!native || !chat || locked || historical || !painted) return false;
-    if (chatViewHidden()) return false;
-    return document.visibilityState === 'visible' && document.hasFocus();
-  }
-  function markReadIfVisible(): boolean {
-    if (!canMarkRead() || !chat) return false;
-    const jid = chat.jid;
-    void waMarkRead(jid)
-      .then(() => {
-        if (chat?.jid === jid) pendingRead = false;
-      })
-      .catch(() => {});
-    return true;
-  }
-  function loadFirstPage(current: number, active: ChatSelection): Promise<void> {
-    const end = journal.begin();
-    return fetchFirstPage(current, active).finally(end);
-  }
-  async function fetchFirstPage(current: number, active: ChatSelection): Promise<void> {
-    let result: MessagesListResult;
-    try {
-      result = await retryUntil(
-        () => waMessagesList({ chat_jid: active.jid, limit: 50, before: null }),
-        {
-          isCancelled: () => current !== revision || locked,
-          maxAttempts: FIRST_PAGE_ATTEMPTS,
-        },
-      );
-    } catch {
-      if (current !== revision || chat?.jid !== active.jid) return;
-      if (loadingFirst) {
-        loadingFirst = false;
-        loadError = true;
-      }
-      return;
-    }
-    if (current !== revision || chat?.jid !== active.jid) return;
-    historical = false;
-    // La página pudo generarse antes de lo que llegó en vivo mientras tanto.
-    messages = journal.replay(merge(active.jid, result.messages));
-    nextBefore = result.next_before;
-    pinned = result.pinned ?? null;
-    loadingFirst = false;
-    loadError = false;
-    if (result.messages.length === 0 && !result.next_before) olderPhase = 'no_anchor';
-    rememberActive();
-    if (painted) markReadIfVisible(); else readOnPaint = true;
-  }
-  function retryFirstPage(): void {
-    if (!native || !chat || loadingFirst) return;
-    const active = chat;
-    loadError = false;
-    loadingFirst = true;
-    const current = revision;
-    void loadFirstPage(current, active);
-  }
   function reportActiveChat(): void {
-    if (!native) return;
+    if (!native || activePanel() !== side) return;
     const open = !locked && chat && !chatViewHidden() ? chat.jid : null;
-    void waSetActiveChat(open).catch(() => {});
-    void waClearDropped(Boolean(open && chat && !isReadOnlyKind(chat.kind)), undefined, open).catch(() => {});
+    // Con dos paneles, la grabación sigue ligada a su chat aunque el activo sea el otro.
+    // Con un solo panel no se envía: todo funciona exactamente como antes.
+    const voiceChatJid = open && !singlePanelOpen() ? recordingVoiceChatJid() : null;
+    void waSetActiveChat(open, voiceChatJid ?? undefined).catch(() => {});
+    // Con adjuntos en espera, cambiar el alcance en Rust borraría el lote del otro panel.
+    if (!open || mediaUi.dropped.length === 0) {
+      const accepts = Boolean(
+        open && chat && !isReadOnlyKind(chat.kind) && (SPLIT_WRITE || side !== 'right'),
+      );
+      void waClearDropped(accepts, undefined, open).catch(() => {});
+    }
   }
   function openSelection(selection: ChatSelection | null): void {
-    if (!selection) { if (chat) drafts.flush(chat.jid); chat = null; clearConversation(); reportActiveChat(); return; }
+    if (!selection) {
+      if (!chat) return;
+      if (movingPanelChatJid() === chat.jid && replyTo) carriedReplies.set(chat.jid, replyTo);
+      drafts.flush(chat.jid);
+      if (typingSent) setTyping(false);
+      chat = null;
+      clearConversation();
+      reportActiveChat();
+      return;
+    }
     if (locked) return;
     if (chat && chat.jid === selection.jid) {
       if (chat.name !== selection.name || chat.kind !== selection.kind || !!chat.archived !== !!selection.archived) chat = { ...selection };
       return;
     }
-    if (chat) drafts.flush(chat.jid);
+    const merging = chat !== null && chatMergeTarget(chat.jid) === selection.jid;
+    const mergedReply = merging ? replyTo : null;
+    if (chat) {
+      if (merging) {
+        const movable = drafts as typeof drafts & { move?: (from: string, to: string) => void };
+        if (typeof movable.move === 'function') {
+          movable.move(chat.jid, selection.jid);
+        } else {
+          const moved = drafts.get(chat.jid);
+          if (moved && !drafts.get(selection.jid)) drafts.set(selection.jid, moved);
+        }
+        if (mediaUi.dropped.length > 0 && mediaUi.droppedChatJid === chat.jid) {
+          mediaUi.droppedChatJid = selection.jid;
+        }
+      }
+      drafts.flush(chat.jid);
+    }
     // Antes de cambiar: el «escribiendo» se cierra en el chat donde se abrió.
     if (typingSent) setTyping(false);
     chat = { ...selection };
-    drafts.open(selection.jid); clearConversation();
+    drafts.open(selection.jid); clearConversation(selection.jid);
     failedUi.open(selection.jid);
     // Al verse solo se marca si su primera página ya llegó bien mientras tanto.
-    gate.hold(() => { if (readOnPaint) { readOnPaint = false; markReadIfVisible(); } });
-    replyTo = takePrivateReply(selection.jid);
+    gate.hold(() => { if (readOnPaint) { readOnPaint = false; pages.markReadIfVisible(); } });
+    const carried = carriedReplies.get(selection.jid);
+    if (carried) carriedReplies.delete(selection.jid);
+    replyTo = carried ?? mergedReply ?? takePrivateReply(selection.jid);
     reportActiveChat();
     if (!native) {
       const demo = demoConversation(selection);
@@ -182,43 +235,13 @@ export function createConversationController(native: boolean) {
       loadingFirst = true;
     }
     const current = revision;
-    void loadFirstPage(current, selection);
+    void pages.loadFirstPage(current, selection);
   }
-  async function loadOlder(): Promise<void> {
-    if (!chat || loadingOlder) return;
-    const active = chat;
-    const current = revision;
-    await runLoadOlder({
-      native,
-      chatJid: active.jid,
-      nextBefore,
-      isCancelled: () => current !== revision || chat?.jid !== active.jid || locked,
-      getPhase: () => olderPhase,
-      setPhase: (phase) => { olderPhase = phase; },
-      setLoadingLocal: (loading) => { loadingOlder = loading; },
-      isOnline: () => online,
-      demoPhase: readDemoHistory().older,
-      applyLocal: (result) => {
-        messages = mergeOlderMessages(result.messages, messages);
-        nextBefore = result.next_before;
-        rememberActive();
-      },
-      applyPhone: (outcome) => {
-        if (outcome.phase === 'idle') {
-          if (outcome.messages.length === 0) {
-            olderPhase = 'done';
-            return;
-          }
-          messages = mergeOlderMessages(outcome.messages, messages);
-          nextBefore = outcome.nextBefore;
-          rememberActive();
-          olderPhase = 'idle';
-          return;
-        }
-        olderPhase = outcome.phase;
-      },
-    });
-  }
+  const loadOlder = runLoadOlderInPanel(
+    pagesHost,
+    (jid) => pagesHostForChat(jid),
+    { isOnline: () => online, demoPhase: () => readDemoHistory().older, mergeOlder: mergeOlderMessages },
+  );
   function retryOlder(): void {
     if (!canRetryOlder(olderPhase)) return;
     olderPhase = 'idle';
@@ -243,47 +266,40 @@ export function createConversationController(native: boolean) {
   function subscribePresence(): void {
     if (native && chat?.kind === 'direct') void waSubscribePresence(chat.jid).catch(() => {});
   }
-  async function recent(): Promise<void> {
-    if (!chat) return;
-    const active = chat;
-    revision++;
-    if (!native) { historical = false; messages = merge(active.jid, demoConversation(active).messages); return; }
-    loadingFirst = true;
-    await loadFirstPage(revision, active);
-  }
-  async function around(id: string): Promise<boolean> {
-    if (!chat) return false;
-    const active = chat; const current = revision; const request = ++aroundRevision;
-    try {
-      const result = await waMessagesAround({ chat_jid: active.jid, message_id: id, limit: 50 });
-      if (current !== revision || request !== aroundRevision || chat?.jid !== active.jid) return false;
-      revision++; loadingFirst = false; loadingOlder = false; loadError = false;
-      historical = true; messages = result.messages; nextBefore = result.next_before;
-      return true;
-    } catch { return false; }
-  }
   function retryMessage(message: Message): void {
+    void releaseSend(message.chat_jid);
     if (uploads.has(message.id)) return media.retry(message);
     if (message.forwarded && message.kind !== 'text') return void retryForward(message, clientIdFromMessageId(message.id) ?? '');
     sendQueued(message);
   }
   function sendQueued(message: Message): Promise<void> {
     return outbox.send(message, !native || online, (next, error) => {
-      if (chat?.jid !== next.chat_jid || historical) return;
-      messages = sortMessages([...messages.filter((item) => item.id !== message.id && item.id !== next.id), next]);
-      actionError = error;
+      // Si los paneles se intercambiaron durante el envío, pinta en el dueño actual.
+      const owner = textHostForChat(next.chat_jid) ?? textSenderHost;
+      if (owner.isHistorical()) return;
+      owner.setMessages(sortMessages([
+        ...owner.getMessages().filter((item) => item.id !== message.id && item.id !== next.id), next,
+      ]));
+      owner.setActionError(error);
     });
   }
-  const textSender = createTextSender({
+  const textSenderHost: TextSenderHost = {
     native, outbox, getChat: () => chat, getReply: () => replyTo,
     clearReply: () => { replyTo = null; },
     getMessages: () => messages, setMessages: (list) => { setMessages(list); },
-    isHistorical: () => historical, recent, isLoadError: () => loadError,
+    isHistorical: () => historical, recent: pages.recent, isLoadError: () => loadError,
     setActionError: (message) => { actionError = message; },
     clearDraft: (jid) => { drafts.clear(jid); },
     setTyping: (jid) => { void waSetTyping(jid, false).catch(() => {}); },
     scheduleDemo: finishDemo, sendQueued, inTurn: sendTurn,
-  });
+    ownerFor: (jid) => textHostForChat(jid),
+    hold: {
+      text: (jid) => drafts.get(jid), add: (jid, id, text) => drafts.hold(jid, id, text),
+      remove: (jid, id) => drafts.unhold(jid, id), restore: (jid, id) => drafts.restore(jid, id),
+      setReply: (message) => { replyTo = message; },
+    },
+  };
+  const textSender = createTextSender(textSenderHost);
   const mediaHost: MediaActionHost = {
     native,
     get chatJid() { return chat?.jid ?? ''; },
@@ -294,13 +310,28 @@ export function createConversationController(native: boolean) {
     clearReply: () => { replyTo = null; },
     getCaption: (jid) => drafts.get(jid),
     clearDraft: (jid) => { drafts.clear(jid); },
-    dropped: () => mediaUi.dropped,
-    setDropped: (files) => { mediaUi.dropped = files; },
+    dropped: () => {
+      const jid = chat?.jid ?? '';
+      if (!jid) return [];
+      // Solo el estado antiguo de dobles de prueba (propiedad ausente) no tiene dueño conocido.
+      if (mediaUi.droppedChatJid === undefined) return mediaUi.dropped;
+      return mediaUi.droppedChatJid === jid ? mediaUi.dropped : [];
+    },
+    setDropped: (files, jid) => {
+      mediaUi.dropped = files;
+      mediaUi.droppedChatJid = files.length > 0 ? jid ?? chat?.jid ?? null : undefined;
+    },
+    onDroppedCleared: () => { reportActiveChatNow(); },
     scheduleDemo: (id, jid) => finishDemo(id, jid),
     retriesInBubble: true,
-    setDraft: (jid, text) => { drafts.set(jid, text); window.dispatchEvent(new Event('wa-draft-restored')); },
+    setDraft: (jid, text) => {
+      if (locked || !chat) return;
+      drafts.set(jid, text);
+      window.dispatchEvent(new CustomEvent('wa-draft-restored', { detail: { jid } }));
+    },
     prepareText: textSender.prepareText, enqueue: waEnqueueDropped, inTurn: sendTurn,
     setReply: (message) => { replyTo = message; }, setError: (message) => { actionError = message; },
+    ownerFor: (jid) => mediaHostForChat(jid),
     forgetChat: (jid) => cache.delete(jid),
   };
   const failedUi = createFailedAttachmentUi(mediaHost, () => locked);
@@ -310,160 +341,106 @@ export function createConversationController(native: boolean) {
     setError: (message) => { actionError = message; },
   });
   function scheduleDemoVoice(id: string, jid: string): void { finishDemo(id, jid); }
-  const reactions = createReactions({
+  const reactionHost = {
     native,
     isOnline: () => online,
     isReadOnly,
     chatJid: () => chat?.jid ?? null,
-    isCurrent: (jid) => chat?.jid === jid,
+    isCurrent: (jid: string) => chat?.jid === jid,
     getMessages: () => messages,
-    setMessages: (list) => { setMessages(list); },
-    setError: (message) => { actionError = message; },
+    setMessages: (list: Message[]) => { setMessages(list); },
+    setError: (message: string) => { actionError = message; },
     clearError: () => { actionError = ''; },
-  });
+    ownerFor: (jid: string) => reactionHostForChat(jid),
+  };
+  const reactions = createReactions(reactionHost);
   function react(message: Message, emoji: string): void { reactions.react(message, emoji); }
   function setReply(message: Message | null): void {
-    if (isReadOnly()) return;
+    if (locked || !chat || isReadOnly()) return;
     replyTo = message;
   }
   let typingSent = false;
   function setTyping(typing: boolean): void {
-    if (native && online && chat && !isReadOnlyKind(chat.kind)) {
+    const active = chat;
+    if (native && online && active && !isReadOnlyKind(active.kind)) {
       typingSent = typing;
-      void waSetTyping(chat.jid, typing).catch(() => {});
+      void waSetTyping(active.jid, typing).catch(() => {});
     }
   }
   function clearActionError(): void { actionError = ''; }
   function getDraft(jid: string): string { return drafts.get(jid); }
   function setDraft(jid: string, value: string): void { drafts.set(jid, value); }
-  function start(): () => void {
-    if (native) {
-      waState = document.documentElement.dataset.waState ?? null;
-      locked = document.documentElement.dataset.locked !== 'false';
-    } else {
-      waState = 'connected';
-      locked = false;
-    }
-    drafts.start(); failedUi.start(); const off = onConversationChange((selection) => openSelection(selection));
-    const stopMedia = startMediaEvents(native, () => {
-      return !!chat && painted && !locked && !isReadOnlyKind(chat.kind) && !chatViewHidden();
-    }, () => chat?.jid ?? null, (rejected, selected) => {
-      const notice = rejectedAttachmentsNotice(rejected, selected);
-      if (notice) actionError = notice;
-    });
-    const onLock = (event: Event): void => {
-      const nextLocked = (event as CustomEvent<{ locked?: boolean }>).detail?.locked !== false;
-      if (nextLocked === locked) return;
-      locked = nextLocked;
-      failedUi.invalidate(); if (!locked && chat) failedUi.open(chat.jid);
-      if (locked) {
-        const active = chat;
-        if (native && active && !isReadOnlyKind(active.kind)) {
-          void waSetTyping(active.jid, false).catch(() => {});
-        }
-        chat = null;
-        clearConversation();
-        drafts.clearAll();
-        cache.clear();
-        clearHeights();
-        outbox.clear();
-        uploads.clear();
-        selectConversation(null);
-      }
-      reportActiveChat();
-    };
-    const onDiscard = (event: Event): void => media.discard((event as CustomEvent<Message>).detail);
-    const stopReading = watchPendingRead(() => pendingRead, markReadIfVisible);
-    const stopPresence = startPresence(); const stopSaver = trimWhileSaving(cache, () => chat?.jid);
-    const onViewChange = (): void => {
-      drafts.flushAll(); clearDropped();
-      reportActiveChat();
-    };
-    const onState = (event: Event): void => {
-      const state = (event as CustomEvent<{ state?: string }>).detail?.state;
-      const wasOnline = online;
-      if (typeof state === 'string') waState = state;
-      if (!online) presence = { typing: false, online: null };
-      else if (!wasOnline) subscribePresence();
-      if (waState === 'connected') { actionError = ''; drafts.connected(chat?.jid); }
-      if (waState === 'connected' && olderPhase === 'offline') olderPhase = 'idle';
-      reportActiveChat();
-    };
-    const stopAccount = onAccountChange((change) => {
-      if (change.type !== 'reset') return;
-      failedUi.invalidate();
-      cache.clear();
-      clearHeights();
-      outbox.clear();
-      uploads.clear();
-      clearStickerCache();
-      drafts.clearAll();
-      const active = chat;
-      if (native && active && !isReadOnlyKind(active.kind) && online) {
-        void waSetTyping(active.jid, false).catch(() => {});
-      }
-      chat = null;
-      clearConversation();
-      reportActiveChat();
-      selectConversation(null);
-    });
-    const onVisibility = (): void => { if (document.visibilityState === 'hidden') drafts.flushAll(); };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('shell-lock-changed', onLock);
-    window.addEventListener('shell-view-changed', onViewChange);
-    window.addEventListener('wa-state-change', onState);
-    window.addEventListener('wa-attachment-discard', onDiscard);
-    const stopEvents = startConversationEvents(native, {
-      activeChat: () => (locked ? null : chat),
-      upsertIncoming: (message) => {
-        outbox.put(message); failedUi.upsert(message);
-        if (!historical) apply((list) => merge(message.chat_jid, receiveInWindow(list, message, false)));
-        if (!message.from_me) {
-          presence = presenceAfterMessage(presence, message.sender_jid);
-          pendingRead = true;
-          if (atConversationBottom()) markReadIfVisible();
-        }
-      },
-      applyEdit: (message) => { if (message.edited) outbox.remove(message.chat_jid, message.id); apply((list) => (list.some((item) => item.id === message.id) ? upsertMessage(list, message) : list)); },
-      applyStatus: (event) => { failedUi.status(event); apply((list) => applyStatusEvent(list, event)); messages.filter((m) => event.ids.includes(m.id)).forEach((m) => outbox.put(m)); },
-      removeMessage: (jid, id, removed) => {
-        outbox.remove(jid, id); uploads.remove(id); cache.delete(jid);
-        if (chat?.jid === jid) { if (pinned?.id === id) pinned = null; apply((list) => applyDeletion(list, id, removed)); }
-      },
-      applyReaction: (id, next) => {
-        reactions.applyEvent(id, next);
-        apply((list) => applyReactionEvent(list, id, next));
-      },
-      applyPinned: (next) => { pinned = next; },
-      applyPresence: (event: PresenceEvent) => {
-        presence = presenceFromEvent(chat?.kind, event);
-      },
-    });
-    const initial = currentConversation();
-    if (initial) openSelection(initial);
-    return () => {
-      failedUi.stop(); drafts.dispose(); off();
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('shell-lock-changed', onLock);
-      window.removeEventListener('shell-view-changed', onViewChange);
-      window.removeEventListener('wa-state-change', onState);
-      stopAccount();
-      if (native) void waSetActiveChat(null).catch(() => {});
-      window.removeEventListener('wa-attachment-discard', onDiscard);
-      stopPresence(); stopSaver(); stopReading(); gate.cancel();
-      stopEvents();
-      stopMedia();
-      demoTimers.forEach((timer) => clearTimeout(timer));
-      cache.clear();
-      outbox.clear();
-      if (native && chat && !isReadOnlyKind(chat.kind) && online) {
-        void waSetTyping(chat.jid, false).catch(() => {});
-      }
+
+  function snapshotState(): ControllerSwapState {
+    return {
+      chat, messages, nextBefore, loadingOlder, loadingFirst, loadError, replyTo, pinned,
+      presence, actionError, revision, aroundRevision, painted, demoTimers, pendingRead,
+      readOnPaint, historical, olderPhase, typingSent, journal,
     };
   }
+
+  function adoptState(state: ControllerSwapState): void {
+    // Se mueve la conversación viva tal cual: borrador, cita, adjuntos, texto en
+    // espera y lectura siguen en su chat, sin pasar por clearConversation.
+    gate.cancel();
+    chat = state.chat;
+    messages = state.messages;
+    nextBefore = state.nextBefore;
+    loadingOlder = state.loadingOlder;
+    loadingFirst = state.loadingFirst;
+    loadError = state.loadError;
+    replyTo = state.replyTo;
+    pinned = state.pinned;
+    presence = state.presence;
+    actionError = state.actionError;
+    revision = state.revision;
+    aroundRevision = state.aroundRevision;
+    painted = state.painted;
+    demoTimers = state.demoTimers;
+    pendingRead = state.pendingRead;
+    readOnPaint = state.readOnPaint;
+    historical = state.historical;
+    olderPhase = state.olderPhase;
+    typingSent = state.typingSent;
+    journal = state.journal;
+    // El hueco de pintado pudo quedar a medias en el controlador anterior: se
+    // vuelve a pedir el fotograma para que el chat no se quede en blanco.
+    if (chat && !painted) {
+      gate.hold(() => {
+        if (readOnPaint) {
+          readOnPaint = false;
+          pages.markReadIfVisible();
+        }
+      });
+    }
+  }
+  const lifecycle = createConversationLifecycle({
+    native,
+    side,
+    root,
+    isActive: () => activePanel() === side,
+    isLastPanel: () => liveControllers.size <= 1,
+    get chat() { return chat; }, set chat(value) { chat = value; },
+    get waState() { return waState; }, set waState(value) { waState = value; },
+    get locked() { return locked; }, set locked(value) { locked = value; },
+    get painted() { return painted; },
+    get online() { return online; },
+    get presence() { return presence; }, set presence(value) { presence = value; },
+    get olderPhase() { return olderPhase; }, set olderPhase(value) { olderPhase = value; },
+    get historical() { return historical; },
+    get pendingRead() { return pendingRead; }, set pendingRead(value) { pendingRead = value; },
+    get messages() { return messages; }, set messages(value) { messages = value; },
+    get pinned() { return pinned; }, set pinned(value) { pinned = value; },
+    get demoTimers() { return demoTimers; },
+    setActionError: (message) => { actionError = message; },
+    openSelection, clearConversation,
+    markReadIfVisible: pages.markReadIfVisible,
+    apply, merge, subscribePresence, reportActiveChat,
+    drafts, failedUi, media, reactions, cache, outbox, gate,
+  });
   return {
     get historical() { return historical; },
-    recent, around, retryMessage, isRetrying: (message: Message) => uploads.isRetrying(message.id) || outbox.isRetrying(message.chat_jid, message.id),
+    recent: pages.recent, around: pages.around, retryMessage, isRetrying: (message: Message) => uploads.isRetrying(message.id) || outbox.isRetrying(message.chat_jid, message.id),
     get chat() { return chat; },
     get painted() { return painted; },
     get messages() { return messages; },
@@ -479,7 +456,7 @@ export function createConversationController(native: boolean) {
     openSelection,
     loadOlder,
     retryOlder,
-    retryFirstPage,
+    retryFirstPage: pages.retryFirstPage,
     send: textSender.send,
     sendMedia: media.pick,
     sendDropped: media.send,
@@ -493,6 +470,27 @@ export function createConversationController(native: boolean) {
     clearActionError,
     getDraft,
     setDraft,
-    start,
+    start() {
+      pagesHosts.set(side, pagesHost);
+      const unregisterSwap = registerSwapParticipant(side, { snapshot: snapshotState, adopt: adoptState });
+      const unregisterHost = registerSideTextHost(side, { jid: () => chat?.jid ?? null, host: textSenderHost });
+      const unregisterMedia = registerSideMediaHost(side, { jid: () => chat?.jid ?? null, host: mediaHost });
+      const unregisterReaction = registerSideReactionHost(side, { jid: () => chat?.jid ?? null, host: reactionHost });
+      const stopLifecycle = lifecycle.start();
+      let stopped = false;
+      return () => {
+        if (stopped) return;
+        stopped = true;
+        const last = liveControllers.size <= 1;
+        if (pagesHosts.get(side) === pagesHost) pagesHosts.delete(side);
+        stopLifecycle();
+        unregisterSwap();
+        unregisterHost();
+        unregisterMedia();
+        unregisterReaction();
+        liveControllers.delete(token);
+        if (last) sharedResources = null;
+      };
+    },
   };
 }

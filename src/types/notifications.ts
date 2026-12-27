@@ -61,6 +61,12 @@ export type NotificationPermission =
   | 'unavailable'
   | 'system';
 
+/** Chat abierto y, con dos paneles, chat de la grabación en curso. */
+export type SetActiveChatArgs = Record<string, unknown> & {
+  chatJid: string | null;
+  voiceChatJid?: string;
+};
+
 /** Estado de los avisos del sistema. */
 export interface NotificationStatus {
   permission: NotificationPermission;

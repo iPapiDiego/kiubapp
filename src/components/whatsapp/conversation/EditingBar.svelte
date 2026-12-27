@@ -5,7 +5,7 @@
 </script>
 
 <div class="glass-float mb-gutter-xs flex items-center justify-between gap-gutter-sm rounded-2xl px-gutter-md py-gutter-xs">
-  <p role="status" class="min-w-0 flex-1 truncate font-body text-body-sm text-on-surface">
+  <p role="status" data-private class="min-w-0 flex-1 truncate font-body text-body-sm text-on-surface">
     <span class="font-label text-primary">Editando</span> · {preview}
   </p>
   <button type="button" aria-label="Cancelar edición" title="Cancelar edición (Esc)" onclick={oncancel}

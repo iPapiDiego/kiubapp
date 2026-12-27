@@ -261,6 +261,7 @@
     {#if shown}
       <img
         src={shown}
+        data-private
         alt={alt}
         draggable="false"
         use:fadeInOnce={message.id}

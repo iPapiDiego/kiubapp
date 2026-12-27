@@ -23,7 +23,7 @@ use std::{
     fs,
     path::PathBuf,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Sender},
         Arc, Mutex,
     },
@@ -93,12 +93,46 @@ fn save_preferences(path: &std::path::Path, prefs: &NotificationPreferences) -> 
         .map_err(|_| AppError::Internal("No se pudo guardar la preferencia".into()))
 }
 
+/// Lee el modo presentación privado; ilegible o dañado se trata como activo.
+fn load_presentation(path: &std::path::Path) -> bool {
+    match fs::read(path) {
+        Ok(data) => serde_json::from_slice::<serde_json::Value>(&data)
+            .ok()
+            .and_then(|value| value.get("active").and_then(Value::as_bool))
+            .unwrap_or(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+        Err(_) => true,
+    }
+}
+
+/// Guarda el modo presentación de forma atómica y privada junto a los avisos.
+fn save_presentation(path: &std::path::Path, active: bool) -> AppResult<()> {
+    let failed = || AppError::Internal("No se pudo guardar el modo presentación".into());
+    let parent = path.parent().ok_or_else(failed)?;
+    ensure_private_dir(parent)?;
+    let bytes =
+        serde_json::to_vec(&serde_json::json!({ "active": active })).map_err(|_| failed())?;
+    let temp = path.with_extension("tmp");
+    let saved = details::write_private(&temp, &bytes).and_then(|_| fs::rename(&temp, path));
+    if saved.is_err() {
+        let _ = fs::remove_file(&temp);
+        return Err(failed());
+    }
+    Ok(())
+}
+
 /// Servicio gestionado de notificaciones y contador nativo.
 pub struct NotificationService {
     shared: Arc<Shared>,
     path: PathBuf,
     details_path: PathBuf,
     tx: Mutex<Sender<Signal>>,
+    /// Serializa las órdenes del modo presentación que corren en `spawn_blocking`.
+    presentation_lock: Mutex<()>,
+    /// Reparte números de revisión crecientes a cada orden del modo presentación.
+    presentation_sequence: AtomicU64,
+    /// Última revisión aplicada; las órdenes más viejas se descartan.
+    presentation_applied: AtomicU64,
 }
 
 impl NotificationService {
@@ -107,6 +141,8 @@ impl NotificationService {
         let upgraded = path.exists();
         let data_dir = path.parent().map(PathBuf::from).unwrap_or_default();
         let details_path = path.with_file_name("notification-details.json");
+        // Antes de arrancar el hilo de avisos: ninguno puede salir con datos.
+        let initial_presentation = load_presentation(&path.with_file_name("presentation.json"));
         let shared = Arc::new(Shared {
             prefs: Mutex::new(load_preferences(&path)),
             details: Mutex::new(details::load(&details_path, upgraded)),
@@ -116,9 +152,14 @@ impl NotificationService {
             data_dir,
             ringer: Player::default(),
             effects: Player::default(),
+            presentation: AtomicBool::new(false),
         });
+        shared.set_presentation(initial_presentation);
         // Fotos que quedaron de una sesión anterior.
         let _ = fs::remove_dir_all(shared.photo_dir());
+        if initial_presentation {
+            retraction::retract(&shared);
+        }
         let (tx, rx) = mpsc::channel();
         let worker_app = app.clone();
         let worker_shared = Arc::clone(&shared);
@@ -130,6 +171,9 @@ impl NotificationService {
             path,
             details_path,
             tx: Mutex::new(tx),
+            presentation_lock: Mutex::new(()),
+            presentation_sequence: AtomicU64::new(0),
+            presentation_applied: AtomicU64::new(0),
         }
     }
 
@@ -188,6 +232,51 @@ impl NotificationService {
 
     pub fn details(&self) -> NotificationDetails {
         self.shared.details()
+    }
+
+    /// Modo presentación almacenado en Rust.
+    pub fn presentation(&self) -> bool {
+        self.shared.presentation()
+    }
+
+    /// Siguiente número de revisión para las órdenes del comando de presentación.
+    pub(crate) fn next_presentation_sequence(&self) -> u64 {
+        self.presentation_sequence.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// Aplica una orden del modo presentación en orden de revisión: las que llegan
+    /// tarde con un número viejo se descartan para que el apagado lento no gane a
+    /// la reactivación posterior.
+    pub(crate) fn set_presentation_ordered(&self, active: bool, sequence: u64) -> AppResult<bool> {
+        let _guard = self
+            .presentation_lock
+            .lock()
+            .map_err(|_| AppError::Internal("No se pudo guardar el modo presentación".into()))?;
+        if sequence <= self.presentation_applied.load(Ordering::Acquire) {
+            return Ok(self.presentation());
+        }
+        let result = self.set_presentation(active);
+        // La orden queda vista aunque falle el disco: no debe resucitar una más vieja.
+        self.presentation_applied
+            .fetch_max(sequence, Ordering::AcqRel);
+        result
+    }
+
+    /// Aplica el modo presentación. Al activar manda la memoria (y la retirada de
+    /// avisos) aunque el disco falle; al apagar manda el disco antes que la memoria.
+    pub fn set_presentation(&self, active: bool) -> AppResult<bool> {
+        let path = self.path.with_file_name("presentation.json");
+        if active {
+            // Primero memoria y retirada: si el disco falla, sigue activo.
+            self.shared.set_presentation(true);
+            self.retract();
+            save_presentation(&path, true)?;
+        } else {
+            // Primero disco: si falla, sigue activo en memoria.
+            save_presentation(&path, false)?;
+            self.shared.set_presentation(false);
+        }
+        Ok(active)
     }
 
     pub(crate) fn shared(&self) -> &Shared {
@@ -316,3 +405,7 @@ pub fn apply_unread(app: &AppHandle, count: u32) {
 #[cfg(test)]
 #[path = "notifications_prefs_tests.rs"]
 mod prefs_tests;
+
+#[cfg(test)]
+#[path = "notifications_presentation_tests.rs"]
+mod presentation_tests;

@@ -27,7 +27,9 @@
   import MessageMenu from './MessageMenu.svelte';
   import QuotedPreview from './QuotedPreview.svelte';
   import ReactionBar from './ReactionBar.svelte';
+  import RichBubble from './RichBubble.svelte';
   import RichText from './RichText.svelte';
+  import { isRichBubbleMessage } from '../../../scripts/rich-message';
 
   interface Props {
     message: Message;
@@ -302,7 +304,7 @@
 </script>
 
 {#snippet meta(extraClass = '')}
-  <span class="{metaClass} {extraClass}">
+  <span data-private class="{metaClass} {extraClass}">
     {#if message.edited && message.kind !== 'deleted'}<span>Editado</span>{/if}
     {formatClock(message.timestamp)}
     {#if fromMe && statusKind}
@@ -326,7 +328,7 @@
     <AuthorAvatar jid={message.sender_jid} name={senderName} onopen={openAuthor} />
   {/if}
   <div bind:this={innerEl} class="relative flex max-w-[72%] items-end gap-gutter-sm">
-    <div class={bubbleClass} dir={isText ? direction : undefined}>
+    <div class={bubbleClass} dir={isText ? direction : undefined} data-private>
       {#if senderName}
         <button type="button" onclick={openAuthor}
           dir="auto"
@@ -352,7 +354,9 @@
       {#if isText && message.link}
         <div class="w-full shrink-0"><LinkCard {message} link={message.link} /></div>
       {/if}
-      {#if isMedia}
+      {#if isRichBubbleMessage(message)}
+        <RichBubble {message} {readOnly} {retrying} />
+      {:else if isMedia}
         <MessageMedia {message} {group} />
       {:else if message.kind === 'deleted'}
         <p class="px-gutter-xs font-body text-body-md italic text-on-surface-variant">

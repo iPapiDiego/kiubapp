@@ -10,7 +10,10 @@
   } from '../../../scripts/chats-logic';
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../../scripts/text-scale';
   import { getChatsStore } from '../../../scripts/chats-store.svelte';
-  import { selectConversation } from '../../../scripts/conversation-bus';
+  import {
+    currentConversation, onConversationChange, refreshOpenConversations, selectConversation,
+    singlePanelOpen,
+  } from '../../../scripts/conversation-bus';
   import ChatRow from '../ChatRow.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { pillGlide, rowMotion } from '../../../scripts/list-motion';
@@ -36,6 +39,7 @@
   let searchInput = $state<HTMLInputElement | null>(null);
   let textScale = $state<TextScale>(currentTextScale());
   let sectionActive = $state(false);
+  let pendingDemoOpen = $state(false);
 
   const visible = $derived(
     sortChats(
@@ -61,24 +65,23 @@
   function selectChannel(chat: Chat): void {
     activeJid = chat.jid;
     focusedJid = chat.jid;
+    pendingDemoOpen = false;
     selectConversation({ jid: chat.jid, name: chat.name, kind: 'channel' });
     scroller?.focus({ preventScroll: true });
-  }
-
-  function selectFirstDemo(): void {
-    if (native || !sectionActive || activeJid) return;
-    const first = visible[0];
-    if (first) selectChannel(first);
   }
 
   function syncSectionConversation(): void {
     if (!sectionActive) return;
     if (activeChat) {
+      pendingDemoOpen = false;
       selectConversation({ jid: activeChat.jid, name: activeChat.name, kind: 'channel' });
       return;
     }
     if (!native) {
-      selectFirstDemo();
+      if (!singlePanelOpen()) return;
+      const first = visible[0];
+      if (first) { selectChannel(first); return; }
+      pendingDemoOpen = true;
       return;
     }
     selectConversation(null);
@@ -128,20 +131,31 @@
     return () => clearTimeout(timer);
   });
 
+  let knownChannelJids: Set<string> | null = null;
+  $effect(() => {
+    const chats = store.channelChats;
+    const jids = new Set(chats.map((chat) => chat.jid));
+    const current = currentConversation()?.jid ?? null;
+    const disappeared = knownChannelJids !== null && current !== null
+      && knownChannelJids.has(current) && !jids.has(current);
+    knownChannelJids = jids;
+    refreshOpenConversations(chats);
+    if (disappeared && !native && sectionActive && singlePanelOpen()) {
+      const first = visible[0];
+      if (first) selectChannel(first);
+    }
+  });
+
   $effect(() => {
     if (activeJid && !activeChat) activeJid = null;
   });
 
   $effect(() => {
     sectionActive;
-    visible.length;
-    activeJid;
-    if (!sectionActive) return;
-    if (activeChat) {
-      selectConversation({ jid: activeChat.jid, name: activeChat.name, kind: 'channel' });
-    } else if (!native && visible.length > 0) {
-      selectFirstDemo();
-    }
+    visible;
+    if (!sectionActive || !pendingDemoOpen || native) return;
+    const first = visible[0];
+    if (first) selectChannel(first);
   });
 
   $effect(() => {
@@ -161,9 +175,17 @@
     const stop = store.start();
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     const stopTextScale = subscribeTextScale((scale) => { textScale = scale; });
+    const stopConversation = onConversationChange(() => {
+      if (!sectionActive) return;
+      const jid = currentConversation()?.jid ?? null;
+      const chat = jid ? store.channelChats.find((item) => item.jid === jid) : null;
+      if (chat) pendingDemoOpen = false;
+      activeJid = chat ? chat.jid : null;
+    });
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
       sectionActive = detail?.section === 'channels' && detail?.panel === 'whatsapp';
+      pendingDemoOpen = sectionActive && !native && singlePanelOpen();
       void tick().then(syncSectionConversation);
     };
     const onLock = (event: Event): void => {
@@ -184,6 +206,7 @@
     };
     const pane = document.querySelector<HTMLElement>('#channels-pane');
     sectionActive = Boolean(pane && !pane.hidden);
+    if (sectionActive && !native && singlePanelOpen()) pendingDemoOpen = true;
     if (sectionActive) void tick().then(syncSectionConversation);
     window.addEventListener('shell-view-changed', onView);
     window.addEventListener('shell-lock-changed', onLock);
@@ -191,6 +214,7 @@
     return () => {
       stop();
       stopTextScale();
+      stopConversation();
       stopClock();
       window.removeEventListener('shell-view-changed', onView);
       window.removeEventListener('shell-lock-changed', onLock);
@@ -208,6 +232,7 @@
       <h1 class="font-headline text-headline-lg text-on-surface">Canales</h1>
       {#if store.channelsUnreadTotal > 0}
         <span
+          data-private
           class="shrink-0 rounded-full border border-glass-specular/80 glass-tint [--glass-tint-o:60%]
             px-gutter-sm py-0.5 font-label text-label-sm tabular-nums text-primary shadow-sm"
           >{formatUnread(store.channelsUnreadTotal)}</span

@@ -4,31 +4,20 @@ import "go.mau.fi/whatsmeow/types"
 
 // remoteLogout handles a confirmed revocation without attempting another network logout.
 func (c *Client) remoteLogout() error {
+	c.linkPreviews.Clear()
 	c.client.disconnect()
-	if err := c.purgeLocalData(); err != nil {
+	if err := c.purgeLocalData(false); err != nil {
 		return err
 	}
-	if c.groupAdmins != nil {
-		c.groupAdmins.clear()
-	}
-	c.groups.clear()
-	cutForwardBatches()
-	if c.syncer != nil {
-		c.syncer.ResetAccount()
-	}
+	c.resetAccountMemory()
 	c.replaceConnection()
-	c.mu.Lock()
-	c.profileName = ""
-	c.watched = types.JID{}
-	c.historyRequested = false
-	c.newslettersRequested = false
-	c.mu.Unlock()
 	c.setState("logged_out")
 	c.flushUnread()
 	return nil
 }
 
 func (c *Client) resetAccountMemory() {
+	c.linkPreviews.Clear()
 	if c.groupAdmins != nil {
 		c.groupAdmins.clear()
 	}

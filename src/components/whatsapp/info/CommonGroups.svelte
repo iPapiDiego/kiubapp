@@ -15,7 +15,7 @@
         <li>
           <button type="button" class={ROW + PRESSABLE} onclick={() => openChatByJid(group.jid, group.name)}>
             <Icon name="groups" class="h-5 w-5 shrink-0 text-primary" />
-            <span dir="auto" class="min-w-0 flex-1 truncate">{group.name}</span>
+            <span dir="auto" data-private class="min-w-0 flex-1 truncate">{group.name}</span>
           </button>
         </li>
       {/each}

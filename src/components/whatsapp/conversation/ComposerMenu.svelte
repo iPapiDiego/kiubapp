@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { SEND_KINDS, type SendKind } from '../../../scripts/conversation-media';
+  import { SEND_KINDS } from '../../../scripts/conversation-media';
+  import type { ComposerMenuKind } from '../../../scripts/composer-types';
   import { nextMenuIndex } from '../../../scripts/menu-navigation';
   import { MENU_ITEM_STATE, menuPointerFocus } from '../../../scripts/menu-navigation';
   import type { IconName } from '../../../lib/icons';
@@ -8,17 +9,26 @@
 
   interface Props {
     busy: boolean;
-    onpick: (kind: SendKind) => void;
+    onpick: (kind: ComposerMenuKind) => void;
     onclose: (restoreFocus?: boolean) => void;
   }
   let { busy, onpick, onclose }: Props = $props();
 
-  const KIND_ICON: Record<SendKind, IconName> = {
+  const KIND_ICON: Record<ComposerMenuKind, IconName> = {
     image: 'image',
     video: 'movie',
     document: 'description',
     audio: 'music_note',
+    poll: 'check_box',
+    location: 'location_on',
+    contact: 'person',
   };
+
+  const RICH_ITEMS: { kind: ComposerMenuKind; label: string }[] = [
+    { kind: 'poll', label: 'Encuesta' },
+    { kind: 'location', label: 'Ubicación' },
+    { kind: 'contact', label: 'Contacto' },
+  ];
 
   const ITEM = 'flex items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm text-left '
     + 'font-label text-label-lg text-on-surface disabled:cursor-default disabled:opacity-40 '
@@ -109,9 +119,22 @@
   tabindex="-1"
   use:portal={4}
   use:menuPointerFocus
-  class="glass-menu fixed z-30 flex w-44 flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup origin-bottom-left"
+  class="glass-menu fixed z-30 flex max-h-[min(24rem,calc(100vh-2rem))] w-44 flex-col gap-0.5 overflow-y-auto rounded-xl p-gutter-xs motion-popup origin-bottom-left"
 >
   {#each SEND_KINDS as item (item.kind)}
+    <button
+      type="button"
+      role="menuitem"
+      disabled={busy}
+      onclick={() => onpick(item.kind)}
+      class={ITEM}
+    >
+      <Icon name={KIND_ICON[item.kind]} class="h-[18px] w-[18px] text-primary" />
+      <span>{item.label}</span>
+    </button>
+  {/each}
+  <div role="separator" class="mx-1 my-0.5 h-px shrink-0 bg-outline-variant/50"></div>
+  {#each RICH_ITEMS as item (item.kind)}
     <button
       type="button"
       role="menuitem"

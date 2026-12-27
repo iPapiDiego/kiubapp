@@ -6,7 +6,9 @@
   import type { StatusContentPhase } from '../../../scripts/status-logic';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { formatStatusDate, statusPreviewDataUrl, statusTime, shortName } from './status-helpers';
+  import { playStatusEnter, type StatusOriginRect } from '../../../scripts/status-transition';
   import Icon from '../../ui/Icon.svelte';
+  import StatusBackButton from './StatusBackButton.svelte';
   import { slideIn } from '../../ui/motion';
 
   interface Props {
@@ -32,6 +34,10 @@
     onpause: () => void;
     onreact: () => void;
     onreply: () => void;
+    /** Abierto desde un chat: vuelve a él y entra desde esa foto. */
+    onback?: () => void;
+    enterFrom?: StatusOriginRect | null;
+    enterKey?: number;
   }
 
   let {
@@ -57,9 +63,13 @@
     onpause,
     onreact,
     onreply,
+    onback,
+    enterFrom = null,
+    enterKey = 0,
   }: Props = $props();
 
   const native = isTauriRuntime();
+  let surface = $state<HTMLElement | null>(null);
   let avatar = $state<string | null>(null);
   let videoEl = $state<HTMLVideoElement | null>(null);
   let muted = $state(false);
@@ -86,6 +96,18 @@
     return () => {
       active = false;
     };
+  });
+
+  // Entrada corta desde la foto del chat; solo transform y opacity, sin animar con reducir movimiento.
+  let playedEnter = '';
+  $effect(() => {
+    const node = surface;
+    const origin = enterFrom;
+    if (!node || !origin || !enterKey) return;
+    const stamp = `${enterKey}:${group.jid}`;
+    if (playedEnter === stamp) return;
+    playedEnter = stamp;
+    playStatusEnter(node, origin);
   });
 
   let stage = $state<HTMLElement | null>(null);
@@ -198,7 +220,7 @@
   }
 </script>
 
-<main class="glass-main flex h-full min-h-0 min-w-0 flex-col">
+<main bind:this={surface} class="glass-main flex h-full min-h-0 min-w-0 flex-col">
   <header
     data-window-corner
     class="glass-bar flex flex-col gap-gutter-md border-b border-glass-specular/60
@@ -222,23 +244,27 @@
     <div class="flex items-center justify-between gap-gutter-md">
       <div class="flex min-w-0 items-center gap-gutter-md">
         <span
+          data-private
           class="status-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full
             border-2 border-glass-specular bg-primary-container font-title text-title-md
             text-on-primary-container shadow-sm"
           aria-hidden="true"
         >
           {#if avatar}
-            <img src={avatar} alt="" class="h-full w-full object-cover" />
+            <img src={avatar} alt="" data-private class="h-full w-full object-cover" />
           {:else}
             {initialsFor(group.name)}
           {/if}
         </span>
-        <div class="min-w-0">
+        <div class="min-w-0" data-private>
           <h2 class="truncate font-headline text-headline-md text-on-surface">{group.name}</h2>
           <p class="truncate text-body-sm text-on-surface-variant">{meta}</p>
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-gutter-sm">
+        {#if onback}
+          <StatusBackButton onback={onback} />
+        {/if}
         <button
           type="button"
           aria-label={paused ? 'Reanudar estado' : 'Pausar estado'}
@@ -274,6 +300,7 @@
   >
     {#if isText}
       <div
+        data-private
         class="flex aspect-[4/3] max-h-full w-full max-w-lg flex-col justify-center rounded-2xl
           border border-glass-specular p-gutter-xl text-center shadow-xl"
         style={`background-color: ${item.background ?? 'var(--color-primary)'};`}
@@ -309,6 +336,7 @@
           {#if item.kind === 'video' && native && mediaUrl}
             <video
               bind:this={videoEl}
+              data-private
               src={mediaUrl}
               poster={mediaThumb ?? undefined}
               playsinline
@@ -326,6 +354,7 @@
           {:else if imageSource}
             <img
               src={imageSource}
+              data-private
               alt={caption || 'Estado'}
               onload={handleImageLoad}
               onerror={() => onerror()}
@@ -335,6 +364,7 @@
           {:else if demoPreview}
             <img
               src={demoPreview}
+              data-private
               alt={caption || 'Estado'}
               onload={handleDemoImageLoad}
               class="max-h-[52vh] w-full rounded-xl object-contain"
@@ -354,6 +384,7 @@
             {#if mediaThumb}
               <img
                 src={mediaThumb}
+                data-private
                 alt=""
                 aria-hidden="true"
                 class="pointer-events-none absolute inset-0 m-auto max-h-[52vh] max-w-full
@@ -392,8 +423,8 @@
           class="flex w-full items-center justify-between gap-gutter-md px-gutter-sm
             pb-gutter-xs pt-gutter-md"
         >
-          <p class="min-w-0 break-words font-body text-body-lg text-on-surface">{caption}</p>
-          <span class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
+          <p data-private class="min-w-0 break-words font-body text-body-lg text-on-surface">{caption}</p>
+          <span data-private class="shrink-0 font-body text-body-sm tabular-nums text-on-surface-variant">
             {statusTime(item.timestamp)}
           </span>
         </div>
@@ -431,6 +462,7 @@
       </button>
       <input
         type="text"
+        data-private="placeholder"
         aria-label={`Responder al estado de ${group.name}`}
         placeholder={`Responder a ${shortName(group.name)}…`}
         bind:value={replyText}

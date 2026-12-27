@@ -35,6 +35,7 @@
   </header>
 
   <div
+    data-private
     class="glass-card flex flex-col items-center gap-gutter-md rounded-2xl p-gutter-xl text-center"
   >
     <div

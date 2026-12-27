@@ -1,24 +1,38 @@
 //! Supervises the sidecar and correlates bounded protocol requests and events.
 pub use super::wa_bridge_state::BridgeError;
 use super::{
+    attachment_crypto::AttachmentsKey,
     cache::ensure_private_dir,
+    failed_epochs::FailedEpochs,
     wa_bridge_state::BridgeState,
     wa_protocol::{self, Request},
 };
 use serde_json::{json, Value};
 use std::{
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufRead, Read, Write},
     path::PathBuf,
-    process::{ChildStdin, Command, Stdio},
+    process::ChildStdin,
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
-        mpsc::{self, Sender},
+        mpsc::Sender,
         Arc, Condvar, Mutex,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::AppHandle;
+
+#[path = "wa_bridge_app_host.rs"]
+mod app_host;
+#[path = "wa_bridge_process.rs"]
+mod process;
+#[path = "wa_bridge_set_aside.rs"]
+mod set_aside;
+#[path = "wa_bridge_storage_control.rs"]
+mod storage_control;
+#[allow(unused_imports)]
+pub(crate) use process::{SupervisorDeps, SupervisorHost};
+use storage_control::StorageControl;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 #[derive(Clone, Copy)]
@@ -40,6 +54,55 @@ pub struct WaBridge {
     control: Mutex<Option<Sender<Control>>>,
     finished: Condvar,
     sending: AtomicUsize,
+    storage: StorageControl,
+    logout: Mutex<Option<Instant>>,
+    start_over_gate: Mutex<()>,
+    key_store: Mutex<Option<Arc<dyn crate::services::data_key::KeyStore>>>,
+    data_dir: Mutex<Option<PathBuf>>,
+    attachments_key: Mutex<Option<AttachmentsKey>>,
+    failed_epochs: Mutex<Option<Arc<FailedEpochs>>>,
+}
+
+/// Marca el cierre de sesión en curso hasta que su petición termina.
+struct LogoutFlight<'a>(&'a WaBridge);
+impl Drop for LogoutFlight<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut logout) = self.0.logout.lock() {
+            *logout = None;
+        }
+    }
+}
+
+/// Plazo de respuesta por comando; el cierre de sesión puede tardar hasta 60 s.
+pub(crate) fn response_limit(cmd: &str) -> Duration {
+    if matches!(
+        cmd,
+        "media_download"
+            | "send_media"
+            | "send_voice"
+            | "forward_message"
+            | "send_sticker"
+            | "retry_message"
+            | "status_post_photo"
+    ) {
+        Duration::from_secs(180)
+    } else if matches!(
+        cmd,
+        "draft_get" | "draft_put" | "draft_delete" | "account_epoch" | "attachment_lookup"
+    ) {
+        Duration::from_secs(2)
+    } else if cmd == "messages_older" {
+        Duration::from_secs(40)
+    } else if cmd == "logout" {
+        Duration::from_secs(60)
+    } else if matches!(
+        cmd,
+        "status" | "chats_list" | "messages_list" | "messages_around"
+    ) {
+        Duration::from_secs(1)
+    } else {
+        TIMEOUT
+    }
 }
 
 /// Permite anular una orden antes de escribirla y saber que ya salió.
@@ -63,9 +126,53 @@ impl Drop for SendGuard<'_> {
 }
 
 impl WaBridge {
+    fn begin_logout(&self) -> LogoutFlight<'_> {
+        if let Ok(mut logout) = self.logout.lock() {
+            if logout.is_none() {
+                *logout = Some(Instant::now());
+            }
+        }
+        LogoutFlight(self)
+    }
+
+    fn logout_started(&self) -> Option<Instant> {
+        self.logout.lock().ok().and_then(|logout| *logout)
+    }
+
     /// Crea el puente sin arrancar todavía el supervisor.
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
+    }
+
+    /// Clave de adjuntos derivada de la maestra cargada; nunca vuelve a leer el llavero.
+    pub fn attachments_key(&self) -> Option<AttachmentsKey> {
+        self.attachments_key
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    /// El supervisor la sustituye al cargar o descartar la clave maestra.
+    pub(crate) fn set_attachments_key(&self, key: Option<AttachmentsKey>) {
+        *self
+            .attachments_key
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = key;
+    }
+
+    /// Asocia el almacén de adjuntos fallidos para apartarlo al «vincular de nuevo».
+    pub(crate) fn set_failed_epochs(&self, manager: Arc<FailedEpochs>) {
+        *self
+            .failed_epochs
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(manager);
+    }
+
+    pub(super) fn failed_epochs(&self) -> Option<Arc<FailedEpochs>> {
+        self.failed_epochs
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     /// Starts a supervisor thread and keeps it alive for the application lifetime.
@@ -98,150 +205,6 @@ impl WaBridge {
             .ok()?
             .parent()
             .map(|p| p.join("wa-sidecar"))
-    }
-
-    fn supervise(self: Arc<Self>, app: AppHandle, data_dir: PathBuf) {
-        let mut delay = 1;
-        while !self.stopping.load(Ordering::Acquire) {
-            let media_dir = app.path().app_cache_dir().ok().map(|p| p.join("wa-media"));
-            if let Some(media_dir) = media_dir
-                .filter(|p| ensure_private_dir(p).is_ok())
-                .filter(|_| ensure_private_dir(&data_dir).is_ok())
-            {
-                if let Some(binary) = Self::binary() {
-                    if let Ok(mut child) = Command::new(binary)
-                        .arg("--data-dir")
-                        .arg(&data_dir)
-                        .arg("--cache-dir")
-                        .arg(&media_dir)
-                        .stdin(Stdio::piped())
-                        .stdout(Stdio::piped())
-                        .stderr(Stdio::null())
-                        .spawn()
-                    {
-                        if let Ok(mut active) = self.active.lock() {
-                            *active = true;
-                        }
-                        if let (Some(stdin), Some(stdout)) =
-                            (child.stdin.take(), child.stdout.take())
-                        {
-                            if let Ok(mut slot) = self.stdin.lock() {
-                                *slot = Some(stdin);
-                                self.stdin_ready.notify_all();
-                            }
-                            let bridge = self.clone();
-                            let app = app.clone();
-                            let (control_tx, control_rx) = mpsc::channel();
-                            if let Ok(mut control) = self.control.lock() {
-                                *control = Some(control_tx.clone());
-                            }
-                            thread::spawn(move || {
-                                bridge.read_output(&app, stdout);
-                                let _ = control_tx.send(Control::Closed);
-                            });
-                            let signal = if self.stopping.load(Ordering::Acquire) {
-                                Ok(Control::Stop)
-                            } else {
-                                control_rx.recv()
-                            };
-                            let stopping = self.stopping.load(Ordering::Acquire)
-                                || matches!(signal, Ok(Control::Stop));
-                            if stopping
-                                && matches!(
-                                    control_rx.recv_timeout(Duration::from_secs(3)),
-                                    Ok(Control::Stop)
-                                )
-                            {
-                                let _ = control_rx.recv_timeout(Duration::from_secs(3));
-                            }
-                            if let Ok(mut control) = self.control.lock() {
-                                *control = None;
-                            }
-                        }
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        if let Ok(mut active) = self.active.lock() {
-                            *active = false;
-                            self.finished.notify_all();
-                        }
-                        if let Ok(mut slot) = self.stdin.lock() {
-                            *slot = None;
-                        }
-                    }
-                }
-            }
-            if self.stopping.load(Ordering::Acquire) {
-                break;
-            }
-            let (event, healthy) = self.state.disconnect();
-            if healthy {
-                delay = 1;
-            }
-            let _ = app.emit_to("shell", "wa://state", event);
-            thread::sleep(Duration::from_secs(delay));
-            delay = (delay * 2).min(30);
-        }
-    }
-
-    fn read_output(&self, app: &AppHandle, stdout: impl Read) {
-        let mut reader = BufReader::new(stdout);
-        while let Ok(Some(line)) = read_protocol_line(&mut reader) {
-            let Some(message) = wa_protocol::parse(&line) else {
-                continue;
-            };
-            if message.event.as_deref() == Some("state")
-                && message.data.get("state").and_then(Value::as_str) == Some("logged_out")
-            {
-                if let Some(failed) =
-                    app.try_state::<Arc<crate::services::failed_epochs::FailedEpochs>>()
-                {
-                    failed.inner().purge_account(None);
-                }
-            }
-            let lock = app.state::<crate::services::lock::LockService>();
-            let _ = lock.with_lock_state(|locked| {
-                if let Some(event) = message.event.as_deref() {
-                    if event == "state"
-                        && message.data.get("state").and_then(Value::as_str) == Some("connected")
-                    {
-                        if let Some(drafts) =
-                            app.try_state::<Arc<crate::services::drafts::DraftService>>()
-                        {
-                            drafts.resume();
-                        }
-                    }
-                    if event == "state"
-                        && matches!(
-                            message.data.get("state").and_then(Value::as_str),
-                            Some("unpaired" | "logged_out")
-                        )
-                    {
-                        if let Some(drafts) =
-                            app.try_state::<Arc<crate::services::drafts::DraftService>>()
-                        {
-                            drafts.reset();
-                        }
-                        if let Some(voice) = app.try_state::<crate::services::voice::VoiceService>()
-                        {
-                            voice.cancel();
-                        }
-                        if let Some(files) =
-                            app.try_state::<crate::commands::wa_media::DroppedFiles>()
-                        {
-                            files.purge();
-                        }
-                    }
-                    if let Some(notifications) =
-                        app.try_state::<crate::services::notifications::NotificationService>()
-                    {
-                        notifications.on_event(event, &message.data, locked);
-                    }
-                }
-                if let Some((topic, data)) = self.state.handle(message, locked) {
-                    let _ = app.emit_to("shell", topic, data);
-                }
-            });
-        }
     }
 
     /// Peticiones en curso; el actualizador espera a que terminen antes de cerrar el sidecar.
@@ -303,6 +266,14 @@ impl WaBridge {
                 | "pin_message"
                 | "status_post_text"
                 | "status_reply"
+                | "send_sticker"
+                | "send_poll"
+                | "send_location"
+                | "send_contacts"
+                | "vote_poll"
+                | "retry_message"
+                | "status_post_photo"
+                | "status_delete"
         )
         .then(|| SendGuard::new(&self.sending));
         let id = uuid::Uuid::new_v4().to_string();
@@ -343,37 +314,15 @@ impl WaBridge {
         let sent = stdin.write_all(&bytes).is_ok();
         drop(slot);
         if sent {
+            // Un cierre cuenta como en curso solo desde que la orden salió entera, antes de avisar.
+            let _logout = matches!(cmd, "logout").then(|| self.begin_logout());
             if let Some(gate) = gate {
                 gate.written();
             }
             self.state.wait(
                 &id,
                 recv,
-                (if matches!(
-                    cmd,
-                    "media_download" | "send_media" | "send_voice" | "forward_message"
-                ) {
-                    Duration::from_secs(180)
-                } else if matches!(
-                    cmd,
-                    "draft_get"
-                        | "draft_put"
-                        | "draft_delete"
-                        | "account_epoch"
-                        | "attachment_lookup"
-                ) {
-                    Duration::from_secs(2)
-                } else if cmd == "messages_older" {
-                    Duration::from_secs(40)
-                } else if matches!(
-                    cmd,
-                    "status" | "chats_list" | "messages_list" | "messages_around"
-                ) {
-                    Duration::from_secs(1)
-                } else {
-                    TIMEOUT
-                })
-                .min(limit.map_or(Duration::MAX, |value| {
+                response_limit(cmd).min(limit.map_or(Duration::MAX, |value| {
                     value.saturating_sub(started.elapsed())
                 })),
             )
@@ -383,8 +332,11 @@ impl WaBridge {
         }
     }
 
-    /// Reinicia el sidecar atascado sin esperar al mutex de stdin.
+    /// Reinicia el sidecar atascado sin esperar al mutex de stdin, salvo si hay un cierre en curso.
     pub fn restart_unresponsive(&self) {
+        if self.logout_started().is_some() {
+            return;
+        }
         if let Ok(control) = self.control.lock() {
             if let Some(control) = control.as_ref() {
                 let _ = control.send(Control::Restart);
@@ -396,6 +348,7 @@ impl WaBridge {
     pub fn shutdown_without_request(&self) {
         self.stopping.store(true, Ordering::Release);
         self.stdin_ready.notify_all();
+        self.storage.wake();
         if let Ok(control) = self.control.lock() {
             if let Some(control) = control.as_ref() {
                 let _ = control.send(Control::Stop);
@@ -412,6 +365,7 @@ impl WaBridge {
     pub fn shutdown(&self) {
         self.stopping.store(true, Ordering::Release);
         self.stdin_ready.notify_all();
+        self.storage.wake();
         if let Ok(mut slot) = self.stdin.lock() {
             if let Some(stdin) = slot.as_mut() {
                 let id = uuid::Uuid::new_v4().to_string();
@@ -490,3 +444,15 @@ mod drafts_blocked_tests;
 #[cfg(test)]
 #[path = "wa_bridge_draft_read_tests.rs"]
 mod draft_read_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_supervisor_harness.rs"]
+mod supervisor_harness;
+
+#[cfg(test)]
+#[path = "wa_bridge_extra_tests.rs"]
+mod extra_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_attachment_key_tests.rs"]
+mod attachment_key_tests;

@@ -55,6 +55,7 @@
 
 <span
   bind:this={root}
+  data-private
   class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2
     border-glass-specular/90 font-title text-title-md shadow-sm
     {group

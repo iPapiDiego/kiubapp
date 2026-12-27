@@ -1,0 +1,89 @@
+package store
+
+import (
+	"context"
+	"path/filepath"
+	"whatsapp-app/sidecar/internal/securedb"
+)
+
+func Open(dir string) (*Store, error) { return OpenWithKey(dir, TestKey()) }
+
+// OpenWithKey migrates and opens chats.db using a key derived from master.
+func OpenWithKey(dir string, master securedb.Key) (*Store, error) {
+	return OpenWithKeyHooks(dir, master, securedb.Hooks{})
+}
+
+// OpenWithKeyHooks reports migration steps to the caller.
+func OpenWithKeyHooks(dir string, master securedb.Key, hooks securedb.Hooks) (*Store, error) {
+	if master == (securedb.Key{}) {
+		return nil, securedb.ErrKey
+	}
+	p := filepath.Join(dir, "chats.db")
+	key := master.Derive("chats.db")
+	clear(master[:])
+	if _, err := securedb.Migrate(context.Background(), p, key, hooks); err != nil {
+		return nil, err
+	}
+	db, e := securedb.Open(p, key, securedb.Options{WAL: true, MaxConns: 1})
+	if e != nil {
+		return nil, e
+	}
+	if _, e = db.Exec(`PRAGMA synchronous=NORMAL`); e != nil {
+		db.Close()
+		return nil, e
+	}
+
+	_, e = db.Exec(draftSchema + `CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL);`)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s := &Store{db: db, path: p, key: key}
+	if e = s.migrateMessages(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateF5(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateCalls(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migratePinned(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateHistoryPending(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateActions(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateQuickReplies(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.migrateOutgoing(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.pruneStickerLibrary(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.repairAllPreviews(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	readDB, e := securedb.Open(p, key, securedb.Options{ReadOnly: true, MaxConns: 4})
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s.readDB = readDB
+	return s, nil
+}

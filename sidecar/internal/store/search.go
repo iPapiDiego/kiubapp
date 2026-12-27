@@ -37,6 +37,51 @@ func foldSearch(text string) string {
 	}, norm.NFD.String(cases.Fold().String(text)))
 }
 
+// searchableTexts reúne los textos por los que se puede encontrar un mensaje:
+// texto, pie y, en los tipos nuevos, la pregunta, el lugar o el contacto; sin
+// datos queda la etiqueta visible de siempre.
+func searchableTexts(m *Message) []string {
+	var texts []string
+	if m.Text != nil {
+		texts = append(texts, *m.Text)
+	}
+	if m.Caption != nil {
+		texts = append(texts, *m.Caption)
+	}
+	switch m.Kind {
+	case "poll":
+		question := ""
+		if m.Poll != nil {
+			question = m.Poll.Question
+		}
+		if strings.TrimSpace(question) == "" {
+			question = KindLabel("poll")
+		}
+		texts = append(texts, question)
+	case "location":
+		name := ""
+		if m.Location != nil {
+			name = m.Location.Name
+		}
+		if strings.TrimSpace(name) == "" {
+			name = KindLabel("location")
+		}
+		texts = append(texts, name)
+	case "contact":
+		added := false
+		for _, card := range m.Contacts {
+			if strings.TrimSpace(card.Name) != "" {
+				texts = append(texts, card.Name)
+				added = true
+			}
+		}
+		if !added {
+			texts = append(texts, KindLabel("contact"))
+		}
+	}
+	return texts
+}
+
 // SearchMessages searches only locally retained, non-deleted messages of one chat.
 func (s *Store) SearchMessages(chat, query string, limit int, cursor *string) (SearchPage, error) {
 	out := SearchPage{Results: []SearchResult{}}
@@ -74,11 +119,13 @@ func (s *Store) SearchMessages(chat, query string, limit int, cursor *string) (S
 			continue
 		}
 		var text string
-		if m.Text != nil && strings.Contains(foldSearch(*m.Text), needle) {
-			text = *m.Text
-		} else if m.Caption != nil && strings.Contains(foldSearch(*m.Caption), needle) {
-			text = *m.Caption
-		} else {
+		for _, candidate := range searchableTexts(&m) {
+			if strings.Contains(foldSearch(candidate), needle) {
+				text = candidate
+				break
+			}
+		}
+		if text == "" {
 			continue
 		}
 		if len(out.Results) == limit {

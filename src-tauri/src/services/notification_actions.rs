@@ -52,7 +52,7 @@ pub(crate) fn reply(app: &AppHandle, chat_jid: &str, text: &str) {
     let Some(service) = app.try_state::<NotificationService>() else {
         return;
     };
-    let show_content = service.preferences().show_content;
+    let show_content = service.preferences().show_content && !service.shared().presentation();
     let locked = locked(app);
     if reply_lost(text, locked) {
         notify_reply_lost(app, service.shared());
