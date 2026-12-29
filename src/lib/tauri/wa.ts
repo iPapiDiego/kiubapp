@@ -60,6 +60,8 @@ export const waMediaOpen = (chatJid: string, messageId: string, sound?: boolean)
 export const waFreeMemory = (): Promise<void> => invoke('wa_free_memory');
 export const waMediaSaveAs = (chatJid: string, messageId: string): Promise<boolean> => invoke('wa_media_save_as', { chatJid, messageId });
 export const waOpenDocument = (chatJid: string, messageId: string): Promise<void> => invoke('wa_open_document', { chatJid, messageId });
+/** Vista previa QuickLook del documento (macOS); `generate` permite descargarlo una vez. */
+export const waDocumentPreview = (chatJid: string, messageId: string, generate = false): Promise<import('../../types/wa').DocumentPreviewResult> => invoke('wa_document_preview', { chatJid, messageId, generate });
 /** Separa todo el lote a la cola de salida de Rust; después se sube archivo a archivo. */
 export const waEnqueueDropped = (batchId: string, items: import('../../types/wa').AttachmentOrder[]): Promise<void> => invoke('wa_enqueue_dropped', { batchId, items });
 /** Sube un archivo ya encolado; Rust solo necesita clientId, el resto lo guardó al encolar. */

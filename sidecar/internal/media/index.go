@@ -143,6 +143,33 @@ func (c *Cache) appendEntryLocked(path string, size int64, at time.Time, kind me
 	return e
 }
 
+// absorbDirLocked suma al índice los archivos regulares nuevos de la carpeta
+// (miniaturas de QuickLook escritas por Rust). Los temporales y staged quedan fuera.
+func (c *Cache) absorbDirLocked() {
+	if c.entries == nil {
+		return
+	}
+	entries, err := os.ReadDir(c.dir)
+	if err != nil {
+		return
+	}
+	for _, de := range entries {
+		name := de.Name()
+		if name == stagedDir || strings.HasPrefix(name, ".incoming-") || !de.Type().IsRegular() {
+			continue
+		}
+		p := filepath.Join(c.dir, name)
+		if _, ok := c.entries[p]; ok {
+			continue
+		}
+		info, err := de.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		c.appendEntryLocked(p, info.Size(), info.ModTime(), kindForPath(p))
+	}
+}
+
 // dropEntryLocked quita una entrada del índice y, si se pide, del disco.
 func (c *Cache) dropEntryLocked(e *cacheEntry, removeDisk bool) error {
 	if removeDisk {
@@ -244,6 +271,7 @@ func (c *Cache) Usage() Usage {
 			return Usage{LimitBytes: c.limit}
 		}
 	}
+	c.absorbDirLocked()
 	c.reconcileLocked()
 	usage := Usage{LimitBytes: c.limit}
 	for _, e := range c.entries {

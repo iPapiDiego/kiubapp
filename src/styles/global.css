@@ -469,8 +469,7 @@ html[data-window-backdrop='desktop'][data-glass-extreme='on'] #settings-panel .s
 html[data-window-backdrop='desktop'][data-glass-extreme='on'] :is(
   button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']),
   button.bg-secondary-container,
-  button.bg-surface-container-lowest,
-  .glass-menu [role='menuitem']:focus
+  button.bg-surface-container-lowest
 ) {
   border-color: rgb(255 255 255 / calc(0.22 - 0.19 * var(--desktop-extreme)));
 }
@@ -622,6 +621,20 @@ dialog.glass-menu,
     var(--theme-glass-menu-c, var(--glass-base)) 96%,
     transparent
   ) !important;
+}
+
+/* Iconos de cualquier opción de menú (mensaje, contextual, adjuntar y lista):
+   neutro en reposo, acento con el foco y rojo en acciones destructivas. */
+.glass-menu [role='menuitem'] span[aria-hidden='true'] {
+  color: var(--color-on-surface-variant);
+  transition: color 120ms ease-out;
+}
+.glass-menu [role='menuitem']:focus span[aria-hidden='true'] {
+  color: var(--color-primary);
+}
+.glass-menu [role='menuitem'].text-error span[aria-hidden='true'],
+.glass-menu [role='menuitem'].text-error:focus span[aria-hidden='true'] {
+  color: var(--color-error);
 }
 
 /* Estados activos directos (reacciones, pestañas de emoji) en temas azules o

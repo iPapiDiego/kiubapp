@@ -4,7 +4,9 @@
   import { copyTextFor } from '../../../scripts/conversation-media';
   import { placeAtPoint, placeNearAnchor } from '../../../scripts/floating-placement';
   import { setMotionOrigin, setMotionOriginFromRect } from '../../../scripts/message-motion';
-  import { MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex } from '../../../scripts/menu-navigation';
+  import {
+    MENU_ITEM_ICON, MENU_ITEM_ICON_DANGER, MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex,
+  } from '../../../scripts/menu-navigation';
   import { detectPlatform } from '../../../lib/platform';
   import { chatActions } from '../../../scripts/chat-actions.svelte';
   import { runExtraAction } from '../../../scripts/message-actions';
@@ -47,8 +49,8 @@
     readOnly = false,
   }: Props = $props();
 
-  const ITEM = 'flex w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
-    + 'disabled:opacity-50 text-left font-label text-label-lg text-on-surface ' + MENU_ITEM_STATE;
+  const ITEM = 'group flex w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
+    + 'disabled:opacity-50 text-left font-label text-label-lg ' + MENU_ITEM_STATE;
   /** Tiempo que se ve «Copiado» antes de cerrar el menú. */
   const COPIED_MS = 700;
 
@@ -261,10 +263,10 @@
             type="button"
             role="menuitem"
             aria-expanded={reactOpen}
-            class={ITEM}
+            class="{ITEM} text-on-surface"
             onclick={() => run(action)}
           >
-            <Icon name={action.icon} class="h-[18px] w-[18px] text-primary" />
+            <Icon name={action.icon} class={MENU_ITEM_ICON} />
             <span>{action.label}</span>
           </button>
           {#if reactOpen}
@@ -284,13 +286,13 @@
           <button
             type="button"
             role="menuitem"
-            class={ITEM}
+            class="{ITEM} {action.id === 'delete' ? 'text-error' : 'text-on-surface'}"
             disabled={action.disabled}
             onclick={() => run(action)}
           >
             <Icon
               name={action.id === 'copy' && copied ? 'check' : action.icon}
-              class="h-[18px] w-[18px] text-primary"
+              class={action.id === 'delete' ? MENU_ITEM_ICON_DANGER : MENU_ITEM_ICON}
             />
             {#if action.id === 'copy' && copyFailed}
               <span role="alert" class="text-error">No se pudo copiar</span>

@@ -97,18 +97,29 @@ html[data-window-backdrop='desktop']:root .glass-bar {
 html[data-window-backdrop='desktop']:root .glass-tint {
   border-color: color-mix(in srgb, var(--color-outline-variant) 80%, transparent);
 }
-/* Los botones de acción secundarios y las opciones enfocadas siguen el mismo material. */
+/* Los botones de acción secundarios siguen el mismo material. */
 html[data-window-backdrop='desktop']:root :is(
   button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']),
   button.bg-secondary-container,
-  button.bg-surface-container-lowest,
-  .glass-menu [role='menuitem']:focus
+  button.bg-surface-container-lowest
 ) {
   --desktop-veil-color: color-mix(in srgb, var(--glass-base) clamp(0%, calc(500% * var(--desktop-dense)), 100%), var(--color-surface-container-highest));
   --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 12% * var(--desktop-fade)), 90%);
   background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
   border: 1px solid var(--color-outline-variant);
   color: var(--color-on-surface);
+}
+/* La opción de menú enfocada solo cambia el resaltado: sin borde que mueva la fila
+   ni el texto. El aro de teclado es un outline y no ocupa espacio. */
+html[data-window-backdrop='desktop']:root .glass-menu [role='menuitem']:focus {
+  --desktop-veil-color: color-mix(in srgb, var(--glass-base) clamp(0%, calc(500% * var(--desktop-dense)), 100%), var(--color-surface-container-highest));
+  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 12% * var(--desktop-fade)), 90%);
+  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
+  color: var(--color-on-surface);
+}
+/* Eliminar sigue en rojo también al enfocarlo en escritorio. */
+html[data-window-backdrop='desktop']:root .glass-menu [role='menuitem'].text-error:focus {
+  color: var(--color-error);
 }
 html[data-window-backdrop='desktop']:root .rail-item.glass-button[aria-current='page'] {
   background-color: color-mix(in srgb, var(--color-secondary-container) 55%, transparent);

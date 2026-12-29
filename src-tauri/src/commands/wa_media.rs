@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     fs,
-    io::Read,
     path::{Component, Path, PathBuf},
 };
 use tauri::{AppHandle, Manager, Webview};
@@ -339,38 +338,34 @@ pub async fn wa_media_save_as(
     super::wa_save::save_confirmed(&source, &target, &cache_root)?;
     Ok(true)
 }
-/// Tipos que se pueden abrir y la extensión segura de cada uno. La lista coincide
-/// con `OPENABLE_DOCUMENT_MIMES` del frontend.
+const DOCX_MIME: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const PPTX_MIME: &str = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/// Tipos que se pueden abrir y la extensión segura de cada uno. La lista simple
+/// coincide con `OPENABLE_DOCUMENT_MIMES` del frontend; los OOXML sin macros se
+/// validan además como ZIP en `safe_document`.
 fn open_extension(mime: &str) -> Option<&'static str> {
-    match mime.split(';').next().unwrap_or("") {
+    match mime
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "application/pdf" => Some("pdf"),
         "text/plain" => Some("txt"),
         "text/markdown" => Some("md"),
         "text/csv" => Some("csv"),
         "application/json" => Some("json"),
+        DOCX_MIME => Some("docx"),
+        XLSX_MIME => Some("xlsx"),
+        PPTX_MIME => Some("pptx"),
         _ => None,
     }
 }
-fn safe_document(path: &Path, mime: &str) -> bool {
-    let Some(extension) = open_extension(mime) else {
-        return false;
-    };
-    let mut buf = [0u8; 512];
-    let Ok(mut f) = fs::File::open(path) else {
-        return false;
-    };
-    let Ok(n) = f.read(&mut buf) else {
-        return false;
-    };
-    if extension == "pdf" {
-        return buf[..n].starts_with(b"%PDF-");
-    }
-    !buf[..n].contains(&0)
-        && !buf[..n].starts_with(b"#!")
-        && !String::from_utf8_lossy(&buf[..n])
-            .to_ascii_lowercase()
-            .contains("<html")
-}
+
 /// Ruta que se entrega al sistema: solo si su extensión es la del tipo, nunca la
 /// que eligiera el remitente.
 fn openable_path<'a>(path: &'a Path, mime: &str) -> AppResult<&'a Path> {
@@ -404,6 +399,45 @@ pub async fn wa_open_document(
     app.opener()
         .open_path(path.to_str().ok_or_else(invalid)?, None::<&str>)
         .map_err(|_| invalid())
+}
+
+#[path = "wa_media_document.rs"]
+mod document;
+#[path = "wa_media_preview.rs"]
+mod preview;
+use document::safe_document;
+#[cfg(target_os = "macos")]
+use preview::document_preview_macos;
+pub use preview::DocumentPreview;
+
+/// Vista previa de la primera página de un documento en macOS (QuickLook);
+/// solo shell desbloqueada, por chat e id, nunca por ruta. En Linux no está disponible.
+#[tauri::command]
+pub async fn wa_document_preview(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+    message_id: String,
+    generate: Option<bool>,
+) -> AppResult<DocumentPreview> {
+    authorize(&window, &app)?;
+    validate_target(&chat_jid, &message_id)?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (&window, &app, &chat_jid, &message_id, generate);
+        return Err(AppError::Unsupported);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        document_preview_macos(
+            &window,
+            &app,
+            &chat_jid,
+            &message_id,
+            generate == Some(true),
+        )
+        .await
+    }
 }
 
 #[path = "wa_staging.rs"]

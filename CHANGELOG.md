@@ -1,6 +1,6 @@
 # Cambios
 
-## 1.7.0 — 2026-12-29
+## 1.8.0 — 2026-12-29
 
 ### Novedades
 
@@ -9,6 +9,10 @@
 - **«Esperando el mensaje»:** cuando un mensaje aún no se puede descifrar se muestra «Esperando el mensaje»; se sustituye al llegar el real y no envía «leído» antes.
 - **Vaciar un chat:** vaciar un chat en el móvil lo vacía aquí y conserva los destacados.
 - **Avisos de grupo:** los avisos de grupo aparecen dentro del chat.
+- **Menús:** al mover el foco por una opción el menú ya no tiembla ni se desplaza el texto; los iconos se renuevan con un mismo tamaño, rejilla y color (neutro, acento al enfocar y rojo en Eliminar).
+- **Reenviar:** el diálogo enseña fotos y vista previa de los mensajes, busca con icono, muestra fichas de los destinos elegidos y pide confirmación con la misma vista previa y los destinatarios con su foto.
+- **Documentos:** insignia por tipo (PDF, Word, Excel, PowerPoint, texto, comprimido u otro), nombre en dos líneas, vista previa de la primera página en Mac y **Abrir** para PDF, texto y documentos de Word, Excel y PowerPoint sin macros; los formatos con macros o antiguos solo se guardan.
+- **Enlaces:** los enlaces con páginas grandes como los de YouTube ya muestran tarjeta, y el título y la descripción se leen mejor; la tarjeta y la burbuja se ajustan a su ancho sin huecos.
 
 ### Antes de actualizar
 

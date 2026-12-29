@@ -233,6 +233,7 @@ func (c *Cache) Put(chat, id, mime string, r io.Reader) (string, int64, error) {
 	if err := c.ensureIndexLocked(); err != nil {
 		return "", 0, err
 	}
+	c.absorbDirLocked()
 	if err := c.ensureFreeSpaceLocked(readerSize(r)); err != nil {
 		return "", 0, err
 	}
@@ -367,6 +368,7 @@ func (c *Cache) download(target, mime string, expected int64, generation uint64,
 		c.mu.Unlock()
 		return "", 0, err
 	}
+	c.absorbDirLocked()
 	if err := c.ensureFreeSpaceLocked(min(expected, MaxItemBytes)); err != nil {
 		c.mu.Unlock()
 		return "", 0, err

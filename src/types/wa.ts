@@ -179,6 +179,11 @@ export interface MediaSource {
   preview_url?: string;
 }
 
+/** Vista previa de un documento en macOS; `url` es null si no hay o falló. */
+export interface DocumentPreviewResult {
+  url: string | null;
+}
+
 /** Información de perfil y contenidos efímeros de WhatsApp. */
 export interface WaProfile { name: string; about: string; phone_formatted: string; avatar: string | null }
 export interface WaStatusItem { id: string; kind: 'text' | 'image' | 'video'; text: string | null; background: string | null; timestamp: number; viewed: boolean }

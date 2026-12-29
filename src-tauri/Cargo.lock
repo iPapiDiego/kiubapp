@@ -2649,6 +2649,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-quick-look-thumbnailing"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac8e00da1ca87ffe3ea8d20981026f013df91072a140432f0f88da9a356d9b3c"
+dependencies = [
+ "bitflags",
+ "block2",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-uniform-type-identifiers",
+]
+
+[[package]]
 name = "objc2-ui-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4985,7 +4999,7 @@ dependencies = [
 
 [[package]]
 name = "whatsapp-app"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -4998,7 +5012,10 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-av-foundation",
+ "objc2-core-foundation",
  "objc2-foundation",
+ "objc2-quick-look-thumbnailing",
+ "objc2-uniform-type-identifiers",
  "objc2-user-notifications",
  "objc2-web-kit",
  "ogg",

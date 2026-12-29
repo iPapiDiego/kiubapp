@@ -56,6 +56,8 @@ pub(crate) mod desktop_entry;
 mod macos_share;
 #[cfg(target_os = "macos")]
 pub(crate) use macos_share::{copy_image, share_file};
+#[cfg(target_os = "macos")]
+pub(crate) mod macos_quicklook;
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::{clear_legacy_store, observe_main_window};

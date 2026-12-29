@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Componentes que van dentro de la app 1.7.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
+Componentes que van dentro de la app 1.8.0 (macOS arm64 y Linux x86_64). Las licencias se leyeron de los archivos
 locales de cada dependencia (`node_modules`, caché de módulos Go y metadatos de Cargo). No es asesoramiento legal.
 
 ## Licencia del proyecto y avisos pendientes
@@ -74,7 +74,7 @@ La biblioteca estándar de Go (BSD-3-Clause) también va dentro del binario.
 
 ## Crates de Rust
 
-405 dependencias normales (sin las de pruebas) para macOS arm64 y Linux x86_64, según `cargo tree`
+406 dependencias normales (sin las de pruebas) para macOS arm64 y Linux x86_64, según `cargo tree`
 con el `Cargo.lock` actual; incluye macros que solo actúan al compilar. El código de cada una está en
 <https://crates.io>. MPL-2.0: `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` y `selectors` (sin modificar).
 No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit enlazan bibliotecas LGPL del sistema.
@@ -304,6 +304,7 @@ No aparece ningún crate GPL, LGPL ni AGPL. En Linux, los crates de GTK y WebKit
 | `objc2-foundation` | 0.3.2 | MIT |
 | `objc2-osa-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-quartz-core` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| `objc2-quick-look-thumbnailing` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-uniform-type-identifiers` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-user-notifications` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-web-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
