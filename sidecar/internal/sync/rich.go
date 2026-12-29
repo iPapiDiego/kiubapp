@@ -8,6 +8,7 @@ import (
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 	"whatsapp-app/sidecar/internal/store"
 	"whatsapp-app/sidecar/internal/vcard"
 )
@@ -22,6 +23,7 @@ const (
 // imports ni líneas extra al struct Engine.
 type voteDecryptor struct {
 	DecryptVote func(types.MessageInfo, *waE2E.Message) (*waE2E.PollVoteMessage, error)
+	DecryptEdit func(*events.Message) (*waE2E.Message, error)
 }
 
 func receivedPoll(pollMsg *waE2E.PollCreationMessage) *store.Poll {

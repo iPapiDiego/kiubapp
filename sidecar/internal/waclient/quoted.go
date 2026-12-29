@@ -104,7 +104,7 @@ func buildQuotedContext(q store.Message) (*waE2E.ContextInfo, *store.Quoted) {
 // eliminado devuelve nil para enviar sin cita, sin exponer textos internos.
 func (c *Client) loadQuotedContext(chat, id string) (*waE2E.ContextInfo, *store.Quoted) {
 	q, err := c.chats.GetMessage(chat, id)
-	if err != nil || q.Kind == "deleted" {
+	if err != nil || q.Kind == "deleted" || q.Kind == "system" || q.Kind == "waiting" {
 		return nil, nil
 	}
 	return buildQuotedContext(q)

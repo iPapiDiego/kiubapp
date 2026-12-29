@@ -108,7 +108,7 @@ pub fn should_notify(notice: &Notice, ctx: &NotifyContext<'_>) -> bool {
         || notice.edited
         || notice.muted
         || notice.archived
-        || notice.kind == "deleted"
+        || matches!(notice.kind.as_str(), "deleted" | "waiting" | "system")
     {
         return false;
     }
@@ -391,3 +391,7 @@ impl Grouping {
 #[cfg(test)]
 #[path = "notifications_rules_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "notifications_kinds_tests.rs"]
+mod kinds_tests;

@@ -12,8 +12,12 @@
   import { isTauriRuntime } from '../../../lib/platform';
   import { SEARCH_DEBOUNCE_MS, initialsFor } from '../../../scripts/chats-logic';
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
+  import { onChatCleared } from '../../../lib/tauri/wa';
+  import { isClearedByChatEvent, subscribeChatCleared } from '../../../scripts/chat-cleared';
+  import { clearChatMediaCaches } from '../../../scripts/conversation-media';
   import {
     clearMediaCaches,
+    forgetChatMediaCache,
     isShellReady,
     loadChatMeta,
     loadStarredPage,
@@ -171,9 +175,18 @@
       if (isShellReady() && !life.isReleased()) void loadData(true, true);
     });
     if (isShellReady()) loadData(false);
+    const stopCleared = isTauriRuntime()
+      ? subscribeChatCleared(onChatCleared, (event) => {
+          if (!active) return;
+          pager.removeMatching((message) => isClearedByChatEvent(message, event));
+          forgetChatMediaCache(event.chat_jid);
+          clearChatMediaCaches(event.chat_jid);
+        })
+      : () => {};
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       active = false;
+      stopCleared();
       life.stop();
       stopAccount();
       stopClock();

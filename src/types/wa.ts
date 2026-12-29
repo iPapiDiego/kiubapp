@@ -17,7 +17,7 @@ export interface WaPairCodeEvent { code: string }
 export type ChatKind = 'direct' | 'group' | 'channel' | 'broadcast';
 
 /** Tipos de mensaje compartidos por Message y por chat.last.kind. */
-export type MessageKind = 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'live_location' | 'contact' | 'poll' | 'group_invite' | 'ptv' | 'product' | 'order' | 'newsletter_invite' | 'event' | 'deleted' | 'unsupported';
+export type MessageKind = 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker' | 'location' | 'live_location' | 'contact' | 'poll' | 'group_invite' | 'ptv' | 'product' | 'order' | 'newsletter_invite' | 'event' | 'deleted' | 'unsupported' | 'waiting' | 'system';
 
 /** Resumen del último mensaje; los metadatos opcionales pueden faltar en filas antiguas sin reparar. */
 export interface ChatLast {
@@ -140,6 +140,8 @@ export interface MessageSearchResult { id: string; sender_jid: string; sender_na
 export interface MessagesSearchResult { results: MessageSearchResult[]; next_cursor: string | null }
 export interface MessagesAroundParams { chat_jid: string; message_id: string; limit: number }
 export interface ChatPinnedEvent { chat_jid: string; pinned: PinnedMessage | null }
+/** Chat vaciado desde el teléfono u otro dispositivo: borra hasta `before` (segundos Unix). */
+export interface ChatClearedEvent { chat_jid: string; before: number }
 /** `reply_chat_jid`: grupo del mensaje citado al responder en privado. `mentions`: JID de las personas mencionadas al escribir en un grupo; opcional. */
 export interface SendTextParams { chat_jid: string; text: string; reply_to: string | null; client_id: string; reply_chat_jid?: string; mentions?: string[]; link_preview_token?: string }
 export interface ReactionParams { chat_jid: string; message_id: string; emoji: string }

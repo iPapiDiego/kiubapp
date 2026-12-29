@@ -53,6 +53,8 @@ func ApplyLastMetadata(l *Last, m Message, group bool) {
 // KindLabel devuelve la etiqueta visible de un tipo de mensaje guardado.
 func KindLabel(kind string) string {
 	switch kind {
+	case "waiting":
+		return "Esperando el mensaje"
 	case "image":
 		return "📷 Foto"
 	case "video":

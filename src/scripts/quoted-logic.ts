@@ -1,5 +1,6 @@
 import type { IconName } from '../lib/icons';
 import type { Message, MessageKind } from '../types/wa';
+import { WAITING_PREVIEW_TEXT } from './message-kinds';
 import { richSummary } from './rich-message';
 
 export interface QuotedTypeMeta {
@@ -8,6 +9,7 @@ export interface QuotedTypeMeta {
 }
 
 const TYPE_META: Partial<Record<MessageKind, QuotedTypeMeta>> = {
+  waiting: { icon: 'schedule', label: WAITING_PREVIEW_TEXT },
   image: { icon: 'photo', label: 'Foto' },
   video: { icon: 'movie', label: 'Vídeo' },
   audio: { icon: 'music_note', label: 'Audio' },
@@ -69,6 +71,7 @@ const LEGACY_EMOJIS: Partial<Record<MessageKind, readonly string[]>> = {
 
 /** Etiquetas que generaba la app para medios sin texto; nunca son texto de la persona. */
 const GENERATED_LABELS: Partial<Record<MessageKind, readonly string[]>> = {
+  waiting: [WAITING_PREVIEW_TEXT],
   image: ['Foto'],
   video: ['Vídeo', 'Video'],
   audio: ['Audio'],

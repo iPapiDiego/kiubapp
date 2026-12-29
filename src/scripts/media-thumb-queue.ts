@@ -173,6 +173,20 @@ export class PhotoThumbQueue {
     this.#failed.delete(key);
   }
 
+  /** Olvida todo lo guardado o en cola de un chat (por ejemplo al vaciarlo). */
+  forgetChat(chatJid: string): void {
+    const prefix = `${chatJid}:`;
+    for (const [key, cached] of [...this.#cache]) {
+      if (!key.startsWith(prefix)) continue;
+      this.#cache.delete(key);
+      revokeIfBlob(cached);
+    }
+    for (const key of [...this.#failed.keys()]) if (key.startsWith(prefix)) this.#failed.delete(key);
+    for (const entry of [...this.#pending.values()]) {
+      if (entry.job.key.startsWith(prefix)) this.cancel(entry.job.message);
+    }
+  }
+
   /** Vacía cola, caché en memoria y fallos; invalida respuestas en vuelo. */
   clear(): void {
     this.#generation += 1;

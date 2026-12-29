@@ -8,9 +8,11 @@ export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'
 export const REACTION_OFFLINE_ERROR = 'Sin conexión. Conéctate a WhatsApp para enviar.';
 export const REACTION_FAILED_ERROR = 'No se pudo enviar la reacción. Inténtalo de nuevo.';
 
-/** Un mensaje eliminado, pendiente o fallido no admite responder, reaccionar ni destacar. */
+/** Eliminados, avisos del sistema, esperas y envíos sin terminar no admiten acciones. */
 export function isMessageActionable(message: Message): boolean {
-  if (message.kind === 'deleted') return false;
+  if (message.kind === 'deleted' || message.kind === 'waiting' || message.kind === 'system') {
+    return false;
+  }
   return message.status !== 'pending' && message.status !== 'failed';
 }
 

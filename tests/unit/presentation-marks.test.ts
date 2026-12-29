@@ -58,6 +58,7 @@ const NO_PERSONAL_DATA = new Set([
   'src/components/whatsapp/conversation/PollComposer.svelte',
   'src/components/whatsapp/conversation/RichBubble.svelte',
   'src/components/whatsapp/conversation/SplitView.svelte',
+  'src/components/whatsapp/conversation/WaitingMessage.svelte',
 ]);
 
 /**
@@ -156,6 +157,7 @@ const PERSONAL_PATTERNS: Record<string, RegExp[]> = {
     /senderName|formatClock\(message\.timestamp\)|message\.quoted|caption|message\.text/,
   ],
   'src/components/whatsapp/conversation/TypingRow.svelte': [/\btext\b/],
+  'src/components/whatsapp/conversation/SystemMessageRow.svelte': [/\btext\b/],
   'src/components/whatsapp/conversation/MessageListRows.svelte': [/row\.label/],
   'src/components/whatsapp/conversation/MessageListOverlay.svelte': [/\bnotice\b/],
   'src/components/whatsapp/conversation/ForwardTargets.svelte': [/chat\.name/],

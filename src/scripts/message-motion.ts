@@ -47,7 +47,8 @@ export function decideArrivals(
   const none = { animate: [], incoming: false, renamed: [], snapshot };
   if (!previous?.settled || !snapshot.settled || previous.chat !== snapshot.chat) return none;
   if (previous.jid && snapshot.jid && previous.jid !== snapshot.jid) return none;
-  const added = messages.filter((message) => !previous.ids.has(message.id));
+  const added = messages.filter((message) =>
+    !previous.ids.has(message.id) && message.kind !== 'waiting' && message.kind !== 'system');
   const recent = added.filter((message) => input.nowSeconds - message.timestamp <= RECENT_SECONDS);
   const incoming = recent.some((message) => !message.from_me);
   if (!input.atBottom || added.length > MAX_ARRIVALS) return { ...none, incoming };

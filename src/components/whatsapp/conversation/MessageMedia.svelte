@@ -33,6 +33,8 @@
     event: 'Evento',
     deleted: 'Mensaje eliminado',
     unsupported: 'Mensaje no compatible',
+    waiting: 'Esperando el mensaje',
+    system: 'Aviso del sistema',
   };
   const photos = $derived(group && group.length > 1 ? group : null);
   const unavailable = $derived(mediaUnavailable(message));

@@ -13,8 +13,10 @@ export const AUTHOR_GAP = 4;
 export const AUTHOR_INDENT = 36;
 const UNKNOWN_NAME = 'Contacto sin nombre';
 
-export function showsAuthor(message: Pick<Message, 'chat_jid' | 'from_me'>): boolean {
-  return !message.from_me && message.chat_jid.endsWith('@g.us');
+export function showsAuthor(
+  message: Pick<Message, 'chat_jid' | 'from_me'> & { kind?: Message['kind'] },
+): boolean {
+  return message.kind !== 'system' && !message.from_me && message.chat_jid.endsWith('@g.us');
 }
 
 /** Marca el principio de cada serie; un mensaje propio, otro día o una llamada la cortan. */

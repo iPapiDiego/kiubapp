@@ -162,6 +162,13 @@ export function clearPhotoImage(message: Message): void {
   imageCache.delete(`${message.chat_jid}:${message.id}`);
 }
 
+/** Suelta las cachés de stickers y fotos en memoria de un chat al vaciarlo. */
+export function clearChatMediaCaches(chatJid: string): void {
+  const prefix = `${chatJid}:`;
+  for (const key of [...stickerCache.keys()]) if (key.startsWith(prefix)) stickerCache.delete(key);
+  for (const key of [...imageCache.keys()]) if (key.startsWith(prefix)) imageCache.delete(key);
+}
+
 export const MEDIA_KINDS: ReadonlySet<Message['kind']> = new Set([
   'image', 'video', 'audio', 'voice', 'document', 'sticker',
 ]);
@@ -201,7 +208,7 @@ export function speedLabel(speed: number): string {
 export { formatFileSize } from './attachment-send';
 
 export function copyTextFor(message: Message): string {
-  if (message.kind === 'deleted') return '';
+  if (message.kind === 'deleted' || message.kind === 'waiting' || message.kind === 'system') return '';
   const rich = richCopyText(message);
   if (rich) return rich;
   return (message.text ?? message.caption ?? '').trim();

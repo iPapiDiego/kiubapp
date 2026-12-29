@@ -64,6 +64,12 @@ func (c *Client) conversation(parent context.Context, cmd string, a protocol.Con
 	if cmd == "discard_failed" {
 		return c.discardFailed(chat, *a.ClientID)
 	}
+	if cmd == "react" {
+		m, e := c.chats.GetMessage(chat, *a.MessageID)
+		if e != nil || m.Kind == "system" || m.Kind == "waiting" {
+			return nil, errNotAllowed
+		}
+	}
 	// Antes de exigir conexión: el chat elegido se recuerda para suscribirlo después.
 	// Solo suscribe; la disponibilidad propia se publica con set_presence.
 	if cmd == "subscribe_presence" {
@@ -262,11 +268,11 @@ func (c *Client) markReadChat(parent context.Context, jid types.JID, readReceipt
 		return map[string]any{}, nil
 	}
 	started := time.Now().Unix()
-	batches, marked, exhausted, err := c.unreadBatches(jid, chat.Unread)
+	sel, err := c.selectUnread(jid, chat.Unread)
 	if err != nil {
 		return nil, err
 	}
-	if marked > 0 {
+	if len(sel.batches) > 0 {
 		c.mu.Lock()
 		current := c.client
 		c.mu.Unlock()
@@ -276,16 +282,36 @@ func (c *Client) markReadChat(parent context.Context, jid types.JID, readReceipt
 		}
 		ctx, cancel := context.WithTimeout(parent, 25*time.Second)
 		defer cancel()
-		if err := sendReadBatches(ctx, conn.markRead, batches, jid, readReceipts); err != nil {
+		if err := sendReadBatches(ctx, conn.markRead, sel.batches, jid, readReceipts); err != nil {
+			return nil, err
+		}
+		var ids []string
+		for _, batch := range sel.batches {
+			ids = append(ids, batch.ids...)
+		}
+		// Los pendientes se quitan solo después de enviar su recibo.
+		if err := c.chats.DeletePendingReceipts(jid.String(), ids); err != nil {
+			return nil, err
+		}
+	}
+	if len(sel.waited) > 0 {
+		if err := c.chats.RecordPendingReceipts(jid.String(), sel.waited); err != nil {
 			return nil, err
 		}
 	}
 	updated, err := c.chats.Update(jid.String(), func(c *store.Chat) {
-		c.Unread = remainingUnread(c.Unread, chat.Unread, marked, exhausted)
+		c.Unread = remainingUnread(c.Unread, chat.Unread, sel.marked, sel.exhausted)
 		c.LocalActivity = started
 	})
 	if err != nil {
 		return nil, err
+	}
+	var ids []string
+	for _, batch := range sel.batches {
+		ids = append(ids, batch.ids...)
+	}
+	if next, changed, e := c.chats.AdvanceReadIDs(jid.String(), ids); e == nil && changed {
+		updated = next
 	}
 	c.emit("chat_upsert", map[string]any{"chat": updated})
 	return map[string]any{}, nil
@@ -303,55 +329,100 @@ func remainingUnread(current, snapshot, marked int, exhausted bool) int {
 	return current
 }
 
+type unreadSelection struct {
+	batches   []*readBatch
+	marked    int
+	exhausted bool
+	waited    []string
+}
+
 // unreadBatches selecciona como máximo `limit` mensajes entrantes, del más nuevo al más viejo.
 func (c *Client) unreadBatches(jid types.JID, limit int) ([]*readBatch, int, bool, error) {
+	sel, err := c.selectUnread(jid, limit)
+	return sel.batches, sel.marked, sel.exhausted, err
+}
+
+// selectUnread incluye primero los recibos pendientes ya resueltos y separa las esperas.
+func (c *Client) selectUnread(jid types.JID, limit int) (unreadSelection, error) {
+	var sel unreadSelection
 	if limit <= 0 {
-		return nil, 0, true, nil
+		sel.exhausted = true
+		return sel, nil
 	}
 	groups := map[string]*readBatch{}
 	order := []string{}
-	marked := 0
-	exhausted := false
+	seen := map[string]bool{}
+	addMessage := func(m store.Message, senderJID string, sender types.JID) {
+		seen[m.ID] = true
+		g := groups[senderJID]
+		if g == nil {
+			g = &readBatch{sender: sender}
+			groups[senderJID] = g
+			order = append(order, senderJID)
+		}
+		g.ids = append(g.ids, types.MessageID(m.ID))
+		t := time.Unix(m.Timestamp, 0)
+		if t.After(g.latest) {
+			g.latest = t
+		}
+		sel.marked++
+	}
+	pending, err := c.chats.PendingReceipts(jid.String())
+	if err != nil {
+		return sel, err
+	}
+	for _, id := range pending {
+		if seen[id] {
+			continue
+		}
+		m, getErr := c.chats.GetMessage(jid.String(), id)
+		if getErr != nil || m.Kind == "waiting" || !store.CountsUnread(m) || m.SenderJID == "" {
+			continue
+		}
+		sender, parseErr := types.ParseJID(m.SenderJID)
+		if parseErr != nil {
+			continue
+		}
+		addMessage(m, m.SenderJID, sender)
+	}
 	var before *string
-	for {
+	for sel.marked < limit {
 		page, err := c.chats.ListMessages(jid.String(), 100, before)
 		if err != nil {
-			return nil, 0, false, err
+			return sel, err
 		}
-		for i := len(page.Messages) - 1; i >= 0 && marked < limit; i-- {
+		for i := len(page.Messages) - 1; i >= 0 && sel.marked < limit; i-- {
 			m := page.Messages[i]
-			if m.FromMe || m.SenderJID == "" {
+			if !store.CountsUnread(m) || seen[m.ID] {
 				continue
 			}
-			sender, err := types.ParseJID(m.SenderJID)
-			if err != nil {
+			if m.Kind == "waiting" {
+				seen[m.ID] = true
+				sel.waited = append(sel.waited, m.ID)
+				sel.marked++
 				continue
 			}
-			g := groups[m.SenderJID]
-			if g == nil {
-				g = &readBatch{sender: sender}
-				groups[m.SenderJID] = g
-				order = append(order, m.SenderJID)
+			if m.SenderJID == "" {
+				continue
 			}
-			g.ids = append(g.ids, m.ID)
-			t := time.Unix(m.Timestamp, 0)
-			if t.After(g.latest) {
-				g.latest = t
+			sender, parseErr := types.ParseJID(m.SenderJID)
+			if parseErr != nil {
+				continue
 			}
-			marked++
+			addMessage(m, m.SenderJID, sender)
 		}
-		if marked >= limit {
+		if sel.marked >= limit {
 			break
 		}
 		if page.NextBefore == nil || (before != nil && *page.NextBefore == *before) {
-			exhausted = true
+			sel.exhausted = true
 			break
 		}
 		before = page.NextBefore
 	}
-	batches := make([]*readBatch, 0, len(order))
+	sel.batches = make([]*readBatch, 0, len(order))
 	for _, key := range order {
-		batches = append(batches, groups[key])
+		sel.batches = append(sel.batches, groups[key])
 	}
-	return batches, marked, exhausted, nil
+	return sel, nil
 }

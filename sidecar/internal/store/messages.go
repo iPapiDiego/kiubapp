@@ -172,6 +172,9 @@ func (s *Store) PutMessage(m Message) error {
 		if _, err = tx.Exec(`DELETE FROM poll_votes WHERE chat_jid=? AND message_id=?`, m.ChatJID, m.ID); err != nil {
 			return err
 		}
+		if _, err = tx.Exec(`DELETE FROM pending_receipts WHERE chat_jid=? AND id=?`, m.ChatJID, m.ID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

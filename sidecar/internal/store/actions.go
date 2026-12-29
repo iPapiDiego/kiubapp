@@ -118,11 +118,28 @@ func (s *Store) DeleteForMe(chat, id string) (row *Chat, unpinned bool, err erro
 		return nil, false, err
 	}
 	defer tx.Rollback()
+	wasUnread := false
+	var raw []byte
+	err = tx.QueryRow(`SELECT data FROM messages WHERE chat_jid=? AND id=?`, chat, id).Scan(&raw)
+	if err == nil {
+		var m Message
+		if err = unmarshalStoredMessage(raw, &m); err != nil {
+			return nil, false, err
+		}
+		cursor, cursorErr := readCursorFrom(tx, chat)
+		if cursorErr != nil {
+			return nil, false, cursorErr
+		}
+		wasUnread = CountsUnread(m) && !cursor.reads(m.Timestamp, m.ID)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, false, err
+	}
 	if _, err = tx.Exec(`INSERT OR IGNORE INTO deleted_for_me(chat_jid,id) VALUES(?,?)`, chat, id); err != nil {
 		return nil, false, err
 	}
 	for _, q := range []string{
 		`DELETE FROM messages WHERE chat_jid=? AND id=?`,
+		`DELETE FROM pending_receipts WHERE chat_jid=? AND id=?`,
 		`DELETE FROM media_sources WHERE chat_jid=? AND id=?`,
 		`DELETE FROM reactions WHERE chat_jid=? AND message_id=?`,
 		`DELETE FROM poll_votes WHERE chat_jid=? AND message_id=?`,
@@ -139,22 +156,34 @@ func (s *Store) DeleteForMe(chat, id string) (row *Chat, unpinned bool, err erro
 	if err = tx.Commit(); err != nil {
 		return nil, false, err
 	}
-	row, err = s.dropLast(chat, id)
+	row, err = s.dropLast(chat, id, wasUnread)
 	return row, n > 0, err
 }
 
-// dropLast pone en la fila el mensaje anterior si el borrado era el último.
-func (s *Store) dropLast(chat, id string) (*Chat, error) {
+// dropLast pone en la fila el mensaje anterior si el borrado era el último y
+// descuenta del contador un entrante no leído que ya no existe.
+func (s *Store) dropLast(chat, id string, wasUnread bool) (*Chat, error) {
 	c, err := s.get(chat)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	if err != nil || c.Last == nil || c.Last.ID != id {
+	if err != nil {
 		return nil, err
+	}
+	changed := false
+	if wasUnread && c.Unread > 0 {
+		c.Unread--
+		changed = true
+	}
+	if c.Last == nil || c.Last.ID != id {
+		if !changed {
+			return nil, nil
+		}
+		return &c, s.put(c)
 	}
 	var data []byte
 	var m Message
-	err = s.db.QueryRow(`SELECT data FROM messages WHERE chat_jid=? ORDER BY timestamp DESC,id DESC LIMIT 1`, chat).Scan(&data)
+	err = s.db.QueryRow(`SELECT data FROM messages WHERE chat_jid=? AND COALESCE(json_extract(data,'$.kind'),'')!='system' ORDER BY timestamp DESC,id DESC LIMIT 1`, chat).Scan(&data)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		// Sin mensajes, la fila conserva su hora para no saltar de sitio.

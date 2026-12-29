@@ -87,7 +87,7 @@ func (s *Store) SetPinned(chat, id string, expiresAt int64, now time.Time) (*Pin
 		}
 		return nil, false, err
 	}
-	if m.Kind == "deleted" {
+	if m.Kind == "deleted" || m.Kind == "system" || m.Kind == "waiting" {
 		return nil, false, nil
 	}
 	var prevID string

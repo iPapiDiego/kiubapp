@@ -102,7 +102,7 @@ func (s *Store) Gallery(kinds []string, chat *string, starred bool, limit int, b
 			return out, err
 		}
 		m.Clamp()
-		if chat != nil && m.ChatJID != *chat || starred && !m.Starred {
+		if m.Kind == "system" || m.Kind == "waiting" || chat != nil && m.ChatJID != *chat || starred && !m.Starred {
 			continue
 		}
 		if !starred {

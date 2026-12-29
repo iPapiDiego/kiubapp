@@ -147,6 +147,18 @@ export function clearDownloadedMediaCaches(): void {
   }
 }
 
+/** Olvida miniaturas y descargas en memoria de un chat al vaciarlo. */
+export function forgetChatMediaCache(chatJid: string): void {
+  const prefix = `${chatJid}:`;
+  photoQueue.forgetChat(chatJid);
+  for (const [key, value] of [...thumbCache]) {
+    if (!key.startsWith(prefix)) continue;
+    revokeObjectUrl(value);
+    thumbCache.delete(key);
+  }
+  for (const key of [...thumbPending.keys()]) if (key.startsWith(prefix)) thumbPending.delete(key);
+}
+
 /** Vacía las cachés dependientes de la cuenta y revoca URLs de objeto guardadas. */
 export function clearMediaCaches(): void {
   mediaEpoch += 1;

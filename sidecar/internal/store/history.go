@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 // HistoryState solo se marca completo al recibir la señal final de FULL.
@@ -38,7 +39,7 @@ func (s *Store) HistoryAnchors(limit int) ([]Message, error) {
 }
 
 func (s *Store) historyAnchors(limit int) ([]Message, error) {
-	rows, err := s.db.Query(`SELECT data FROM messages m WHERE timestamp=(SELECT MIN(timestamp) FROM messages WHERE chat_jid=m.chat_jid) ORDER BY timestamp DESC LIMIT ?`, limit)
+	rows, err := s.db.Query(`SELECT data FROM messages m WHERE COALESCE(json_extract(m.data,'$.kind'),'') NOT IN ('system','waiting') AND timestamp=(SELECT MIN(timestamp) FROM messages WHERE chat_jid=m.chat_jid AND COALESCE(json_extract(data,'$.kind'),'') NOT IN ('system','waiting')) ORDER BY timestamp DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +83,7 @@ func (s *Store) HistoryAnchor(chat string) (Message, error) {
 func (s *Store) historyAnchorFrom(db *sql.DB, chat string) (Message, error) {
 	var b []byte
 	var m Message
-	if err := db.QueryRow(`SELECT data FROM messages WHERE chat_jid=COALESCE((SELECT pn FROM chat_aliases WHERE lid=?),?) ORDER BY timestamp ASC,id ASC LIMIT 1`, chat, chat).Scan(&b); err != nil {
+	if err := db.QueryRow(`SELECT data FROM messages WHERE chat_jid=COALESCE((SELECT pn FROM chat_aliases WHERE lid=?),?) AND COALESCE(json_extract(data,'$.kind'),'') NOT IN ('system','waiting') ORDER BY timestamp ASC,id ASC LIMIT 1`, chat, chat).Scan(&b); err != nil {
 		return m, err
 	}
 	if err := unmarshalStoredMessage(b, &m); err != nil {
@@ -95,14 +96,20 @@ func (s *Store) historyAnchorFrom(db *sql.DB, chat string) (Message, error) {
 }
 
 type HistoryItem struct {
-	Message Message
+	// Control valida y aplica pendientes al insertar la fila.
+	Control *IncomingOptions
+	// EditTime ordena ediciones del historial por milisegundos del evento.
+	EditTime int64
+	Message  Message
 	// Source es el descriptor protobuf privado para media_sources, si lo hay.
 	Source []byte
 }
 
 type HistoryBatchResult struct {
-	Latest  map[string]Message
-	Changed int
+	Latest     map[string]Message
+	Changed    int
+	Suppressed int
+	Resolved   []Message
 }
 
 // PutHistoryBatch guarda un bloque de historial en una sola transacción y
@@ -119,12 +126,29 @@ func (s *Store) PutHistoryBatch(items []HistoryItem) (HistoryBatchResult, error)
 		return out, err
 	}
 	defer tx.Rollback()
+	var latestNow int64
+	for _, item := range items {
+		if item.Control != nil && item.Control.Now.Unix() > latestNow {
+			latestNow = item.Control.Now.Unix()
+		}
+	}
+	if latestNow > 0 {
+		if _, err = tx.Exec(`DELETE FROM pending_controls WHERE received_at<?`, latestNow-int64((30*24*time.Hour).Seconds())); err != nil {
+			return out, err
+		}
+	}
 	insertMessage, err := tx.Prepare(`INSERT INTO messages(chat_jid,id,timestamp,client_id,data) VALUES(?,?,?,?,?)
 ON CONFLICT(chat_jid,id) DO UPDATE SET
- timestamp=excluded.timestamp,
+ timestamp=CASE
+  WHEN json_extract(messages.data,'$.kind')='deleted' THEN messages.timestamp
+  WHEN json_extract(excluded.data,'$.kind')='deleted' THEN excluded.timestamp
+   WHEN json_extract(messages.data,'$.edited')=1 AND COALESCE(json_extract(excluded.data,'$.edited'),0)!=1 THEN messages.timestamp
+  WHEN COALESCE(json_extract(messages.data,'$.status'),'') IN ('pending','failed') THEN messages.timestamp
+  ELSE excluded.timestamp END,
  client_id=COALESCE(NULLIF(excluded.client_id,''),messages.client_id),
  data=CASE
   WHEN json_extract(messages.data,'$.kind')='deleted' THEN json_remove(messages.data,'$.retry_payload')
+  WHEN json_extract(excluded.data,'$.kind')='deleted' THEN excluded.data
   WHEN json_extract(messages.data,'$.edited')=1 AND COALESCE(json_extract(excluded.data,'$.edited'),0)!=1 THEN messages.data
   WHEN COALESCE(json_extract(messages.data,'$.status'),'') IN ('pending','failed') THEN messages.data
   WHEN json_extract(messages.data,'$.from_me')=1 AND (
@@ -153,6 +177,45 @@ ON CONFLICT(chat_jid,id) DO UPDATE SET
 		if m.ChatJID == "" || m.ID == "" {
 			continue
 		}
+		var oldKind string
+		err = tx.QueryRow(`SELECT COALESCE(json_extract(data,'$.kind'),'') FROM messages WHERE chat_jid=? AND id=?`, m.ChatJID, m.ID).Scan(&oldKind)
+		if err != nil && err != sql.ErrNoRows {
+			return out, err
+		}
+		var before int64
+		err = tx.QueryRow(`SELECT before_ts FROM cleared_chats WHERE chat_jid=?`, m.ChatJID).Scan(&before)
+		if err != nil && err != sql.ErrNoRows {
+			return out, err
+		}
+		if err == nil && m.Timestamp <= before && !m.Starred {
+			continue
+		}
+		if items[i].EditTime > 0 {
+			var version int64
+			err = tx.QueryRow(`SELECT event_time FROM edit_versions WHERE chat_jid=? AND message_id=?`, m.ChatJID, m.ID).Scan(&version)
+			if err != nil && err != sql.ErrNoRows {
+				return out, err
+			}
+			if err == nil && version > items[i].EditTime {
+				continue
+			}
+			if _, err = tx.Exec(`INSERT INTO edit_versions(chat_jid,message_id,event_time) VALUES(?,?,?) ON CONFLICT(chat_jid,message_id) DO UPDATE SET event_time=MAX(event_time,excluded.event_time)`, m.ChatJID, m.ID, items[i].EditTime); err != nil {
+				return out, err
+			}
+		}
+		source := items[i].Source
+		changed, applyErr := applyPendingTx(tx, &m, items[i].Control, &source)
+		if applyErr != nil {
+			return out, applyErr
+		}
+		if changed && m.Kind == "deleted" && !m.FromMe {
+			out.Suppressed++
+		}
+		if changed && m.Media == nil {
+			if _, err = tx.Exec(`DELETE FROM media_sources WHERE chat_jid=? AND id=?`, m.ChatJID, m.ID); err != nil {
+				return out, err
+			}
+		}
 		if m.Kind == "poll" && m.Poll != nil {
 			if err = recomputePollTx(tx, m.ChatJID, m.ID, m.Poll); err != nil {
 				return out, err
@@ -173,6 +236,22 @@ ON CONFLICT(chat_jid,id) DO UPDATE SET
 			}
 			continue
 		}
+		var storedData []byte
+		var clientID string
+		if err = tx.QueryRow(`SELECT data, COALESCE(client_id,'') FROM messages WHERE chat_jid=? AND id=?`, m.ChatJID, m.ID).Scan(&storedData, &clientID); err != nil {
+			return out, err
+		}
+		if err = unmarshalStoredMessage(storedData, &m); err != nil {
+			return out, err
+		}
+		m.ClientID = clientID
+		if m.Kind == "deleted" {
+			for _, q := range []string{`DELETE FROM pending_receipts WHERE chat_jid=? AND id=?`, `DELETE FROM media_sources WHERE chat_jid=? AND id=?`, `DELETE FROM reactions WHERE chat_jid=? AND message_id=?`, `DELETE FROM pinned_messages WHERE chat_jid=? AND message_id=?`, `DELETE FROM poll_votes WHERE chat_jid=? AND message_id=?`} {
+				if _, err = tx.Exec(q, m.ChatJID, m.ID); err != nil {
+					return out, err
+				}
+			}
+		}
 		// La miniatura de un enlace no vuelve si el mensaje local se borró o editó.
 		keep := true
 		if m.Link != nil && m.Link.HasThumb {
@@ -180,10 +259,13 @@ ON CONFLICT(chat_jid,id) DO UPDATE SET
 				return out, err
 			}
 		}
-		if keep && len(items[i].Source) > 0 {
-			if _, err = insertSource.Exec(m.ChatJID, m.ID, items[i].Source); err != nil {
+		if keep && m.Kind != "deleted" && len(source) > 0 {
+			if _, err = insertSource.Exec(m.ChatJID, m.ID, source); err != nil {
 				return out, err
 			}
+		}
+		if oldKind == "waiting" && m.Kind != "waiting" {
+			out.Resolved = append(out.Resolved, m)
 		}
 		prev, ok := out.Latest[m.ChatJID]
 		if !ok || m.Timestamp > prev.Timestamp || (m.Timestamp == prev.Timestamp && m.ID > prev.ID) {

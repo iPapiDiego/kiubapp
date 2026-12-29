@@ -10,7 +10,8 @@ export function toggleSelection(
   row: readonly Message[],
 ): { next: Map<string, Message>; full: boolean } {
   const next = new Map(current);
-  const items = row.filter((message) => message.kind !== 'deleted');
+  const items = row.filter((message) =>
+    message.kind !== 'deleted' && message.kind !== 'waiting' && message.kind !== 'system');
   if (items.length > 0 && items.every((message) => next.has(message.id))) {
     for (const message of items) next.delete(message.id);
     return { next, full: false };

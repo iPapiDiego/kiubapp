@@ -45,8 +45,19 @@ func (e *Engine) putViewOnceMarker(info types.MessageInfo, original string) {
 	if info.IsFromMe {
 		out.Status = status("sent")
 	}
-	if e.Store.PutMessage(out) != nil {
+	res, err := e.Store.PutHistoryBatch([]store.HistoryItem{{Message: out, Control: e.incomingOptions()}})
+	if err != nil {
 		return
+	}
+	out, ok := res.Latest[info.Chat.String()]
+	if !ok || out.Kind == "deleted" {
+		return
+	}
+	e.updateLiveChat(info, viewOnceMarker, out, true, true, false)
+	if info.IsFromMe {
+		if chat, changed, err := e.Store.AdvanceReadTime(info.Chat.String(), info.Timestamp.Unix()); err == nil && changed {
+			e.Emit("chat_upsert", map[string]any{"chat": chat})
+		}
 	}
 	e.emitMessage(out, true, map[string]any{"mentions_me": false, "replies_me": false, "chat_avatar": avatarKey(out.ChatJID), "sender_avatar": avatarKey(out.SenderJID)})
 }

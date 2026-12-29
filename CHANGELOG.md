@@ -1,5 +1,23 @@
 # Cambios
 
+## 1.7.0 — 2026-12-29
+
+### Novedades
+
+- **No leídos:** leer o responder en otro dispositivo actualiza el contador, también si se lee solo una parte; un mensaje que llega tarde cuenta una vez.
+- **Ediciones y borrados:** las ediciones y borrados que llegan antes que el mensaje se aplican al llegar; las ediciones con cifrado nuevo corrigen el original en vez de salir como mensaje no compatible; los mensajes editados del historial se ven editados.
+- **«Esperando el mensaje»:** cuando un mensaje aún no se puede descifrar se muestra «Esperando el mensaje»; se sustituye al llegar el real y no envía «leído» antes.
+- **Vaciar un chat:** vaciar un chat en el móvil lo vacía aquí y conserva los destacados.
+- **Avisos de grupo:** los avisos de grupo aparecen dentro del chat.
+
+### Antes de actualizar
+
+- La base de chats añade tablas; volver después a la 1.6.1 podría mostrar de nuevo mensajes de chats vaciados. Se recomienda hacer una copia antes.
+
+### Probado
+
+- Pruebas automáticas y demo; sin probar todavía con una cuenta real, ni una revisión visual de las filas nuevas, ni en un escritorio Linux real.
+
 ## 1.6.1 — 2026-12-27
 
 ### Corregido

@@ -1,5 +1,6 @@
 import type { IconName } from '../lib/icons';
 import type { Message } from '../types/wa';
+import { canDeleteForMe } from './action-rules';
 import { copyTextFor } from './conversation-media';
 import { isMessageActionable } from './conversation-reactions';
 import type { Box } from './floating-placement';
@@ -114,10 +115,12 @@ export function messageActionBar(
   context: { readOnly: boolean },
 ): MessageActionBarState {
   const interactive = !context.readOnly && isMessageActionable(message);
+  // La espera solo conserva «Eliminar…» (para mí), que vive en el menú ampliado.
+  const deleteOnly = !context.readOnly && message.kind === 'waiting' && canDeleteForMe(message);
   return {
     reply: interactive,
     react: interactive,
-    menu: messageMenuActions(message, context).length > 0,
+    menu: deleteOnly || messageMenuActions(message, context).length > 0,
   };
 }
 

@@ -28,6 +28,7 @@
   import QuotedPreview from './QuotedPreview.svelte';
   import ReactionBar from './ReactionBar.svelte';
   import RichBubble from './RichBubble.svelte';
+  import WaitingMessage from './WaitingMessage.svelte';
   import RichText from './RichText.svelte';
   import { isRichBubbleMessage } from '../../../scripts/rich-message';
 
@@ -95,8 +96,11 @@
   const fromMe = $derived(message.from_me);
   const senderName = $derived(author === 'first' ? authorName(message) : '');
   const isText = $derived(message.kind === 'text');
+  const isWaiting = $derived(message.kind === 'waiting');
   const direction = $derived(isText ? textDirection(message.text) : 'ltr');
-  const isMedia = $derived(message.kind !== 'text' && message.kind !== 'deleted');
+  const isMedia = $derived(
+    message.kind !== 'text' && message.kind !== 'deleted' && message.kind !== 'system' && !isWaiting,
+  );
   const isVoice = $derived(message.kind === 'voice' || message.kind === 'audio');
   const photoGroup = $derived(Boolean(group && group.length > 1));
   const visibleStatus = $derived(visibleReceiptStatus(message.status, readReceipts));
@@ -116,7 +120,7 @@
   );
   const bubbleClass = $derived.by(() => {
     if (message.kind === 'sticker') return 'flex min-w-0 flex-col gap-gutter-xs p-0';
-    const base = isText
+    const base = isText || isWaiting
       ? 'flex min-w-0 max-w-full flex-wrap items-end justify-start gap-x-gutter-sm gap-y-gutter-xs rounded-xl text-on-surface '
       : 'flex min-w-0 flex-col gap-gutter-xs rounded-xl text-on-surface ';
     const width = photoGroup ? 'w-[444px] max-w-full ' : '';
@@ -305,7 +309,7 @@
 
 {#snippet meta(extraClass = '')}
   <span data-private class="{metaClass} {extraClass}">
-    {#if message.edited && message.kind !== 'deleted'}<span>Editado</span>{/if}
+    {#if message.edited && message.kind !== 'deleted' && message.kind !== 'system'}<span>Editado</span>{/if}
     {formatClock(message.timestamp)}
     {#if fromMe && statusKind}
       <Icon name={statusKind} class="h-4 w-4 shrink-0 {statusClass}"
@@ -354,7 +358,9 @@
       {#if isText && message.link}
         <div class="w-full shrink-0"><LinkCard {message} link={message.link} /></div>
       {/if}
-      {#if isRichBubbleMessage(message)}
+      {#if isWaiting}
+        <WaitingMessage />
+      {:else if isRichBubbleMessage(message)}
         <RichBubble {message} {readOnly} {retrying} />
       {:else if isMedia}
         <MessageMedia {message} {group} />

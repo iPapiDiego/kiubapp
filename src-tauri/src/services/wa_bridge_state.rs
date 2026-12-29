@@ -255,6 +255,19 @@ impl BridgeState {
             {
                 Some(("wa://chat-pinned", data))
             }
+            "chat_cleared"
+                if !locked
+                    && data
+                        .get("chat_jid")
+                        .and_then(Value::as_str)
+                        .is_some_and(valid_chat_jid)
+                    && data
+                        .get("before")
+                        .and_then(Value::as_i64)
+                        .is_some_and(|before| before > 0) =>
+            {
+                Some(("wa://chat-cleared", data))
+            }
             "group_changed"
                 if !locked
                     && data
@@ -322,6 +335,10 @@ mod wa_bridge_lock_tests;
 #[cfg(test)]
 #[path = "wa_bridge_chat_pinned_tests.rs"]
 mod wa_bridge_chat_pinned_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_chat_cleared_tests.rs"]
+mod wa_bridge_chat_cleared_tests;
 
 #[cfg(test)]
 #[path = "wa_bridge_group_tests.rs"]

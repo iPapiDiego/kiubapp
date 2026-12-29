@@ -1,10 +1,12 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
-  ChatPinnedEvent, Message, MessageDeletedEvent, MessageStatusEvent, PinnedMessage,
-  PresenceEvent, ReactionEvent,
+  ChatClearedEvent, ChatPinnedEvent, Message, MessageDeletedEvent, MessageStatusEvent,
+  PinnedMessage, PresenceEvent, ReactionEvent,
 } from '../types/wa';
 import type { DemoChange } from '../types/message-actions';
+import { subscribeChatCleared } from './chat-cleared';
 import type { ChatSelection } from './conversation-bus';
+import { isSilentKind } from './conversation-silent';
 
 export interface ConversationEventHandlers {
   activeChat: () => ChatSelection | null;
@@ -17,6 +19,8 @@ export interface ConversationEventHandlers {
   applyReaction: (messageId: string, reactions: ReactionEvent['reactions']) => void;
   applyPinned: (pinned: PinnedMessage | null) => void;
   applyPresence: (event: PresenceEvent) => void;
+  /** Chat vaciado desde otro dispositivo: quita los mensajes hasta `before`. */
+  applyChatCleared?: (event: ChatClearedEvent) => void;
 }
 
 /** En la demo las acciones de mensaje simulan aquí lo que anunciaría el sidecar. */
@@ -44,13 +48,21 @@ export function startConversationEvents(
     if (disposed) fn();
     else listeners.push(fn);
   };
+  const stopCleared = subscribeChatCleared(
+    (handler) => listen<ChatClearedEvent>('wa://chat-cleared', ({ payload }) => handler(payload)),
+    (event) => {
+      const active = handlers.activeChat();
+      if (!active || event.chat_jid !== active.jid) return;
+      handlers.applyChatCleared?.(event);
+    },
+  );
   void Promise.all([
     listen<{ message?: Message; live?: boolean }>('wa://message-upsert', ({ payload }) => {
       const active = handlers.activeChat();
       const message = payload?.message;
       if (!active || !message || message.chat_jid !== active.jid) return;
-      // Lo histórico no es un mensaje nuevo: solo actualiza filas ya cargadas.
-      if (payload?.live === false) handlers.applyEdit(message);
+      // Lo histórico no es un mensaje nuevo: las filas waiting/system sí se insertan sin avisar.
+      if (payload?.live === false && !isSilentKind(message)) handlers.applyEdit(message);
       else handlers.upsertIncoming(message);
     }),
     listen<MessageStatusEvent>('wa://message-status', ({ payload }) => {
@@ -86,6 +98,7 @@ export function startConversationEvents(
     .catch(() => {});
   return () => {
     disposed = true;
+    stopCleared();
     listeners.forEach((unlisten) => unlisten());
   };
 }

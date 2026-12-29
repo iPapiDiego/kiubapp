@@ -7,6 +7,7 @@
   import { messageSelection } from '../../../scripts/message-selection.svelte';
   import Icon from '../../ui/Icon.svelte';
   import MessageBubble from './MessageBubble.svelte';
+  import SystemMessageRow from './SystemMessageRow.svelte';
 
   interface Props {
     row: Extract<ConversationRow, { kind: 'message' }>;
@@ -21,7 +22,10 @@
   let { row, take, onreact, onreply, onstar, onretry, retrying, readOnly }: Props = $props();
 
   const items = $derived(row.group ?? [row.message]);
-  const selecting = $derived(messageSelection.active(row.message.chat_jid) && row.message.kind !== 'deleted');
+  const selecting = $derived(
+    messageSelection.active(row.message.chat_jid)
+      && row.message.kind !== 'deleted' && row.message.kind !== 'waiting' && row.message.kind !== 'system',
+  );
   const checked = $derived(selecting && items.every((item) => messageSelection.has(item.id)));
   const summary = $derived([
     row.message.from_me ? 'Tú' : authorName(row.message),
@@ -61,17 +65,21 @@
       </span>
     </button>
   {/if}
-  <div inert={selecting}>
-    <MessageBubble
-      message={row.message}
-      group={row.group}
-      author={row.author}
-      onreact={(emoji) => onreact(row.message, emoji)}
-      {onreply}
-      {onstar}
-      {onretry}
-      {retrying}
-      {readOnly}
-    />
-  </div>
+  {#if row.message.kind === 'system'}
+    <SystemMessageRow text={row.message.text} />
+  {:else}
+    <div inert={selecting}>
+      <MessageBubble
+        message={row.message}
+        group={row.group}
+        author={row.author}
+        onreact={(emoji) => onreact(row.message, emoji)}
+        {onreply}
+        {onstar}
+        {onretry}
+        {retrying}
+        {readOnly}
+      />
+    </div>
+  {/if}
 </div>

@@ -1,4 +1,7 @@
 import { typingText } from './group-authors';
+import {
+  SYSTEM_FALLBACK_LABEL, WAITING_PREVIEW_TEXT,
+} from './message-kinds';
 import { richSummary } from './rich-message';
 import type {
   Chat, ChatPresenceState, Message, MessageStatusEvent, PresenceEvent, Reaction,
@@ -35,6 +38,8 @@ const KIND_LABEL: Record<Message['kind'], string> = {
   event: 'Evento',
   deleted: 'Mensaje eliminado',
   unsupported: 'Mensaje no compatible',
+  waiting: WAITING_PREVIEW_TEXT,
+  system: SYSTEM_FALLBACK_LABEL,
 };
 
 /** Canales y listas de difusión se muestran en modo solo lectura. */
@@ -219,6 +224,7 @@ export function messageIdForClient(clientId: string): string {
 
 export function messagePreview(message: Message): string {
   if (message.kind === 'deleted') return 'Mensaje eliminado';
+  if (message.kind === 'waiting') return WAITING_PREVIEW_TEXT;
   if (message.kind === 'unsupported' && message.view_once) return 'Visualización única';
   const rich = richSummary(message);
   if (rich) return rich;
@@ -301,6 +307,10 @@ export function upsertMessage(messages: readonly Message[], incoming: Message): 
   const next = messages.slice();
   next[index] = {
     ...incoming,
+    // Sustituir la espera conserva su sitio y su fecha en la lista.
+    timestamp: existing.kind === 'waiting' && incoming.kind !== 'waiting'
+      ? existing.timestamp
+      : incoming.timestamp,
     status: resolveMessageStatus(
       existing.status,
       incoming.status,

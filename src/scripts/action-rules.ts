@@ -7,7 +7,8 @@ export const REVOKE_WINDOW_S = 48 * 60 * 60;
 
 const delivered = (message: Message): boolean =>
   !message.from_me || (message.status !== 'pending' && message.status !== 'failed');
-const real = (message: Message): boolean => message.kind !== 'deleted';
+const real = (message: Message): boolean =>
+  message.kind !== 'deleted' && message.kind !== 'waiting' && message.kind !== 'system';
 const within = (message: Message, seconds: number, now: number): boolean => now - message.timestamp < seconds;
 
 /** El texto que se puede editar: el mensaje, o el pie de una foto o vídeo. */
