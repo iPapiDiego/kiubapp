@@ -213,7 +213,10 @@ func (s *Store) Delete(jid string) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, q := range []string{"DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM poll_votes WHERE chat_jid=?", "DELETE FROM sticker_pending WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
+	if err = bumpControlEpochTx(tx, jid); err != nil {
+		return err
+	}
+	for _, q := range []string{"DELETE FROM pending_receipts WHERE chat_jid=?", "DELETE FROM read_cursor_ids WHERE chat_jid=?", "DELETE FROM read_cursors WHERE chat_jid=?", "DELETE FROM pending_controls WHERE chat_jid=?", "DELETE FROM cleared_chats WHERE chat_jid=?", "DELETE FROM edit_versions WHERE chat_jid=?", "DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM poll_votes WHERE chat_jid=?", "DELETE FROM sticker_pending WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
 		if _, err = tx.Exec(q, jid); err != nil {
 			return err
 		}
@@ -231,8 +234,21 @@ func (s *Store) ClearContext(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, e := s.db.Exec("DELETE FROM sticker_pending; DELETE FROM quick_replies; DELETE FROM poll_votes; DELETE FROM sticker_library; DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats")
+	tx, e := s.db.Begin()
 	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	if _, e = tx.Exec(`UPDATE control_session SET epoch=epoch+1 WHERE id=1`); e != nil {
+		return e
+	}
+	if _, e = tx.Exec(`DELETE FROM control_epochs`); e != nil {
+		return e
+	}
+	if _, e = tx.Exec("DELETE FROM pending_receipts; DELETE FROM read_cursor_ids; DELETE FROM read_cursors; DELETE FROM pending_controls; DELETE FROM cleared_chats; DELETE FROM edit_versions; DELETE FROM sticker_pending; DELETE FROM quick_replies; DELETE FROM poll_votes; DELETE FROM sticker_library; DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats"); e != nil {
+		return e
+	}
+	if e = tx.Commit(); e != nil {
 		return e
 	}
 	return s.resetWAL(ctx)
@@ -325,7 +341,7 @@ func (s *Store) List(q Query) (Page, error) {
 			return result, errors.New("invalid cursor")
 		}
 	}
-	rows, e := s.readDB.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),''), (SELECT k.data FROM calls k WHERE k.chat_jid=c.jid ORDER BY k.ts DESC,k.id DESC LIMIT 1) FROM chats c`)
+	rows, e := s.readDB.Query(`SELECT c.data, EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid=c.jid), EXISTS(SELECT 1 FROM cleared_chats cc WHERE cc.chat_jid=c.jid), COALESCE((SELECT lm.id FROM last_message lm WHERE lm.jid=c.jid),''), (SELECT k.data FROM calls k WHERE k.chat_jid=c.jid ORDER BY k.ts DESC,k.id DESC LIMIT 1) FROM chats c`)
 	if e != nil {
 		return result, e
 	}
@@ -334,11 +350,11 @@ func (s *Store) List(q Query) (Page, error) {
 	var all []Chat
 	for rows.Next() {
 		var b []byte
-		var hasMessages int
+		var hasMessages, hasCleared int
 		var lastID string
 		var c Chat
 		var call []byte
-		if e = rows.Scan(&b, &hasMessages, &lastID, &call); e == nil {
+		if e = rows.Scan(&b, &hasMessages, &hasCleared, &lastID, &call); e == nil {
 			e = json.Unmarshal(b, &c)
 		}
 		if e != nil {
@@ -366,7 +382,7 @@ func (s *Store) List(q Query) (Page, error) {
 				c.Name = fallback
 			}
 		}
-		contactOnly := !IsRealChat(c) && hasMessages == 0
+		contactOnly := !IsRealChat(c) && hasMessages == 0 && hasCleared == 0
 		filter := q.Filter
 		if filter == "" {
 			filter = "all"

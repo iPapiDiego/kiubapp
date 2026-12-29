@@ -50,7 +50,9 @@ const EXTRAS: readonly Extra[] = [
   },
   {
     id: 'message-person', group: 'reply', label: 'Enviar mensaje a esta persona', icon: 'chat',
-    after: ['reply-private', 'react', 'view'], available: (message) => Boolean(groupAuthor(message)),
+    after: ['reply-private', 'react', 'view'],
+    available: (message) => Boolean(groupAuthor(message))
+      && message.kind !== 'waiting' && message.kind !== 'system',
   },
   {
     id: 'forward', group: 'organize', label: 'Reenviar', icon: 'forward', after: [],
@@ -58,7 +60,8 @@ const EXTRAS: readonly Extra[] = [
   },
   {
     id: 'select', group: 'organize', label: 'Seleccionar', icon: 'check_box', after: ['forward'],
-    available: (message) => message.kind !== 'deleted',
+    available: (message) => message.kind !== 'deleted'
+      && message.kind !== 'waiting' && message.kind !== 'system',
   },
   {
     id: 'copy-image', group: 'organize', label: 'Copiar imagen', icon: 'image', after: ['copy', 'star', 'select'],
@@ -80,7 +83,7 @@ const EXTRAS: readonly Extra[] = [
   {
     id: 'unpin', group: 'organize', label: 'Quitar fijado', icon: 'push_pin', after: ['star', 'select'],
     available: (message, { chat, readOnly }) => !!chat && !readOnly && (chat.canPin || !!chat.pinReserved)
-      && chat.pinnedId === message.id,
+      && chat.pinnedId === message.id && message.kind !== 'waiting' && message.kind !== 'system',
   },
   {
     id: 'info', group: 'save', label: 'Info. del mensaje', icon: 'info', after: ['share', 'save'],
@@ -99,6 +102,7 @@ export function extendedMenuGroups(
   message: Message,
   context: ExtraMenuContext,
 ): { group: MessageMenuGroupEntries['group']; actions: AnyMenuAction[] }[] {
+  if (message.kind === 'system') return [];
   const base: AnyMenuAction[] = groupMessageMenuActions(messageMenuActions(message, context))
     .flatMap((entry) => entry.actions);
   for (const extra of EXTRAS) {

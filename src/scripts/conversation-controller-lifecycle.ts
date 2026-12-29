@@ -17,13 +17,15 @@ import {
 } from './conversation-cache';
 import type { createConversationDrafts } from './conversation-drafts';
 import { startConversationEvents } from './conversation-events';
+import { applySilentIncoming, isSilentKind } from './conversation-silent';
 import { clearHeights } from './conversation-heights';
 import { receiveInWindow } from './conversation-history';
 import {
   applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, isReadOnlyKind,
   presenceFromEvent, upsertMessage,
 } from './conversation-logic';
-import { clearStickerCache } from './conversation-media';
+import { clearChatMediaCaches, clearStickerCache } from './conversation-media';
+import { isClearedByChatEvent, withoutClearedMessages } from './chat-cleared';
 import { uploads, type createMediaCommands } from './conversation-media-actions';
 import { clearDropped, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
 import type { OlderPhase } from './conversation-older';
@@ -37,7 +39,6 @@ import { watchPendingRead } from './conversation-read-watch';
 import type { createReactions } from './conversation-reactions';
 import { SPLIT_WRITE } from './split-flags';
 import { createSplitPanelMode, type SplitPanelModeDriver } from './split-panel-mode';
-
 /** Estado y colaboradores del controlador que usa su ciclo de vida. */
 export interface ConversationLifecycleHost {
   native: boolean;
@@ -72,9 +73,7 @@ export interface ConversationLifecycleHost {
   isActive(): boolean;
   isLastPanel(): boolean;
 }
-
 interface LivePanel { side: PanelSide; host: ConversationLifecycleHost }
-
 const livePanels = new Set<LivePanel>();
 let stopPresenceAll: (() => void) | null = null;
 let stopMediaAll: (() => void) | null = null;
@@ -419,6 +418,7 @@ export function createConversationLifecycle(host: ConversationLifecycleHost) {
       activeChat: () => (host.locked ? null : host.chat),
       upsertIncoming: (message) => {
         if (host.locked || host.chat?.jid !== message.chat_jid) return;
+        if (isSilentKind(message)) { applySilentIncoming(host, message); return; }
         host.outbox.put(message); host.failedUi.upsert(message);
         if (!host.historical) host.apply((list) => host.merge(message.chat_jid, receiveInWindow(list, message, false)));
         if (!message.from_me) {
@@ -438,7 +438,7 @@ export function createConversationLifecycle(host: ConversationLifecycleHost) {
         host.messages.filter((m) => event.ids.includes(m.id)).forEach((m) => host.outbox.put(m));
       },
       removeMessage: (jid, id, removed) => {
-        host.outbox.remove(jid, id); uploads.remove(id);
+        host.cache.markRemoved(jid, id); host.outbox.remove(jid, id); uploads.remove(id);
         if (host.locked || host.chat?.jid !== jid) return;
         if (host.pinned?.id === id) host.pinned = null;
         host.apply((list) => applyDeletion(list, id, removed));
@@ -455,6 +455,18 @@ export function createConversationLifecycle(host: ConversationLifecycleHost) {
       applyPresence: (event: PresenceEvent) => {
         if (host.locked || host.chat?.jid !== event.jid) return;
         host.presence = presenceFromEvent(host.chat.kind, event);
+      },
+      applyChatCleared: (event) => {
+        if (host.locked || host.chat?.jid !== event.chat_jid) return;
+        host.cache.markCleared(event.chat_jid, event.before); clearChatMediaCaches(event.chat_jid);
+        for (const message of host.messages) {
+          if (!isClearedByChatEvent(message, event)) continue;
+          host.outbox.remove(event.chat_jid, message.id);
+          uploads.remove(message.id);
+          if (host.pinned?.id === message.id) host.pinned = null;
+        }
+        // Siempre queda en el diario: una primera página en vuelo también se filtra.
+        host.apply((list) => withoutClearedMessages(list, event));
       },
     });
     const initial = panelSelection(host.side);

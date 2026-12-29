@@ -115,15 +115,10 @@ func optional(s string) *string {
 }
 func (e *Engine) updateLastPreview(jid types.JID, id, previewText string) {
 	jid = e.Canonical(jid)
-	if current, err := e.Store.Get(jid.String()); err != nil ||
-		current.Last == nil || current.Last.ID != id {
-		return
+	chat, changed, err := e.Store.UpdateLastPreview(jid.String(), id, previewText)
+	if err == nil && changed {
+		e.Emit("chat_upsert", map[string]any{"chat": chat})
 	}
-	e.update(jid, func(c *store.Chat) {
-		if c.Last != nil && c.Last.ID == id {
-			c.Last.Preview = previewText
-		}
-	})
 }
 
 func previewStored(m store.Message, fallback string) string {
@@ -208,43 +203,7 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 	skip := classified.ViewOnce || (len(skipMedia) > 0 && skipMedia[0])
 	chat := info.Chat.ToNonAD().String()
 	if protocol := core.GetProtocolMessage(); protocol != nil {
-		switch protocol.GetType() {
-		case waE2E.ProtocolMessage_MESSAGE_EDIT:
-			id := protocol.GetKey().GetID()
-			old, err := e.Store.GetMessage(chat, id)
-			if err != nil || !e.senderMatchesAuthor(info, old) {
-				return true
-			}
-			editedPreview := preview(protocol.GetEditedMessage())
-			updated := e.mapMessage(info, protocol.GetEditedMessage())
-			old.Text = updated.Text
-			old.Caption = updated.Caption
-			old.Kind = updated.Kind
-			had := hasLinkThumb(old)
-			old.Link = updated.Link
-			old.Edited, old.Mentions = true, updated.Mentions
-			if e.Store.PutMessage(old) == nil {
-				e.syncLinkThumb(old, had, classifyMessage(protocol.GetEditedMessage()).Core)
-				e.updateLastPreview(info.Chat, id, editedPreview)
-				e.emitMessage(old, false)
-			}
-		case waE2E.ProtocolMessage_REVOKE:
-			id := protocol.GetKey().GetID()
-			old, err := e.Store.GetMessage(chat, id)
-			if err != nil {
-				return true
-			}
-			if e.senderMatchesAuthor(info, old) {
-				e.applyRevoke(info.Chat, id)
-			} else if info.Chat.Server == types.GroupServer && e.VerifyGroupAdmin != nil {
-				e.VerifyGroupAdmin(info, func(allowed bool) {
-					if allowed {
-						e.applyRevoke(info.Chat, id)
-					}
-				})
-			}
-		}
-		return true
+		return e.receiveControl(info, protocol)
 	}
 	if core.GetEditedMessage() != nil {
 		return true
@@ -290,21 +249,50 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 	if skip {
 		out.Link = nil
 	}
-	if e.Store.PutMessage(out) != nil {
+	var source []byte
+	if out.Media != nil && !skip {
+		source, _ = proto.Marshal(core)
+	} else if hasLinkThumb(out) && !skip {
+		source = linkThumbBytes(core)
+	}
+	res, err := e.Store.PutHistoryBatch([]store.HistoryItem{{Message: out, Source: source, Control: e.incomingOptions()}})
+	if err != nil {
 		return false
 	}
+	stored, ok := res.Latest[chat]
+	if !ok {
+		return true
+	}
+	out = stored
+	if out.Kind == "deleted" {
+		if oldErr == nil && old.Kind == "waiting" {
+			e.removeDeletedWaiting(info.Chat, out.ID)
+		}
+		return true
+	}
+	if live {
+		fresh := oldErr != nil
+		replacement := oldErr == nil && old.Kind == "waiting"
+		if info.IsFromMe && (fresh || replacement) {
+			_, _, _ = e.Store.AdvanceReadTime(chat, info.Timestamp.Unix())
+		}
+		e.updateLiveChat(info, classified, out, skip, fresh, replacement)
+		if info.IsFromMe && (fresh || replacement) {
+			if chat, changed, err := e.Store.AdvanceReadTime(info.Chat.String(), info.Timestamp.Unix()); err == nil && changed {
+				e.Emit("chat_upsert", map[string]any{"chat": chat})
+			}
+		}
+		if !fresh && !replacement && !info.IsFromMe {
+			return true
+		}
+	}
 	// Un borrado manda sobre la reentrega: no vuelve a guardar su miniatura.
-	if (oldErr != nil || old.Kind != "deleted") && !e.syncLinkThumb(out, oldErr == nil && hasLinkThumb(old), core) {
+	if !out.Edited && (oldErr != nil || old.Kind != "deleted") && !e.syncLinkThumb(out, oldErr == nil && hasLinkThumb(old), core) {
 		return false
 	}
 	// El eco o el historial de un envío propio también puede avanzar su fila.
 	if oldErr == nil && out.FromMe {
 		e.Store.SyncLast(chat, out.ID, "", e.emitRow)
-	}
-	if out.Media != nil && !skip {
-		if e.Store.SaveMedia(chat, out.ID, core) != nil {
-			return false
-		}
 	}
 	if !live {
 		e.emitMessage(out, false)

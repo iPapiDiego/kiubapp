@@ -3,7 +3,6 @@ package sync
 import (
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
-	"time"
 	"whatsapp-app/sidecar/internal/store"
 )
 
@@ -63,18 +62,12 @@ func (e *Engine) receiptState(chat types.JID, kind types.ReceiptType) string {
 
 // readSelf pone a cero el contador si otro dispositivo leyó el último entrante.
 func (e *Engine) readSelf(jid types.JID, ids []types.MessageID) {
-	current, err := e.Store.Get(jid.String())
-	if err != nil || current.Last == nil || current.Last.FromMe {
-		return
-	}
+	values := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if id == current.Last.ID {
-			e.update(jid, func(c *store.Chat) {
-				c.Unread = 0
-				c.LocalActivity = time.Now().Unix()
-			})
-			return
-		}
+		values = append(values, string(id))
+	}
+	if chat, changed, err := e.Store.AdvanceReadIDs(jid.String(), values); err == nil && changed {
+		e.Emit("chat_upsert", map[string]any{"chat": chat})
 	}
 }
 

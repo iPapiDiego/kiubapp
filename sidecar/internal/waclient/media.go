@@ -56,6 +56,9 @@ func (c *Client) mediaOperation(parent context.Context, cmd string, a protocol.M
 		m = store.Message{ID: item.ID, Media: item.Media}
 		statusSource = source
 	}
+	if cmd == "star" && (m.Kind == "system" || m.Kind == "waiting") {
+		return nil, errNotAllowed
+	}
 	getSource := func() (*waE2E.Message, error) {
 		if len(statusSource) > 0 {
 			m := &waE2E.Message{}

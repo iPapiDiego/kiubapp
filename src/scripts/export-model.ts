@@ -11,6 +11,7 @@ import type { Message, MessageKind } from '../types/wa';
 import { dayKey, formatClock, formatDuration, sortMessages, textDirection } from './conversation-logic';
 import { forwardedLabel } from './forward-logic';
 import { authorName } from './group-authors';
+import { SYSTEM_FALLBACK_LABEL, WAITING_PREVIEW_TEXT } from './message-kinds';
 import { richSummary } from './rich-message';
 
 export const EXPORT_MONTHS = [
@@ -75,6 +76,8 @@ export const EXPORT_KIND_LABEL: Record<MessageKind, string> = {
   event: 'Evento',
   deleted: 'Mensaje eliminado',
   unsupported: 'Mensaje no compatible',
+  waiting: WAITING_PREVIEW_TEXT,
+  system: SYSTEM_FALLBACK_LABEL,
 };
 
 /** Tipos con pie de foto o texto propio que se pinta con formato. */
@@ -105,7 +108,7 @@ function fileName(message: Message): string {
 
 /** Línea de multimedia sin imagen: tipo y nombre, nunca descarga nada. */
 export function exportMediaLine(message: Message): string | null {
-  if (message.kind === 'text') return null;
+  if (message.kind === 'text' || message.kind === 'system') return null;
   if (message.kind === 'deleted') return 'Mensaje eliminado';
   if (message.kind === 'unsupported') {
     return message.view_once ? 'Mensaje para ver una sola vez' : 'Mensaje no compatible';
@@ -194,7 +197,7 @@ export function buildExportDocument(
 }
 
 function buildEntry(message: Message, photos?: ReadonlyMap<string, ExportPhotoInput>): ExportEntry {
-  const isText = message.kind === 'text';
+  const isText = message.kind === 'text' || message.kind === 'system';
   const text = isText ? (message.text && message.text.trim() ? message.text : null) : null;
   const rawCaption = !isText && CAPTION_KINDS.has(message.kind) ? cleanText(message.caption) : '';
   const caption = rawCaption || null;

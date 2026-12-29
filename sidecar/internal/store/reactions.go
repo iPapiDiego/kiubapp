@@ -13,6 +13,9 @@ func (s *Store) React(chat, id, actor, emoji string, fromMe bool) ([]Reaction, e
 	if err != nil {
 		return nil, err
 	}
+	if m.Kind == "system" || m.Kind == "waiting" {
+		return nil, errors.New("acción no permitida")
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err

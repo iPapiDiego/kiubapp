@@ -1,4 +1,5 @@
 import type { Message } from '../types/wa';
+import { SYSTEM_FALLBACK_LABEL, WAITING_PREVIEW_TEXT } from './message-kinds';
 import { richSummary } from './rich-message';
 
 export type MediaFilter = 'all' | 'image' | 'video' | 'audio' | 'document' | 'link';
@@ -124,5 +125,7 @@ export function messagePreviewText(message: Message): string {
   if (message.kind === 'image') return 'Foto';
   if (message.kind === 'video') return 'Vídeo';
   if (message.kind === 'audio' || message.kind === 'voice') return 'Audio';
+  if (message.kind === 'waiting') return WAITING_PREVIEW_TEXT;
+  if (message.kind === 'system') return SYSTEM_FALLBACK_LABEL;
   return 'Archivo';
 }

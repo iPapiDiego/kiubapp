@@ -24,6 +24,9 @@ type Engine struct {
 	// Removed borra los archivos en caché de un mensaje eliminado «para mí».
 	Removed func(chat, id string)
 	voteDecryptor
+	controlMu      stdsync.Mutex
+	verificationMu stdsync.Mutex
+	verifications  map[chan struct{}]verificationKey
 	presenceMu     stdsync.Mutex
 	presence       map[string]*presenceState
 	presenceTTL    time.Duration
@@ -68,19 +71,6 @@ func (e *Engine) update(jid types.JID, f func(*store.Chat)) bool {
 }
 func status(s string) *string { return &s }
 
-// ResetAccount drops in-memory synchronization state after account removal.
-func (e *Engine) ResetAccount() {
-	e.ClearPresence()
-	e.historyMu.Lock()
-	e.historyFailed = false
-	e.historyStarted = false
-	e.historyMu.Unlock()
-	e.stopHistoryProgress()
-	e.onDemandMu.Lock()
-	e.onDemand = nil
-	e.onDemandMu.Unlock()
-}
-
 func (e *Engine) Handle(event any) {
 	switch v := event.(type) {
 	case *events.AppState:
@@ -111,9 +101,17 @@ func (e *Engine) Handle(event any) {
 	case *events.HistorySync:
 		e.HistoryBlock(v)
 	case *events.Message:
+		e.lockControlsFor(v.Info.Chat.ToNonAD().String(), v.Info.ID)
 		e.message(v)
+		e.controlMu.Unlock()
 	case *events.UndecryptableMessage:
-		e.viewOnceUnavailable(v)
+		e.lockControlsFor(v.Info.Chat.ToNonAD().String(), v.Info.ID)
+		if v.IsUnavailable && v.UnavailableType == events.UnavailableTypeViewOnce {
+			e.viewOnceUnavailable(v)
+		} else {
+			e.waiting(v)
+		}
+		e.controlMu.Unlock()
 	case *events.Receipt:
 		e.receipt(v)
 	case *events.Pin:
@@ -132,11 +130,17 @@ func (e *Engine) Handle(event any) {
 		}
 	case *events.MarkChatAsRead:
 		if v.Action != nil {
+			if v.Action.GetRead() {
+				jid := e.Canonical(v.JID)
+				at := v.Timestamp.Unix()
+				if at < 1 {
+					at = time.Now().Unix()
+				}
+				_, _, _ = e.Store.AdvanceReadTime(jid.String(), at)
+			}
 			e.update(v.JID, func(c *store.Chat) {
 				c.LocalActivity = time.Now().Unix()
-				if v.Action.GetRead() {
-					c.Unread = 0
-				} else if c.Unread == 0 {
+				if !v.Action.GetRead() && c.Unread == 0 {
 					c.Unread = 1
 				}
 			})
@@ -144,7 +148,7 @@ func (e *Engine) Handle(event any) {
 	case *events.Star:
 		if v.Action != nil {
 			jid := e.Canonical(v.ChatJID)
-			if m, err := e.Store.GetMessage(jid.String(), v.MessageID); err == nil {
+			if m, err := e.Store.GetMessage(jid.String(), v.MessageID); err == nil && m.Kind != "system" && m.Kind != "waiting" {
 				m.Starred = v.Action.GetStarred()
 				if e.Store.PutMessage(m) == nil {
 					e.Emit("message_upsert", map[string]any{"message": m})
@@ -153,7 +157,13 @@ func (e *Engine) Handle(event any) {
 		}
 	case *events.DeleteForMe:
 		e.deletedForMe(v)
+	case *events.ClearChat:
+		e.lockControlsFor(v.JID.ToNonAD().String(), "")
+		e.clearChat(v)
+		e.controlMu.Unlock()
 	case *events.DeleteChat:
+		e.lockControlsFor(v.JID.ToNonAD().String(), "")
+		defer e.controlMu.Unlock()
 		jid := e.Canonical(v.JID)
 		if e.Store.Delete(jid.String()) == nil {
 			e.Emit("chat_remove", map[string]any{"jid": jid.String()})
@@ -176,8 +186,12 @@ func (e *Engine) Handle(event any) {
 				e.update(v.JID, func(c *store.Chat) { c.Name = n })
 			}
 		}
+	case *events.JoinedGroup:
+		e.joinedSystem(v)
 	case *events.GroupInfo:
-		if v.Name != nil {
+		e.groupSystem(v)
+		_, groupExists := e.Store.Get(v.JID.ToNonAD().String())
+		if v.Name != nil && groupExists == nil {
 			if name := store.CleanName(v.Name.Name); name != "" {
 				e.update(v.JID, func(c *store.Chat) { c.Name = name })
 			}
@@ -207,6 +221,12 @@ func (e *Engine) Handle(event any) {
 	}
 }
 func (e *Engine) message(v *events.Message) {
+	if v.Message.GetSecretEncryptedMessage() != nil {
+		e.removeWaiting(e.Canonical(v.Info.Chat), v.Info.ID)
+	}
+	if e.handleSecretEdit(v) {
+		return
+	}
 	v.Info.PushName = store.PublicName(v.Info.PushName)
 	if v.Info.Chat == types.StatusBroadcastJID {
 		e.statusMessage(v.Info, v.Message, false, v.IsViewOnce)
@@ -230,6 +250,7 @@ func (e *Engine) message(v *events.Message) {
 	}
 	classified, marker := classifyIncoming(v)
 	if classified.Ignored {
+		e.removeWaiting(jid, v.Info.ID)
 		if classified.Core.GetReactionMessage() != nil {
 			// En vivo para que una reacción a un mensaje mío pueda avisar.
 			e.persistLiveOriginal(v.Info, v.Message, rawChat, v.IsViewOnce)
@@ -252,46 +273,6 @@ func (e *Engine) message(v *events.Message) {
 		e.replaceViewOnceMarker(v, rawChat)
 		return
 	}
-	// El contador se actualiza antes de emitir el mensaje para que la UI pueda
-	// pedir el recibo de leído sin una carrera con mark_read.
-	senderName := e.senderName(v.Info)
-	e.update(jid, func(c *store.Chat) {
-		c.LocalActivity = time.Now().Unix()
-		fallback := e.FallbackName(jid)
-		var resolved string
-		if e.Name != nil {
-			resolved = e.Name(jid)
-		}
-		if !v.Info.IsGroup && jid.Server != types.NewsletterServer {
-			resolved = store.FirstValidName(resolved, v.Info.PushName)
-		}
-		current := store.FirstValidName(c.Name)
-		if resolved != "" && store.CleanName(resolved) != "" &&
-			(current == "" || current == fallback || store.IsFallbackName(current) || c.Name == c.JID) {
-			c.Name = store.CleanName(resolved)
-		}
-		if c.Last == nil || v.Info.Timestamp.Unix() >= c.Last.Timestamp {
-			if c.Last != nil && c.Last.ID == v.Info.ID {
-				return
-			}
-			previewText := classified.Preview
-			if v.IsViewOnce {
-				previewText = "Visualización única"
-			}
-			last := &store.Last{Preview: previewText, FromMe: v.Info.IsFromMe, Timestamp: v.Info.Timestamp.Unix(), ID: v.Info.ID}
-			store.ApplyLastMetadata(last, store.Message{
-				ChatJID: jid.String(), SenderJID: v.Info.Sender.ToNonAD().String(),
-				SenderName: senderName, FromMe: v.Info.IsFromMe,
-				Timestamp: v.Info.Timestamp.Unix(), Kind: classified.Kind, Media: classified.Media,
-			}, jid.Server == types.GroupServer)
-			if last.FromMe {
-				last.Status = status("sent")
-			} else {
-				c.Unread++
-			}
-			c.Last = last
-		}
-	})
 	if marker {
 		e.putViewOnceMarker(v.Info, rawChat)
 		return
@@ -490,7 +471,7 @@ func (e *Engine) Canonical(jid types.JID) types.JID {
 	if moved, err := e.Store.MergeF5(lid.String(), pn.String()); err == nil && moved {
 		e.Emit("status_update", map[string]any{})
 	}
-	if moved, err := e.Store.MergeChat(lid.String(), pn.String()); err == nil && moved {
+	if moved, err := e.Store.MergeChat(lid.String(), pn.String(), e.Removed); err == nil && moved {
 		e.Emit("chat_remove", map[string]any{"jid": lid.String(), "merged_into": pn.String()})
 		if c, err := e.Store.Get(pn.String()); err == nil {
 			e.Emit("chat_upsert", map[string]any{"chat": c})

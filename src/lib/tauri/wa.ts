@@ -1,7 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
-  AttachmentKind, AttachmentPickResult, ChatsListParams, ChatsListResult, SetDropTargetArgs,
-  SetSplitPanelsArgs, WaStateEvent,
+  AttachmentKind, AttachmentPickResult, ChatClearedEvent, ChatsListParams, ChatsListResult,
+  SetDropTargetArgs, SetSplitPanelsArgs, WaStateEvent,
 } from '../../types/wa';
 import { readReadReceipts } from '../../scripts/receipts-preference';
 import { isTauriRuntime } from '../platform';
@@ -118,3 +119,11 @@ export const waChatAvatarFull = (jid: string): Promise<{ png: string | null }> =
 /** Consulta el enlace fuera de la interfaz y devuelve un token efímero. */
 export const waLinkPreview = (url: string, requestId?: string): Promise<{ preview: import('../../types/wa').OutgoingLinkPreview | null }> => invoke('wa_link_preview', { url, requestId });
 export const waCancelLinkPreview = (requestId: string): Promise<void> => invoke('wa_cancel_link_preview', { requestId });
+
+/** Aviso de chat vaciado desde otro dispositivo; Rust ya validó el contenido. */
+export const onChatCleared = (handler: (event: ChatClearedEvent) => void): Promise<UnlistenFn> =>
+  listen<ChatClearedEvent>('wa://chat-cleared', ({ payload }) => {
+    if (!payload || typeof payload.chat_jid !== 'string' || !payload.chat_jid
+      || !Number.isInteger(payload.before) || payload.before <= 0) return;
+    handler({ chat_jid: payload.chat_jid, before: payload.before });
+  });

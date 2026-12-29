@@ -98,8 +98,8 @@ func TestRealMessagePrevailsOverViewOnceMarker(t *testing.T) {
 func TestOtherUndecryptableMessagesStayIgnored(t *testing.T) {
 	s, en, seen := captureEngine(t, nil)
 	jid := types.NewJID("123", types.DefaultUserServer)
-	en.Handle(unavailable(incomingInfo(jid, jid, "a", 1), events.UnavailableTypeUnknown))
-	en.Handle(&events.UndecryptableMessage{Info: incomingInfo(jid, jid, "b", 1)})
+	en.Handle(unavailable(incomingInfo(jid, jid, "a", 1), events.UnavailableTypeSenderDrop))
+	en.Handle(&events.UndecryptableMessage{Info: incomingInfo(jid, jid, "b", 1), DecryptFailMode: events.DecryptFailHide})
 	en.Handle(unavailable(incomingInfo(types.StatusBroadcastJID, jid, "c", 1), events.UnavailableTypeViewOnce))
 	if _, err := s.Get(jid.String()); err == nil || len(*seen) != 0 {
 		t.Fatalf("no debía haber nada: %+v", *seen)

@@ -213,6 +213,7 @@ func OpenWithKey(dir, cacheDir string, master securedb.Key, emit Emit) (*Client,
 	}}
 	c.syncer.VerifyGroupAdmin = c.verifyGroupAdmin
 	c.syncer.DecryptVote = c.decryptPollVote
+	c.syncer.DecryptEdit = c.decryptEdit
 	c.syncer.Removed = func(chat, id string) { _ = mediaCache.Remove(chat, id) }
 	c.syncer.FetchGroup = c.fetchGroupInfo
 	cli.EmitAppStateEventsOnFullSync = true
@@ -470,6 +471,9 @@ func (c *Client) Close() {
 	c.invalidateAvatarSession()
 	c.operations.block()
 	c.cancel()
+	if c.syncer != nil {
+		c.syncer.CancelVerifications()
+	}
 	c.resetMuteTimer(true)
 	<-c.operations.block()
 	if c.syncer != nil {
@@ -485,22 +489,4 @@ func (c *Client) Close() {
 	if c.chats != nil {
 		_ = c.chats.Close()
 	}
-}
-
-func (c *Client) currentWA() *whatsmeow.Client {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	conn, ok := c.client.(*whatsmeowConnection)
-	if !ok {
-		return nil
-	}
-	return conn.client
-}
-
-// HistoryState indica el nivel de sincronización inicial observado.
-func (c *Client) HistoryState() string {
-	if c.chats == nil {
-		return "missing"
-	}
-	return c.chats.HistoryState()
 }

@@ -8,8 +8,13 @@
   import { accountGeneration, onAccountChange } from '../../../scripts/account-reset';
   import { watchSectionData } from '../../../scripts/section-lifecycle';
   import { onGalleryChatTarget } from '../../../scripts/conversation-media-link';
+  import { isTauriRuntime } from '../../../lib/platform';
+  import { onChatCleared } from '../../../lib/tauri/wa';
+  import { isClearedByChatEvent, subscribeChatCleared } from '../../../scripts/chat-cleared';
+  import { clearChatMediaCaches } from '../../../scripts/conversation-media';
   import {
     clearMediaCaches,
+    forgetChatMediaCache,
     isShellReady,
     loadChatMeta,
     loadGalleryPage,
@@ -140,9 +145,18 @@
       query = '';
     });
     if (isShellReady()) loadData(false);
+    const stopCleared = isTauriRuntime()
+      ? subscribeChatCleared(onChatCleared, (event) => {
+          if (!active) return;
+          pager.removeMatching((message) => isClearedByChatEvent(message, event));
+          forgetChatMediaCache(event.chat_jid);
+          clearChatMediaCaches(event.chat_jid);
+        })
+      : () => {};
     const stopClock = startVisibleClock(() => { now = Math.floor(Date.now() / 1000); });
     return () => {
       active = false;
+      stopCleared();
       stopGalleryTarget();
       life.stop();
       stopAccount();

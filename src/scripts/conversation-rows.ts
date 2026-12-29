@@ -13,6 +13,7 @@ export type ConversationRow =
 export const DAY_ROW_HEIGHT = 28;
 export const TYPING_ROW_HEIGHT = 30;
 export const CALL_ROW_HEIGHT = 32;
+export const SYSTEM_ROW_HEIGHT = 28;
 
 function pushMessages(out: ConversationRow[], messages: readonly Message[]): void {
   for (const run of groupPhotoRuns(messages)) {
@@ -71,6 +72,7 @@ export function estimateRowHeight(
   if (row.kind === 'day') return DAY_ROW_HEIGHT;
   if (row.kind === 'typing') return TYPING_ROW_HEIGHT;
   if (row.kind === 'call') return CALL_ROW_HEIGHT;
+  if (row.message.kind === 'system') return SYSTEM_ROW_HEIGHT;
   const name = row.author === 'first' ? AUTHOR_LINE_HEIGHT * scale + AUTHOR_GAP : 0;
   return name + estimateMessageHeight(row.message, {
     group: row.group,

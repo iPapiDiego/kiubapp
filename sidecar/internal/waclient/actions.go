@@ -103,6 +103,9 @@ func (c *Client) action(ctx context.Context, cmd string, a protocol.ActionArgs, 
 	if err != nil {
 		return nil, errNotAllowed
 	}
+	if m.Kind == "system" || (m.Kind == "waiting" && !(cmd == "delete_message" && a.Scope == "me")) {
+		return nil, errNotAllowed
+	}
 	switch cmd {
 	case "forward_limit":
 		return map[string]any{"max": forwardLimit(m)}, nil

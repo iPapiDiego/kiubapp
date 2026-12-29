@@ -115,7 +115,7 @@ func (s *Store) SearchMessages(chat, query string, limit int, cursor *string) (S
 			return out, err
 		}
 		m.Clamp()
-		if m.Kind == "deleted" {
+		if m.Kind == "deleted" || m.Kind == "system" || m.Kind == "waiting" {
 			continue
 		}
 		var text string

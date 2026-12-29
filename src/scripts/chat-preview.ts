@@ -1,6 +1,7 @@
 import type { IconName } from '../lib/icons';
 import type { ChatLast, MessageKind } from '../types/wa';
 import { formatDuration } from './conversation-logic';
+import { WAITING_PREVIEW_TEXT } from './message-kinds';
 import { quotedTypeMeta } from './quoted-logic';
 
 export interface ChatPreview {
@@ -10,6 +11,7 @@ export interface ChatPreview {
 
 /** Etiquetas sin emoji que genera el sidecar (store.KindLabel) por tipo multimedia. */
 const APP_LABELS: Partial<Record<MessageKind, readonly string[]>> = {
+  waiting: [WAITING_PREVIEW_TEXT],
   image: ['Foto'],
   video: ['Video', 'Vídeo'],
   audio: ['Audio'],
@@ -65,6 +67,7 @@ function generatedLabel(kind: MessageKind, preview: string): {
  */
 export function chatPreview(last: ChatLast | null | undefined): ChatPreview {
   if (!last) return { icon: null, text: 'Sin mensajes' };
+  if (last.kind === 'waiting') return { icon: 'schedule', text: WAITING_PREVIEW_TEXT };
   const preview = last.preview ?? '';
   const meta = quotedTypeMeta(last.kind as MessageKind);
   if (!meta || !last.kind) return { icon: null, text: preview };

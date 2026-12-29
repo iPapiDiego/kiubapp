@@ -1,12 +1,16 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
-  Message, MessageDeletedEvent, MessageStatusEvent, ReactionEvent,
+  ChatClearedEvent, Message, MessageDeletedEvent, MessageStatusEvent, ReactionEvent,
 } from '../types/wa';
 import { applyDeletion } from './action-rules';
 import { onSaverChange } from './background-saver';
 import {
+  isChatClearedEvent, subscribeChatCleared, withoutClearedMessages,
+} from './chat-cleared';
+import {
   applyReactionEvent, applyStatusEvent, sortMessages, upsertMessage,
 } from './conversation-logic';
+import { insertSilentMessage, isSilentKind } from './conversation-silent';
 
 export const CONVERSATION_CACHE_LIMIT = 20;
 
@@ -32,8 +36,32 @@ export interface CachedConversation {
 /** Caché LRU en memoria con los últimos mensajes de hasta 20 chats abiertos. */
 export class ConversationCache {
   private readonly entries = new Map<string, CachedConversation>();
+  private readonly removed = new Map<string, Set<string>>();
+  private readonly cleared = new Map<string, number>();
 
   constructor(private readonly limit: number = CONVERSATION_CACHE_LIMIT) {}
+
+  /** Recuerda un id eliminado para no reinsertarlo por un upsert silencioso tardío. */
+  markRemoved(jid: string, id: string): void {
+    if (!jid || !id) return;
+    let ids = this.removed.get(jid);
+    if (!ids) { ids = new Set(); this.removed.set(jid, ids); }
+    ids.add(id);
+  }
+
+  isRemoved(jid: string, id: string): boolean {
+    return this.removed.get(jid)?.has(id) === true;
+  }
+
+  /** Recuerda la hora de vaciado para no reinsertar filas vaciadas. */
+  markCleared(jid: string, before: number): void {
+    if (!jid || !(before > 0)) return;
+    if (before > (this.cleared.get(jid) ?? 0)) this.cleared.set(jid, before);
+  }
+
+  clearedBefore(jid: string): number {
+    return this.cleared.get(jid) ?? 0;
+  }
 
   get size(): number {
     return this.entries.size;
@@ -54,6 +82,8 @@ export class ConversationCache {
       const oldest = this.entries.keys().next().value;
       if (oldest === undefined) break;
       this.entries.delete(oldest);
+      this.removed.delete(oldest);
+      this.cleared.delete(oldest);
     }
     this.entries.set(jid, value);
   }
@@ -89,14 +119,20 @@ export class ConversationCache {
   keepOnlyMany(jids: readonly string[]): void {
     const keep = new Set(jids);
     for (const key of [...this.entries.keys()]) if (!keep.has(key)) this.entries.delete(key);
+    for (const key of [...this.removed.keys()]) if (!keep.has(key)) this.removed.delete(key);
+    for (const key of [...this.cleared.keys()]) if (!keep.has(key)) this.cleared.delete(key);
   }
 
   delete(jid: string): void {
     this.entries.delete(jid);
+    this.removed.delete(jid);
+    this.cleared.delete(jid);
   }
 
   clear(): void {
     this.entries.clear();
+    this.removed.clear();
+    this.cleared.clear();
   }
 }
 
@@ -115,10 +151,17 @@ function discardFor(cache: ConversationCache, value: unknown): void {
   if (typeof jid === 'string' && jid.length > 0) cache.delete(jid);
 }
 
-/** Edición o actualización histórica: solo toca una fila que ya está en la copia. */
+/** Edición histórica: solo toca filas existentes; waiting/system se insertan sin avisar. */
 export function applyCachedEdit(cache: ConversationCache, message: Message): void {
   if (!validMessage(message)) {
     discardFor(cache, message);
+    return;
+  }
+  if (isSilentKind(message)) {
+    cache.update(message.chat_jid, (messages) => insertSilentMessage(messages, message, {
+      clearedBefore: cache.clearedBefore(message.chat_jid),
+      isRemoved: (id) => cache.isRemoved(message.chat_jid, id),
+    }));
     return;
   }
   cache.update(message.chat_jid, (messages) =>
@@ -178,7 +221,15 @@ export function applyCachedDeletion(
     cache.delete(jid);
     return;
   }
+  cache.markRemoved(jid, id);
   cache.update(jid, (messages) => applyDeletion(messages, id, removed));
+}
+
+/** Chat vaciado: la copia guardada pierde los no destacados hasta `before`. */
+export function applyCachedChatCleared(cache: ConversationCache, event: ChatClearedEvent): void {
+  if (!isChatClearedEvent(event)) return;
+  cache.markCleared(event.chat_jid, event.before);
+  cache.update(event.chat_jid, (messages) => withoutClearedMessages(messages, event));
 }
 
 /**
@@ -199,6 +250,12 @@ export function startConversationCacheEvents(
     if (disposed) fn();
     else listeners.push(fn);
   };
+  const stopCleared = subscribeChatCleared(
+    (handler) => listen<ChatClearedEvent>('wa://chat-cleared', ({ payload }) => handler(payload)),
+    (event) => {
+      applyCachedChatCleared(cache, event);
+    },
+  );
   void Promise.all([
     listen<{ message?: Message; live?: boolean }>('wa://message-upsert', ({ payload }) => {
       const message = payload?.message;
@@ -221,6 +278,7 @@ export function startConversationCacheEvents(
     .catch(() => {});
   return () => {
     disposed = true;
+    stopCleared();
     listeners.forEach((unlisten) => unlisten());
   };
 }

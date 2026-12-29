@@ -42,6 +42,8 @@ export class MediaPager {
   #disposed = false;
   #refreshToken = 0;
   #refreshing: Promise<boolean> | null = null;
+  /** Filtros de chat vaciado: también se aplican a páginas pedidas antes del aviso. */
+  #excluded: ((message: Message) => boolean)[] = [];
 
   constructor(load: MediaPageLoader, notify?: (snapshot: MediaPageSnapshot) => void) {
     this.#load = load;
@@ -175,6 +177,7 @@ export class MediaPager {
           const message = item?.message;
           if (!message || typeof message.id !== 'string' || seen.has(message.id)) continue;
           seen.add(message.id);
+          if (this.#isExcluded(message)) continue;
           messages.push(message);
         }
         const next: string | null = result?.next_before || null;
@@ -197,6 +200,10 @@ export class MediaPager {
     this.#refreshing = null;
   }
 
+  #isExcluded(message: Message): boolean {
+    return this.#excluded.some((filter) => filter(message));
+  }
+
   /** Reintenta la primera página si falló al entrar o la página siguiente si falló al bajar. */
   async retry(): Promise<void> {
     if (this.#disposed) return;
@@ -210,12 +217,27 @@ export class MediaPager {
     await this.loadMore();
   }
 
+  /**
+   * Quita de la página en memoria los mensajes que cumplan el filtro (chat vaciado)
+   * y lo conserva para filtrar también las respuestas que se pidieron antes.
+   */
+  removeMatching(shouldRemove: (message: Message) => boolean): void {
+    if (this.#disposed) return;
+    this.#excluded.push(shouldRemove);
+    const kept = this.#messages.filter((message) => !shouldRemove(message));
+    if (kept.length === this.#messages.length) return;
+    this.#messages = kept;
+    this.#seen = new Set(kept.map((message) => message.id));
+    this.#emit();
+  }
+
   /** Vacía el estado para bloquear o cambiar de cuenta, e invalida respuestas en vuelo. */
   reset(): void {
     if (this.#disposed) return;
     this.#firstToken += 1;
     this.#moreToken += 1;
     this.#cancelRefresh();
+    this.#excluded = [];
     this.#messages = [];
     this.#seen = new Set();
     this.#cursor = null;
@@ -234,6 +256,7 @@ export class MediaPager {
     this.#firstToken += 1;
     this.#moreToken += 1;
     this.#cancelRefresh();
+    this.#excluded = [];
     this.#messages = [];
     this.#seen.clear();
   }
@@ -243,7 +266,8 @@ export class MediaPager {
     const added: Message[] = [];
     for (const item of items) {
       const message = item?.message;
-      if (!message || typeof message.id !== 'string' || this.#seen.has(message.id)) continue;
+      if (!message || typeof message.id !== 'string' || this.#seen.has(message.id)
+        || this.#isExcluded(message)) continue;
       this.#seen.add(message.id);
       added.push(message);
     }

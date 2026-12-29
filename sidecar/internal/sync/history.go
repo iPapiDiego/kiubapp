@@ -25,6 +25,8 @@ func (e *Engine) HistoryBlock(v *events.HistorySync) bool {
 	}
 	e.historyMu.Lock()
 	defer e.historyMu.Unlock()
+	e.lockControls()
+	defer e.controlMu.Unlock()
 	data := v.Data
 	typ := data.GetSyncType()
 	if typ == waHistorySync.HistorySync_FULL && !e.historyStarted {
@@ -109,6 +111,8 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 	successful := true
 	var batch []store.HistoryItem
 	var latest *store.Message
+	var suppressed int
+	removedWaiting := map[string]bool{}
 	type historyVote struct {
 		pollID string
 		key    *waCommon.MessageKey
@@ -124,6 +128,13 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 		batch = batch[:0]
 		if err != nil {
 			return false
+		}
+		suppressed += res.Suppressed
+		for _, resolved := range res.Resolved {
+			if resolved.Kind == "deleted" {
+				removedWaiting[resolved.ID] = true
+			}
+			e.resolveHistoryWaiting(resolved)
 		}
 		if msg, ok := res.Latest[chatStr]; ok {
 			if latest == nil || msg.Timestamp > latest.Timestamp ||
@@ -170,6 +181,30 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 		if web.GetMessage() == nil {
 			continue
 		}
+		if web.GetMessage().GetSecretEncryptedMessage() != nil {
+			if !flush() {
+				successful = false
+			}
+			e.handleSecretEdit(&events.Message{Info: info, Message: web.GetMessage()})
+			continue
+		}
+		if web.GetMessage().GetEditedMessage() != nil && !flush() {
+			successful = false
+		}
+		if edited, ok := e.historyEdited(info, web.GetMessage(), originalChat); ok {
+			if len(batch) >= historyBatchSize && !flush() {
+				successful = false
+			}
+			core := historyEditedCore(web.GetMessage())
+			var source []byte
+			if edited.Media != nil && core != nil {
+				source, _ = proto.Marshal(core)
+			} else if hasLinkThumb(edited) && core != nil {
+				source = linkThumbBytes(core)
+			}
+			batch = append(batch, store.HistoryItem{Message: edited, Source: source, Control: e.incomingOptions(), EditTime: historyEditTime(web.GetMessage(), info.Timestamp.UnixMilli())})
+			continue
+		}
 		classified := classifyMessage(web.GetMessage())
 		if historyRegular(web.GetMessage(), classified) {
 			out := e.mapMessageClassified(info, web.GetMessage(), classified, originalChat)
@@ -186,7 +221,7 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 				if len(batch) >= historyBatchSize && !flush() {
 					successful = false
 				}
-				batch = append(batch, store.HistoryItem{Message: out, Source: source})
+				batch = append(batch, store.HistoryItem{Message: out, Source: source, Control: e.incomingOptions()})
 			}
 			continue
 		}
@@ -195,6 +230,9 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 		}
 		if !e.persistWithOriginal(info, web.GetMessage(), false, originalChat) {
 			successful = false
+		}
+		if protocol := classified.Core.GetProtocolMessage(); protocol != nil && protocol.GetType() == waE2E.ProtocolMessage_REVOKE {
+			e.waitHistoryControl(chatStr, protocol.GetKey().GetID())
 		}
 		if web.Starred != nil && key.GetID() != "" {
 			if stored, err := e.Store.GetMessage(chatStr, key.GetID()); err == nil && !stored.Starred && web.GetStarred() {
@@ -212,8 +250,26 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 		}
 	}
 	if updateChat {
+		cleared, clearErr := e.Store.ClearedBefore(chatStr)
+		if clearErr != nil {
+			return false
+		}
+		available := 0
+		if cleared != 0 {
+			available, clearErr = e.Store.IncomingAfterClear(chatStr, cleared)
+			if clearErr != nil {
+				return false
+			}
+		}
+		readCount, hasRead, readErr := e.Store.UnreadAfterCursor(chatStr)
+		if readErr != nil {
+			return false
+		}
 		current, _ := e.Store.Get(chatStr)
-		candidate := historyLast(h, current.Last, e.deletedIn(jid))
+		candidate := historyLast(h, current.Last, func(id string) bool {
+			m, err := e.Store.GetMessage(chatStr, id)
+			return err != nil || removedWaiting[id] || m.Kind == "system" || m.Kind == "waiting" || (cleared != 0 && m.Timestamp <= cleared) || e.Store.DeletedForMe(chatStr, id)
+		})
 		if candidate != nil {
 			if stored, err := e.Store.GetMessage(chatStr, candidate.ID); err == nil {
 				candidate.Preview = previewStored(stored, candidate.Preview)
@@ -233,7 +289,13 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 			localNewer := c.LocalActivity > 0 && c.LocalActivity >= newest
 			if !localNewer {
 				if h.UnreadCount != nil {
-					c.Unread = int(h.GetUnreadCount())
+					c.Unread = max(0, int(h.GetUnreadCount())-suppressed)
+					if cleared != 0 {
+						c.Unread = min(c.Unread, available)
+					}
+					if hasRead {
+						c.Unread = min(c.Unread, readCount)
+					}
 				}
 				if h.Archived != nil {
 					c.Archived = h.GetArchived()
@@ -255,7 +317,9 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 		}
 	}
 	if latest != nil && updateChat {
-		e.emitMessage(*latest, false)
+		if final, err := e.Store.GetMessage(chatStr, latest.ID); err == nil && final.Kind != "deleted" {
+			e.emitMessage(final, false)
+		}
 	}
 	return successful
 }
@@ -315,7 +379,7 @@ func (e *Engine) ImportNewsletterMessages(chat types.JID, msgs []*types.Newslett
 		} else if hasLinkThumb(out) {
 			source = linkThumbBytes(classified.Core)
 		}
-		batch = append(batch, store.HistoryItem{Message: out, Source: source})
+		batch = append(batch, store.HistoryItem{Message: out, Source: source, Control: e.incomingOptions()})
 	}
 	if len(batch) == 0 {
 		return 0, nil

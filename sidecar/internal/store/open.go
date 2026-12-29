@@ -43,6 +43,10 @@ func OpenWithKeyHooks(dir string, master securedb.Key, hooks securedb.Hooks) (*S
 		db.Close()
 		return nil, e
 	}
+	if e = s.migrateControls(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if e = s.migrateF5(); e != nil {
 		db.Close()
 		return nil, e

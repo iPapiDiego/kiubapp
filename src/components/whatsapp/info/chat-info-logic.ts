@@ -1,4 +1,5 @@
 import type { ChatInfo, ChatKind, Message } from '../../../types/wa';
+import { SYSTEM_FALLBACK_LABEL, WAITING_PREVIEW_TEXT } from '../../../scripts/message-kinds';
 
 export const MEDIA_TILES = 3;
 
@@ -25,6 +26,7 @@ export function isEncrypted(kind: ChatKind): boolean {
 export function starredPreview(message: Message): string {
   const labels: Partial<Record<Message['kind'], string>> = {
     image: 'Foto', video: 'Video', audio: 'Audio', voice: 'Nota de voz', document: 'Documento', sticker: 'Sticker',
+    waiting: WAITING_PREVIEW_TEXT, system: SYSTEM_FALLBACK_LABEL,
   };
   return message.text || message.caption || labels[message.kind] || 'Mensaje';
 }

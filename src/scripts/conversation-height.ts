@@ -1,6 +1,7 @@
 import type { Message } from '../types/wa';
 import { fittedMediaHeight, mediaBox } from './conversation-media-box';
 import { effectiveMediaSize, mediaBoxForMessage } from './conversation-media-size';
+import { WAITING_MESSAGE_TEXT } from './message-kinds';
 
 const ROW_PADDING = 4;
 const BUBBLE_PADDING = 24;
@@ -107,8 +108,9 @@ export function estimateMessageHeight(
     ? 12 + (Math.ceil(message.reactions.length / 4) - 1) * 24
     : 0;
   if (message.kind === 'deleted') return 50 + lineHeight + quote + reactions;
-  if (message.kind === 'text') {
-    const body = message.text ?? '';
+  if (message.kind === 'system') return 24;
+  if (message.kind === 'text' || message.kind === 'waiting') {
+    const body = message.kind === 'waiting' ? WAITING_MESSAGE_TEXT : message.text ?? '';
     const inner = Math.max(80, bubbleMax - padH - BUBBLE_BORDER - 8);
     const trimmed = body.trim();
     const lines = trimmed ? estimateTextLines(body, inner / charWidth) : 0;

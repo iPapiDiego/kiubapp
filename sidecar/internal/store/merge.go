@@ -8,9 +8,18 @@ import (
 )
 
 // MergeChat fusiona un LID en su PN atómicamente y conserva los mensajes más recientes.
-func (s *Store) MergeChat(lid, pn string) (bool, error) {
+func (s *Store) MergeChat(lid, pn string, removed ...func(string, string)) (moved bool, resultErr error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	var removedIDs []string
+	defer func() {
+		s.mu.Unlock()
+		if resultErr == nil && len(removed) > 0 && removed[0] != nil {
+			for _, id := range removedIDs {
+				removed[0](lid, id)
+				removed[0](pn, id)
+			}
+		}
+	}()
 	source, err := s.get(lid)
 	if errors.Is(err, sql.ErrNoRows) {
 		tx, e := s.db.Begin()
@@ -21,7 +30,23 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		if _, e = tx.Exec(`INSERT INTO chat_aliases(lid,pn) VALUES(?,?) ON CONFLICT(lid) DO UPDATE SET pn=excluded.pn WHERE pn!=excluded.pn`, lid, pn); e != nil {
 			return false, e
 		}
+		var needsCleanup bool
+		if e = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM cleared_chats WHERE chat_jid=? UNION ALL SELECT 1 FROM pending_controls WHERE chat_jid=?)`, lid, lid).Scan(&needsCleanup); e != nil {
+			return false, e
+		}
+		if e = rekeyControlTx(tx, lid, pn); e != nil {
+			return false, e
+		}
 		if e = rekeyPollVotesTx(tx, lid, pn); e != nil {
+			return false, e
+		}
+		if needsCleanup {
+			removedIDs, e = pruneMergedClearTx(tx, pn)
+			if e != nil {
+				return false, e
+			}
+		}
+		if e = capMergedUnreadTx(tx, pn); e != nil {
 			return false, e
 		}
 		return false, tx.Commit()
@@ -88,8 +113,15 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 			return false, err
 		}
 	}
+	_, err = tx.Exec(`UPDATE messages SET data=json_set(CAST(data AS TEXT),'$.starred',json('true')) WHERE chat_jid=? AND id IN (SELECT id FROM messages WHERE chat_jid=? AND json_extract(data,'$.starred')=1)`, pn, lid)
+	if err != nil {
+		return false, err
+	}
 	_, err = tx.Exec(`UPDATE OR IGNORE messages SET chat_jid=?,data=json_set(CAST(data AS TEXT),'$.chat_jid',?) WHERE chat_jid=?`, pn, pn, lid)
 	if err != nil {
+		return false, err
+	}
+	if err = rekeyControlTx(tx, lid, pn); err != nil {
 		return false, err
 	}
 	if err = rekeyPollVotesTx(tx, lid, pn); err != nil {
@@ -117,6 +149,13 @@ func (s *Store) MergeChat(lid, pn string) (bool, error) {
 		return false, err
 	}
 	if _, err = tx.Exec(`DELETE FROM chats WHERE jid=?`, lid); err != nil {
+		return false, err
+	}
+	removedIDs, err = pruneMergedClearTx(tx, pn)
+	if err != nil {
+		return false, err
+	}
+	if err = capMergedUnreadTx(tx, pn); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()

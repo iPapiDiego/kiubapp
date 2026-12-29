@@ -18,7 +18,7 @@ export {
   updaterSetCheckOnStartup,
   onUpdaterState,
 } from './updater';
-export { waLinkPreview, waStatus, waPairQr, waPairPhone, waLogout } from './wa';
+export { waLinkPreview, waStatus, waPairQr, waPairPhone, waLogout, onChatCleared } from './wa';
 
 export { waStorageStatus, waStorageRetry, waStorageStartOver, onWaStorage } from './wa-storage';
 export { quickRepliesList, quickReplySave, quickReplyDelete, quickReplyOrder } from './quick-replies';
