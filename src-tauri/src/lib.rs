@@ -214,6 +214,7 @@ pub fn run() {
             commands::wa_waveform::wa_audio_waveform,
             commands::wa_media::wa_media_save_as,
             commands::wa_media::wa_open_document,
+            commands::wa_media::wa_document_preview,
             commands::wa_voice::wa_voice_start,
             commands::wa_voice::wa_voice_pause,
             commands::wa_voice::wa_voice_resume,

@@ -16,6 +16,9 @@
   // Cambia al editar la tarjeta, no con reacciones ni acuses.
   const thumbKey = $derived(link.has_thumb ? `${message.chat_jid}|${message.id}|${link.url}|${link.title}` : '');
   const embeddedThumb = $derived(link.thumb ?? null);
+  // C8: los textos se leen normales aunque se guardaran con letras de ancho completo.
+  const title = $derived(link.title.normalize('NFKC'));
+  const description = $derived(link.description.normalize('NFKC'));
 
   $effect(() => {
     const key = thumbKey;
@@ -37,7 +40,7 @@
   }
 </script>
 
-<a href={link.url} onclick={open} data-private class="link-card flex w-[320px] max-w-full gap-gutter-sm overflow-hidden {large ? 'flex-col items-stretch' : 'items-center'}
+<a href={link.url} onclick={open} data-private class="link-card flex w-full min-w-0 max-w-[340px] gap-gutter-sm overflow-hidden {large ? 'flex-col items-stretch' : 'items-center'}
   rounded-lg border border-outline-variant bg-surface-container-high p-gutter-sm text-left no-underline
   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
   {#if link.has_thumb}
@@ -47,11 +50,11 @@
     </span>
   {/if}
   <span class="flex min-w-0 flex-1 flex-col">
-    <span dir="auto" class="title line-clamp-2 break-words font-label font-semibold text-on-surface">{link.title}</span>
-    {#if link.description}
-      <span dir="auto" class="detail line-clamp-2 break-words font-body text-on-surface-variant">{link.description}</span>
+    <span dir="auto" class="title line-clamp-2 break-words font-label font-semibold text-on-surface">{title}</span>
+    {#if description}
+      <span dir="auto" class="detail line-clamp-2 break-words font-body text-on-surface-variant">{description}</span>
     {/if}
-    <!-- El dominio nunca se recorta: un final oculto podría engañar. -->
+    <!-- El dominio nunca se normaliza ni se recorta: un final oculto podría engañar. -->
     <span dir="ltr" class="detail break-all font-body text-on-surface-variant">{link.domain}</span>
   </span>
 </a>

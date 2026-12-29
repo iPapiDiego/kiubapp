@@ -96,6 +96,7 @@
   const fromMe = $derived(message.from_me);
   const senderName = $derived(author === 'first' ? authorName(message) : '');
   const isText = $derived(message.kind === 'text');
+  const hasLink = $derived(isText && Boolean(message.link));
   const isWaiting = $derived(message.kind === 'waiting');
   const direction = $derived(isText ? textDirection(message.text) : 'ltr');
   const isMedia = $derived(
@@ -124,9 +125,10 @@
       ? 'flex min-w-0 max-w-full flex-wrap items-end justify-start gap-x-gutter-sm gap-y-gutter-xs rounded-xl text-on-surface '
       : 'flex min-w-0 flex-col gap-gutter-xs rounded-xl text-on-surface ';
     const width = photoGroup ? 'w-[444px] max-w-full ' : '';
+    const linkWidth = hasLink ? (fromMe ? 'msg-with-link-out ' : 'msg-with-link-in ') : '';
     return fromMe
-      ? `${base}${width}glass-bubble-out px-gutter-lg py-gutter-md rounded-br-sm`
-      : `${base}${width}glass-bubble-in p-gutter-md rounded-bl-sm`;
+      ? `${base}${width}${linkWidth}glass-bubble-out px-gutter-lg py-gutter-md rounded-br-sm`
+      : `${base}${width}${linkWidth}glass-bubble-in p-gutter-md rounded-bl-sm`;
   });
   const caption = $derived.by(() => {
     if (group && group.length > 1) {
@@ -356,7 +358,7 @@
         </div>
       {/if}
       {#if isText && message.link}
-        <div class="w-full shrink-0"><LinkCard {message} link={message.link} /></div>
+        <div class="w-full min-w-0 shrink-0"><LinkCard {message} link={message.link} /></div>
       {/if}
       {#if isWaiting}
         <WaitingMessage />
@@ -469,6 +471,15 @@
 </div>
 
 <style>
+  /* La burbuja con tarjeta se ajusta al ancho de la tarjeta (340 px) más su relleno. */
+  .msg-with-link-out {
+    max-width: min(100%, 372px);
+  }
+
+  .msg-with-link-in {
+    max-width: min(100%, 364px);
+  }
+
   .msg-text {
     font-size: calc(14px * var(--app-text-scale, 1));
     line-height: calc(20px * var(--app-text-scale, 1));

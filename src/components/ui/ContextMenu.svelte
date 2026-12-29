@@ -2,7 +2,9 @@
   import { tick } from 'svelte';
   import { placeSubmenu, type ContextMenuItem } from '../../scripts/context-menu';
   import { placeAtPoint } from '../../scripts/floating-placement';
-  import { MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex } from '../../scripts/menu-navigation';
+  import {
+    MENU_ITEM_ICON, MENU_ITEM_ICON_DANGER, MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex,
+  } from '../../scripts/menu-navigation';
   import { setMotionOrigin } from '../../scripts/message-motion';
   import Icon from './Icon.svelte';
 
@@ -17,7 +19,7 @@
   let { open, x, y, items, label, onclose }: Props = $props();
 
   const MENU = 'glass-menu fixed z-50 flex w-56 select-none flex-col gap-0.5 rounded-xl p-gutter-xs motion-popup';
-  const ITEM = 'flex min-h-9 w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
+  const ITEM = 'group flex min-h-9 w-full items-center gap-gutter-sm rounded-lg px-gutter-md py-gutter-sm '
     + 'text-left font-label text-label-lg disabled:cursor-default disabled:opacity-50 '
     + MENU_ITEM_STATE;
   /** Margen para cruzar en diagonal hacia el submenú sin que se cierre. */
@@ -197,11 +199,11 @@
     onpointerenter={(event) => { if (root) hover(item, event); }}
   >
     {#if item.icon}
-      <Icon name={item.icon} class="h-[18px] w-[18px] {item.danger ? 'text-error' : 'text-primary'}" />
+      <Icon name={item.icon} class={item.danger ? MENU_ITEM_ICON_DANGER : MENU_ITEM_ICON} />
     {/if}
     <span class="min-w-0 flex-1 truncate">{item.label}</span>
     {#if item.children}
-      <Icon name="chevron_right" class="h-[18px] w-[18px] text-on-surface-variant" />
+      <Icon name="chevron_right" class={MENU_ITEM_ICON} />
     {/if}
   </button>
 {/snippet}

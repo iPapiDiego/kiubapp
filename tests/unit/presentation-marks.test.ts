@@ -39,6 +39,7 @@ const NO_PERSONAL_DATA = new Set([
   'src/components/whatsapp/conversation/ComposerLayers.svelte',
   'src/components/whatsapp/conversation/ComposerMenu.svelte',
   'src/components/whatsapp/conversation/DeleteDialog.svelte',
+  'src/components/whatsapp/conversation/DocumentBadge.svelte',
   'src/components/whatsapp/conversation/EmojiPicker.svelte',
   'src/components/whatsapp/conversation/ForwardedLabel.svelte',
   'src/components/whatsapp/conversation/MessageList.svelte',

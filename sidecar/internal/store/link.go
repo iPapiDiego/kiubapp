@@ -3,6 +3,8 @@ package store
 import (
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -24,8 +26,11 @@ type LinkPreview struct {
 }
 
 // CleanLinkText deja texto plano de una línea: sin controles ni marcas de
-// dirección que puedan disfrazar lo que se lee, y con tope de runas.
+// dirección que puedan disfrazar lo que se lee, y con tope de runas. Normaliza
+// a NFKC para que las letras «de fantasía» de ancho completo se lean normales,
+// conservando emojis y tildes; el dominio no pasa por aquí.
 func CleanLinkText(s string, limit int) string {
+	s = norm.NFKC.String(ClipRunes(s, limit*4))
 	s = strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsSpace(r):
@@ -36,13 +41,15 @@ func CleanLinkText(s string, limit int) string {
 			return -1
 		}
 		return r
-	}, ClipRunes(s, limit*4))
+	}, s)
 	return strings.TrimSpace(ClipRunes(strings.Join(strings.Fields(s), " "), limit))
 }
 
+// clamp normaliza también los textos de tarjetas ya guardadas al leerlas, sin
+// reescribir la base. URL y dominio quedan intactos a propósito.
 func (l *LinkPreview) clamp() {
 	if l != nil {
-		l.Title = ClipRunes(l.Title, MaxLinkTitleRunes)
-		l.Description = ClipRunes(l.Description, MaxLinkDescriptionRunes)
+		l.Title = ClipRunes(norm.NFKC.String(l.Title), MaxLinkTitleRunes)
+		l.Description = ClipRunes(norm.NFKC.String(l.Description), MaxLinkDescriptionRunes)
 	}
 }

@@ -82,7 +82,7 @@ func validURL(raw string) (*url.URL, error) {
 	}
 	return u, nil
 }
-func (f *Fetcher) request(ctx context.Context, raw string, limit int64) ([]byte, *url.URL, string, error) {
+func (f *Fetcher) request(ctx context.Context, raw string, limit int64, htmlBody bool) ([]byte, *url.URL, string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, "", err
 	}
@@ -162,6 +162,17 @@ func (f *Fetcher) request(ctx context.Context, raw string, limit int64) ([]byte,
 			return nil, current, "", nil
 		}
 		ct := resp.Header.Get("Content-Type")
+		// Solo el HTML se analiza hasta el límite; las imágenes que lo superan
+		// se descartan como antes.
+		if htmlBody && strings.HasPrefix(strings.ToLower(ct), "text/html") {
+			data, readErr := readHTML(resp.Body, limit)
+			resp.Body.Close()
+			transport.CloseIdleConnections()
+			if readErr != nil {
+				return nil, nil, "", readErr
+			}
+			return data, current, ct, nil
+		}
 		data, e := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 		resp.Body.Close()
 		transport.CloseIdleConnections()
@@ -173,6 +184,70 @@ func (f *Fetcher) request(ctx context.Context, raw string, limit int64) ([]byte,
 		}
 		return data, current, ct, nil
 	}
+}
+
+// readHTML lee como mucho limit bytes y deja de pedir al servidor al cerrar </head>.
+func readHTML(r io.Reader, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	out := make([]byte, 0, min(limit, 1<<20))
+	buf := make([]byte, 32<<10)
+	var tail []byte
+	for int64(len(out)) < limit {
+		want := len(buf)
+		if rest := int(limit - int64(len(out))); rest < want {
+			want = rest
+		}
+		n, err := r.Read(buf[:want])
+		if n > 0 {
+			start := len(out)
+			out = append(out, buf[:n]...)
+			window := make([]byte, 0, len(tail)+n)
+			window = append(window, tail...)
+			window = append(window, out[start:]...)
+			if containsEndHead(window) {
+				return out, nil
+			}
+			if len(window) > 6 {
+				tail = append(tail[:0], window[len(window)-6:]...)
+			} else {
+				tail = append(tail[:0], window...)
+			}
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return out, nil
+			}
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// containsEndHead compara en ASCII sin mayúsculas/minúsculas.
+func containsEndHead(b []byte) bool {
+	const needle = "</head>"
+	for i := 0; i+len(needle) <= len(b); i++ {
+		if b[i] != '<' {
+			continue
+		}
+		match := true
+		for j := 1; j < len(needle); j++ {
+			v := b[i+j]
+			if v >= 'A' && v <= 'Z' {
+				v += 'a' - 'A'
+			}
+			if v != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
 }
 
 var fetchSlots = make(chan struct{}, 2)
@@ -194,7 +269,7 @@ func (f *Fetcher) Fetch(parent context.Context, raw string) (*Preview, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, final, ct, err := f.request(ctx, raw, 1<<20)
+	data, final, ct, err := f.request(ctx, raw, 1<<20, true)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +284,7 @@ func (f *Fetcher) Fetch(parent context.Context, raw string) (*Preview, error) {
 	if imageURL != "" {
 		if ref, e := url.Parse(imageURL); e == nil {
 			target := final.ResolveReference(ref)
-			if b, _, _, e := f.request(ctx, target.String(), 5<<20); e == nil && len(b) > 0 {
+			if b, _, _, e := f.request(ctx, target.String(), 5<<20, false); e == nil && len(b) > 0 {
 				p.Thumb, p.Width, p.Height = thumbnail(b)
 			}
 		}
