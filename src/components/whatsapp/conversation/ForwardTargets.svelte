@@ -26,6 +26,8 @@
   const chosen = $derived(new Set(selected.map((chat) => chat.jid)));
   const full = $derived(selected.length >= max);
   const remaining = $derived(Math.max(0, total - limit));
+  const isChosen = (jid: string): boolean => chosen.has(jid);
+  const photoFor = (jid: string): string => photos[jid] ?? '';
 
   // Al cambiar la búsqueda se vuelve al primer tramo de filas.
   $effect(() => {
@@ -39,32 +41,32 @@
    * Pide la foto con el servicio de avatares solo cuando la fila entra en la
    * zona visible y suelta la suscripción al desmontarse (al salir o cambiar de paso).
    */
-  function visibleAvatar(node: HTMLElement, jid: string) {
-    if (!native) return { destroy() {} };
-    let stop: (() => void) | null = null;
-    let observer: IntersectionObserver | null = null;
-    const start = (): void => {
-      if (stop) return;
-      observer?.disconnect();
-      observer = null;
-      stop = subscribeChatAvatar(jid, (png) => { photos = { ...photos, [jid]: png }; });
-      void loadChatAvatar(jid);
-    };
-    if (typeof IntersectionObserver === 'undefined') {
-      start();
-    } else {
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) start();
-      }, { root: node.closest('[data-forward-scroll]'), rootMargin: '80px' });
-      observer.observe(node);
-    }
-    return {
-      destroy() {
+  function visibleAvatar(jid: string) {
+    return (node: HTMLElement): (() => void) => {
+      if (!native) return () => {};
+      let stop: (() => void) | null = null;
+      let observer: IntersectionObserver | null = null;
+      const start = (): void => {
+        if (stop) return;
+        observer?.disconnect();
+        observer = null;
+        stop = subscribeChatAvatar(jid, (png) => { photos = { ...photos, [jid]: png }; });
+        void loadChatAvatar(jid);
+      };
+      if (typeof IntersectionObserver === 'undefined') {
+        start();
+      } else {
+        observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) start();
+        }, { root: node.closest('[data-forward-scroll]'), rootMargin: '80px' });
+        observer.observe(node);
+      }
+      return () => {
         observer?.disconnect();
         observer = null;
         stop?.();
         stop = null;
-      },
+      };
     };
   }
 </script>
@@ -73,22 +75,20 @@
   <fieldset class="m-0 border-0 p-0">
     <legend class="px-gutter-sm py-gutter-xs font-label text-label-sm text-primary">{section.title}</legend>
     {#each section.chats as chat (chat.jid)}
-      {@const isChosen = chosen.has(chat.jid)}
-      {@const photo = photos[chat.jid] ?? null}
       <label class="row group/target flex min-h-11 cursor-pointer items-center gap-gutter-sm rounded-xl
         px-gutter-sm transition-colors duration-state-change
         has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary
         has-[:disabled]:cursor-default has-[:disabled]:opacity-50
-        {isChosen ? 'bg-secondary-container' : 'hover:bg-surface-container-high'}">
+        {isChosen(chat.jid) ? 'bg-secondary-container' : 'hover:bg-surface-container-high'}">
         <input
           type="checkbox"
           class="h-5 w-5 shrink-0 accent-primary"
-          checked={isChosen}
-          disabled={full && !isChosen}
+          checked={isChosen(chat.jid)}
+          disabled={full && !isChosen(chat.jid)}
           onchange={() => ontoggle(chat)}
         />
         <span
-          use:visibleAvatar={chat.jid}
+          {@attach visibleAvatar(chat.jid)}
           data-private
           aria-hidden="true"
           class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full
@@ -97,20 +97,20 @@
               ? 'bg-primary-container text-on-primary-container'
               : 'bg-secondary-container text-on-secondary-container'}"
         >
-          {#if photo}
-            <img data-private src={photo} alt="" decoding="async" class="h-full w-full object-cover" />
+          {#if photoFor(chat.jid)}
+            <img data-private src={photoFor(chat.jid)} alt="" decoding="async" class="h-full w-full object-cover" />
           {:else}
             {initialsFor(chat.name)}
           {/if}
         </span>
         <span
           data-private
-          class="row-name min-w-0 flex-1 truncate font-body text-body-md {isChosen
+          class="row-name min-w-0 flex-1 truncate font-body text-body-md {isChosen(chat.jid)
             ? 'font-medium text-on-secondary-container'
             : 'text-on-surface'}"
           dir="auto"
         >{chat.name}</span>
-        {#if isChosen}
+        {#if isChosen(chat.jid)}
           <Icon name="check" class="h-[18px] w-[18px] shrink-0 text-primary" />
         {/if}
       </label>

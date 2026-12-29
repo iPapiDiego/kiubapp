@@ -72,10 +72,7 @@ fn acquire(deadline: Instant) -> Option<Permit> {
     }
 }
 
-fn file_type(
-    mime: Option<&str>,
-    extension: Option<&str>,
-) -> Option<objc2::rc::Retained<UTType>> {
+fn file_type(mime: Option<&str>, extension: Option<&str>) -> Option<objc2::rc::Retained<UTType>> {
     if let Some(mime) = mime.filter(|value| !value.is_empty()) {
         if let Some(kind) = UTType::typeWithMIMEType(&NSString::from_str(mime)) {
             return Some(kind);
@@ -137,13 +134,12 @@ pub(crate) fn generate(
     // SAFETY: los objetos son válidos durante la llamada y el bloque captura un
     // canal cuyos envíos tardíos se ignoran si ya se agotó el plazo.
     unsafe {
-        generator
-            .saveBestRepresentationForRequest_toFileAtURL_asContentType_completionHandler(
-                &request,
-                &output_url,
-                &png,
-                &completion,
-            );
+        generator.saveBestRepresentationForRequest_toFileAtURL_asContentType_completionHandler(
+            &request,
+            &output_url,
+            &png,
+            &completion,
+        );
     }
     let remaining = deadline.saturating_duration_since(Instant::now());
     match rx.recv_timeout(remaining) {

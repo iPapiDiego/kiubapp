@@ -80,11 +80,7 @@ fn opens_ooxml_zip_with_content_types_and_no_macros() {
         ("[Content_Types].xml", b"<Types/>"),
         ("word/document.xml", b"<w:document/>"),
     ]);
-    for (name, mime) in [
-        ("abc.docx", DOCX),
-        ("abc.xlsx", XLSX),
-        ("abc.pptx", PPTX),
-    ] {
+    for (name, mime) in [("abc.docx", DOCX), ("abc.xlsx", XLSX), ("abc.pptx", PPTX)] {
         let path = fixture(&root, name, &valid);
         assert!(safe_document(&path, mime), "{name} {mime}");
         assert_eq!(openable_path(&path, mime).unwrap(), path, "{name}");
@@ -105,7 +101,10 @@ fn rejects_ooxml_without_content_types_macros_or_path_mismatch() {
         );
     }
     let valid = make_zip(&[("[Content_Types].xml", b"<Types/>")]);
-    assert!(!safe_document(&fixture(&root, "fake.docx", b"PK\x03\x04roto"), DOCX));
+    assert!(!safe_document(
+        &fixture(&root, "fake.docx", b"PK\x03\x04roto"),
+        DOCX
+    ));
     let wrong_ext = fixture(&root, "abc.bin", &valid);
     assert!(openable_path(&wrong_ext, DOCX).is_err());
     let wrong_mime = fixture(&root, "abc.docx", &valid);
@@ -180,4 +179,32 @@ fn document_meta_rejects_view_once_and_other_kinds() {
     assert!(parse_document_meta(&view_once, "vo").is_none());
     assert!(parse_document_meta(&view_once, "foto").is_none());
     assert!(parse_document_meta(&view_once, "nada").is_none());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn v18_b_quicklook_smoke() {
+    let root = temp_dir();
+    let input = fixture(
+        &root,
+        "nota.txt",
+        b"Primera linea de una nota inventada.\nSegunda linea.\n",
+    );
+    let output = root.join("salida.png");
+    let ok = crate::platform::macos_quicklook::generate(
+        &input,
+        &output,
+        Some("text/plain"),
+        Some("txt"),
+        std::time::Duration::from_secs(6),
+    );
+    let bytes = fs::read(&output).unwrap_or_default();
+    eprintln!(
+        "quicklook ok={:?} bytes={} png={}",
+        ok,
+        bytes.len(),
+        valid_png_thumbnail(&bytes)
+    );
+    assert!(ok.is_ok() && valid_png_thumbnail(&bytes));
+    fs::remove_dir_all(root).unwrap();
 }

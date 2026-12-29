@@ -1,22 +1,28 @@
 //! Vista previa de documentos: caché en wa-media y QuickLook en macOS.
-use super::{
-    asset_file_url, authorize, checked_cache_file, downloaded, execute, invalid, validate_target,
-    DOCX_MIME, PPTX_MIME, XLSX_MIME,
-};
-use crate::utils::error::{AppError, AppResult};
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
+use super::{asset_file_url, authorize, checked_cache_file, downloaded, execute};
+use super::{invalid, DOCX_MIME, PPTX_MIME, XLSX_MIME};
+use crate::utils::error::AppResult;
 use serde::Serialize;
-use serde_json::{json, Value};
+#[cfg(target_os = "macos")]
+use serde_json::json;
+use serde_json::Value;
+#[cfg(target_os = "macos")]
+use std::io::Read;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
-use tauri::{AppHandle, Webview};
+#[cfg(target_os = "macos")]
+use tauri::Webview;
+use tauri::{AppHandle, Manager};
 
 const MAX_QUICKLOOK_BYTES: u64 = 2 * 1024 * 1024;
 const QUICKLOOK_SPACE: &str = "quicklook\0";
 
 /// Extensión de caché según el MIME; debe coincidir con `media/mime.go`.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn media_extension(mime: &str) -> &'static str {
     let base = mime
         .split(';')
@@ -72,19 +78,14 @@ fn media_key(chat: &str, id: &str) -> String {
 
 /// Nombre de la miniatura de QuickLook dentro de `wa-media`: misma clave que
 /// `media.key(QuickLookSpace+chat, id)` en Go, con extensión PNG.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn quicklook_cache_path(root: &Path, chat_jid: &str, message_id: &str) -> PathBuf {
     let key = media_key(&format!("{QUICKLOOK_SPACE}{chat_jid}"), message_id);
     root.join(format!("{key}.png"))
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
-fn original_cache_path(
-    root: &Path,
-    chat_jid: &str,
-    message_id: &str,
-    mime: &str,
-) -> PathBuf {
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn original_cache_path(root: &Path, chat_jid: &str, message_id: &str, mime: &str) -> PathBuf {
     root.join(format!(
         "{}{}",
         media_key(chat_jid, message_id),
@@ -93,7 +94,7 @@ fn original_cache_path(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 struct DocumentMeta {
     mime: String,
     file_name: String,
@@ -101,7 +102,7 @@ struct DocumentMeta {
 
 /// Lee del mensaje solo lo necesario para la vista previa; rechaza «ver una vez»
 /// y cualquier mensaje que no sea un documento.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn parse_document_meta(page: &Value, message_id: &str) -> Option<DocumentMeta> {
     let message = page
         .get("messages")?
@@ -132,7 +133,7 @@ fn parse_document_meta(page: &Value, message_id: &str) -> Option<DocumentMeta> {
     Some(DocumentMeta { mime, file_name })
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn is_generic_mime(mime: &str) -> bool {
     matches!(
         mime,
@@ -143,7 +144,7 @@ fn is_generic_mime(mime: &str) -> bool {
     )
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn file_extension_hint(name: &str) -> Option<&str> {
     let (_, extension) = name.rsplit_once('.')?;
     if !extension.is_empty()
@@ -156,7 +157,7 @@ fn file_extension_hint(name: &str) -> Option<&str> {
     }
 }
 
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn valid_png_thumbnail(data: &[u8]) -> bool {
     if data.len() < 24 || !data.starts_with(b"\x89PNG\r\n\x1a\n") || &data[12..16] != b"IHDR" {
         return false;
@@ -202,7 +203,7 @@ pub struct DocumentPreview {
 }
 
 #[cfg(target_os = "macos")]
-async fn document_preview_macos(
+pub(super) async fn document_preview_macos(
     window: &Webview,
     app: &AppHandle,
     chat_jid: &str,
@@ -319,29 +320,6 @@ async fn document_preview_macos(
     Ok(DocumentPreview {
         url: Some(asset_file_url(&file)?),
     })
-}
-
-/// Vista previa de la primera página de un documento en macOS (QuickLook);
-/// solo shell desbloqueada, por chat e id, nunca por ruta. En Linux no está disponible.
-#[tauri::command]
-pub async fn wa_document_preview(
-    window: Webview,
-    app: AppHandle,
-    chat_jid: String,
-    message_id: String,
-    generate: Option<bool>,
-) -> AppResult<DocumentPreview> {
-    authorize(&window, &app)?;
-    validate_target(&chat_jid, &message_id)?;
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (&window, &app, &chat_jid, &message_id, generate);
-        return Err(AppError::Unsupported);
-    }
-    #[cfg(target_os = "macos")]
-    {
-        document_preview_macos(&window, &app, &chat_jid, &message_id, generate == Some(true)).await
-    }
 }
 
 #[cfg(test)]

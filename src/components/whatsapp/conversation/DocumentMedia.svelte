@@ -29,13 +29,13 @@
   }));
   const size = $derived(formatFileSize(media?.size ?? 0));
   const progress = $derived(mediaUi.progress[message.id] ?? null);
-  const visual = $derived(preview ?? (media?.has_thumb ? thumb : null));
 
   let busy = $state<'open' | 'save' | null>(null);
   let failed = $state<'open' | 'save' | null>(null);
   let thumb = $state<string | null>(null);
   let preview = $state<string | null>(null);
   let previewing = $state(false);
+  const visual = $derived(preview ?? (media?.has_thumb ? thumb : null));
 
   async function run(action: 'open' | 'save'): Promise<void> {
     if (busy) return;

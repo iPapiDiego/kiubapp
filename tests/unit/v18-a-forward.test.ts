@@ -102,7 +102,7 @@ describe('C3 · destinos fluidos con cientos de chats', () => {
     const many = Array.from({ length: 600 }, (_, index) => chat(
       `${34600000000 + index}@s.whatsapp.net`,
       `${index % 2 === 0 ? 'Grupo' : 'Persona'} ${String(index).padStart(3, '0')}`,
-      index % 3 === 0 ? { last: { id: 'x', preview: '', timestamp: 1000 + index, from_me: false, kind: 'text', status: null } } : {},
+      index % 3 === 0 ? { last: { preview: '', timestamp: 1000 + index, from_me: false, kind: 'text', status: null } } : {},
     ));
     const started = performance.now();
     const found = destinations(many, [], '', null);
@@ -130,7 +130,10 @@ describe('C3 · componentes de Reenviar', () => {
     expect(targets).toContain('initialsFor');
     expect(targets).toContain('IntersectionObserver');
     expect(targets).toMatch(/rootMargin:/);
-    expect(targets).toMatch(/destroy\(\)[\s\S]{0,160}(?:observer\?\.disconnect\(\)|stop\?\.\(\))/);
+    expect(targets).toMatch(/return \(\) => \{[\s\S]{0,160}(?:observer\?\.disconnect\(\)|stop\?\.\(\))/);
+    expect(targets).toContain('@attach visibleAvatar(chat.jid)');
+    expect(targets).not.toContain('{@const');
+    expect(targets).not.toContain('use:visibleAvatar');
     expect(targets).toContain('limitDestinations');
     expect(targets).toContain('nextTargetLimit');
     expect(targets).toContain('data-private');
@@ -150,6 +153,9 @@ describe('C3 · componentes de Reenviar', () => {
     expect(dialog).toContain('forwarding.confirm(selected)');
     expect(dialog).toContain('back()');
     expect(dialog).toContain('confirmButton?.focus()');
+    expect(dialog).toContain('@attach visibleAvatar(chat.jid)');
+    expect(dialog).not.toContain('{@const');
+    expect(dialog).not.toContain('use:visibleAvatar');
     expect(dialog).not.toContain('height: min(36rem');
   });
 
@@ -197,10 +203,10 @@ describe('C3 · componentes de Reenviar', () => {
       );
       const mounted = mount({ list: { recent: [], groups: [], contacts: [] }, selected: [], max: 5, ontoggle: () => {} });
       const api = mounted.read() as {
-        visibleAvatar: (node: { closest: (selector: string) => null }, jid: string) => { destroy(): void };
+        visibleAvatar: (jid: string) => (node: { closest: (selector: string) => null }) => () => void;
       };
       const node = { closest: () => null };
-      const action = api.visibleAvatar(node, '34600000001@s.whatsapp.net');
+      const cleanup = api.visibleAvatar('34600000001@s.whatsapp.net')(node);
       expect(instances).toHaveLength(1);
       expect(state.subs).toEqual([]);
       expect(state.loads).toEqual([]);
@@ -215,7 +221,7 @@ describe('C3 · componentes de Reenviar', () => {
       expect(state.loads).toEqual(['34600000001@s.whatsapp.net']);
       expect(state.calls).toBe(1);
       // Al desmontar: corta el observador y suelta la suscripción.
-      action.destroy();
+      cleanup();
       expect(state.unsubs).toEqual(['34600000001@s.whatsapp.net']);
       expect(instances[0]!.disconnected).toBeGreaterThanOrEqual(1);
       mounted.stop();

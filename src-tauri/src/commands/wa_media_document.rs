@@ -1,5 +1,5 @@
 //! Validación de documentos OOXML: ZIP con [Content_Types].xml y sin macros.
-use super::{open_extension, DOCX_MIME, PPTX_MIME, XLSX_MIME};
+use super::open_extension;
 use std::{
     fs,
     io::{Read, Seek, SeekFrom},
@@ -105,9 +105,7 @@ fn valid_ooxml_zip(path: &Path) -> bool {
         return false;
     }
     let mut directory = vec![0u8; cd_size as usize];
-    if file.seek(SeekFrom::Start(cd_offset)).is_err()
-        || file.read_exact(&mut directory).is_err()
-    {
+    if file.seek(SeekFrom::Start(cd_offset)).is_err() || file.read_exact(&mut directory).is_err() {
         return false;
     }
     let mut index = 0usize;
@@ -176,9 +174,7 @@ fn valid_ooxml_zip(path: &Path) -> bool {
             return false;
         }
         let mut local_name = vec![0u8; name_len];
-        if file
-            .seek(SeekFrom::Start(local_offset + 30))
-            .is_err()
+        if file.seek(SeekFrom::Start(local_offset + 30)).is_err()
             || file.read_exact(&mut local_name).is_err()
             || local_name != name_bytes
         {

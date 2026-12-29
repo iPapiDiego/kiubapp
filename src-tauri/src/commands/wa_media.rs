@@ -340,8 +340,7 @@ pub async fn wa_media_save_as(
 }
 const DOCX_MIME: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const PPTX_MIME: &str =
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+const PPTX_MIME: &str = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 /// Tipos que se pueden abrir y la extensión segura de cada uno. La lista simple
 /// coincide con `OPENABLE_DOCUMENT_MIMES` del frontend; los OOXML sin macros se
@@ -406,9 +405,40 @@ pub async fn wa_open_document(
 mod document;
 #[path = "wa_media_preview.rs"]
 mod preview;
-pub use preview::wa_document_preview;
-#[cfg(test)]
 use document::safe_document;
+#[cfg(target_os = "macos")]
+use preview::document_preview_macos;
+pub use preview::DocumentPreview;
+
+/// Vista previa de la primera página de un documento en macOS (QuickLook);
+/// solo shell desbloqueada, por chat e id, nunca por ruta. En Linux no está disponible.
+#[tauri::command]
+pub async fn wa_document_preview(
+    window: Webview,
+    app: AppHandle,
+    chat_jid: String,
+    message_id: String,
+    generate: Option<bool>,
+) -> AppResult<DocumentPreview> {
+    authorize(&window, &app)?;
+    validate_target(&chat_jid, &message_id)?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (&window, &app, &chat_jid, &message_id, generate);
+        return Err(AppError::Unsupported);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        document_preview_macos(
+            &window,
+            &app,
+            &chat_jid,
+            &message_id,
+            generate == Some(true),
+        )
+        .await
+    }
+}
 
 #[path = "wa_staging.rs"]
 mod staging;

@@ -106,7 +106,7 @@ const SHIPS_NO_FILE: Record<string, 'MIT' | 'Apache-2.0' | { sibling: string }> 
   'objc2-app-kit': 'Apache-2.0', 'objc2-audio-toolbox': 'Apache-2.0', 'objc2-av-foundation': 'Apache-2.0',
   'objc2-core-audio': 'Apache-2.0', 'objc2-core-audio-types': 'Apache-2.0', 'objc2-core-foundation': 'Apache-2.0',
   'objc2-core-graphics': 'Apache-2.0', 'objc2-exception-helper': 'Apache-2.0', 'objc2-io-surface': 'Apache-2.0',
-  'objc2-osa-kit': 'Apache-2.0', 'objc2-quartz-core': 'Apache-2.0', 'objc2-uniform-type-identifiers': 'Apache-2.0',
+  'objc2-osa-kit': 'Apache-2.0', 'objc2-quartz-core': 'Apache-2.0', 'objc2-quick-look-thumbnailing': 'Apache-2.0', 'objc2-uniform-type-identifiers': 'Apache-2.0',
   'objc2-user-notifications': 'Apache-2.0', 'objc2-web-kit': 'Apache-2.0',
 };
 

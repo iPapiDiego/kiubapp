@@ -45,6 +45,10 @@
   const messagesLabel = $derived(count === 1 ? '1 mensaje' : `${count} mensajes`);
   const chatsLabel = $derived(selected.length === 1 ? '1 chat' : `${selected.length} chats`);
   const preview = $derived(forwardPreviewList(request.messages, 4));
+  const previewCards = $derived(preview.items.map((item) => ({
+    id: item.id, summary: item.preview, thumb: previewThumbs[item.id] ?? '',
+  })));
+  const photoFor = (jid: string): string => photos[jid] ?? '';
 
   // Solo la miniatura incrustada o ya en caché del mensaje; nunca se descarga el archivo.
   $effect(() => {
@@ -85,32 +89,32 @@
   }
 
   /** Foto de un chip o destinatario: mismo servicio de avatares que la lista de chats. */
-  function visibleAvatar(node: HTMLElement, jid: string) {
-    if (!native) return { destroy() {} };
-    let stop: (() => void) | null = null;
-    let observer: IntersectionObserver | null = null;
-    const start = (): void => {
-      if (stop) return;
-      observer?.disconnect();
-      observer = null;
-      stop = subscribeChatAvatar(jid, (png) => { photos = { ...photos, [jid]: png }; });
-      void loadChatAvatar(jid);
-    };
-    if (typeof IntersectionObserver === 'undefined') {
-      start();
-    } else {
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) start();
-      }, { rootMargin: '60px' });
-      observer.observe(node);
-    }
-    return {
-      destroy() {
+  function visibleAvatar(jid: string) {
+    return (node: HTMLElement): (() => void) => {
+      if (!native) return () => {};
+      let stop: (() => void) | null = null;
+      let observer: IntersectionObserver | null = null;
+      const start = (): void => {
+        if (stop) return;
+        observer?.disconnect();
+        observer = null;
+        stop = subscribeChatAvatar(jid, (png) => { photos = { ...photos, [jid]: png }; });
+        void loadChatAvatar(jid);
+      };
+      if (typeof IntersectionObserver === 'undefined') {
+        start();
+      } else {
+        observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) start();
+        }, { rootMargin: '60px' });
+        observer.observe(node);
+      }
+      return () => {
         observer?.disconnect();
         observer = null;
         stop?.();
         stop = null;
-      },
+      };
     };
   }
 
@@ -152,49 +156,47 @@
         {/if}
       </div>
       <div class="flex gap-gutter-xs overflow-x-auto pb-0.5">
-        {#each preview.items as item (item.id)}
-          {@const summary = item.preview}
-          {@const thumb = previewThumbs[item.id] ?? null}
+        {#each previewCards as item (item.id)}
           <div data-private class="flex w-36 shrink-0 flex-col gap-gutter-xs rounded-xl border
             border-glass-specular/70 bg-surface-container-lowest/45 p-gutter-xs">
-            {#if summary.kind === 'locked'}
+            {#if item.summary.kind === 'locked'}
               <div class="flex h-12 items-center gap-gutter-xs rounded-lg bg-surface-container-high/60
                 px-gutter-xs text-on-surface-variant">
                 <Icon name="visibility_off" class="h-4 w-4 shrink-0" />
                 <span class="font-body text-body-sm">Ver una vez</span>
               </div>
-            {:else if summary.kind === 'media'}
-              {#if thumb}
-                <img src={thumb} alt="" decoding="async"
+            {:else if item.summary.kind === 'media'}
+              {#if item.thumb}
+                <img src={item.thumb} alt="" decoding="async"
                   class="h-16 w-full rounded-lg border border-glass-specular/60 object-cover" />
               {:else}
                 <div class="flex h-12 items-center justify-center rounded-lg bg-surface-container-high/60
                   text-on-surface-variant">
-                  <Icon name={summary.label === 'Vídeo' ? 'movie' : summary.label === 'Sticker' ? 'mood' : 'image'}
+                  <Icon name={item.summary.label === 'Vídeo' ? 'movie' : item.summary.label === 'Sticker' ? 'mood' : 'image'}
                     class="h-5 w-5" />
                 </div>
               {/if}
-              <span class="font-label text-label-sm text-on-surface">{summary.label}</span>
-              {#if summary.text}
-                <span class="line-clamp-2 font-body text-body-sm text-on-surface-variant">{summary.text}</span>
+              <span class="font-label text-label-sm text-on-surface">{item.summary.label}</span>
+              {#if item.summary.text}
+                <span class="line-clamp-2 font-body text-body-sm text-on-surface-variant">{item.summary.text}</span>
               {/if}
-            {:else if summary.kind === 'document'}
-              {#if thumb}
-                <img src={thumb} alt="" decoding="async"
+            {:else if item.summary.kind === 'document'}
+              {#if item.thumb}
+                <img src={item.thumb} alt="" decoding="async"
                   class="h-16 w-full rounded-lg border border-glass-specular/60 object-cover" />
               {:else}
                 <div class="flex h-12 items-center justify-center rounded-lg bg-surface-container-high/60 text-primary">
                   <Icon name="description" class="h-5 w-5" />
                 </div>
               {/if}
-              <span class="truncate font-label text-label-sm text-on-surface" title={summary.name}>{summary.name}</span>
+              <span class="truncate font-label text-label-sm text-on-surface" title={item.summary.name}>{item.summary.name}</span>
               <span class="truncate font-body text-body-sm text-on-surface-variant">
-                {summary.label}{#if summary.size > 0} · {formatFileSize(summary.size)}{/if}
+                {item.summary.label}{#if item.summary.size > 0} · {formatFileSize(item.summary.size)}{/if}
               </span>
-            {:else if summary.kind === 'text'}
-              <span class="line-clamp-3 font-body text-body-sm text-on-surface">{summary.text}</span>
+            {:else if item.summary.kind === 'text'}
+              <span class="line-clamp-3 font-body text-body-sm text-on-surface">{item.summary.text}</span>
             {:else}
-              <span class="font-label text-label-sm text-on-surface">{summary.label}</span>
+              <span class="font-label text-label-sm text-on-surface">{item.summary.label}</span>
             {/if}
           </div>
         {/each}
@@ -240,11 +242,10 @@
       <h3 class="font-label text-label-sm text-on-surface-variant">Destinatarios</h3>
       <ul class="flex min-h-0 flex-col gap-gutter-xs overflow-y-auto">
         {#each selected as chat (chat.jid)}
-          {@const photo = photos[chat.jid] ?? null}
           <li data-private class="flex items-center gap-gutter-sm rounded-xl border border-glass-specular/70
             bg-surface-container-lowest/45 px-gutter-sm py-1.5">
             <span
-              use:visibleAvatar={chat.jid}
+              {@attach visibleAvatar(chat.jid)}
               aria-hidden="true"
               class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full
                 border border-glass-specular/80 font-title text-title-sm
@@ -252,8 +253,8 @@
                   ? 'bg-primary-container text-on-primary-container'
                   : 'bg-secondary-container text-on-secondary-container'}"
             >
-              {#if photo}
-                <img data-private src={photo} alt="" decoding="async" class="h-full w-full object-cover" />
+              {#if photoFor(chat.jid)}
+                <img data-private src={photoFor(chat.jid)} alt="" decoding="async" class="h-full w-full object-cover" />
               {:else}
                 {initialsFor(chat.name)}
               {/if}
@@ -267,18 +268,17 @@
     {#if selected.length > 0}
       <ul class="flex max-h-24 shrink-0 flex-wrap gap-gutter-xs overflow-y-auto" aria-label="Chats elegidos">
         {#each selected as chat (chat.jid)}
-          {@const photo = photos[chat.jid] ?? null}
           <li data-private class="inline-flex max-w-full items-center gap-gutter-xs rounded-full border
             border-glass-specular/80 bg-secondary-container py-0.5 pl-1 pr-1 font-label text-label-sm
             text-on-secondary-container">
             <span
-              use:visibleAvatar={chat.jid}
+              {@attach visibleAvatar(chat.jid)}
               aria-hidden="true"
               class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full
                 bg-secondary-container font-title text-title-sm text-on-secondary-container"
             >
-              {#if photo}
-                <img data-private src={photo} alt="" decoding="async" class="h-full w-full object-cover" />
+              {#if photoFor(chat.jid)}
+                <img data-private src={photoFor(chat.jid)} alt="" decoding="async" class="h-full w-full object-cover" />
               {:else}
                 {initialsFor(chat.name)}
               {/if}

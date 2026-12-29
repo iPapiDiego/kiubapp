@@ -54,5 +54,3 @@ func TestStreamingImageOverFiveMiBIsStillDiscarded(t *testing.T) {
 		t.Fatalf("título=%q miniatura=%d %dx%d", p.Title, len(p.Thumb), p.Width, p.Height)
 	}
 }
-
-
