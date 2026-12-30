@@ -8,6 +8,9 @@ import (
 	"whatsapp-app/sidecar/internal/store"
 )
 
+// maxClassifyDepth es el tope de envoltorios y comentarios que se atraviesan.
+const maxClassifyDepth = 8
+
 // classifiedMessage es el resultado único de clasificar un mensaje entrante.
 type classifiedMessage struct {
 	Core     *waE2E.Message
@@ -39,68 +42,6 @@ func previewText(value string) string {
 	return string(r)
 }
 
-func futureProofInner(m *waE2E.Message) *waE2E.FutureProofMessage {
-	switch {
-	case m.GetEphemeralMessage() != nil:
-		return m.GetEphemeralMessage()
-	case m.GetDocumentWithCaptionMessage() != nil:
-		return m.GetDocumentWithCaptionMessage()
-	case m.GetGroupMentionedMessage() != nil:
-		return m.GetGroupMentionedMessage()
-	case m.GetBotInvokeMessage() != nil:
-		return m.GetBotInvokeMessage()
-	case m.GetLottieStickerMessage() != nil:
-		return m.GetLottieStickerMessage()
-	case m.GetEventCoverImage() != nil:
-		return m.GetEventCoverImage()
-	case m.GetStatusMentionMessage() != nil:
-		return m.GetStatusMentionMessage()
-	case m.GetPollCreationOptionImageMessage() != nil:
-		return m.GetPollCreationOptionImageMessage()
-	case m.GetAssociatedChildMessage() != nil:
-		return m.GetAssociatedChildMessage()
-	case m.GetGroupStatusMentionMessage() != nil:
-		return m.GetGroupStatusMentionMessage()
-	case m.GetPollCreationMessageV4() != nil:
-		return m.GetPollCreationMessageV4()
-	case m.GetStatusAddYours() != nil:
-		return m.GetStatusAddYours()
-	case m.GetGroupStatusMessage() != nil:
-		return m.GetGroupStatusMessage()
-	case m.GetLimitSharingMessage() != nil:
-		return m.GetLimitSharingMessage()
-	case m.GetBotTaskMessage() != nil:
-		return m.GetBotTaskMessage()
-	case m.GetQuestionMessage() != nil:
-		return m.GetQuestionMessage()
-	case m.GetGroupStatusMessageV2() != nil:
-		return m.GetGroupStatusMessageV2()
-	case m.GetBotForwardedMessage() != nil:
-		return m.GetBotForwardedMessage()
-	case m.GetQuestionReplyMessage() != nil:
-		return m.GetQuestionReplyMessage()
-	case m.GetNewsletterAdminProfileMessage() != nil:
-		return m.GetNewsletterAdminProfileMessage()
-	case m.GetSpoilerMessage() != nil:
-		return m.GetSpoilerMessage()
-	case m.GetNewsletterAdminProfileStatusMessage() != nil:
-		return m.GetNewsletterAdminProfileStatusMessage()
-	case m.GetBotPlatformRegistrationSuccessMessage() != nil:
-		return m.GetBotPlatformRegistrationSuccessMessage()
-	case m.GetNewsletterScheduledMessage() != nil:
-		return m.GetNewsletterScheduledMessage()
-	case m.GetAcp2SettingMessage() != nil:
-		return m.GetAcp2SettingMessage()
-	case m.GetAudioStickerMessage() != nil:
-		return m.GetAudioStickerMessage()
-	case m.GetBotGroupParticipantMessage() != nil:
-		return m.GetBotGroupParticipantMessage()
-	case m.GetAudioStickerPackMessage() != nil:
-		return m.GetAudioStickerPackMessage()
-	}
-	return nil
-}
-
 var nonContentFields = map[protoreflect.Name]struct{}{
 	"senderKeyDistributionMessage":               {},
 	"fastRatchetKeySenderKeyDistributionMessage": {},
@@ -118,6 +59,10 @@ var nonContentFields = map[protoreflect.Name]struct{}{
 	"rootSecretDistributeMessage":                {},
 	"messageHistoryBundle":                       {},
 	"messageHistoryNotice":                       {},
+	"secretEncryptedMessage":                     {},
+	"statusNotificationMessage":                  {},
+	"statusLinkPreviewMetadata":                  {},
+	"requestLocationUpdateMessage":               {},
 	"call":                                       {},
 	"callLogMesssage":                            {},
 	"bcallMessage":                               {},
@@ -156,34 +101,7 @@ func pollCreationMessage(core *waE2E.Message) *waE2E.PollCreationMessage {
 	return nil
 }
 
-func templateText(x *waE2E.TemplateMessage) string {
-	if x == nil {
-		return ""
-	}
-	if h := x.GetHydratedTemplate(); h != nil {
-		if text := firstNonEmpty(h.GetHydratedContentText(), h.GetHydratedTitleText()); text != "" {
-			return text
-		}
-	}
-	if h := x.GetHydratedFourRowTemplate(); h != nil {
-		if text := firstNonEmpty(h.GetHydratedContentText(), h.GetHydratedTitleText()); text != "" {
-			return text
-		}
-	}
-	if m := x.GetInteractiveMessageTemplate(); m != nil {
-		if text := firstNonEmpty(m.GetBody().GetText(), m.GetHeader().GetTitle()); text != "" {
-			return text
-		}
-	}
-	if f := x.GetFourRowTemplate(); f != nil {
-		if text := firstNonEmpty(f.GetContent().GetFallbackLg(), f.GetContent().GetFallbackLc()); text != "" {
-			return text
-		}
-	}
-	return ""
-}
-
-func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
+func classifyContent(core *waE2E.Message, out *classifiedMessage, depth int) bool {
 	switch {
 	case core.GetConversation() != "":
 		out.Kind = "text"
@@ -275,49 +193,17 @@ func classifyContent(core *waE2E.Message, out *classifiedMessage) bool {
 		out.Caption = optional(firstNonEmpty(x.GetCaption(), x.GetGroupName()))
 		out.Context = x.GetContextInfo()
 		return true
-	case core.GetButtonsMessage() != nil:
-		x := core.GetButtonsMessage()
-		out.Kind = "text"
-		out.Text = optional(firstNonEmpty(x.GetContentText(), x.GetText(), "Botones"))
-		out.Context = x.GetContextInfo()
+	}
+	if classifyResponseContent(core, out) {
 		return true
-	case core.GetListMessage() != nil:
-		x := core.GetListMessage()
-		out.Kind = "text"
-		out.Text = optional(firstNonEmpty(x.GetDescription(), x.GetTitle(), "Lista"))
-		out.Context = x.GetContextInfo()
+	}
+	if classifyBusinessContent(core, out) {
 		return true
-	case core.GetTemplateMessage() != nil:
-		x := core.GetTemplateMessage()
-		out.Kind = "text"
-		out.Text = optional(firstNonEmpty(templateText(x), "Plantilla"))
-		out.Context = x.GetContextInfo()
+	}
+	if classifyOtherContent(core, out, depth) {
 		return true
-	case core.GetInteractiveMessage() != nil:
-		x := core.GetInteractiveMessage()
-		text := firstNonEmpty(x.GetBody().GetText(), x.GetHeader().GetTitle(), x.GetFooter().GetText())
-		out.Kind = "text"
-		out.Text = optional(firstNonEmpty(text, "Mensaje interactivo"))
-		out.Context = x.GetContextInfo()
-		return true
-	case core.GetProductMessage() != nil:
-		x := core.GetProductMessage()
-		out.Kind = "product"
-		out.Caption = optional(firstNonEmpty(
-			x.GetBody(),
-			x.GetProduct().GetTitle(),
-			x.GetProduct().GetDescription(),
-			x.GetCatalog().GetTitle(),
-			x.GetCatalog().GetDescription(),
-		))
-		out.Context = x.GetContextInfo()
-		return true
-	case core.GetOrderMessage() != nil:
-		x := core.GetOrderMessage()
-		out.Kind = "order"
-		out.Caption = optional(firstNonEmpty(x.GetMessage(), x.GetOrderTitle()))
-		out.Context = x.GetContextInfo()
-		return true
+	}
+	switch {
 	case core.GetNewsletterAdminInviteMessage() != nil:
 		x := core.GetNewsletterAdminInviteMessage()
 		out.Kind = "newsletter_invite"
@@ -376,13 +262,21 @@ func finalizePreview(out *classifiedMessage) {
 
 // classifyMessage clasifica una vez el mensaje para vista previa, guardado e historial.
 func classifyMessage(m *waE2E.Message) classifiedMessage {
+	return classifyMessageAt(m, 0)
+}
+
+func classifyMessageAt(m *waE2E.Message, depth int) classifiedMessage {
 	out := classifiedMessage{Kind: "unsupported", Preview: store.UnsupportedPreview}
 	if m == nil {
 		out.Ignored = true
 		return out
 	}
+	if depth > maxClassifyDepth {
+		return out
+	}
 	core := m
-	for depth := 0; depth < 8 && core != nil; depth++ {
+	level := depth
+	for ; level < maxClassifyDepth && core != nil; level++ {
 		if core.GetEditedMessage() != nil {
 			out.Core = core
 			out.Ignored = true
@@ -439,8 +333,15 @@ func classifyMessage(m *waE2E.Message) classifiedMessage {
 		out.Preview = "Reacción"
 		return out
 	}
-	if classifyContent(core, &out) {
-		finalizePreview(&out)
+	if viewOnceMedia(core) {
+		out.ViewOnce = true
+	}
+	if classifyContent(core, &out, level) {
+		if out.ViewOnce {
+			hideViewOnceContent(&out)
+		} else {
+			finalizePreview(&out)
+		}
 		return out
 	}
 	if isNonContentOnly(core) {
@@ -449,6 +350,24 @@ func classifyMessage(m *waE2E.Message) classifiedMessage {
 		out.Preview = store.UnsupportedPreview
 		return out
 	}
-	finalizePreview(&out)
+	// Un tipo desconocido se guarda sin texto y se enseña con la frase nueva.
+	if out.ViewOnce {
+		hideViewOnceContent(&out)
+		return out
+	}
+	out.Kind = "unsupported"
+	out.Text = nil
+	out.Preview = store.UnsupportedPreview
 	return out
+}
+
+// hideViewOnceContent conserva el aviso de «ver una vez» sin filtrar su contenido.
+func hideViewOnceContent(out *classifiedMessage) {
+	out.Text, out.Caption, out.Media, out.Link, out.Context = nil, nil, nil, nil, nil
+	switch out.Kind {
+	case "image", "video", "ptv", "audio", "voice", "document", "sticker":
+	default:
+		out.Kind = "unsupported"
+	}
+	out.Preview = store.ViewOncePreview
 }

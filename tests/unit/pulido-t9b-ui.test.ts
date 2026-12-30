@@ -22,12 +22,16 @@ describe('T9b · cabeceras de Multimedia a una línea (#3)', () => {
   });
 });
 
-describe('T9b · botón Nuevo chat conectado al buscador de contactos', () => {
-  test('enfoca el buscador y limpia filtros para iniciar un chat con un contacto', () => {
+describe('T9b · botón Nuevo chat conectado al panel de nuevo chat', () => {
+  test('abre NewChatPane y su buscador se enfoca al montarse', () => {
     const pane = read('src/components/whatsapp/ChatListPane.svelte');
     expect(pane).toContain('let searchInput = $state<HTMLInputElement | null>(null);');
     expect(pane).toContain('function startNewChat(): void {');
-    expect(pane).toContain('searchInput?.focus();');
+    expect(pane).toContain('newChatOpen = true;');
+    expect(pane).toContain('<NewChatPane');
+    const newChat = read('src/components/whatsapp/NewChatPane.svelte');
+    expect(newChat).toContain('bind:this={inputEl}');
+    expect(newChat).toContain('void tick().then(() => inputEl?.focus());');
     expect(pane).toContain('aria-label="Nuevo chat" title="Nuevo chat" onclick={startNewChat}');
     expect(pane).toContain('bind:this={searchInput}');
     const store = read('src/scripts/chats-store.svelte.ts');

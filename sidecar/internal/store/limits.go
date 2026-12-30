@@ -69,7 +69,7 @@ func (m *Message) Clamp() {
 	if q := m.Quoted; q != nil {
 		q.ID = ClipRunes(q.ID, MaxIDRunes)
 		q.SenderName = ClipRunes(q.SenderName, MaxNameRunes)
-		q.Preview = ClipRunes(q.Preview, maxPreviewRunes)
+		q.Preview = ClipRunes(DisplayPreview(q.Preview), maxPreviewRunes)
 	}
 	m.Reactions = clampReactions(m.Reactions)
 	if len(m.Mentions) > maxMentions {
@@ -209,6 +209,6 @@ func (i *StatusItem) clamp() {
 func (c *Chat) clamp() {
 	c.Name = ClipRunes(c.Name, MaxNameRunes)
 	if c.Last != nil {
-		c.Last.Preview = ClipRunes(c.Last.Preview, maxPreviewRunes)
+		c.Last.Preview = ClipRunes(DisplayPreview(c.Last.Preview), maxPreviewRunes)
 	}
 }

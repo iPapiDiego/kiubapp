@@ -89,13 +89,25 @@ html[data-theme="cristal-oscuro"] {
   --theme-glass-field-c: #1c211c;
   --theme-glass-field-o: 65%;
   --theme-glass-field-focus-o: 90%;
-  --theme-glass-menu-c: #262b26;
-  --theme-glass-menu-o: 96%;
+  --theme-glass-menu-o: 50%;
+  --theme-glass-menu-dense-o: 90%;
+  --theme-glass-menu-end-o: 35%;
+  --theme-glass-menu-base: var(--color-surface-container-high);
+  --theme-glass-menu-focus-mix: 8%;
+  --theme-glass-dialog-o: 82%;
+  --theme-glass-menu-text: #e6ebe4;
+  --theme-glass-menu-muted: #e5ece5;
+  --theme-glass-menu-primary: color-mix(in srgb, var(--color-primary) 32%, #ffffff);
+  --theme-glass-menu-error: #ffe0e2;
+  --theme-glass-menu-error-icon: #ffb4ab;
+  --theme-glass-menu-danger-focus-bg: #68262c;
   --theme-glass-row-c: #262b26;
   --theme-glass-row-o: 75%;
   --theme-glass-card-c: #1c211c;
   --theme-glass-card-o: 65%;
   --theme-glass-bubble-in-c: #262b26;
+  --theme-glass-bubble-in-border: rgb(255 255 255 / 0.1);
+  --theme-glass-bubble-in-shadow: var(--co-shadow-md);
   --theme-glass-bubble-out-c: #2c4e36;
   --theme-glass-bubble-out-o: 75%;
   --theme-glass-chip-c: #1c211c;
@@ -199,8 +211,8 @@ html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .gla
 /* Burbuja entrante: surface-container-high/70, borde white/10, shadow-md. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-in {
   background-color: color-mix(in srgb, var(--color-surface-container-high) calc(70% * var(--desktop-fade) + 20% * var(--desktop-dense)), transparent);
-  border-color: rgb(255 255 255 / 0.1);
-  box-shadow: var(--co-shadow-md);
+  border-color: var(--theme-glass-bubble-in-border);
+  box-shadow: var(--theme-glass-bubble-in-shadow);
 }
 /* Burbuja saliente: secondary-container/75, borde white/15, shadow-md. */
 html[data-window-backdrop='desktop'][data-theme='cristal-oscuro']:root:root .glass-bubble-out {

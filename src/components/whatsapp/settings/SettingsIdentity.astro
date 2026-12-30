@@ -3,7 +3,8 @@ import catalog from '../../../data/app-icons.json';
 import SettingsCard from './SettingsCard.astro';
 
 const { default: initial, icons } = catalog;
-const action = 'settings-choice inline-flex min-h-11 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg';
+const action = 'settings-choice inline-flex min-h-11 items-center justify-center rounded-lg px-gutter-md font-label text-label-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
+const option = 'settings-option identity-option rounded-xl p-gutter-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
 ---
 
 <SettingsCard title="Nombre e icono" description="Cómo se ve la app en este equipo">
@@ -19,33 +20,131 @@ const action = 'settings-choice inline-flex min-h-11 items-center justify-center
         aria-describedby="identity-message"
         class="glass-field min-w-0 flex-1 rounded-lg p-gutter-sm text-on-surface"
       />
-      <button type="submit" class={action}>Guardar</button>
+      <button id="identity-save" type="submit" class={action}>Guardar</button>
     </div>
   </form>
-  <div class="flex flex-wrap items-stretch gap-gutter-sm" role="group" aria-label="Icono de la app">
+  <div id="identity-icons" class="identity-options gap-gutter-sm" role="group" aria-label="Icono de la app">
     {
       icons.map((icon) => (
         <button
           type="button"
           data-identity-icon={icon.id}
           aria-pressed={icon.id === initial ? 'true' : 'false'}
-          class="settings-option flex w-20 flex-col items-center gap-gutter-xs rounded-xl p-gutter-sm"
+          class={option}
         >
-          <img src={`/app-icons/${icon.id}.png`} alt="" width="48" height="48" />
-          <span class="settings-option-title text-body-sm">{icon.label}</span>
+          <span class="identity-frame">
+            <img src={`/app-icons/${icon.id}.png`} alt="" width="48" height="48" />
+            <svg class="identity-mark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+          <span class="settings-option-title identity-option-title text-body-sm">{icon.label}</span>
         </button>
       ))
     }
-    <img id="identity-custom" class="self-center" alt="Icono elegido por ti" width="48" height="48" hidden />
+    <button
+      type="button"
+      data-identity-icon="custom"
+      aria-pressed="false"
+      class={option}
+      hidden
+      disabled
+    >
+      <span class="identity-frame">
+        <img id="identity-custom" alt="" width="48" height="48" />
+        <svg class="identity-mark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            d="M3.5 8.5 6.5 11.5 12.5 4.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+      <span class="settings-option-title identity-option-title text-body-sm">Tu imagen</span>
+    </button>
   </div>
   <div class="flex flex-wrap gap-gutter-sm">
     <button id="identity-pick" type="button" class={action}>Elegir imagen…</button>
     <button id="identity-reset" type="button" class={action}>Restaurar</button>
   </div>
-  <p id="identity-message" role="alert" class="min-h-5 text-body-sm text-error"></p>
+  <p id="identity-message" role="alert" class="text-body-sm text-error" hidden></p>
+  <p id="identity-status" role="status" class="text-body-sm text-on-surface" hidden></p>
   <p class="text-body-sm text-on-surface-variant">
-    El cambio se ve en el título, los menús, la bandeja y los avisos genéricos. En macOS, el icono del Dock cambia solo
-    mientras la app está abierta: cerrada, en Finder, en la etiqueta del Dock y en el icono de los avisos se ven el
-    nombre y el icono originales. En Linux se crea una entrada propia en el menú de aplicaciones, que «Restaurar» borra.
+    El cambio se ve en el título, los menús, la bandeja y los avisos genéricos. Tu imagen queda guardada aunque pruebes
+    otro icono. En macOS, el icono del Dock cambia solo mientras la app está abierta: cerrada, en Finder, en la etiqueta
+    del Dock y en el icono de los avisos se ven el nombre y el icono originales. En Linux se crea una entrada propia en
+    el menú de aplicaciones, que «Restaurar» borra.
   </p>
 </SettingsCard>
+
+<style>
+  .identity-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+    grid-auto-rows: 1fr;
+    align-items: stretch;
+  }
+  .identity-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.375rem;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+  }
+  .identity-option[hidden] {
+    display: none;
+  }
+  .identity-frame {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 3rem;
+  }
+  .identity-frame img {
+    display: block;
+    width: 3rem;
+    height: 3rem;
+    object-fit: contain;
+  }
+  .identity-option-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5em;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .identity-mark {
+    display: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: 0.125rem;
+    border-radius: 9999px;
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: 0 0 0 2px var(--color-surface);
+  }
+  .identity-option[aria-pressed='true'] .identity-mark {
+    display: block;
+  }
+</style>

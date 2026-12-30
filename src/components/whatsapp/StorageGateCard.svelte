@@ -1,9 +1,13 @@
 <script lang="ts">
   import type { StorageGateView } from '../../scripts/storage-gate';
+  import type { WaStorageState } from '../../types/wa-storage';
+  import StorageGateBackup from './StorageGateBackup.svelte';
 
   interface Props {
     view: StorageGateView;
     message: string;
+    storage?: WaStorageState;
+    locked?: boolean;
     onretry: () => void;
     onstartover: () => void;
     button?: HTMLButtonElement | null;
@@ -12,10 +16,14 @@
   let {
     view,
     message,
+    storage = { phase: 'starting' },
+    locked = true,
     onretry,
     onstartover,
     button = $bindable<HTMLButtonElement | null>(null),
   }: Props = $props();
+
+  let backupBusy = $state<'restore' | 'skip' | null>(null);
 </script>
 
 <section
@@ -62,7 +70,6 @@
     id="storage-gate-error"
     role="alert"
     aria-live="assertive"
-    aria-atomic="true"
     aria-labelledby="storage-gate-title"
     aria-describedby={view.recovery
       ? 'storage-gate-explanation storage-gate-action storage-gate-recovery'
@@ -100,8 +107,8 @@
       id="storage-gate-retry"
       type="button"
       onclick={onretry}
-      disabled={view.retrying || view.startingOver}
-      aria-busy={view.retrying}
+      disabled={view.retrying || view.startingOver || backupBusy !== null}
+      aria-busy={view.retrying || backupBusy !== null}
       class="min-h-11 w-full rounded-full border border-glass-specular/70 bg-primary px-gutter-xl
         py-gutter-md font-label text-label-lg text-on-primary shadow-sm transition-opacity
         hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2
@@ -113,8 +120,8 @@
         id="storage-gate-start-over"
         type="button"
         onclick={onstartover}
-        disabled={view.startingOver || view.retrying}
-        aria-busy={view.startingOver}
+        disabled={view.startingOver || view.retrying || backupBusy !== null}
+        aria-busy={view.startingOver || view.retrying || backupBusy !== null}
         class="glass-button min-h-11 w-full rounded-full px-gutter-xl py-gutter-md font-label
           text-label-lg text-on-surface transition-colors hover:bg-surface-container-high
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary
@@ -126,6 +133,12 @@
         </p>
       {/if}
     {/if}
+    <StorageGateBackup
+      {view}
+      {storage}
+      {locked}
+      onbusy={(kind) => (backupBusy = kind)}
+    />
     <p role="status" aria-live="polite" class="min-h-5 text-body-sm text-error">{message}</p>
     <p class="text-body-sm text-on-surface-variant">
       Código: <code class="rounded-md bg-surface-container-high px-1.5 py-0.5">{view.code}</code>

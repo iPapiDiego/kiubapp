@@ -71,6 +71,11 @@ export function setUndoClock(value: UndoClock | null): void {
   clock = value ?? realClock;
 }
 
+/** Reloj compartido por los plazos de envío (deshacer y espera de vista previa). */
+export function sendNow(): number { return clock.now(); }
+export function sendSetTimeout(fn: () => void, ms: number): unknown { return clock.setTimeout(fn, ms); }
+export function sendClearTimeout(handle: unknown): void { clock.clearTimeout(handle); }
+
 export interface HoldControl { cancelled: boolean }
 export type HoldDeliver = (control?: HoldControl) => unknown;
 

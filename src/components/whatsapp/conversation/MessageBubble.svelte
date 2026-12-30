@@ -1,21 +1,11 @@
 <script lang="ts">
-  import { chatMediaViewer } from '../../../scripts/chat-media-viewer';
-  import { onMount, untrack } from 'svelte';
   import type { Message } from '../../../types/wa';
   import { isTauriRuntime } from '../../../lib/platform';
-  import { clientIdFromMessageId } from '../../../scripts/conversation-outbox';
   import { formatClock, textDirection } from '../../../scripts/conversation-logic';
   import { saveMediaAs } from '../../../scripts/conversation-media';
-  import { placeFloatingBar, resolveLayerBounds } from '../../../scripts/floating-placement';
-  import { messageActionBar, type MenuAnchor } from '../../../scripts/message-menu';
-  import {
-    readReadReceipts,
-    subscribeReadReceipts,
-    visibleReceiptStatus,
-  } from '../../../scripts/receipts-preference';
-  import { freshReactions } from '../../../scripts/message-motion';
+  import { messageActionBar } from '../../../scripts/message-menu';
+  import { visibleReceiptStatus } from '../../../scripts/receipts-preference';
   import Icon from '../../ui/Icon.svelte';
-  import { openPerson } from '../../../scripts/chat-info-panel.svelte';
   import { authorColorIndex, authorName, type AuthorPlace } from '../../../scripts/group-authors';
   import AttachmentStatus from './AttachmentStatus.svelte';
   import AuthorAvatar from './AuthorAvatar.svelte';
@@ -31,6 +21,10 @@
   import WaitingMessage from './WaitingMessage.svelte';
   import RichText from './RichText.svelte';
   import { isRichBubbleMessage } from '../../../scripts/rich-message';
+  import {
+    bubbleClassFor, captionFor, createMessageBubbleRuntime, isMediaMessage, statusKindFor,
+    type StatusIcon,
+  } from '../../../scripts/message-bubble-runtime.svelte';
 
   interface Props {
     message: Message;
@@ -46,7 +40,6 @@
   }
   let { message, group, author, onreact, onreply, onstar, onretry, retrying = false, readOnly = false }: Props = $props();
 
-  type StatusIcon = '' | 'schedule' | 'done' | 'done_all' | 'error';
   const STATUS_LABEL: Record<string, string> = {
     pending: 'Pendiente de envío',
     sent: 'Enviado',
@@ -62,82 +55,18 @@
 
   let rootEl = $state<HTMLDivElement | null>(null);
   let innerEl = $state<HTMLDivElement | null>(null);
+  let bubbleEl = $state<HTMLDivElement | null>(null);
   let capsuleEl = $state<HTMLDivElement | null>(null);
   let reactButtonEl = $state<HTMLButtonElement | null>(null);
-  let reactionOpen = $state(false);
-  let contextOpen = $state(false);
-  let pickerOpen = $state(false);
-  let menuAnchor = $state<MenuAnchor | null>(null);
-  let capsuleStyle = $state('');
-  let hovered = $state(false);
-  let focused = $state(false);
-  let readReceipts = $state(readReadReceipts());
-  let opener: HTMLElement | null = null;
-  // Foto de un grupo sobre la que se abrió el menú; null = la del mensaje.
-  let viewId = $state<string | null>(null);
-  let placeFrame: number | null = null;
-
-  onMount(() => subscribeReadReceipts((enabled) => {
-    readReceipts = enabled;
-  }));
-
-  // Solo rebotan las reacciones que cambian con la fila montada, no al reciclarla.
-  let popped = $state<string[]>([]);
-  let knownReactions = untrack(() => message.reactions);
-  $effect.pre(() => {
-    const next = message.reactions;
-    untrack(() => {
-      const fresh = freshReactions(knownReactions, next);
-      knownReactions = next;
-      if (fresh.length > 0) popped = fresh;
-    });
-  });
 
   const fromMe = $derived(message.from_me);
   const senderName = $derived(author === 'first' ? authorName(message) : '');
   const isText = $derived(message.kind === 'text');
   const isWaiting = $derived(message.kind === 'waiting');
   const direction = $derived(isText ? textDirection(message.text) : 'ltr');
-  const isMedia = $derived(
-    message.kind !== 'text' && message.kind !== 'deleted' && message.kind !== 'system' && !isWaiting,
-  );
+  const isMedia = $derived(isMediaMessage(message, isWaiting));
   const isVoice = $derived(message.kind === 'voice' || message.kind === 'audio');
   const photoGroup = $derived(Boolean(group && group.length > 1));
-  const visibleStatus = $derived(visibleReceiptStatus(message.status, readReceipts));
-  const statusKind = $derived.by((): StatusIcon => {
-    if (visibleStatus === 'pending') return 'schedule';
-    if (visibleStatus === 'sent') return 'done';
-    if (visibleStatus === 'delivered' || visibleStatus === 'read') return 'done_all';
-    if (visibleStatus === 'failed') return 'error';
-    return '';
-  });
-  const statusClass = $derived(
-    visibleStatus === 'failed'
-      ? 'text-error'
-      : visibleStatus === 'read'
-        ? 'text-read'
-        : 'text-tick',
-  );
-  const bubbleClass = $derived.by(() => {
-    if (message.kind === 'sticker') return 'flex min-w-0 flex-col gap-gutter-xs p-0';
-    const base = isText || isWaiting
-      ? 'flex min-w-0 max-w-full flex-wrap items-end justify-start gap-x-gutter-sm gap-y-gutter-xs rounded-xl text-on-surface '
-      : 'flex min-w-0 flex-col gap-gutter-xs rounded-xl text-on-surface ';
-    const width = photoGroup ? 'w-[444px] max-w-full ' : '';
-    const linkWidth = isText && message.link ? (fromMe ? 'msg-with-link-out ' : 'msg-with-link-in ') : '';
-    return fromMe
-      ? `${base}${width}${linkWidth}glass-bubble-out px-gutter-lg py-gutter-md rounded-br-sm`
-      : `${base}${width}${linkWidth}glass-bubble-in p-gutter-md rounded-bl-sm`;
-  });
-  const caption = $derived.by(() => {
-    if (group && group.length > 1) {
-      for (let i = group.length - 1; i >= 0; i -= 1) {
-        const value = group[i]?.caption?.trim();
-        if (value) return value;
-      }
-    }
-    return message.caption?.trim() ?? '';
-  });
   const metaClass = $derived(
     `msg-meta inline-flex shrink-0 items-center gap-1 px-gutter-xs font-body text-body-sm tabular-nums ` +
       (fromMe ? 'text-on-secondary-container' : 'text-on-surface-variant'),
@@ -147,165 +76,26 @@
   const canReact = $derived(bar.react);
   const hasMenu = $derived(bar.menu);
   const showBar = $derived(canReply || hasMenu);
-  const reactionsOpen = $derived(reactionOpen && canReact);
-  const actionsOpen = $derived(reactionsOpen || contextOpen || pickerOpen);
-  const barVisibility = $derived(actionsOpen
-    ? 'opacity-100 pointer-events-auto'
-    : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto '
-      + 'group-focus-within:opacity-100 group-focus-within:pointer-events-auto');
-
-  function placeCapsule(): void {
-    const inner = innerEl;
-    const capsule = capsuleEl;
-    if (!inner || !capsule) return;
-    const bubble = inner.getBoundingClientRect();
-    const log = inner.closest<HTMLElement>('[role="log"]');
-    const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-    const preferred = log ? log.getBoundingClientRect() : viewport;
-    const size = { width: capsule.offsetWidth, height: capsule.offsetHeight };
-    const bounds = resolveLayerBounds(size, preferred, viewport);
-    const pos = placeFloatingBar({
-      bubble,
-      bounds,
-      size,
-      side: fromMe ? 'left' : 'right',
-      gap: 6,
-      margin: 8,
-    });
-    capsuleStyle = `left: ${Math.round(pos.left - bubble.left)}px; `
-      + `top: ${Math.round(pos.top - bubble.top)}px;`;
-  }
-
-  function schedulePlace(): void {
-    if (placeFrame !== null) return;
-    placeFrame = requestAnimationFrame(() => {
-      placeFrame = null;
-      placeCapsule();
-    });
-  }
-
-  $effect(() => {
-    const targets: HTMLElement[] = [];
-    if (innerEl) targets.push(innerEl);
-    if (capsuleEl) targets.push(capsuleEl);
-    if (targets.length === 0) return;
-    const observer = new ResizeObserver(() => placeCapsule());
-    for (const target of targets) observer.observe(target);
-    placeCapsule();
-    return () => observer.disconnect();
+  const bubble = createMessageBubbleRuntime({
+    message: () => message, group: () => group, rootEl: () => rootEl, innerEl: () => innerEl,
+    bubbleEl: () => bubbleEl, capsuleEl: () => capsuleEl, reactButtonEl: () => reactButtonEl,
+    canReact: () => canReact, hasMenu: () => hasMenu,
+    onreact: (emoji) => onreact(emoji), onreply: (item) => onreply(item),
   });
-
-  $effect(() => {
-    const active = hovered || focused || actionsOpen;
-    if (!active) return;
-    const onScroll = (): void => schedulePlace();
-    const onResize = (): void => schedulePlace();
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onResize);
-    placeCapsule();
-    return () => {
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
-      if (placeFrame !== null) {
-        cancelAnimationFrame(placeFrame);
-        placeFrame = null;
-      }
-    };
-  });
-
-  function onMouseEnter(): void {
-    hovered = true;
-    placeCapsule();
-  }
-
-  function onMouseLeave(): void {
-    hovered = false;
-  }
-
-  function onFocusIn(): void {
-    focused = true;
-    placeCapsule();
-  }
-
-  function onFocusOut(event: FocusEvent): void {
-    const next = event.relatedTarget;
-    if (!(next instanceof Node) || !rootEl?.contains(next)) focused = false;
-  }
-
-  function openAuthor(): void {
-    // Terminar de seleccionar texto no abre la ficha.
-    if (!window.getSelection()?.toString()) openPerson(message.sender_jid, authorName(message), message.chat_jid);
-  }
-
-  function toggleReactions(): void {
-    if (!canReact) return;
-    reactionOpen = !reactionOpen;
-    if (reactionOpen) {
-      contextOpen = false;
-      opener = null;
-    }
-  }
-
-  function closeReactions(): void {
-    reactionOpen = false;
-    reactButtonEl?.focus({ preventScroll: true });
-  }
-
-  function openPicker(): void {
-    pickerOpen = true;
-  }
-
-  function pickFromPicker(emoji: string): void {
-    const fromReactions = reactionsOpen;
-    pickerOpen = false;
-    reactionOpen = false;
-    onreact(emoji);
-    if (contextOpen) {
-      closeMenu();
-    } else if (fromReactions) {
-      queueMicrotask(() => reactButtonEl?.focus({ preventScroll: true }));
-    }
-  }
-
-  function openMore(event: MouseEvent): void {
-    if (!hasMenu) return;
-    const button = event.currentTarget as HTMLElement;
-    opener = button;
-    menuAnchor = { kind: 'rect', rect: button.getBoundingClientRect() };
-    reactionOpen = false;
-    pickerOpen = false;
-    viewId = null;
-    contextOpen = true;
-  }
-
-  /** Id de la foto pulsada dentro de la cuadrícula de un grupo. */
-  function tileId(target: EventTarget | null): string | null {
-    const tile = target instanceof Element ? target.closest('.grid-cols-2 > *') : null;
-    if (!group || !tile?.parentElement || !innerEl?.contains(tile)) return null;
-    return group[Array.from(tile.parentElement.children).indexOf(tile)]?.id ?? null;
-  }
-
-  function openContext(event: MouseEvent): void {
-    event.preventDefault();
-    if (!hasMenu) return;
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (event.clientX === 0 && event.clientY === 0 && event.target instanceof Element) {
-      menuAnchor = { kind: 'rect', rect: event.target.getBoundingClientRect() };
-    } else {
-      menuAnchor = { kind: 'point', x: event.clientX, y: event.clientY };
-    }
-    viewId = tileId(event.target);
-    reactionOpen = false;
-    pickerOpen = false;
-    contextOpen = true;
-  }
-
-  function closeMenu(): void {
-    contextOpen = false;
-    const target = opener;
-    opener = null;
-    if (target?.isConnected) target.focus({ preventScroll: true });
-  }
+  const visibleStatus = $derived(visibleReceiptStatus(message.status, bubble.readReceipts));
+  const statusKind = $derived<StatusIcon>(statusKindFor(visibleStatus));
+  const statusClass = $derived(
+    visibleStatus === 'failed'
+      ? 'text-error'
+      : visibleStatus === 'read'
+        ? 'text-read'
+        : 'text-tick',
+  );
+  const bubbleClass = $derived(bubbleClassFor(message, { isText, isWaiting, photoGroup, fromMe }));
+  const linkWrapClass = $derived(
+    isText && message.link ? (fromMe ? 'msg-wrap-link-out' : 'msg-wrap-link-in') : '',
+  );
+  const caption = $derived(captionFor(message, group));
 </script>
 
 {#snippet meta(extraClass = '')}
@@ -323,19 +113,19 @@
   bind:this={rootEl}
   class="group relative flex w-full flex-col gap-gutter-xs
     {fromMe ? 'items-end' : 'items-start'} {author ? 'pl-9' : ''}"
-  onmouseenter={onMouseEnter}
-  onmouseleave={onMouseLeave}
-  onfocusin={onFocusIn}
-  onfocusout={onFocusOut}
-  oncontextmenu={openContext}
+  onmouseenter={bubble.onMouseEnter}
+  onmouseleave={bubble.onMouseLeave}
+  onfocusin={bubble.onFocusIn}
+  onfocusout={bubble.onFocusOut}
+  oncontextmenu={bubble.openContext}
 >
   {#if senderName}
-    <AuthorAvatar jid={message.sender_jid} name={senderName} onopen={openAuthor} />
+    <AuthorAvatar jid={message.sender_jid} name={senderName} onopen={bubble.openAuthor} />
   {/if}
-  <div bind:this={innerEl} class="relative flex max-w-[72%] items-end gap-gutter-sm">
-    <div class={bubbleClass} dir={isText ? direction : undefined} data-private>
+  <div bind:this={innerEl} class="relative flex max-w-[72%] items-end gap-gutter-sm {linkWrapClass}">
+    <div bind:this={bubbleEl} data-message-part class={bubbleClass} dir={isText ? direction : undefined} data-private>
       {#if senderName}
-        <button type="button" onclick={openAuthor}
+        <button type="button" onclick={bubble.openAuthor}
           dir="auto"
           title={senderName}
           aria-label={`Ver ficha de ${senderName}`}
@@ -388,9 +178,10 @@
     {#if showBar}
       <div
         bind:this={capsuleEl}
+        data-message-part
         class="absolute z-10 inline-flex items-center gap-0.5 rounded-full glass-button p-0.5
-          transition-opacity duration-state-change motion-reduce:transition-none {barVisibility}"
-        style={capsuleStyle}
+          transition-opacity duration-state-change motion-reduce:transition-none {bubble.barVisibility}"
+        style={bubble.capsuleStyle}
       >
         {#if canReply}
           <button
@@ -407,8 +198,8 @@
             type="button"
             aria-label="Reaccionar"
             title="Reaccionar"
-            aria-expanded={reactionsOpen}
-            onclick={toggleReactions}
+            aria-expanded={bubble.reactionsOpen}
+            onclick={bubble.toggleReactions}
             class={ACTION_BUTTON}
           >
             <Icon name="sentiment_satisfied" class="h-4 w-4" />
@@ -420,8 +211,8 @@
             aria-label="Más opciones"
             title="Más opciones"
             aria-haspopup="menu"
-            aria-expanded={contextOpen}
-            onclick={openMore}
+            aria-expanded={bubble.contextOpen}
+            onclick={bubble.openMore}
             class={ACTION_BUTTON}
           >
             <Icon name="more_horiz" class="h-4 w-4" />
@@ -429,48 +220,50 @@
         {/if}
       </div>
     {/if}
-    {#if pickerOpen}
-      <EmojiPicker onpick={pickFromPicker} onclose={() => (pickerOpen = false)} />
+    {#if bubble.pickerOpen}
+      <EmojiPicker onpick={bubble.pickFromPicker} onclose={bubble.closePicker} />
     {/if}
   </div>
   <SendFailure {message} {retrying} {onretry} />
   <AttachmentStatus {message} {onretry} />
-  {#if message.reactions.length > 0 || reactionsOpen}
+  {#if message.reactions.length > 0 || bubble.reactionsOpen}
     <div class="-mt-3 z-10 {fromMe ? 'mr-gutter-md' : 'ml-gutter-md'}">
       <ReactionBar
         reactions={message.reactions}
-        {popped}
-        onpopped={() => (popped = [])}
+        popped={bubble.popped}
+        onpopped={bubble.clearPopped}
         align={fromMe ? 'right' : 'left'}
-        open={reactionsOpen}
+        open={bubble.reactionsOpen}
         interactive={canReact}
-        anchor={innerEl}
-        onclose={closeReactions}
+        anchor={bubbleEl}
+        onclose={bubble.closeReactions}
         onpick={(emoji) => onreact(emoji)}
-        onmore={openPicker}
+        onmore={bubble.openPicker}
       />
     </div>
   {/if}
   <MessageMenu
-    open={contextOpen}
-    anchor={menuAnchor}
+    open={bubble.contextOpen}
+    anchor={bubble.menuAnchor}
     align={fromMe ? 'end' : 'start'}
     {message}
     {group}
-    targetId={viewId}
-    onclose={closeMenu}
-    onview={() => void chatMediaViewer.openMedia(message.chat_jid, viewId ?? message.id)}
+    targetId={bubble.viewId}
+    onclose={bubble.closeMenu}
+    onview={bubble.openViewer}
     onreply={onreply}
     onreact={(emoji) => onreact(emoji)}
     onstar={onstar}
     {readOnly}
     onsave={(item) => saveMediaAs(isTauriRuntime(), item)}
-    onopenpicker={openPicker}
+    onopenpicker={bubble.openPicker}
   />
 </div>
 
 <style>
   .msg-with-link-out { max-width: min(100%, 372px); } .msg-with-link-in { max-width: min(100%, 364px); }
+  /* El contenedor de la cápsula mide lo mismo que la burbuja con enlace. */
+  .msg-wrap-link-out { max-width: min(72%, 372px); } .msg-wrap-link-in { max-width: min(72%, 364px); }
   .msg-text {
     font-size: calc(14px * var(--app-text-scale, 1));
     line-height: calc(20px * var(--app-text-scale, 1));

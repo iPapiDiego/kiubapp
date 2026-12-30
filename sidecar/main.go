@@ -61,7 +61,11 @@ func main() {
 		logTechnical("error", "Could not initialize session store")
 		os.Exit(1)
 	}
-	_ = w.Event("storage_state", map[string]any{"phase": "ready"})
+	ready := map[string]any{"phase": "ready"}
+	if outcome := client.RestoreOutcome(); outcome != "" {
+		ready["restore"] = outcome
+	}
+	_ = w.Event("storage_state", ready)
 	avatars := newAvatarPool(client.Avatar, filepath.Join(*dir, "avatars"), avatarWorkers)
 	avatars.fetchContext = client.AvatarWithContext
 	avatars.changed = func(jid string) { _ = w.Event("avatar_changed", map[string]any{"jid": jid}) }
@@ -115,6 +119,16 @@ func main() {
 			} else {
 				_ = w.Success(command.ID, page)
 			}
+		case "new_chat":
+			c := command
+			go func() {
+				data, err := client.NewChat(c.NewChat)
+				if err != nil {
+					_ = w.Failure(c.ID, &protocol.Error{Code: "operation_failed", Message: "Operation unavailable"})
+				} else {
+					_ = w.Success(c.ID, data)
+				}
+			}()
 		case "draft_get", "draft_put", "draft_delete":
 			data, err := client.Draft(command.Cmd, command.Draft)
 			if err != nil {

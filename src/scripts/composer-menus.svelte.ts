@@ -1,3 +1,4 @@
+import type { Message } from '../types/wa';
 import type { ComposerMenuKind, RichSendKind } from './composer-types';
 import type { SendKind } from './conversation-media';
 
@@ -26,6 +27,100 @@ export function shouldClearReply(
   openedReplyId: string | null,
 ): boolean {
   return openedReplyId !== null && currentReplyId === openedReplyId;
+}
+
+interface RichLayerOptions {
+  menus: {
+    readonly richOpen: RichSendKind | null;
+    readonly richOpener: RichOpener | null;
+    readonly richReplyId: string | null;
+    readonly richToken: number;
+    closeRich(): void;
+  };
+  replyId: () => string | null;
+  attachButton: () => HTMLButtonElement | null;
+  stickerButton: () => HTMLButtonElement | null;
+  textarea: () => HTMLTextAreaElement | null;
+  cancelReply: () => void;
+  afterUpdate: () => Promise<void>;
+}
+
+/** Apertura y cierre de las ventanas nuevas: foco de vuelta y cita pendiente. */
+export function createComposerRichLayers(options: RichLayerOptions) {
+  let focusComposerAfterSend = false;
+
+  function resetFocusAfterSend(): void {
+    focusComposerAfterSend = false;
+  }
+
+  /** Cierra la ventana nueva activa; al salir con Esc o Cancelar devuelve el foco. */
+  function closeRichLayer(restoreFocus = false): void {
+    const opener = options.menus.richOpener;
+    const wasOpen = options.menus.richOpen !== null;
+    const toComposer = focusComposerAfterSend;
+    focusComposerAfterSend = false;
+    options.menus.closeRich();
+    if (!restoreFocus || !wasOpen) return;
+    void options.afterUpdate().then(() => {
+      if (options.menus.richOpen !== null) return;
+      if (toComposer) {
+        options.textarea()?.focus({ preventScroll: true });
+        return;
+      }
+      const button = opener === 'sticker' ? options.stickerButton()
+        : opener === 'attach' ? options.attachButton() : null;
+      if (button && button.isConnected !== false && !button.disabled) {
+        button.focus({ preventScroll: true });
+      } else {
+        options.textarea()?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  /** La ventana confirma el envío: solo quita la cita si sigue siendo la misma. */
+  function handleRichSent(
+    _message?: Message,
+    openedReplyId: string | null = options.menus.richReplyId,
+    openedToken?: number,
+  ): void {
+    if (shouldClearReply(options.replyId(), openedReplyId)) options.cancelReply();
+    const sameWindow = openedToken === undefined || openedToken === options.menus.richToken;
+    if (sameWindow && options.menus.richOpen !== null && options.menus.richOpen !== 'sticker') {
+      focusComposerAfterSend = true;
+    }
+  }
+
+  return { resetFocusAfterSend, closeRichLayer, handleRichSent };
+}
+
+/** Cierra las capas al cambiar de chat, salvo en el primer render. */
+export function watchComposerChatJid(getJid: () => string, onReset: () => void): void {
+  let lastChatJid = '';
+  let chatJidSeen = false;
+  $effect(() => {
+    const jid = getJid();
+    if (!chatJidSeen) {
+      chatJidSeen = true;
+      lastChatJid = jid;
+      return;
+    }
+    if (jid === lastChatJid) return;
+    lastChatJid = jid;
+    onReset();
+  });
+}
+
+/** Libera las escuchas y el estado de las capas al desmontar el cuadro. */
+export function disposeComposerLayers(options: {
+  menus: { dispose(): void };
+  typing: { stop(): void };
+  mention: { destroy(): void };
+  quick: { destroy(): void };
+}): void {
+  options.menus.dispose();
+  options.typing.stop();
+  options.mention.destroy();
+  options.quick.destroy();
 }
 
 /** Estado de las capas del compositor: emojis, adjuntos y ventanas nuevas. */

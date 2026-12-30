@@ -31,10 +31,32 @@
  * Cristal propio opcional (se lee en global.css si existe; el selector global
  * data-glass y prefers-reduced-transparency siguen mandando):
  *   --theme-glass-<surface>-c / -o para window, rail, panel, main, float,
- *   field, field-focus, menu, row, card, bubble-in, bubble-out, chip,
+ *   field, field-focus, row, card, bubble-in, bubble-out, chip,
  *   chip-active, chip-active-text, button, button-hover; y
  *   --theme-glass-blur-window, --theme-glass-blur-float, --theme-glass-blur-menu
  *   y --theme-glass-dim (brillo del escritorio tras la ventana en macOS).
+ * Los menús y diálogos no declaran fondo propio (--theme-glass-menu-c): usan
+ * la fórmula única de styles/glass-menu.css derivada del tema, el tinte, el
+ * tono, el acento y, en escritorio, la transparencia, el estilo de ventana,
+ * el desenfoque, la saturación y el brillo especular. Un tema nuevo funciona
+ * sin declarar ningún --theme-glass-menu-* (heredan valores por defecto que
+ * cumplen AA). Son ajustes opcionales:
+ *   --theme-glass-menu-o, --theme-glass-menu-dense-o y --theme-glass-menu-end-o:
+ *     opacidad base a Transparencia 60, 0 y 100 en escritorio (por defecto
+ *     35 %, 95 % y 25 %); la opacidad decrece siempre al subir la transparencia;
+ *   --theme-glass-menu-lift-o: relleno extra solo en el estilo Ártico para leer
+ *     sobre escritorio blanco (0 % por defecto; Cristal puro 40 %);
+ *   --theme-glass-menu-base y --theme-glass-menu-veil: color y velo de la
+ *     superficie (por defecto --window-fallback/--glass-base y --cp-10 si existe;
+ *     Cristal puro: blanco 14 % que se mezcla con negro según --desktop-dense);
+ *   --theme-glass-menu-tone-mix y --theme-glass-menu-accent-mix: mezcla de tono
+ *     y acento en la superficie (12 % y 0 % por defecto; el acento vive en el
+ *     resaltado);
+ *   --theme-glass-dialog-o: opacidad mínima de diálogos con mucho texto (92 %);
+ *   --theme-glass-menu-text, -muted, -primary, -error, -error-icon, -active,
+ *     -focus-mix, -focus-o, -focus-bg, -danger-focus-bg, -border, -shadow,
+ *     -brightness (0.42 por defecto; Grafito/OLED 0.38) y -contrast (1 por defecto): colores,
+ *     resaltado, borde, sombra y filtro.
  *
  * html[data-theme="<id>"] {
  *   // Colores Material semánticos: primario

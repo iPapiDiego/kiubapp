@@ -6,11 +6,9 @@
   import type { DndSchedule } from '../../../types/notifications';
 
   const PRESETS: Array<[DndPreset, string]> = [['1h', '1 hora'], ['8h', '8 horas'], ['tomorrow', 'Hasta mañana']];
-  const BUTTON = 'min-h-11 rounded-lg border border-outline-variant px-4 py-2 text-label-lg text-on-surface '
-    + 'hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 '
-    + 'focus-visible:outline-primary';
-  const TIME = 'min-h-11 rounded-lg border border-outline-variant bg-surface-container px-gutter-sm '
-    + 'text-label-lg text-on-surface focus-visible:outline-2 focus-visible:outline-primary';
+  const BUTTON = 'glass-field settings-control text-label-lg text-on-surface '
+    + 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+  const TIME = 'glass-field settings-control text-label-lg text-on-surface';
 
   let now = $state(new Date());
   const details = $derived(detailsStore.view?.details);
@@ -56,8 +54,11 @@
       {/if}
     </div>
     <label class="flex min-h-11 items-center gap-gutter-sm text-body-md text-on-surface">
-      <input type="checkbox" class="h-5 w-5 accent-primary" checked={details.dndSchedule !== null}
-        onchange={(e) => setSchedule(e.currentTarget.checked ? { from: 23 * 60, to: 7 * 60 } : null)} />
+      <span class="settings-check">
+        <input type="checkbox" class="settings-checkbox" checked={details.dndSchedule !== null}
+          onchange={(e) => setSchedule(e.currentTarget.checked ? { from: 23 * 60, to: 7 * 60 } : null)} />
+        <span class="settings-check-mark" aria-hidden="true"></span>
+      </span>
       Horario diario
     </label>
     {#if details.dndSchedule}

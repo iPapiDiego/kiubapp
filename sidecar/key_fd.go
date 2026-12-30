@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"time"
+	"whatsapp-app/sidecar/internal/backup"
 	"whatsapp-app/sidecar/internal/securedb"
 )
 
@@ -73,6 +74,8 @@ func storageErrorCode(err error) string {
 		return "conflict"
 	case errors.Is(err, securedb.ErrBusy):
 		return "busy"
+	case errors.Is(err, backup.ErrBackup):
+		return "backup_failed"
 	default:
 		return "other"
 	}

@@ -17,6 +17,7 @@
     isCancelledError,
     normalizeStorageCode,
     normalizeStorageState,
+    readStorageLockState,
     storageGateView,
   } from '../../scripts/storage-gate';
   import StorageGateCard from './StorageGateCard.svelte';
@@ -59,14 +60,11 @@
   let busyTimer: ReturnType<typeof setTimeout> | undefined;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Lee el bloqueo y el aviso de llavero ya pintados por el shell y la pantalla de bloqueo. */
+  /** Lee el bloqueo y el aviso de llavero con la regla compartida. */
   function readLockState(): void {
-    const explicitUnlocked = document.documentElement.dataset.locked === 'false';
-    const lockScreen = document.getElementById('lock-screen');
-    const keyring = document.getElementById('lock-keyring-error');
-    lockKeyringAlert = Boolean(keyring && !keyring.hidden);
-    const lockVisible = lockScreen ? !lockScreen.hidden : !explicitUnlocked;
-    locked = !explicitUnlocked || lockVisible || lockKeyringAlert;
+    const next = readStorageLockState();
+    locked = next.locked;
+    lockKeyringAlert = next.lockKeyringAlert;
   }
 
   function clearAutoRetryTimer(): void {
@@ -263,6 +261,8 @@
 <StorageGateCard
   {view}
   {message}
+  {storage}
+  {locked}
   onretry={handleRetry}
   onstartover={handleStartOver}
   bind:button={retryButton}

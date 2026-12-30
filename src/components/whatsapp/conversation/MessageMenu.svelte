@@ -7,6 +7,7 @@
   import {
     MENU_ITEM_ICON, MENU_ITEM_ICON_DANGER, MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex,
   } from '../../../scripts/menu-navigation';
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import { detectPlatform } from '../../../lib/platform';
   import { chatActions } from '../../../scripts/chat-actions.svelte';
   import { runExtraAction } from '../../../scripts/message-actions';
@@ -120,6 +121,7 @@
       } else {
         setMotionOriginFromRect(node, params.anchor.rect, pos, params.align);
       }
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place();
@@ -134,6 +136,7 @@
       destroy() {
         observer.disconnect();
         window.removeEventListener('resize', place);
+        removeMenuHole(node);
         node.remove();
       },
     };
@@ -239,6 +242,7 @@
     type="button"
     tabindex="-1"
     aria-label="Cerrar menú del mensaje"
+    oncontextmenu={(event) => { event.preventDefault(); onclose(); }}
     use:teleport
     class="fixed inset-0 z-[45] cursor-default"
     onclick={onclose}

@@ -1,11 +1,13 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { isTauriRuntime } from '../lib/platform';
 import { waPairPhone, waPairQr, waStatus } from '../lib/tauri/wa';
+import { onWaStorage, waStorageStatus } from '../lib/tauri/wa-storage';
 import type { WaPairCodeEvent, WaQrEvent, WaState, WaStateEvent } from '../types/wa';
 import { formatCountdown, formatPairCode, normalizePhone } from './pairing';
 import { canShowData } from './data-state';
 import { isSidecarUnavailable, QR_REFRESH_FALLBACK_MS } from './link-device-state';
 import { retryUntil } from './retry';
+import { normalizeStorageState } from './storage-gate';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const states: WaState[] = ['starting', 'unpaired', 'pairing', 'connecting'];
@@ -27,7 +29,45 @@ let engineTimer: ReturnType<typeof setTimeout> | undefined;
 const ENGINE_ERROR_DELAY_MS = 10_000;
 let pairCode = '';
 let disposed = false;
+let storageReady = false;
+let storageTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners: UnlistenFn[] = [];
+const STATUS_MAX_ATTEMPTS = 5;
+
+function clearStorageTimer(): void {
+  if (storageTimer !== undefined) clearTimeout(storageTimer);
+  storageTimer = undefined;
+}
+
+function armStorageTimer(): void {
+  clearStorageTimer();
+  storageTimer = setTimeout(() => {
+    storageTimer = undefined;
+    if (disposed || storageReady || state !== null || appLocked()) return;
+    showEngineError();
+  }, ENGINE_ERROR_DELAY_MS);
+}
+
+/** El puente solo se consulta cuando el almacén ya está listo (tras el llavero). */
+function applyStorageState(raw: unknown): void {
+  if (storageReady || normalizeStorageState(raw).phase !== 'ready') return;
+  storageReady = true;
+  clearStorageTimer();
+  if (!disposed && !appLocked() && state === null) void checkStatus();
+}
+
+/** Pide el estado del almacén y deja un aviso con Reintentar si no contesta. */
+function retryStorage(): void {
+  if (disposed || storageReady) return;
+  hideEngineError();
+  if (state === null) setMessage('wa-status', 'Iniciando…');
+  armStorageTimer();
+  void waStorageStatus()
+    .then((next) => applyStorageState(next))
+    .catch(() => {
+      // El plazo de armStorageTimer enseña el aviso con Reintentar.
+    });
+}
 
 function isWaState(value: unknown): value is WaState {
   return typeof value === 'string' && states.includes(value as WaState);
@@ -249,7 +289,8 @@ function onLockChanged(event: Event): void {
   if (nextLocked || !native) return;
   if (state === null) {
     $('link-device').hidden = true;
-    void checkStatus();
+    if (storageReady) void checkStatus();
+    else retryStorage();
     return;
   }
   if (canShowData(state)) return;
@@ -295,6 +336,10 @@ async function copyCode(): Promise<void> {
 }
 
 async function checkStatus(): Promise<void> {
+  if (!storageReady) {
+    if (state === null) setMessage('wa-status', 'Iniciando…');
+    return;
+  }
   const token = ++statusToken;
   clearEngineTimer();
   engineTimer = setTimeout(() => {
@@ -306,17 +351,28 @@ async function checkStatus(): Promise<void> {
     const event = await retryUntil(() => waStatus(), {
       isCancelled: () => disposed || appLocked() || token !== statusToken,
       shouldRetry: (error) => isSidecarUnavailable(error),
+      maxAttempts: STATUS_MAX_ATTEMPTS,
     });
     clearEngineTimer();
-    if (token !== statusToken || appLocked()) return;
+    if (token !== statusToken || disposed || appLocked()) return;
     if (event && isWaState(event.state)) {
       handleState(event.state, event.reconnecting === true, event.history);
     }
   } catch (error) {
+    if (token !== statusToken || disposed || appLocked()) {
+      clearEngineTimer();
+      return;
+    }
+    if (isSidecarUnavailable(error)) {
+      if (state === null) {
+        if (engineTimer === undefined) showEngineError();
+      } else {
+        clearEngineTimer();
+      }
+      return;
+    }
     clearEngineTimer();
-    if (token !== statusToken || disposed || appLocked()) return;
-    if (isSidecarUnavailable(error) || state !== null) return;
-    showEngineError();
+    if (state === null) showEngineError();
   }
 }
 
@@ -359,6 +415,12 @@ $('engine-retry').addEventListener('click', () => {
   statusBusy = true;
   const button = $<HTMLButtonElement>('engine-retry');
   button.disabled = true;
+  if (!storageReady) {
+    retryStorage();
+    statusBusy = false;
+    button.disabled = false;
+    return;
+  }
   void checkStatus().finally(() => {
     statusBusy = false;
     button.disabled = false;
@@ -385,6 +447,7 @@ if (!native) {
     stopCountdown();
     stopQrFallback();
     clearEngineTimer();
+    clearStorageTimer();
     statusToken += 1;
     window.removeEventListener('shell-lock-changed', onLockChanged);
     listeners.splice(0).forEach((unlisten) => unlisten());
@@ -399,8 +462,9 @@ if (!native) {
     }),
     listen<WaQrEvent>('wa://qr', ({ payload }) => handleQr(payload)),
     listen<WaPairCodeEvent>('wa://pair-code', ({ payload }) => handlePairCode(payload)),
+    onWaStorage((state) => applyStorageState(state)),
   ])
     .then((fns) => fns.forEach(addListener))
     .catch(() => setMessage('wa-status', 'No se pudo conectar con WhatsApp.', true));
-  void checkStatus();
+  retryStorage();
 }

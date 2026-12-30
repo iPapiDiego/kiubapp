@@ -198,7 +198,7 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 			core := historyEditedCore(web.GetMessage())
 			var source []byte
 			if edited.Media != nil && core != nil {
-				source, _ = proto.Marshal(core)
+				source, _ = proto.Marshal(mediaSourceDescriptor(core))
 			} else if hasLinkThumb(edited) && core != nil {
 				source = linkThumbBytes(core)
 			}
@@ -214,7 +214,7 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 			if out.ID != "" {
 				var source []byte
 				if out.Media != nil && !classified.ViewOnce {
-					source, _ = proto.Marshal(classified.Core)
+					source, _ = proto.Marshal(mediaSourceDescriptor(classified.Core))
 				} else if hasLinkThumb(out) {
 					source = linkThumbBytes(classified.Core)
 				}
@@ -375,7 +375,7 @@ func (e *Engine) ImportNewsletterMessages(chat types.JID, msgs []*types.Newslett
 		out.ServerID = item.MessageServerID
 		var source []byte
 		if out.Media != nil && !classified.ViewOnce {
-			source, _ = proto.Marshal(classified.Core)
+			source, _ = proto.Marshal(mediaSourceDescriptor(classified.Core))
 		} else if hasLinkThumb(out) {
 			source = linkThumbBytes(classified.Core)
 		}

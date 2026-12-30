@@ -29,10 +29,10 @@ import SettingsCard from './SettingsCard.astro';
         description="Minutos sin actividad antes de bloquear la app."
       >
         <label class="sr-only" for="lock-timeout">Minutos de inactividad</label>
-        <span class="glass-select-wrap">
+        <span class="glass-select-wrap min-w-0 max-w-full">
           <select
             id="lock-timeout"
-            class="glass-field glass-select rounded-lg px-gutter-md py-gutter-md text-on-surface disabled:opacity-50"
+            class="glass-field settings-control settings-select text-on-surface"
           >
             {[1, 5, 15, 30, 60].map((m) => (
               <option value={m}>{m} {m === 1 ? 'minuto' : 'minutos'}</option>

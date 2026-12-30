@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { expandedGlobalCss } from '../fixtures/expanded-global-css';
+import { directBackdrop, menuInfo, renderMenu, renderMenuOnBackdrop, type Theme } from '../fixtures/menu-glass-model';
 
-const themes = ['grafito-oscuro', 'oled', 'cristal-oscuro', 'cristal-puro', 'macos'];
+const themes: Theme[] = ['grafito-oscuro', 'oled', 'cristal-oscuro', 'cristal-puro', 'macos'];
 const luminance = (rgb: number[]) => rgb.map((c) => {
   const x = c / 255;
   return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
@@ -12,6 +14,11 @@ function hexColor(css: string, token: string): number[] {
   const hex = css.match(new RegExp(`--${token}: #([0-9a-f]{6});`))?.[1];
   if (!hex) throw new Error(`Missing ${token}`);
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function contrast(a: number[], b: number[]): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
 }
 
 // Las fórmulas reflejan desktop-glass.css: escritorio → tinte → panel → velo → brillo.
@@ -125,7 +132,7 @@ test('el contraste modelado con el velo del tema cumple el umbral sin halo', () 
 
 test('las cabeceras y barras usan el cristal de escritorio y el velo sigue al deslizador', () => {
   const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
-  const global = readFileSync('src/styles/global.css', 'utf8');
+  const global = expandedGlobalCss();
   const bars = desktop.slice(desktop.indexOf('Cabeceras y superficies'), desktop.indexOf('Los botones de acción'));
   expect(bars).toContain('.glass-bar');
   expect(bars).toContain('.glass-tint');
@@ -158,7 +165,7 @@ test('las cabeceras y barras usan el cristal de escritorio y el velo sigue al de
 });
 
 test('Transparencia extrema: apagada por defecto, solo escritorio y atenúa bordes/brillo/sombras', () => {
-  const global = readFileSync('src/styles/global.css', 'utf8');
+  const global = expandedGlobalCss();
   const prefs = readFileSync('src/scripts/glass-preferences.ts', 'utf8');
   const init = readFileSync('public/theme-init.js', 'utf8');
   expect(prefs).toContain('parseGlassExtreme');
@@ -213,23 +220,71 @@ test('todos los estilos alcanzan transparencia total de fondo al 100 %', () => {
   }
   const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
   expect(desktop).toContain('var(--desktop-style-offset) * clamp(0, calc((1 - var(--glass-transparency)) / 0.4), 1)');
-  expect(desktop).toContain('backdrop-filter: blur(20px)');
+  const menu = readFileSync('src/styles/glass-menu.css', 'utf8');
+  expect(menu).toContain('--glass-menu-blur: var(--desktop-blur, min(var(--glass-blur-menu, 32px), 20px));');
+  expect(menu).toContain('--glass-menu-filter: blur(var(--glass-menu-blur))');
+  expect(menu).toContain('-webkit-backdrop-filter: var(--glass-menu-filter) !important;');
+  expect(menu).toContain('backdrop-filter: var(--glass-menu-filter) !important;');
 });
 
 test('curva del fondo y contraste del menú sobre blanco directo', () => {
-  const css = readFileSync('src/styles/desktop-glass.css', 'utf8');
-  expect(css).toContain('calc(var(--theme-window-veil-o, 82%) * var(--desktop-fade) + (100% - var(--theme-window-veil-o, 82%)) * var(--desktop-dense))');
-  expect(css).toContain('var(--theme-glass-menu-c, var(--window-fallback, #0f1510)) 92%, transparent)');
-  expect(css).toContain('backdrop-filter: blur(20px)');
+  const desktop = readFileSync('src/styles/desktop-glass.css', 'utf8');
+  expect(desktop).toContain('calc(var(--theme-window-veil-o, 82%) * var(--desktop-fade) + (100% - var(--theme-window-veil-o, 82%)) * var(--desktop-dense))');
+  const menu = readFileSync('src/styles/glass-menu.css', 'utf8');
+  expect(menu).toContain('--glass-menu-tone-mix: var(--theme-glass-menu-tone-mix, 12%);');
+  expect(menu).toContain('--glass-menu-accent-mix: var(--theme-glass-menu-accent-mix, 0%);');
+  expect(menu).toContain('--glass-menu-surface: color-mix(');
+  expect(menu).toContain(
+    'var(--glass-menu-surface) var(--glass-menu-alpha, var(--glass-menu-opacity, 96%))',
+  );
+  expect(menu).toContain('--glass-menu-blur: var(--desktop-blur, min(var(--glass-blur-menu, 32px), 20px));');
+  expect(menu).toContain('--glass-menu-filter: blur(var(--glass-menu-blur)) saturate(var(--glass-menu-saturation))');
+  expect(menu).toContain('brightness(var(--theme-glass-menu-brightness, 0.42)) contrast(var(--theme-glass-menu-contrast, 1))');
+  expect(menu).toContain('-webkit-backdrop-filter: var(--glass-menu-filter) !important;');
+  expect(menu).toContain('backdrop-filter: var(--glass-menu-filter) !important;');
   for (const [value, expected] of [[0, 1], [0.25, 0.925], [0.6, 0.82], [0.83, 0.3485], [1, 0]] as const) {
     expect(layers(value, 0.12, 0.82).panel).toBeCloseTo(expected, 5);
   }
-  for (const theme of themes) {
-    const themeCss = readFileSync(`src/styles/themes/${theme}.css`, 'utf8');
-    const background = mix(hexColor(themeCss, 'theme-glass-menu-c'), [255, 255, 255], 0.92);
-    for (const token of ['color-on-surface', 'color-on-surface-variant']) {
-      const contrast = (luminance(hexColor(themeCss, token)) + 0.05) / (luminance(background) + 0.05);
-      expect(contrast).toBeGreaterThanOrEqual(4.5);
+  // Contraste sobre blanco y negro puros a Transparencia 60: en el contenido web
+  // (con el filtro de backdrop) y en el escritorio (con el velo de la ventana).
+  const allThemes: Theme[] = ['light', 'dark', ...themes];
+  for (const theme of allThemes) {
+    const info = menuInfo(theme, 'theme', 'neutral');
+    expect(info.danger[0], `${theme}: Eliminar resaltado rojizo`).toBeGreaterThan(info.danger[1] * 1.15);
+    expect(info.danger[0], `${theme}: Eliminar resaltado rojizo`).toBeGreaterThan(info.danger[2] * 1.15);
+    expect(contrast(info.error, info.danger), `${theme}: texto Eliminar en su resaltado`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(info.errorIcon, info.danger), `${theme}: icono Eliminar en su resaltado`).toBeGreaterThanOrEqual(3);
+    const wheres = themes.includes(theme)
+      ? (['webWhite', 'webBlack', 'deskWhite', 'deskBlack'] as const)
+      : (['webWhite', 'webBlack'] as const);
+    for (const where of wheres) {
+      let result = renderMenu(theme, 'theme', 'neutral', 0.6, 0, where);
+      if (themes.includes(theme as (typeof themes)[number]) && (where === 'deskWhite' || where === 'deskBlack')) {
+        // Escritorio tal como se pinta en Chromium: velo de ventana + backdrop-filter.
+        const base = menuInfo(theme, 'theme', 'neutral');
+        const windowAlpha = base.windowVeil;
+        const backdrop = mix(base.veilColor, where === 'deskWhite' ? [255, 255, 255] : [0, 0, 0], windowAlpha) as [number, number, number];
+        const painted = renderMenuOnBackdrop(theme, 'theme', 'neutral', 0.6, 0, 'translucent', backdrop, true);
+        result = { info: painted.info, normal: painted.menu, focus: painted.focus, danger: painted.info.danger, alpha: painted.alpha, dialog: painted.menu };
+      }
+      expect(result, `${theme} ${where}`).not.toBeNull();
+      const colors = result!.info;
+      const background = result!.normal;
+      const focus = result!.focus;
+      for (const key of ['text', 'muted', 'error'] as const) {
+        expect(contrast(colors[key], background), `${theme}/${where}: ${key} sobre menú`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors[key], focus), `${theme}/${where}: ${key} en resaltado`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(colors.primaryIcon, background), `${theme}/${where}: icono sobre menú`).toBeGreaterThanOrEqual(3);
+      expect(contrast(colors.primaryIcon, focus), `${theme}/${where}: icono en resaltado`).toBeGreaterThanOrEqual(3);
+      expect(contrast(colors.errorIcon, background), `${theme}/${where}: icono Eliminar sobre menú`).toBeGreaterThanOrEqual(3);
+      expect(contrast(colors.errorIcon, focus), `${theme}/${where}: icono Eliminar en resaltado`).toBeGreaterThanOrEqual(3);
+    }
+    // Resaltado y Eliminar visibles sobre blanco y negro puros directos (estado clásico sin velo).
+    for (const backdrop of [[255, 255, 255], [0, 0, 0]] as [number, number, number][]) {
+      const direct = directBackdrop(theme, 'theme', 'neutral', backdrop);
+      expect(contrast(direct.focus, direct.normal), `${theme}: resaltado visible`).toBeGreaterThanOrEqual(1.3);
+      expect(contrast(direct.info.danger, direct.normal), `${theme}: resaltado de Eliminar visible`).toBeGreaterThanOrEqual(1.3);
     }
   }
 });

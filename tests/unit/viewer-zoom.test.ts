@@ -5,8 +5,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compileModule } from 'svelte/compiler';
 import {
   clampPan, clampScale, DOUBLE_CLICK_ZOOM, identityZoom, isZoomed, MAX_ZOOM, MIN_ZOOM, panBy,
-  toggleZoom, wheelDeltaPixels, wheelZoomFactor, zoomAt, zoomBy, zoomPercent, zoomPointFromClient,
-  zoomStageSize, zoomTo, ZOOM_STEP, type ZoomFrame, type ZoomPoint, type ZoomSize, type ZoomState,
+  interpolateZoom, toggleZoom, wheelDeltaPixels, wheelZoomFactor, zoomAt, zoomBy, zoomPercent,
+  zoomPointFromClient, zoomTo, ZOOM_STEP, ZOOM_TRANSITION_MS, type ZoomFrame, type ZoomPoint,
+  type ZoomSize, type ZoomState,
 } from '../../src/scripts/viewer-zoom';
 import { viewerZoomInput, type ZoomController } from '../../src/scripts/viewer-zoom-input';
 
@@ -43,15 +44,16 @@ export function createHarness(createZoom, initial) {
 
 interface ZoomApi {
   readonly scale: number; readonly transform: string; readonly state: ZoomState;
-  setFrame(frame: ZoomFrame): void; zoomBy(factor: number, point: ZoomPoint | null): void;
+  setFrame(frame: ZoomFrame): void; zoomBy(factor: number, point: ZoomPoint | null, animate?: boolean): void;
   panBy(dx: number, dy: number): void; panFrom(start: ZoomState, dx: number, dy: number): void;
+  reset(animate?: boolean): void; toggle(point: ZoomPoint | null): void; cancelAnimation(): void;
 }
 interface ZoomHarness {
   readonly zoom: ZoomApi; readonly runs: number;
   setGeometry(fit: ZoomSize, max: ZoomSize): void; stop(): void;
 }
 interface ZoomRuntime {
-  state: { createViewerZoom(): ZoomApi };
+  state: { createViewerZoom(options?: { reducedMotion?: () => boolean }): ZoomApi };
   harness: { flushSync(): void; createHarness(createZoom: () => ZoomApi, initial: ZoomFrame): ZoomHarness };
 }
 
@@ -216,50 +218,36 @@ describe('zoom del visor: matemática pura', () => {
   });
 });
 
-describe('zoom del visor: escenario separado de la foto ajustada', () => {
-  test('foto vertical en ventana ancha: el escenario crece a lo ancho hasta el máximo', () => {
-    expect(zoomStageSize(VERTICAL.fit, 1, VERTICAL.max)).toEqual({ width: 252, height: 560 });
-    expect(zoomStageSize(VERTICAL.fit, 2.5, VERTICAL.max)).toEqual({ width: 630, height: 560 });
-    expect(zoomStageSize(VERTICAL.fit, 4, VERTICAL.max)).toEqual({ width: 960, height: 560 });
-    expect(zoomStageSize(VERTICAL.fit, 5, VERTICAL.max)).toEqual({ width: 960, height: 560 });
-    // Solo hay desplazamiento vertical: a lo ancho la foto llena el escenario.
+describe('zoom del visor: escenario fijo del tamaño disponible', () => {
+  test('foto vertical en ventana ancha: el escenario fijo deja recorrerla al ampliarla', () => {
+    // fit 252×560 dentro de un escenario fijo 960×560.
+    expect(clampPan({ scale: 1, x: 99, y: -99 }, VERTICAL)).toEqual({ scale: 1, x: 0, y: 0 });
     expect(clampPan({ scale: 2.5, x: 999, y: -999 }, VERTICAL)).toEqual({ scale: 2.5, x: 0, y: -420 });
+    expect(clampPan({ scale: 4, x: 999, y: 999 }, VERTICAL)).toEqual({ scale: 4, x: 24, y: 840 });
+    // A 2x aún no llena el ancho del escenario: no se puede desplazar a lo ancho.
+    expect(clampPan({ scale: 2, x: 50, y: 0 }, VERTICAL)).toEqual({ scale: 2, x: 0, y: 0 });
   });
 
-  test('foto pequeña: el escenario crece con ella y topa en 80vw×70vh', () => {
-    expect(zoomStageSize(SMALL.fit, 1, SMALL.max)).toEqual({ width: 200, height: 150 });
-    expect(zoomStageSize(SMALL.fit, 2, SMALL.max)).toEqual({ width: 400, height: 300 });
-    expect(zoomStageSize(SMALL.fit, 5, SMALL.max)).toEqual({ width: 960, height: 560 });
+  test('foto pequeña: se centra si no llena el escenario y topa al cubrirlo', () => {
     expect(clampPan({ scale: 2, x: 99, y: -99 }, SMALL)).toEqual({ scale: 2, x: 0, y: 0 });
     expect(clampPan({ scale: 5, x: 999, y: -999 }, SMALL)).toEqual({ scale: 5, x: 20, y: -95 });
-
-    expect(zoomStageSize(TINY.fit, 5, TINY.max)).toEqual({ width: 500, height: 400 });
+    // Muy pequeña: a 5x sigue dentro del escenario, sin desplazamiento.
     expect(clampPan({ scale: 5, x: 50, y: 50 }, TINY)).toEqual({ scale: 5, x: 0, y: 0 });
   });
 
   test('tope por eje independiente con foto ancha y baja', () => {
-    expect(zoomStageSize(WIDE_LOW.fit, 2, WIDE_LOW.max)).toEqual({ width: 960, height: 400 });
     // Ancho topado (1872 - 960)/2 = 456; alto completo, sin desplazamiento.
     expect(clampPan({ scale: 2, x: 500, y: 50 }, WIDE_LOW)).toEqual({ scale: 2, x: 456, y: 0 });
     expect(clampPan({ scale: 2, x: -500, y: -50 }, WIDE_LOW)).toEqual({ scale: 2, x: -456, y: 0 });
   });
 
-  test('el punto bajo el puntero no se mueve al crecer el escenario', () => {
-    // Vertical 252×560: de 2x a 3x el escenario crece de 504 a 756 de ancho.
-    const before = zoomStageSize(VERTICAL.fit, 2, VERTICAL.max);
-    const after = zoomStageSize(VERTICAL.fit, 3, VERTICAL.max);
-    expect(after.width).toBeGreaterThan(before.width);
-    expect(after.height).toBe(before.height);
+  test('el punto bajo el puntero no se mueve al crecer la foto', () => {
     const point = { x: 0, y: 50 };
     const start: ZoomState = { scale: 2, x: 0, y: 0 };
     const next = zoomAt(start, 3, point, VERTICAL);
     expect(next).toEqual({ scale: 3, x: 0, y: -25 });
     expect(underPointer(next, point).y).toBeCloseTo(underPointer(start, point).y);
 
-    // Pequeña 200×150: de 4x a 5x el escenario crece de 800 a 960 de ancho.
-    const smallBefore = zoomStageSize(SMALL.fit, 4, SMALL.max);
-    const smallAfter = zoomStageSize(SMALL.fit, 5, SMALL.max);
-    expect(smallAfter.width).toBeGreaterThan(smallBefore.width);
     const p = { x: 50, y: 20 };
     const smallStart: ZoomState = { scale: 4, x: 0, y: 0 };
     const smallNext = zoomAt(smallStart, 5, p, SMALL);
@@ -267,29 +255,35 @@ describe('zoom del visor: escenario separado de la foto ajustada', () => {
     expect(underPointer(smallNext, p).x).toBeCloseTo(underPointer(smallStart, p).x);
     expect(underPointer(smallNext, p).y).toBeCloseTo(underPointer(smallStart, p).y);
 
-    // El centro del escenario no se mueve: sin punto, el desplazamiento es 0.
+    // Sin punto (botones), el zoom va al centro: no mueve la foto.
     expect(zoomAt(identityZoom(), 2.5, null, VERTICAL)).toEqual({ scale: 2.5, x: 0, y: 0 });
   });
 
   test('cambiar el tamaño de la ventana recalcula los topes con zoom activo', () => {
     const active: ZoomState = { scale: 3, x: 0, y: 500 };
     expect(clampPan(active, VERTICAL)).toEqual({ scale: 3, x: 0, y: 500 });
-    // Ventana más baja: la foto se ajusta a 126×280, máximo 640×280.
+    // Ventana más baja: la foto se ajusta a 126×280, escenario fijo 640×280.
     const resized: ZoomFrame = {
       fit: { width: 126, height: 280 },
       max: { width: 640, height: 280 },
     };
-    expect(zoomStageSize(resized.fit, 3, resized.max)).toEqual({ width: 378, height: 280 });
     expect(clampPan(active, resized)).toEqual({ scale: 3, x: 0, y: 280 });
     // Si el desplazamiento cabe en los topes nuevos, se conserva.
     expect(clampPan({ scale: 3, x: 0, y: 120 }, resized)).toEqual({ scale: 3, x: 0, y: 120 });
   });
 
-  test('a 1x el escenario es la foto ajustada y no hay desplazamiento', () => {
+  test('a 1x no hay desplazamiento y la interpolación conserva los extremos', () => {
     for (const frame of [FRAME, VERTICAL, SMALL, TINY, HORIZONTAL, WIDE_LOW]) {
-      expect(zoomStageSize(frame.fit, 1, frame.max)).toEqual(frame.fit);
       expect(clampPan({ scale: 1, x: 99, y: -99 }, frame)).toEqual({ scale: 1, x: 0, y: 0 });
     }
+    expect(ZOOM_TRANSITION_MS).toBe(200);
+    const to: ZoomState = { scale: 2.5, x: -150, y: 90 };
+    expect(interpolateZoom(identityZoom(), to, 0)).toEqual(identityZoom());
+    expect(interpolateZoom(identityZoom(), to, 1)).toEqual(to);
+    const mid = interpolateZoom(identityZoom(), to, 0.5);
+    expect(mid.scale).toBeCloseTo(1.75);
+    expect(mid.x).toBeCloseTo(-75);
+    expect(mid.y).toBeCloseTo(45);
   });
 });
 
@@ -338,21 +332,23 @@ describe('zoom del visor: reactividad real de Svelte en setFrame', () => {
 });
 
 describe('zoom del visor: integración en la interfaz', () => {
-  test('MediaViewer crece el escenario centrado y fija pie, botones y ×', () => {
+  test('MediaViewer fija el escenario disponible y deja pie, botones y × fuera', () => {
     const viewer = read('src/components/whatsapp/conversation/MediaViewer.svelte');
     expect(viewer).toContain("from '../../../scripts/viewer-zoom-state.svelte'");
     expect(viewer).toContain("from '../../../scripts/viewer-zoom-input'");
-    expect(viewer).toContain('zoomStageSize');
+    expect(viewer).not.toContain('zoomStageSize');
     expect(viewer).toContain('VIEWER_MAX_WIDTH_RATIO');
     expect(viewer).toContain('VIEWER_MAX_HEIGHT_RATIO');
-    expect(viewer).toContain('zoomStageSize(fit, zoom.scale, maxSize)');
+    expect(viewer).toContain('const stageSize = $derived(fit ? maxSize : null);');
     expect(viewer).toContain('zoom.setFrame({');
     expect(viewer).toContain('use:viewerZoomInput={viewerZoomArgs}');
     expect(viewer).toContain('const viewerZoomArgs = $derived({ zoom, source: mediaUi.viewer });');
     expect(viewer).toContain('data-viewer-stage="true"');
     expect(viewer).toContain('data-zoom-scale={zoom.scale}');
     expect(viewer).toContain('transform: ${zoom.transform}');
-    expect(viewer).toContain('absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2');
+    expect(viewer).not.toContain('absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2');
+    expect(viewer).toContain('zoom.zoomBy(direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, null, true)');
+    expect(viewer).toContain('createViewerZoom({ reducedMotion })');
     expect(viewer).toContain('style={frameStyle}');
     expect(viewer).toContain('style={stageStyle}');
     expect(viewer).toContain('z-20');
@@ -368,6 +364,7 @@ describe('zoom del visor: integración en la interfaz', () => {
     expect(viewer).toContain("event.key === '-'");
     expect(viewer).toContain("event.key === '0'");
     expect(viewer).toContain('zoom.reset()');
+    expect(viewer).toContain('zoom.reset(true)');
     expect(viewer).toContain('!isVideo');
     expect(viewer).toContain('touch-none');
     expect(viewer).not.toContain('transition-transform');
@@ -395,7 +392,7 @@ describe('zoom del visor: integración en la interfaz', () => {
     expect(input).toContain('zoom.zoomBy');
     expect(input).toContain('zoom.panBy');
     expect(input).toContain('zoom.toggle');
-    expect(input).toContain('zoom.zoomFrom(gestureBase');
+    expect(input).toContain('zoom.zoomFrom(base, base.scale * scale, gesturePoint)');
     expect(input).toContain('update(next: ViewerZoomInput)');
     expect(input).toContain('cancelInteraction()');
   });

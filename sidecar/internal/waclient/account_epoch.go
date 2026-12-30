@@ -1,6 +1,10 @@
 package waclient
 
-import "errors"
+import (
+	"errors"
+
+	"whatsapp-app/sidecar/internal/backup"
+)
 
 // AccountEpoch belongs to the currently open account and is unavailable during logout.
 func (c *Client) AccountEpoch() (string, error) {
@@ -12,5 +16,12 @@ func (c *Client) AccountEpoch() (string, error) {
 	if ctx.Err() != nil || c.chats == nil {
 		return "", errors.New("operation unavailable")
 	}
-	return c.chats.AccountEpoch()
+	epoch, err := c.chats.AccountEpoch()
+	if err != nil {
+		return "", err
+	}
+	if c.dataDir != "" {
+		_ = backup.MarkAccount(c.dataDir, epoch)
+	}
+	return epoch, nil
 }

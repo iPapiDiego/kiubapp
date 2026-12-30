@@ -6,6 +6,7 @@ import { compileComponent, settle } from '../svelte-script-harness';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const CLIENT = pathToFileURL(resolve(ROOT, 'node_modules/svelte/src/internal/client/index.js')).href;
+const CHATS_LOGIC = pathToFileURL(resolve(ROOT, 'src/scripts/chats-logic.ts')).href;
 const dataUrl = (source: string): string =>
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
 
@@ -17,6 +18,9 @@ const documentTarget = Object.assign(new EventTarget(), {
   querySelector: () => null,
 });
 Object.assign(globalThis, { window: windowTarget, document: documentTarget, HTMLElement: class {} });
+Object.assign(globalThis, {
+  requestAnimationFrame: (callback: (time: number) => void) => { callback(0); return 0; },
+});
 
 const storeSource = `
   let state = $state({
@@ -75,6 +79,7 @@ const STUBS: Record<string, string> = {
   '../../scripts/background-saver': dataUrl('export function startVisibleClock() { return () => {}; }'),
   '../../scripts/linux-lite': dataUrl('export const isLinux = () => false; export const perFrame = (fn) => () => {};'),
   '../../scripts/chats-logic': dataUrl(`
+    export { observeVirtualViewport } from '${CHATS_LOGIC}';
     export const CHAT_OVERSCAN = 5; export const SEARCH_DEBOUNCE_MS = 150;
     export const applyChatsView = (chats) => chats;
     export const computeVirtualWindow = ({ count, rowHeight }) => ({ start: 0, end: count, totalHeight: count * rowHeight, offsetTop: 0 });
@@ -90,8 +95,10 @@ const STUBS: Record<string, string> = {
   '../../scripts/contact-matches': dataUrl('export function matchContacts() { return []; }'),
   '../../scripts/menu-navigation': dataUrl('export const MENU_ITEM_STATE = ""; export function menuPointerFocus() {}'),
   '../../scripts/list-motion': dataUrl('export function pillGlide() {} export function rowMotion() {}'),
+  '../../scripts/new-chat-logic': dataUrl('export function shouldDismissNewChat(kind, value) { return kind === "open" ? Boolean(value) : value === "archived"; }'),
   './ChatRow.svelte': COMPONENT,
   './ArchivedPane.svelte': COMPONENT,
+  './NewChatPane.svelte': COMPONENT,
   './ChatMenuHost.svelte': COMPONENT,
   './ContactResults.svelte': COMPONENT,
   './HistoryBanner.svelte': COMPONENT,

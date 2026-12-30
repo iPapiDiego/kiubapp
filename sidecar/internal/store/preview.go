@@ -9,11 +9,21 @@ import (
 const (
 	// StalePreview es la etiqueta genérica guardada por versiones anteriores.
 	StalePreview = "Mensaje"
+	// LegacyUnsupportedPreview es la frase que guardaban versiones anteriores.
+	LegacyUnsupportedPreview = "Mensaje no compatible"
 	// UnsupportedPreview se muestra cuando el mensaje guardado no tiene un tipo reconocible.
-	UnsupportedPreview = "Mensaje no compatible"
+	UnsupportedPreview = "Ábrelo en tu teléfono para verlo"
 	// ViewOncePreview identifica un «ver una vez» sin contenido en este equipo.
 	ViewOncePreview = "Visualización única"
 )
+
+// DisplayPreview traduce la frase antigua sin tocar la base de datos.
+func DisplayPreview(preview string) string {
+	if preview == LegacyUnsupportedPreview {
+		return UnsupportedPreview
+	}
+	return preview
+}
 
 func shortPreview(text string) string {
 	r := []rune(strings.TrimSpace(text))
@@ -119,6 +129,9 @@ func PreviewMessage(m Message) string {
 	if m.Kind == "deleted" {
 		return "Mensaje eliminado"
 	}
+	if m.ViewOnce {
+		return ViewOncePreview
+	}
 	if m.Text != nil {
 		if text := shortPreview(*m.Text); text != "" {
 			return text
@@ -131,9 +144,6 @@ func PreviewMessage(m Message) string {
 	}
 	if text := richPreviewText(&m); text != "" {
 		return shortPreview(text)
-	}
-	if m.Kind == "unsupported" && m.ViewOnce {
-		return ViewOncePreview
 	}
 	return KindLabel(m.Kind)
 }

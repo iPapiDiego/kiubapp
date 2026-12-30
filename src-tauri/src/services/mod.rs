@@ -2,9 +2,12 @@
 
 pub mod attachment_crypto;
 pub mod cache;
+pub mod chat_backup;
 pub mod drafts;
 pub mod failed_attachments;
 pub mod failed_epochs;
+pub mod failure_report;
+pub mod failure_report_store;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub mod fluidity;
 pub mod graphics;

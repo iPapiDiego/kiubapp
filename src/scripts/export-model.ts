@@ -75,7 +75,7 @@ export const EXPORT_KIND_LABEL: Record<MessageKind, string> = {
   newsletter_invite: 'Invitación a canal',
   event: 'Evento',
   deleted: 'Mensaje eliminado',
-  unsupported: 'Mensaje no compatible',
+  unsupported: 'Ábrelo en tu teléfono para verlo',
   waiting: WAITING_PREVIEW_TEXT,
   system: SYSTEM_FALLBACK_LABEL,
 };
@@ -111,7 +111,7 @@ export function exportMediaLine(message: Message): string | null {
   if (message.kind === 'text' || message.kind === 'system') return null;
   if (message.kind === 'deleted') return 'Mensaje eliminado';
   if (message.kind === 'unsupported') {
-    return message.view_once ? 'Mensaje para ver una sola vez' : 'Mensaje no compatible';
+    return message.view_once ? 'Mensaje para ver una sola vez' : 'Ábrelo en tu teléfono para verlo';
   }
   const label = EXPORT_KIND_LABEL[message.kind] ?? 'Mensaje';
   let name = fileName(message);

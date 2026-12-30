@@ -21,9 +21,32 @@ pub(super) struct StorageControl {
 
 impl StorageControl {
     pub(super) fn publish(&self, host: &dyn SupervisorHost, phase: &str, code: Option<&str>) {
+        self.publish_value(host, phase, code, None);
+    }
+    pub(super) fn publish_restore(
+        &self,
+        host: &dyn SupervisorHost,
+        phase: &str,
+        restore: Option<&str>,
+    ) {
+        self.publish_value(host, phase, None, restore);
+    }
+    fn publish_value(
+        &self,
+        host: &dyn SupervisorHost,
+        phase: &str,
+        code: Option<&str>,
+        restore: Option<&str>,
+    ) {
+        if matches!(phase, "error" | "key_error") {
+            crate::services::failure_report::record(code.unwrap_or("other"));
+        }
         let value = match code {
             Some(code) => json!({"phase": phase, "code": code}),
-            None => json!({"phase": phase}),
+            None => match restore {
+                Some(restore) => json!({"phase": phase, "restore": restore}),
+                None => json!({"phase": phase}),
+            },
         };
         {
             let generation = match self.generation.lock() {

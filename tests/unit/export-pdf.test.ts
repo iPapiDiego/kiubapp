@@ -183,7 +183,7 @@ describe('modelo de exportación a PDF', () => {
     expect(byId('ubi').mediaLine).toBe('Ubicación');
     expect(byId('del').mediaLine).toBe('Mensaje eliminado');
     expect(byId('del').edited).toBe(false);
-    expect(byId('uns').mediaLine).toBe('Mensaje no compatible');
+    expect(byId('uns').mediaLine).toBe('Ábrelo en tu teléfono para verlo');
     // Los mensajes para ver una sola vez nunca se incluyen.
     expect(entries.some((entry) => entry.id === 'vista' || entry.id === 'vista2')).toBe(false);
     expect(doc.count).toBe(11);

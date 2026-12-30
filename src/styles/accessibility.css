@@ -1,0 +1,95 @@
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-window-o: 96%;
+    --glass-rail-o: 94%;
+    --glass-panel-o: 96%;
+    --glass-main-o: 92%;
+    --glass-float-o: 98%;
+    --glass-field-o: 96%;
+    --glass-row-o: 100%;
+    --glass-card-o: 96%;
+    --glass-bubble-in-o: 96%;
+    --glass-bubble-out-o: 94%;
+    --glass-blur-window: 0px;
+    --glass-blur-float: 0px;
+    --glass-blur-menu: 0px;
+    --glass-blur-bar: 0px;
+  }
+  html.platform-macos .prism-backdrop {
+    opacity: 1;
+  }
+  html[data-window-backdrop='desktop'] {
+    background-color: var(--window-fallback, #0f1510);
+  }
+  html[data-window-backdrop='desktop'] :is(
+    .glass-window,
+    .glass-float,
+    .glass-field,
+    .glass-card,
+    .glass-button,
+    .glass-chip,
+    .glass-row-active,
+    .glass-bubble-in,
+    .glass-bubble-out
+  ) {
+    background-color: color-mix(
+      in srgb,
+      var(--window-fallback, #0f1510) 94%,
+      var(--color-surface-container-high)
+    );
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+    background-image: none;
+  }
+  html[data-window-backdrop='desktop'].platform-macos .glass-window {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass-tint {
+    background-color: color-mix(in srgb, var(--glass-base) 96%, transparent);
+  }
+}
+
+html[data-glass='satin'] {
+  --glass-window-o: 45%;
+  --glass-rail-o: 42%;
+  --glass-panel-o: 46%;
+  --glass-main-o: 35%;
+  --glass-float-o: 82%;
+  --glass-field-o: 75%;
+  --glass-field-focus-o: 92%;
+  --glass-row-o: 88%;
+  --glass-card-o: 75%;
+  --glass-bubble-in-o: 84%;
+  --glass-bubble-out-o: 88%;
+  --glass-blur-window: 18px;
+  --glass-blur-float: 14px;
+  --glass-blur-menu: 16px;
+}
+html[data-glass='arctic'] {
+  --glass-window-o: 16%;
+  --glass-rail-o: 12%;
+  --glass-panel-o: 16%;
+  --glass-main-o: 6%;
+  --glass-float-o: 42%;
+  --glass-field-o: 34%;
+  --glass-field-focus-o: 60%;
+  --glass-row-o: 55%;
+  --glass-card-o: 38%;
+  --glass-bubble-in-o: 46%;
+  --glass-bubble-out-o: 54%;
+  --glass-blur-window: 48px;
+  --glass-blur-float: 32px;
+  --glass-blur-menu: 40px;
+}
+html[data-specular='off'] {
+  --glass-border-o: 0%;
+  --glass-ring-o: 0%;
+  --glass-divider-o: 0%;
+  --glass-highlight: none;
+  --glass-shadow-soft: 0 1px 2px color-mix(in srgb, var(--color-shadow) 8%, transparent);
+  --glass-shadow-float: 0 8px 24px color-mix(in srgb, var(--color-shadow) 12%, transparent);
+}

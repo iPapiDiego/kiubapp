@@ -1,19 +1,26 @@
 //! Aparta las bases cifradas y sus auxiliares a una carpeta privada sin borrar nada.
 use std::{
-    ffi::OsString,
+    ffi::{CString, OsString},
     fs, io,
-    os::unix::fs::{DirBuilderExt, PermissionsExt},
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{DirBuilderExt, PermissionsExt},
+    },
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 fn is_database_file(name: &str) -> bool {
-    ["session.db", "chats.db"].iter().any(|base| {
-        name == *base
-            || name
-                .strip_prefix(base)
-                .is_some_and(|rest| rest.starts_with('-') || rest.starts_with('.'))
-    })
+    name == "copia"
+        || name == "cuenta-actual"
+        || name == "data-generation"
+        || name.starts_with("antes-de-restaurar-")
+        || ["session.db", "chats.db"].iter().any(|base| {
+            name == *base
+                || name
+                    .strip_prefix(base)
+                    .is_some_and(|rest| rest.starts_with('-') || rest.starts_with('.'))
+        })
 }
 
 fn collect(data_dir: &Path) -> io::Result<Vec<OsString>> {
@@ -35,6 +42,51 @@ fn private_dir(path: &Path) -> io::Result<()> {
         return Err(error);
     }
     Ok(())
+}
+
+/// Renombra sin reemplazar una entrada existente, incluso si aparece durante la operación.
+pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+    let raw_from =
+        CString::new(from.as_os_str().as_bytes()).map_err(|_| io::ErrorKind::InvalidInput)?;
+    let raw_to =
+        CString::new(to.as_os_str().as_bytes()).map_err(|_| io::ErrorKind::InvalidInput)?;
+    // SAFETY: ambos nombres son cadenas terminadas; el sistema no sigue el enlace final.
+    #[cfg(target_os = "macos")]
+    let result = unsafe { libc::renamex_np(raw_from.as_ptr(), raw_to.as_ptr(), libc::RENAME_EXCL) };
+    #[cfg(target_os = "linux")]
+    let result = unsafe {
+        libc::renameat2(
+            libc::AT_FDCWD,
+            raw_from.as_ptr(),
+            libc::AT_FDCWD,
+            raw_to.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    };
+    let result = if result == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    };
+    finish_rename(from, to, result)
+}
+
+/// Respaldo equivalente al sidecar si el sistema de archivos no admite renombrado exclusivo.
+fn finish_rename(from: &Path, to: &Path, result: io::Result<()>) -> io::Result<()> {
+    let Err(error) = result else {
+        return Ok(());
+    };
+    if !matches!(
+        error.raw_os_error(),
+        Some(libc::EINVAL | libc::ENOSYS | libc::ENOTSUP)
+    ) {
+        return Err(error);
+    }
+    match fs::symlink_metadata(to) {
+        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => fs::rename(from, to),
+        Err(error) => Err(error),
+    }
 }
 
 /// Prefijo de la carpeta de un apartado en curso.
@@ -186,7 +238,7 @@ pub fn finish_pending(
 
 /// Mueve `session.db`, `chats.db` y sus auxiliares a `data_dir/sin-clave-<stamp>` (0700).
 pub fn move_aside(data_dir: &Path, stamp: &str) -> io::Result<PathBuf> {
-    move_aside_with(data_dir, stamp, &mut |from, to| fs::rename(from, to))
+    move_aside_with(data_dir, stamp, &mut rename_no_replace)
 }
 
 /// Igual que [`move_aside`], con el renombrado inyectable para pruebas y sin pisar nada.
@@ -242,3 +294,7 @@ fn format_utc(secs: i64) -> String {
 #[cfg(test)]
 #[path = "storage_reset_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "storage_reset_fallback_tests.rs"]
+mod fallback_tests;

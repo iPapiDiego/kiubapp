@@ -22,27 +22,31 @@
     </div>
     <ul class="settings-rows">
       {#each KINDS as kind (kind.id)}
-        <li class="flex flex-wrap items-center justify-between gap-gutter-md py-gutter-md">
-          <label class="flex min-h-11 min-w-0 cursor-pointer items-center gap-gutter-md">
-            <input type="checkbox" class="h-5 w-5 shrink-0 accent-primary" checked={details[kind.id].enabled}
-              onchange={(e) => update(kind.id, { enabled: e.currentTarget.checked })} />
+        <li class="settings-row py-gutter-md">
+          <label class="flex min-h-11 min-w-0 flex-1 basis-52 cursor-pointer items-center gap-gutter-md">
+            <span class="settings-check">
+              <input type="checkbox" class="settings-checkbox" checked={details[kind.id].enabled}
+                onchange={(e) => update(kind.id, { enabled: e.currentTarget.checked })} />
+              <span class="settings-check-mark" aria-hidden="true"></span>
+            </span>
             <span class="min-w-0">
               <span class="block font-title text-title-md text-on-surface">{kind.label}</span>
               <span class="block text-body-sm text-on-surface-variant">{kind.hint}</span>
             </span>
           </label>
           {#if details[kind.id].enabled}
-            <div class="flex min-w-0 flex-wrap items-center gap-gutter-sm">
+            <div class="settings-row-controls flex min-w-0 flex-wrap items-center justify-end gap-gutter-sm">
               {#if kind.id === 'groups'}
-                <select aria-label="Qué avisa en grupos"
-                  class="min-h-11 rounded-lg border border-outline-variant bg-surface-container px-gutter-sm
-                    text-label-lg text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
-                  value={details.groupsMentionsOnly ? 'mentions' : 'all'}
-                  onchange={(e) => void detailsStore.save(
-                    { ...details, groupsMentionsOnly: e.currentTarget.value === 'mentions' })}>
-                  <option value="all">Todos los mensajes</option>
-                  <option value="mentions">Solo menciones y respuestas</option>
-                </select>
+                <span class="glass-select-wrap min-w-0 max-w-full">
+                  <select aria-label="Qué avisa en grupos"
+                    class="glass-field settings-control settings-select text-label-lg text-on-surface"
+                    value={details.groupsMentionsOnly ? 'mentions' : 'all'}
+                    onchange={(e) => void detailsStore.save(
+                      { ...details, groupsMentionsOnly: e.currentTarget.value === 'mentions' })}>
+                    <option value="all">Todos los mensajes</option>
+                    <option value="mentions">Solo menciones y respuestas</option>
+                  </select>
+                </span>
               {/if}
               <SoundSelect kind={kind.id} label={kind.label} value={details[kind.id].sound}
                 onchange={(sound) => update(kind.id, { sound })} />
@@ -58,8 +62,7 @@
           <div class="flex items-center justify-between gap-gutter-md">
             <span class="min-w-0 truncate text-body-md text-on-surface">{sound.label}</span>
             <button type="button" aria-label="Quitar el sonido {sound.label}"
-              class="min-h-11 rounded-lg border border-outline-variant px-4 text-label-lg text-on-surface
-                hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary"
+              class="glass-field settings-control text-label-lg text-on-surface"
               onclick={() => void detailsStore.removeSound(sound.id)}>Quitar</button>
           </div>
         {/each}

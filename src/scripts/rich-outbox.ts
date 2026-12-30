@@ -5,6 +5,7 @@
  */
 import { createSendQueue } from './conversation-send-queue';
 import { releaseSend } from './undo-send';
+import { waitForPendingLinkSend } from './link-preview-session';
 
 export class RichOutbox {
   private queue = createSendQueue();
@@ -34,6 +35,8 @@ export class RichOutbox {
       } catch {
         // Un envío retenido que falle no bloquea el nuevo.
       }
+      const wait = waitForPendingLinkSend(jid);
+      if (wait) await wait;
       if (generation !== this.generation) return null;
       let result: T;
       try {

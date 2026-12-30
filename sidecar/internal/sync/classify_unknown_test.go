@@ -61,7 +61,7 @@ func TestUnknownWithContextIsStoredAndCounted(t *testing.T) {
 		t.Fatalf("unknown message not counted: %+v, %v", chat, err)
 	}
 	stored, err := s.GetMessage(group.String(), "mystery")
-	if err != nil || stored.Kind != "unsupported" {
+	if err != nil || stored.Kind != "unsupported" || stored.Text != nil || stored.Caption != nil {
 		t.Fatalf("unknown message not stored: %+v, %v", stored, err)
 	}
 	e.Handle(&events.Message{Info: info("text", 200), Message: &waE2E.Message{Conversation: proto.String("mira"), MessageContextInfo: &waE2E.MessageContextInfo{}, SenderKeyDistributionMessage: &waE2E.SenderKeyDistributionMessage{}}})

@@ -1,33 +1,25 @@
 import { waSetActiveChat } from '../lib/tauri/notifications';
 import { waSetTyping } from '../lib/tauri/wa';
 import * as waTauri from '../lib/tauri/wa';
-import type {
-  ChatPresenceState, Message, PinnedMessage, PresenceEvent,
-} from '../types/wa';
+import type { ChatPresenceState, Message, PinnedMessage, PresenceEvent } from '../types/wa';
 import { onAccountChange } from './account-reset';
 import { applyDeletion } from './action-rules';
-import { rejectedAttachmentsNotice } from './attachment-errors';
 import { clearChatCalls } from './chat-calls';
 import {
-  activatePanel, activePanel, onActivePanelChange, onPanelChange, onPanelsReset, panelSelection,
-  resetConversationPanels, selectConversation, singlePanelOpen, type ChatSelection, type PanelSide,
+  onActivePanelChange, onPanelChange, onPanelsReset, panelSelection,
+  resetConversationPanels, selectConversation, type ChatSelection, type PanelSide,
 } from './conversation-bus';
-import {
-  startConversationCacheEvents, trimWhileSaving, type ConversationCache,
-} from './conversation-cache';
+import { startConversationCacheEvents, trimWhileSaving, type ConversationCache } from './conversation-cache';
 import type { createConversationDrafts } from './conversation-drafts';
 import { startConversationEvents } from './conversation-events';
 import { applySilentIncoming, isSilentKind } from './conversation-silent';
 import { clearHeights } from './conversation-heights';
 import { receiveInWindow } from './conversation-history';
-import {
-  applyReactionEvent, applyStatusEvent, atConversationBottom, chatViewHidden, isReadOnlyKind,
-  presenceFromEvent, upsertMessage,
-} from './conversation-logic';
+import { applyReactionEvent, applyStatusEvent, atConversationBottom, isReadOnlyKind, presenceFromEvent, upsertMessage } from './conversation-logic';
 import { clearChatMediaCaches, clearStickerCache } from './conversation-media';
 import { isClearedByChatEvent, withoutClearedMessages } from './chat-cleared';
 import { uploads, type createMediaCommands } from './conversation-media-actions';
-import { clearDropped, mediaUi, startMediaEvents } from './conversation-media-state.svelte';
+import { clearDropped, mediaUi } from './conversation-media-state.svelte';
 import type { OlderPhase } from './conversation-older';
 import type { ConversationOutbox } from './conversation-outbox';
 import type { createFailedAttachmentUi } from './failed-attachment-ui';
@@ -37,8 +29,8 @@ import { startPresence } from './presence';
 import { dropSends } from './undo-send';
 import { watchPendingRead } from './conversation-read-watch';
 import type { createReactions } from './conversation-reactions';
-import { SPLIT_WRITE } from './split-flags';
 import { createSplitPanelMode, type SplitPanelModeDriver } from './split-panel-mode';
+import { activeLivePanel, startGlobalMedia, type LivePanel } from './conversation-lifecycle-media';
 /** Estado y colaboradores del controlador que usa su ciclo de vida. */
 export interface ConversationLifecycleHost {
   native: boolean;
@@ -73,7 +65,6 @@ export interface ConversationLifecycleHost {
   isActive(): boolean;
   isLastPanel(): boolean;
 }
-interface LivePanel { side: PanelSide; host: ConversationLifecycleHost }
 const livePanels = new Set<LivePanel>();
 let stopPresenceAll: (() => void) | null = null;
 let stopMediaAll: (() => void) | null = null;
@@ -82,8 +73,7 @@ let stopCacheEvents: (() => void) | null = null;
 let stopDroppedListener: (() => void) | null = null;
 let stopSplitPanels: (() => void) | null = null;
 let splitModeDriver: SplitPanelModeDriver | null = null;
-let shellLocked = typeof document !== 'undefined'
-  && document.documentElement?.dataset?.locked === 'true';
+let shellLocked = typeof document !== 'undefined' && document.documentElement?.dataset?.locked === 'true';
 const handledUnlockEvents = new WeakSet<object>();
 const startedDrafts = new WeakSet<object>();
 const handledLockEvents = new WeakSet<object>();
@@ -98,103 +88,10 @@ export function otherPanelHasChat(side: PanelSide): boolean {
   return false;
 }
 
-function canDropFor(panel: LivePanel): boolean {
-  if (!SPLIT_WRITE && panel.side === 'right') return false;
-  const chat = panel.host.chat;
-  return !!chat && panel.host.painted && !panel.host.locked
-    && !isReadOnlyKind(chat.kind) && !chatViewHidden();
-}
-
-function activeLivePanel(): LivePanel | null {
-  for (const panel of livePanels) if (panel.side === activePanel()) return panel;
-  return livePanels.values().next().value ?? null;
-}
-
 /** Vuelve a informar al panel activo (el lote de adjuntos cambió de estado). */
 export function reportActiveChatNow(): void {
-  const panel = activeLivePanel();
+  const panel = activeLivePanel(livePanels);
   if (panel) panel.host.reportActiveChat();
-}
-
-function notifyRejected(host: ConversationLifecycleHost, rejected: unknown[], selected: number): void {
-  const notice = rejectedAttachmentsNotice(rejected as never, selected);
-  if (notice) host.setActionError(notice);
-}
-
-function panelAtPoint(x: number, y: number) {
-  for (const panel of livePanels) {
-    const chat = panel.host.chat;
-    if (!chat) continue;
-    const root = panel.host.root?.() as (ParentNode & {
-      hidden?: boolean;
-      getBoundingClientRect?: () => { left: number; right: number; top: number; bottom: number; width: number; height: number };
-    }) | null | undefined;
-    const rect = root?.getBoundingClientRect?.();
-    if (!rect || root?.hidden === true || rect.right <= rect.left || rect.bottom <= rect.top) continue;
-    if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
-      return { side: panel.side, chatJid: chat.jid, canDrop: canDropFor(panel) };
-    }
-  }
-  return null;
-}
-
-function dropRejectedNotice(reason: string): string {
-  if (reason === 'other_chat') {
-    return 'No se añadieron los archivos: hay adjuntos en espera del otro chat.';
-  }
-  if (reason === 'read_only') return 'Este panel no acepta archivos.';
-  return 'No se añadieron los archivos. Inténtalo de nuevo sobre el chat.';
-}
-
-function reportDropRejected(reason: string, chatJid: string | null): void {
-  let panel: LivePanel | null = null;
-  if (chatJid) {
-    for (const candidate of livePanels) {
-      if (candidate.host.chat?.jid === chatJid) { panel = candidate; break; }
-    }
-  }
-  panel ??= activeLivePanel();
-  panel?.host.setActionError(dropRejectedNotice(reason));
-}
-
-function startGlobalMedia(native: boolean): () => void {
-  return startMediaEvents(
-    native,
-    () => {
-      const panel = activeLivePanel();
-      return panel ? canDropFor(panel) : false;
-    },
-    () => activeLivePanel()?.host.chat?.jid ?? null,
-    (rejected, selected) => {
-      const panel = activeLivePanel();
-      if (panel) notifyRejected(panel.host, rejected, selected);
-    },
-    (jid) => {
-      const targetJid = jid ?? activeLivePanel()?.host.chat?.jid ?? null;
-      let found: LivePanel | null = null;
-      if (targetJid) {
-        for (const panel of livePanels) {
-          if (panel.host.chat?.jid === targetJid) { found = panel; break; }
-        }
-      } else {
-        found = activeLivePanel();
-      }
-      if (!found) return null;
-      const panel = found;
-      return {
-        canDrop: () => canDropFor(panel),
-        onRejected: (rejected: unknown[], selected: number) => notifyRejected(panel.host, rejected, selected),
-      };
-    },
-    {
-      singlePanel: () => singlePanelOpen(),
-      panelAt: (x, y) => panelAtPoint(x, y),
-      activate: (side) => activatePanel(side),
-      onDropRejected: (reason, chatJid) => reportDropRejected(reason, chatJid),
-      blocked: () => splitModeDriver?.blocked() === true,
-      onDragStart: () => splitModeDriver?.sync(),
-    },
-  );
 }
 
 function acquirePanel(panel: LivePanel): void {
@@ -227,7 +124,7 @@ function acquirePanel(panel: LivePanel): void {
     }
   }
   if (!stopPresenceAll) stopPresenceAll = startPresence();
-  if (!stopMediaAll) stopMediaAll = startGlobalMedia(panel.host.native);
+  if (!stopMediaAll) stopMediaAll = startGlobalMedia(panel.host.native, livePanels, () => splitModeDriver);
   if (!stopSaverAll) {
     const cache = panel.host.cache;
     stopSaverAll = trimWhileSaving(cache, () => {

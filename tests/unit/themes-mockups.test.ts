@@ -13,11 +13,13 @@ import {
   type ThemeId,
   type ThemePreference,
 } from '../../src/scripts/themes';
+import { expandedGlobalCss } from '../fixtures/expanded-global-css';
 
 const root = join(import.meta.dir, '../..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
 const initCode = read('public/theme-init.js');
-const globalCss = read('src/styles/global.css');
+const rawGlobalCss = read('src/styles/global.css');
+const globalCss = expandedGlobalCss();
 const appearance = read('src/components/whatsapp/settings/SettingsAppearance.astro');
 
 /** Temas nuevos creados a partir de los mockups de `mockup/theme/`. */
@@ -264,7 +266,7 @@ describe('fondo de escritorio y arranque sin parpadeo', () => {
       /html\[data-window-backdrop='desktop'\]\.platform-macos\s+\.glass-window\s*\{[^}]*brightness\(var\(--theme-glass-dim/,
     );
     expect(globalCss).toMatch(/prefers-reduced-transparency:\s*reduce[\s\S]*--window-fallback/);
-    expect(globalCss).not.toContain('html[data-theme=');
+    expect(rawGlobalCss).not.toContain('html[data-theme=');
   });
 });
 

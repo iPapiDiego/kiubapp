@@ -150,7 +150,7 @@ func TestBuildQuotedContextDegradesWithoutMediaData(t *testing.T) {
 		{"voz sin media", "voice", nil, nil, "🎤 Nota de voz"},
 		{"documento sin nombre", "document", &store.Media{MIME: "application/pdf"}, nil, "📄 Documento"},
 		{"sticker sin mime", "sticker", &store.Media{}, nil, "Sticker"},
-		{"tipo desconocido", "unsupported", nil, nil, "Mensaje no compatible"},
+		{"tipo desconocido", "unsupported", nil, nil, "Ábrelo en tu teléfono para verlo"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

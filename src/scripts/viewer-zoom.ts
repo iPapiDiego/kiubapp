@@ -30,8 +30,8 @@ export interface ZoomRect {
 
 /**
  * Geometría del visor: `fit` es la foto ajustada a la ventana (1x) y `max` es
- * el máximo del escenario (80vw × 70vh). El escenario visible es el resultado
- * de `zoomStageSize(fit, scale, max)`.
+ * el escenario fijo disponible (80vw × 70vh), donde se recorta la foto
+ * ampliada. El escenario no cambia con el zoom: solo se transforma la imagen.
  */
 export interface ZoomFrame {
   fit: ZoomSize;
@@ -44,6 +44,8 @@ export const MAX_ZOOM = 5;
 export const DOUBLE_CLICK_ZOOM = 2.5;
 /** Paso multiplicativo de botones y teclas + / -. */
 export const ZOOM_STEP = 1.5;
+/** Duración de la transición de botones, teclado, doble clic y restablecer. */
+export const ZOOM_TRANSITION_MS = 200;
 /** Sensibilidad de la rueda y del pellizco (escala exponencial por px). */
 export const WHEEL_ZOOM_SPEED = 0.002;
 const MIN_WHEEL_FACTOR = 0.5;
@@ -75,28 +77,15 @@ function safeSize(size: ZoomSize | undefined): ZoomSize {
 }
 
 /**
- * Tamaño visible del escenario: crece con la foto ampliada hasta el máximo del
- * visor, eje a eje. A 1x coincide con la foto ajustada (`fit`).
- */
-export function zoomStageSize(fit: ZoomSize, scale: number, max: ZoomSize): ZoomSize {
-  const s = clampScale(scale);
-  const photo = safeSize(fit);
-  const limit = safeSize(max);
-  return {
-    width: Math.min(photo.width * s, limit.width),
-    height: Math.min(photo.height * s, limit.height),
-  };
-}
-
-/**
  * Topes de desplazamiento por eje: `max(0, (foto * escala - escenario) / 2)`.
- * La foto ampliada cubre el escenario sin dejar huecos y nunca se pierde fuera
- * de la vista. A 1x el escenario es la foto y el centro es único.
+ * El escenario es el área fija disponible: si la foto ampliada no lo cubre se
+ * queda centrada (sin huecos que arrastrar) y si lo cubre se llega justo al
+ * borde. A 1x el centro es único.
  */
 export function clampPan(state: ZoomState, frame: ZoomFrame): ZoomState {
   const scale = clampScale(state.scale);
   const fit = safeSize(frame.fit);
-  const stage = zoomStageSize(fit, scale, frame.max);
+  const stage = safeSize(frame.max);
   const maxX = Math.max(0, (fit.width * scale - stage.width) / 2);
   const maxY = Math.max(0, (fit.height * scale - stage.height) / 2);
   const x = Number.isFinite(state.x) ? state.x : 0;
@@ -105,6 +94,16 @@ export function clampPan(state: ZoomState, frame: ZoomFrame): ZoomState {
     scale,
     x: clampOffset(x, maxX),
     y: clampOffset(y, maxY),
+  };
+}
+
+/** Interpola dos estados de zoom para la transición corta (0 = inicio, 1 = fin). */
+export function interpolateZoom(from: ZoomState, to: ZoomState, progress: number): ZoomState {
+  const t = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
+  return {
+    scale: clampScale(from.scale + (clampScale(to.scale) - clampScale(from.scale)) * t),
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t,
   };
 }
 

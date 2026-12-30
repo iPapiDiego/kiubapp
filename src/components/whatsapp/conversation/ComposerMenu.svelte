@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import { onMount, tick } from 'svelte';
   import { SEND_KINDS } from '../../../scripts/conversation-media';
   import type { ComposerMenuKind } from '../../../scripts/composer-types';
@@ -54,6 +55,7 @@
       const maxBottom = Math.max(margin, window.innerHeight - node.offsetHeight - margin);
       node.style.left = `${left}px`;
       node.style.bottom = `${Math.min(naturalBottom, maxBottom)}px`;
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place();
@@ -63,6 +65,7 @@
       destroy() {
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
+        removeMenuHole(node);
         node.remove();
       }
     };
@@ -108,6 +111,7 @@
   type="button"
   tabindex="-1"
   aria-label="Cerrar menú multimedia"
+  oncontextmenu={(event) => { event.preventDefault(); onclose(false); }}
   use:teleport
   class="fixed inset-0 z-20 cursor-default"
   onclick={() => onclose(false)}

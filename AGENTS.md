@@ -56,6 +56,7 @@ Espejo de `CLAUDE.md`. Reglas, stack y arquitectura del proyecto **KiubApp** (cl
 ## 6. Caché y Persistencia Local
 
 - **Sesión local**: almacenar los datos persistentes de la WebView/sesión de WhatsApp Web en el directorio privado de la app (`app_data_dir()` de Tauri), nunca dentro del repo ni en rutas públicas.
+- **Copia de chats**: la copia local vive en `wa/copia` y solo copia `chats.db` (nunca `session.db`); mientras exista `copia/restaurando.json` no se abre ni se crea ninguna base.
 - **Caché para máxima velocidad**:
   - Mantener caché HTTP/recursos de WebView en `app_cache_dir()` para acelerar arranques y recargas.
   - Usar caché ligera en memoria en Rust (con límite de tamaño y TTL) para estado/preferencias/metadatos frecuentes y evitar lecturas repetidas a disco.
@@ -117,30 +118,33 @@ whatsapp-app/
 ├── scripts/                    # build-macos.sh, build-sidecar.sh, check-version.sh, icons.ts
 │   ├── sounds/generate.ts      # Sintetiza los sonidos de aviso
 │   ├── linux/kiubapp.sh       # Instalar/actualizar/desinstalar en Linux (smoke.sh: arranque; test-update-helper*.sh: ayudante)
-│   └── release/                # latest-json.ts y third-party-licenses.ts
+│   ├── release/                # latest-json.ts y third-party-licenses.ts
+│   └── perf/                   # Medición de velocidad: interfaz sin ventana (run.ts) y arranque del sidecar
 ├── src/                        # Frontend (Astro + Tailwind + TypeScript/Svelte)
 │   ├── assets/                 # Imágenes/SVG procesados por Astro
 │   ├── data/                   # app-icons.json (generado por scripts/icons.ts)
 │   ├── components/
 │   │   ├── ui/                 # Botones, modales, inputs, PinPad, Toggle…
-│   │   └── whatsapp/           # Shell y secciones: chats, canales, communities, calls,
+│   │   └── whatsapp/           # Shell y secciones: chats, nuevo chat, canales, communities, calls,
 │   │                           # conversation, info, gallery, starred, status, profile, settings,
 │   │                           # command (paleta), export (PDF), presentation (modo presentación)
 │   ├── layouts/                # Layouts base de Astro
 │   ├── pages/                  # index.astro
 │   ├── scripts/                # Lógica cliente TS/Svelte (stores, secciones, temas, updater…)
 │   ├── lib/
-│   │   ├── tauri/              # Wrappers tipados de invoke/listen (app, wa, voice, updater…)
+│   │   ├── tauri/              # Wrappers tipados de invoke/listen (app, wa, voice, updater, chat-backup, failure-report, new-chat…)
 │   │   ├── platform.ts         # Detección y ajustes para Linux / macOS
 │   │   └── logger.ts           # Logging ligero sin datos sensibles
 │   ├── styles/
 │   │   ├── global.css          # Tailwind, tokens, cristal y reglas de diálogos
+│   │   ├── glass-menu.css      # Fórmula de menús, diálogos y capas flotantes
+│   │   ├── settings-controls.css # Controles compartidos de Ajustes
 │   │   ├── desktop-glass.css   # Cristal de los temas de escritorio
 │   │   ├── linux.css           # Fluidez y transparencia solo en Linux
 │   │   ├── app-text-scale.css  # Escala de texto y altura de filas
 │   │   ├── motion.css          # Animaciones del chat
 │   │   └── themes/             # 7 temas (light, dark, macos, oled…) y _template.css
-│   └── types/                  # Tipos TypeScript compartidos (wa, app, updater, voice…)
+│   └── types/                  # Tipos TypeScript compartidos (wa, app, updater, voice, chat-backup, failure-report, new-chat…)
 ├── tests/                      # Tests con `bun test`
 │   ├── unit/
 │   ├── integration/
@@ -149,10 +153,11 @@ whatsapp-app/
 │   ├── main.go
 │   └── internal/
 │       ├── protocol/           # Validación/parseo de órdenes y respuestas
-│       ├── waclient/           # Cliente WhatsApp: historial, medios, grupos, voz…
+│       ├── waclient/           # Cliente WhatsApp: historial, medios, grupos, voz, nuevo chat, copia…
 │       ├── store/              # SQLite privada: chats, mensajes, historial, búsquedas
 │       ├── sync/               # Sincronización de historial, comunidades y progreso
 │       ├── securedb/           # SQLite cifrado (Adiantum), claves y migración recuperable
+│       ├── backup/             # Copia y restauración de chats: Ensure, Restore, estado y limpieza
 │       ├── linkpreview/        # Vista previa de enlaces: red segura, extracción y caché
 │       ├── vcard/              # Tarjetas de contacto: construcción escapada y lectura acotada
 │       └── media/              # Caché LRU de 10 GiB, miniaturas, stickers y foto de estado
@@ -166,9 +171,9 @@ whatsapp-app/
         ├── main.rs
         ├── lib.rs              # Builder, plugins, setup, UpdaterService y handlers
         ├── commands/           # #[tauri::command]: app, storage, wa*, voice, lock,
-        │                       # notifications, shell, updater…
+        │                       # notifications, shell, updater, chat_backup, failure_report…
         ├── services/           # cache, wa_bridge*, notifications*, lock/, updater/,
-        │                       # voice/, session, tray, navigation, window
+        │                       # voice/, session, tray, navigation, window, chat_backup, failure_report…
         ├── platform/           # Código por SO (macos.rs, linux.rs, voice_permission.rs)
         └── utils/              # Utilidades y errores tipados (error.rs)
 ```

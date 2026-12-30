@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { expandedGlobalCss } from '../fixtures/expanded-global-css';
 
 const root = join(import.meta.dir, '../..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
@@ -21,7 +22,7 @@ const SYSTEM_STACK =
 
 describe('tipografía unificada del sistema', () => {
   test('un único token --font-app y todos los alias apuntan a él', () => {
-    const css = read('src/styles/global.css');
+    const css = expandedGlobalCss();
     const theme = css.slice(css.indexOf('@theme static'), css.indexOf('}\n\n@layer base'));
     expect(theme).toContain(`--font-app: ${SYSTEM_STACK};`);
     for (const token of [

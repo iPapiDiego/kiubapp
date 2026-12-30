@@ -95,8 +95,23 @@ html[data-theme="cristal-puro"] {
   --theme-glass-field-c: #32373d;
   --theme-glass-field-o: 55%;
   --theme-glass-field-focus-o: 65%;
-  --theme-glass-menu-c: #1d2228;
-  --theme-glass-menu-o: 96%;
+  --theme-glass-menu-o: 28%;
+  --theme-glass-menu-dense-o: 95%;
+  --theme-glass-menu-end-o: 15%;
+  --theme-glass-menu-base: var(--window-veil-color, var(--window-fallback));
+  --theme-glass-menu-tone-mix: 0%;
+  --theme-glass-menu-lift-o: 40%;
+  --theme-glass-menu-veil: color-mix(in srgb, #000000 calc(var(--desktop-dense) * 75%), rgb(255 255 255 / 14%));
+  --theme-glass-dialog-o: 92%;
+  --theme-glass-menu-text: #ffffff;
+  --theme-glass-menu-muted: #fafafa;
+  --theme-glass-menu-primary: color-mix(in srgb, var(--color-primary) 50%, #ffffff);
+  --theme-glass-menu-active: var(--color-primary-container);
+  --theme-glass-menu-error: #fff7f7;
+  --theme-glass-menu-error-icon: #ffc4bc;
+  --theme-glass-menu-danger-focus-bg: #68262c;
+  --theme-glass-menu-border: rgb(255 255 255 / 15%);
+  --theme-glass-menu-shadow: var(--cp-shadow-xl);
   --theme-glass-row-c: #254541;
   --theme-glass-row-o: 55%;
   --theme-glass-card-c: #272c32;
@@ -135,6 +150,10 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root {
   --cp-line-10: rgb(255 255 255 / 10%);
   --cp-line-15: rgb(255 255 255 / 15%);
   --cp-mint: #21c063;
+  /* La burbuja recibida; los menús leen los mismos tres valores. */
+  --theme-glass-bubble-in-c: var(--cp-10);
+  --theme-glass-bubble-in-border: var(--cp-line-10);
+  --theme-glass-bubble-in-shadow: var(--cp-shadow-lg);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-puro'].platform-macos {
   --window-veil-color: #000000;
@@ -230,9 +249,8 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.g
   color: var(--color-on-surface);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-in {
-  --theme-glass-bubble-in-c: var(--cp-10);
-  border: 1px solid var(--cp-line-10);
-  box-shadow: var(--cp-shadow-lg);
+  border: 1px solid var(--theme-glass-bubble-in-border);
+  box-shadow: var(--theme-glass-bubble-in-shadow);
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root .glass-bubble-out {
   --color-active-container: var(--cp-15);
@@ -254,6 +272,10 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.g
 }
 html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) .quote-sender {
   color: var(--cp-mint);
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro']:root:root :is(.glass-bubble-in, .glass-bubble-out) .link-card {
+  background-color: var(--cp-10);
+  border-color: var(--cp-line-10);
 }
 
 /* Ventana: controles nativos de macOS y riel. */

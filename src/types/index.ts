@@ -1,4 +1,6 @@
 export type { AppInfo, AppPlatform, ClearCacheResult, LogoutResult, StorageUsage } from './app';
+export type { FailureCode, FailureReport } from './failure-report';
+export { FAILURE_CODES, normalizeFailureCode } from './failure-report';
 export type { WhatsAppConfig } from './whatsapp';
 export type { LockStatus } from './lock';
 export type { NotificationPreferences } from './notifications';

@@ -1,14 +1,10 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
-  import { audioPlayer } from '../../../scripts/audio-player';
-  import { onCallEnded, onIncomingCall } from '../../../scripts/f5-data';
+  import { onMount, untrack } from 'svelte';
   import { detectPlatform, isTauriRuntime } from '../../../lib/platform';
-  import { callsInWindow, officialCallError } from '../../../scripts/call-log';
-  import { showChatCalls } from '../../../scripts/chat-calls';
+  import { officialCallError } from '../../../scripts/call-log';
   import { loadChatAvatar, subscribeChatAvatar } from '../../../scripts/chat-avatar';
   import {
-    activatePanel, activePanel, chatSearchForChat, closePanel, requestMessageJump, requestUnarchive,
-    swapPanels,
+    activatePanel, closePanel, requestMessageJump, requestUnarchive, swapPanels,
   } from '../../../scripts/conversation-bus';
   import { createConversationController } from '../../../scripts/conversation-controller.svelte';
   import { panelUi, twoPanelsOpen } from '../../../scripts/conversation-panels.svelte';
@@ -17,10 +13,11 @@
   import { openChatMedia } from '../../../scripts/conversation-media-link';
   import { clearDropped, droppedFor, mediaUi } from '../../../scripts/conversation-media-state.svelte';
   import { openOfficialCall } from '../../../scripts/f5-data';
-  import { loadChatCalls, onCallLog } from '../../../scripts/f5-data';
-  import type { Chat, WaCall } from '../../../types/wa';
+  import type { Chat } from '../../../types/wa';
   import { supportsOnlinePresence } from '../../../scripts/chats-logic';
-  import { acquirePanelVoice } from '../../../scripts/conversation-panel-voice';
+  import {
+    createPaneSearch, createPaneVoice, startIncomingCallQuiet, watchPaneAudio, watchPaneCalls,
+  } from '../../../scripts/conversation-pane-runtime.svelte';
   import Icon from '../../ui/Icon.svelte';
   import ContextMenu from '../../ui/ContextMenu.svelte';
   import type { ContextMenuItem } from '../../../scripts/context-menu';
@@ -32,7 +29,6 @@
   import { isUndoShortcut, releaseSend, undoSend } from '../../../scripts/undo-send';
   import ConversationSearch from './ConversationSearch.svelte';
   import DropOverlay from './DropOverlay.svelte';
-  import { CHAT_SEARCH_EVENT } from '../info/panel-actions';
   import MessageList from './MessageList.svelte';
   import MessageActionsLayer from './MessageActionsLayer.svelte';
   import SelectionBar from './SelectionBar.svelte';
@@ -52,25 +48,8 @@
   const native = isTauriRuntime();
   const initialSide = untrack(() => side);
   const store = createConversationController(native, initialSide, () => rootEl);
-  let voiceNotice = $state('');
-  const panelVoice = acquirePanelVoice({
-    native,
-    platform: detectPlatform(),
-    chatJid: () => store.chat?.jid ?? null,
-    getMessages: () => store.messages,
-    setMessages: (list) => store.setMessages(list),
-    getReply: () => store.replyTo,
-    clearReply: () => store.setReply(null),
-    scheduleDemo: (id, jid) => store.scheduleDemoVoice(id, jid),
-    notice: {
-      getNotice: () => voiceNotice,
-      setNotice: (value) => { voiceNotice = value; },
-    },
-  });
-  const voice = panelVoice.voice;
+  const { panelVoice, voice } = createPaneVoice(native, store);
   let avatar = $state<string | null>(null);
-  let lastVoiceJid: string | null = null;
-  let searchOpen = $state(false);
   let searchButton = $state<HTMLButtonElement>();
   let callError = $state('');
   let calling = $state(false);
@@ -92,28 +71,6 @@
       ? { x: event.clientX, y: event.clientY }
       : { x: box.left, y: box.bottom };
   }
-  function openSearch(): void {
-    searchOpen = true;
-    void tick().then(() => {
-      const input = rootEl?.querySelector<HTMLInputElement>('[data-chat-search], #chat-search');
-      input?.focus();
-    });
-  }
-  function closeSearch(): void { searchOpen = false; void tick().then(() => searchButton?.focus()); }
-  function searchShortcut(event: KeyboardEvent): void {
-    if (activePanel() !== side) return;
-    const modifier = detectPlatform() === 'macos' ? event.metaKey : event.ctrlKey;
-    const view = document.querySelector<HTMLElement>('#chats-view');
-    const area = document.querySelector<HTMLElement>('#shell-content-area');
-    if (activeChat && !view?.hidden && !area?.hidden && modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
-      event.preventDefault(); openSearch();
-    }
-  }
-  function onChatSearch(event: Event): void {
-    if (!activeChat || !chatSearchForChat(event, activeChat.jid)) return;
-    openSearch();
-  }
-
   const activeChat = $derived(store.chat);
   const activeJid = $derived(activeChat?.jid ?? null);
   /** Objeto seguro para los getters de props hijos que Svelte evalúa al desmontar al bloquear. */
@@ -145,6 +102,10 @@
     : 'Conversación activa');
   const searchInputId = $derived(twoPanels ? `chat-search-${side}` : undefined);
   const editingForChat = $derived(activeChat ? chatActions.editingFor(activeChat.jid) : null);
+  const search = createPaneSearch({
+    side, root: () => rootEl, button: () => searchButton,
+    activeChat: () => activeChat, getJid: () => activeJid,
+  });
 
   // La foto depende solo del jid: sustituir el objeto chat con el mismo jid no reejecuta el efecto.
   $effect(() => {
@@ -156,67 +117,14 @@
     return stop;
   });
 
-  let chatCalls = $state.raw<{ jid: string; calls: WaCall[] } | null>(null);
-  $effect(() => {
-    const jid = activeJid;
-    chatCalls = null;
-    // Con la app bloqueada no hay chat: nada queda en memoria.
-    if (!jid) return;
-    let alive = true;
-    let seq = 0;
-    const load = (): void => {
-      const current = ++seq;
-      void loadChatCalls(jid).then((calls) => {
-        if (alive && current === seq) chatCalls = { jid, calls };
-      }).catch(() => {});
-    };
-    load();
-    const stop = onCallLog((change) => { if (change.chat_jid === jid) load(); });
-    return () => { alive = false; stop(); };
-  });
-  $effect(() => {
-    const loaded = chatCalls?.jid === activeJid ? chatCalls : null;
-    showChatCalls(activeJid, loaded ? callsInWindow(loaded.calls, store.messages, {
-      loading: store.loadingFirst,
-      failed: store.loadError,
-      hasMore: store.nextBefore !== null,
-      historical: store.historical,
-    }) : []);
-  });
-
-  $effect(() => {
-    const jid = activeJid;
-    if (jid === lastVoiceJid) return;
-    const previous = lastVoiceJid;
-    lastVoiceJid = jid;
-    searchOpen = false;
-    voice.onChatChange(jid);
-    if (previous) untrack(() => audioPlayer.stopForChat(previous));
-  });
-  $effect(() => {
-    const jid = activeJid;
-    if (!jid) return;
-    return audioPlayer.setQueueFor(jid, () => store.messages);
-  });
-  $effect(() => {
-    if (voice.active && activeChat) { const jid = activeChat.jid; untrack(() => void releaseSend(jid)); }
-    if (voice.active) untrack(() => audioPlayer.stop());
-  });
+  watchPaneCalls(() => activeJid, store);
+  const stopAudio = watchPaneAudio(() => activeJid, () => activeChat, store, voice, releaseSend);
 
   onMount(() => {
-    window.addEventListener('keydown', searchShortcut);
-    window.addEventListener(CHAT_SEARCH_EVENT, onChatSearch);
+    const stopSearch = search.attach();
     const stopVoice = panelVoice.attach();
     const stopStore = store.start();
-    // Una llamada entrante calla el audio y corta el encadenado mientras suena.
-    let ringing: ReturnType<typeof setTimeout> | undefined;
-    const quiet = (value: boolean): void => {
-      clearTimeout(ringing);
-      audioPlayer.setAutoNext(!value);
-      if (value) ringing = setTimeout(() => quiet(false), 90_000);
-    };
-    const stopRing = onIncomingCall(() => { quiet(true); audioPlayer.stop(); });
-    const stopEnded = onCallEnded(() => quiet(false));
+    const stopQuiet = startIncomingCallQuiet();
     const panel = rootEl;
     let stopWidth: (() => void) | undefined;
     if (panel) {
@@ -230,12 +138,9 @@
     }
     return () => {
       stopWidth?.();
-      stopRing();
-      stopEnded();
-      clearTimeout(ringing);
-      if (lastVoiceJid) audioPlayer.stopForChat(lastVoiceJid);
-      window.removeEventListener('keydown', searchShortcut);
-      window.removeEventListener(CHAT_SEARCH_EVENT, onChatSearch);
+      stopQuiet();
+      stopAudio();
+      stopSearch();
       stopVoice();
       stopStore();
     };
@@ -302,7 +207,7 @@
                 <Icon name="call" class="h-[19px] w-[19px]" />
               </button>
             {/if}
-            <button bind:this={searchButton} type="button" title="Buscar en este chat" aria-label="Buscar en este chat" aria-expanded={searchOpen} onclick={openSearch}
+            <button bind:this={searchButton} type="button" title="Buscar en este chat" aria-label="Buscar en este chat" aria-expanded={search.open} onclick={search.openSearch}
               class={narrowPanel ? ACTION_BUTTON_NARROW : ACTION_BUTTON}>
               <Icon name="search" class="h-[19px] w-[19px]" />
             </button>
@@ -338,8 +243,8 @@
         </p>
       {/if}
 
-      {#if searchOpen}
-        {#key chat.jid}<ConversationSearch jid={chat.jid} inputId={searchInputId} active={panelActive} onclose={closeSearch} onjump={requestMessageJump} />{/key}
+      {#if search.open}
+        {#key chat.jid}<ConversationSearch jid={chat.jid} inputId={searchInputId} active={panelActive} onclose={search.closeSearch} onjump={requestMessageJump} />{/key}
       {/if}
       {#if store.pinned}
         <div

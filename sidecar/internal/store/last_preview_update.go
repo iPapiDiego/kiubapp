@@ -19,7 +19,7 @@ func (s *Store) UpdateLastPreview(jid, id, preview string) (Chat, bool, error) {
 	if chat.Last == nil || chat.Last.ID != id {
 		return chat, false, nil
 	}
-	chat.Last.Preview = preview
+	chat.Last.Preview = DisplayPreview(preview)
 	if err = s.put(chat); err != nil {
 		return Chat{}, false, err
 	}

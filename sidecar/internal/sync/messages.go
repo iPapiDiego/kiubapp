@@ -57,7 +57,9 @@ func (e *Engine) mapMessageClassified(info types.MessageInfo, m *waE2E.Message, 
 	out.Caption = classified.Caption
 	out.Media = classified.Media
 	out.Link = classified.Link
-	out.Poll, out.Location, out.Contacts = richFields(classified.Core)
+	if !classified.ViewOnce {
+		out.Poll, out.Location, out.Contacts = richFields(classified.Core)
+	}
 	if out.Poll != nil && !info.Sender.IsEmpty() {
 		out.PollAuthor = info.Sender.ToNonAD().String()
 	}
@@ -132,7 +134,7 @@ func previewStored(m store.Message, fallback string) string {
 		}
 		return string(r)
 	}
-	if fallback == "" || fallback == store.StalePreview || fallback == store.UnsupportedPreview {
+	if fallback == "" || fallback == store.StalePreview || fallback == store.UnsupportedPreview || fallback == store.LegacyUnsupportedPreview {
 		return store.PreviewMessage(m)
 	}
 	return fallback
@@ -251,7 +253,7 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 	}
 	var source []byte
 	if out.Media != nil && !skip {
-		source, _ = proto.Marshal(core)
+		source, _ = proto.Marshal(mediaSourceDescriptor(core))
 	} else if hasLinkThumb(out) && !skip {
 		source = linkThumbBytes(core)
 	}

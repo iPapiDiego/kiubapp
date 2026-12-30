@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import type { Participant } from '../../../types/people';
   import { initialsFor } from '../../../scripts/chats-logic';
   import { mentionListPlacement, mentionSecondary } from '../../../scripts/mentions-compose';
@@ -35,6 +36,7 @@
       if (node.style.left !== left) node.style.left = left;
       if (node.style.bottom !== bottom) node.style.bottom = bottom;
       if (node.style.maxHeight !== maxHeight) node.style.maxHeight = maxHeight;
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place();
@@ -51,6 +53,7 @@
         mutations?.disconnect();
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
+        removeMenuHole(node);
         node.remove();
       },
     };

@@ -20,10 +20,10 @@ import SettingsCard from './SettingsCard.astro';
         description="Al enviar un texto verás «Enviando en N s» y el botón Deshacer. Si cierras la app antes, el texto vuelve como borrador; la cita y la vista previa no se conservan."
       >
         <label class="sr-only" for="undo-send-delay">Deshacer envío</label>
-        <span class="glass-select-wrap">
+        <span class="glass-select-wrap min-w-0 max-w-full">
           <select
             id="undo-send-delay"
-            class="glass-field glass-select rounded-lg px-gutter-md py-gutter-md text-on-surface"
+            class="glass-field settings-control settings-select text-on-surface"
           >
             <option value="off">Apagado</option>
             <option value="5" selected>5 segundos</option>

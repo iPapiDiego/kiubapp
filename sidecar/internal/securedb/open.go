@@ -135,6 +135,11 @@ func openContext(ctx context.Context, path string, key Key, opts Options) (*sql.
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, ErrKey) || errors.Is(err, ErrBusy) || errors.Is(err, ErrNoSpace) ||
+			errors.Is(err, ErrCorrupt) || errors.Is(err, context.Canceled) ||
+			errors.Is(err, context.DeadlineExceeded) {
+			return nil, err
+		}
 		return nil, errors.New("no se pudo abrir la base")
 	}
 	if opts.MaxConns > 0 {

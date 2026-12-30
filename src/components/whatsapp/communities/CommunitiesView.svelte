@@ -55,7 +55,7 @@
   function selectGroup(chat: Chat): void {
     selectedGroupJid = chat.jid;
     pendingDemoOpen = false;
-    selectConversation({ jid: chat.jid, name: chat.name, kind: 'group' });
+    selectConversation({ jid: chat.jid, name: chat.name, kind: 'group' }, { origin: 'communities' });
   }
 
   function firstGroupChat(): Chat | null {
@@ -71,7 +71,7 @@
     const current = selectedGroupJid ? findGroup(selectedGroupJid) : null;
     if (current) {
       pendingDemoOpen = false;
-      selectConversation({ jid: current.jid, name: current.name, kind: 'group' });
+      selectConversation({ jid: current.jid, name: current.name, kind: 'group' }, { origin: 'communities' });
       return;
     }
     // Mientras se relee, el grupo elegido se conserva.
@@ -87,7 +87,7 @@
       pendingDemoOpen = true;
       return;
     }
-    selectConversation(null);
+    selectConversation(null, { origin: 'communities' });
   }
 
   $effect(() => {

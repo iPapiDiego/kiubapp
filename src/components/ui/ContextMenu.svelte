@@ -5,6 +5,7 @@
   import {
     MENU_ITEM_ICON, MENU_ITEM_ICON_DANGER, MENU_ITEM_STATE, menuPointerFocus, nextMenuIndex,
   } from '../../scripts/menu-navigation';
+  import { placeMenuHole, removeMenuHole } from '../../scripts/menu-holes';
   import { setMotionOrigin } from '../../scripts/message-motion';
   import Icon from './Icon.svelte';
 
@@ -52,10 +53,11 @@
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
       setMotionOrigin(node, at.x, at.y, pos);
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place(point);
-    return { update: place, destroy: () => node.remove() };
+    return { update: place, destroy: () => { removeMenuHole(node); node.remove(); } };
   }
 
   function childMenu(node: HTMLElement, anchor: HTMLElement) {
@@ -66,10 +68,11 @@
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
       setMotionOrigin(node, pos.left < rect.left ? rect.left : rect.right, rect.top, pos);
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place(anchor);
-    return { update: place, destroy: () => node.remove() };
+    return { update: place, destroy: () => { removeMenuHole(node); node.remove(); } };
   }
 
   function enabled(root: HTMLElement | null): HTMLButtonElement[] {

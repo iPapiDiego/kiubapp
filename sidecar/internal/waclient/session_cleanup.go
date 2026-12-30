@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"whatsapp-app/sidecar/internal/backup"
 	"whatsapp-app/sidecar/internal/securedb"
 )
 
@@ -38,31 +39,36 @@ func (c *Client) purgeLocalData(setAside bool) error {
 func (c *Client) purgeOnce(setAside bool) error {
 	// Ninguna descarga de foto anterior al borrado puede escribir después.
 	c.invalidateAvatarSession()
-	if err := removeMigrationLeftovers(c.dataDir); err != nil {
-		return ErrLocalDelete
+	var firstErr error
+	record := func(err error) {
+		if err != nil && firstErr == nil {
+			firstErr = ErrLocalDelete
+		}
 	}
-	if err := c.clearSessionData(); err != nil {
-		return ErrLocalDelete
+	// D4/D10: la cuenta y las copias de restauración se borran primero, aunque
+	// falle otro paso. Las carpetas sin-clave/.apartando conservan su regla.
+	record(backup.ClearAccount(c.dataDir))
+	if setAside {
+		record(backup.RemoveAll(c.dataDir))
 	}
+	record(removeMigrationLeftovers(c.dataDir))
+	sessionErr := c.clearSessionData()
+	record(sessionErr)
+	chatsCleared := true
 	if c.chats != nil {
 		if err := c.chats.ClearContext(c.ctx); err != nil {
-			return ErrLocalDelete
+			record(err)
+			chatsCleared = false
 		}
 	}
-	if err := os.RemoveAll(filepath.Join(c.dataDir, "avatars")); err != nil {
-		return ErrLocalDelete
-	}
+	record(os.RemoveAll(filepath.Join(c.dataDir, "avatars")))
 	if c.media != nil {
-		if err := c.media.Clear(); err != nil {
-			return ErrLocalDelete
-		}
+		record(c.media.Clear())
 	}
-	if setAside {
-		if err := removeSetAsideFolders(c.dataDir); err != nil {
-			return ErrLocalDelete
-		}
+	if setAside && sessionErr == nil && chatsCleared {
+		record(removeSetAsideFolders(c.dataDir))
 	}
-	return nil
+	return firstErr
 }
 
 // removeMigrationLeftovers borra primero las copias y diarios de la migración,

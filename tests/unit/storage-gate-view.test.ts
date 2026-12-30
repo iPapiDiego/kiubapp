@@ -23,7 +23,7 @@ import type { WaStorageCode } from '../../src/types/wa-storage';
 Bun.plugin({
   name: 'svelte-ssr-storage-gate',
   setup(build) {
-    build.onLoad({ filter: /StorageGateCard\.svelte$/ }, async ({ path }) => {
+    build.onLoad({ filter: /StorageGate(Card|Backup)\.svelte$/ }, async ({ path }) => {
       const source = await Bun.file(path).text();
       const compiled = compile(source, { filename: path, generate: 'server' });
       return { contents: compiled.js.code, loader: 'js' };

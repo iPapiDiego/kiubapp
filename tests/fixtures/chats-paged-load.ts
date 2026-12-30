@@ -27,6 +27,23 @@ Object.assign(windowTarget, { __TAURI_INTERNALS__: {} });
 Object.assign(globalThis, { window: windowTarget, document: documentTarget, HTMLElement: class {} });
 
 const resolvePath = (path: string) => import.meta.resolve(path);
+type StorageHandler = (state: unknown) => void;
+let storageState: unknown = { phase: 'starting' };
+const storageHandlers = new Set<StorageHandler>();
+mock.module(resolvePath('../../src/lib/tauri/wa-storage.ts'), () => ({
+  onWaStorage: async (handler: StorageHandler) => {
+    storageHandlers.add(handler);
+    return () => { storageHandlers.delete(handler); };
+  },
+  waStorageStatus: async () => storageState,
+  waStorageRetry: async () => {},
+  waStorageStartOver: async () => {},
+}));
+function setStorageState(next: unknown): void {
+  storageState = next;
+  for (const handler of [...storageHandlers]) handler(next);
+}
+
 type Listener = (event: { payload: unknown }) => void;
 const listeners = new Map<string, Set<Listener>>();
 mock.module('@tauri-apps/api/event', () => ({
@@ -46,7 +63,7 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-type PageCall = { archived: boolean; cursor: string | null; result: Deferred<ChatsListResult> | ChatsListResult };
+type PageCall = { kind: keyof typeof pageScripts; archived: boolean; cursor: string | null; result: Deferred<ChatsListResult> | ChatsListResult };
 const pageCalls: PageCall[] = [];
 const pageScripts: Record<'chats' | 'archived' | 'channels' | 'communities', (cursor: string | null) => ChatsListResult | Promise<ChatsListResult>> = {
   chats: () => ({ chats: [], next_cursor: null }),
@@ -58,12 +75,12 @@ function fetchScripted(kind: keyof typeof pageScripts, archived: boolean, cursor
   const outcome = pageScripts[kind](cursor);
   if (outcome instanceof Promise) {
     const d = deferred<ChatsListResult>();
-    pageCalls.push({ archived, cursor, result: d });
+    pageCalls.push({ kind, archived, cursor, result: d });
     // La promesa del guion decide cuándo resolver la llamada.
     outcome.then((value) => d.resolve(value), (error) => d.reject(error));
     return d.promise;
   }
-  pageCalls.push({ archived, cursor, result: outcome });
+  pageCalls.push({ kind, archived, cursor, result: outcome });
   return Promise.resolve(outcome);
 }
 
@@ -108,6 +125,25 @@ function reset(): void {
   listeners.clear();
   setInboxIncomplete(false);
 }
+
+await (async () => {
+  reset();
+  // Con el almacén sin preparar no se pide ninguna página; al llegar ready,
+  // cada cubeta pide su primera página una sola vez.
+  pageScripts.chats = () => ({ chats: [chat('r1', { last: last(100) })], next_cursor: null });
+  const store = createChatsStore(true);
+  const stop = store.start();
+  await flush();
+  assert.equal(pageCalls.length, 0, 'sin almacén listo no se pide ninguna página');
+  assert.equal(store.activeChats.length, 0);
+  setStorageState({ phase: 'ready' });
+  await flush();
+  assert.equal(pageCalls.filter((call) => call.kind === 'chats').length, 1, 'la página de chats se pide una sola vez');
+  assert.equal(pageCalls.length, 4, 'una primera página por cubeta, sin repetir');
+  assert.deepEqual(store.activeChats.map((item) => item.jid), ['r1']);
+  assert.equal(store.loaded, true);
+  stop();
+})();
 
 await (async () => {
   reset();
