@@ -88,13 +88,25 @@ html[data-theme="grafito-oscuro"] {
   --theme-glass-field-c: #303234;
   --theme-glass-field-o: 90%;
   --theme-glass-field-focus-o: 100%;
-  --theme-glass-menu-c: #27292b;
-  --theme-glass-menu-o: 96%;
+  --theme-glass-menu-o: 90%;
+  --theme-glass-menu-dense-o: 100%;
+  --theme-glass-menu-end-o: 0%;
+  --theme-glass-menu-base: var(--color-surface-container-high);
+  --theme-glass-menu-brightness: 0.38;
+  --theme-glass-menu-focus-mix: 25%;
+  --theme-glass-dialog-o: 92%;
+  --theme-glass-menu-muted: #e3e8eb;
+  --theme-glass-menu-primary: color-mix(in srgb, var(--color-primary) 45%, #ffffff);
+  --theme-glass-menu-error: #ffe1dd;
+  --theme-glass-menu-error-icon: #ffb4ab;
+  --theme-glass-menu-danger-focus-bg: #8f3a42;
   --theme-glass-row-c: #30493a;
   --theme-glass-row-o: 15%;
   --theme-glass-card-c: #27292b;
   --theme-glass-card-o: 90%;
   --theme-glass-bubble-in-c: #292c2f;
+  --theme-glass-bubble-in-border: var(--color-outline-variant);
+  --theme-glass-bubble-in-shadow: var(--gp-shadow-md);
   --theme-glass-bubble-out-c: #30493a;
   --theme-glass-bubble-out-o: 20%;
   --theme-glass-chip-c: #303234;
@@ -178,7 +190,7 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .gla
   --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-md);
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-in {
-  --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-md); color: var(--color-on-surface); font-weight: 400;
+  --gp-border: var(--theme-glass-bubble-in-border); --gp-shadow: var(--theme-glass-bubble-in-shadow); color: var(--color-on-surface); font-weight: 400;
 }
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .glass-bubble-out {
   --gp-border: var(--color-outline-variant); --gp-shadow: var(--gp-shadow-md); color: var(--color-on-surface); font-weight: 400;
@@ -467,10 +479,7 @@ html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root .gla
   background-color: color-mix(in srgb, var(--color-surface-container-highest) calc(10% * var(--desktop-fade)), transparent);
 }
 
-/* Menús y diálogos con el tono del tema, y ningún texto lleva halo. */
-html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root :is(.glass-menu, dialog.glass-float) {
-  background-color: color-mix(in srgb, var(--theme-glass-menu-c) 96%, transparent);
-}
+/* Ningún texto lleva halo: los menús usan la fórmula global de glass-menu.css. */
 html[data-window-backdrop='desktop'][data-theme='grafito-oscuro']:root:root:root * {
   text-shadow: none;
 }

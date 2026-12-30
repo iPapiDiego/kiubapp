@@ -8,7 +8,16 @@ export interface ChatSelection {
   archived?: boolean;
 }
 
-export interface PanelChangeMeta { /** La selección cambió por un intercambio atómico de los dos chats. */ swap?: boolean }
+/** Sección que originó un cambio de conversación; la lista ignora limpiezas ajenas. */
+export type ConversationOrigin = 'list' | 'archived' | 'channels' | 'communities' | 'system';
+
+export interface SelectConversationOptions { origin?: ConversationOrigin }
+
+export interface PanelChangeMeta {
+  /** La selección cambió por un intercambio atómico de los dos chats. */ swap?: boolean;
+  /** Quién pidió el cambio; permite distinguir la limpieza de otra sección. */
+  origin?: ConversationOrigin;
+}
 type Listener = (value: ChatSelection | null, meta?: PanelChangeMeta) => void;
 type UnarchiveListener = (jid: string) => void;
 type PanelSideListener = (side: PanelSide) => void;
@@ -48,8 +57,8 @@ function same(a: ChatSelection | null, b: ChatSelection | null): boolean {
   );
 }
 
-function notifyGlobal(value: ChatSelection | null): void {
-  listeners.forEach((listener) => listener(value));
+function notifyGlobal(value: ChatSelection | null, meta?: PanelChangeMeta): void {
+  listeners.forEach((listener) => listener(value, meta));
 }
 
 const chatAliases = new Map<string, string>();
@@ -111,30 +120,34 @@ export function singlePanelOpen(): boolean {
   return !(panels.left && panels.right);
 }
 
-function setPanelSelection(side: PanelSide, value: ChatSelection | null): void {
+function setPanelSelection(side: PanelSide, value: ChatSelection | null, meta?: PanelChangeMeta): void {
   const previous = panels[side];
   if (same(previous, value)) return;
   const previousCurrent = panels[active];
   panels[side] = value;
-  panelListeners[side].forEach((listener) => listener(value));
+  panelListeners[side].forEach((listener) => listener(value, meta));
   if (side === active && !same(previousCurrent, panels[active])) {
-    notifyGlobal(panels[active]);
+    notifyGlobal(panels[active], meta);
   }
   syncEmptyConversation();
 }
 
 /** Selección compartida entre la lista de chats y el panel activo. */
-export function selectConversation(value: ChatSelection | null): void {
+export function selectConversation(
+  value: ChatSelection | null,
+  options?: SelectConversationOptions,
+): void {
+  const meta: PanelChangeMeta = { origin: options?.origin ?? 'system' };
   if (value) {
     const other: PanelSide = active === 'left' ? 'right' : 'left';
     const open = panels[other];
     if (open && open.jid === value.jid) {
-      if (!same(open, value)) setPanelSelection(other, value);
-      activatePanel(other);
+      if (!same(open, value)) setPanelSelection(other, value, meta);
+      activatePanelInternal(other, meta);
       return;
     }
   }
-  setPanelSelection(active, value);
+  setPanelSelection(active, value, meta);
 }
 
 export function currentConversation(): ChatSelection | null {
@@ -151,13 +164,17 @@ export function activePanel(): PanelSide {
   return active;
 }
 
-export function activatePanel(side: PanelSide): void {
+function activatePanelInternal(side: PanelSide, meta?: PanelChangeMeta): void {
   if (active === side) return;
   const previous = panels[active];
   active = side;
   const next = panels[active];
   activePanelListeners.forEach((listener) => listener(side));
-  if (!same(previous, next)) notifyGlobal(next);
+  if (!same(previous, next)) notifyGlobal(next, meta);
+}
+
+export function activatePanel(side: PanelSide): void {
+  activatePanelInternal(side);
 }
 
 export function panelSelection(side: PanelSide): ChatSelection | null {

@@ -32,7 +32,7 @@
     newsletter_invite: 'Invitación a canal',
     event: 'Evento',
     deleted: 'Mensaje eliminado',
-    unsupported: 'Mensaje no compatible',
+    unsupported: 'Ábrelo en tu teléfono para verlo',
     waiting: 'Esperando el mensaje',
     system: 'Aviso del sistema',
   };
@@ -40,7 +40,7 @@
   const unavailable = $derived(mediaUnavailable(message));
 </script>
 
-{#if message.kind === 'unsupported' && message.view_once}
+{#if message.view_once && !message.media}
   <div
     class="flex max-w-72 items-center gap-gutter-sm rounded-lg border border-glass-specular/80
       glass-tint [--glass-tint-o:55%] px-gutter-md py-gutter-md"

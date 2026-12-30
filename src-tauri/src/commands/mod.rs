@@ -1,7 +1,9 @@
 //! Comandos IPC expuestos al frontend mediante `#[tauri::command]`.
 
 pub mod app;
+pub mod chat_backup;
 pub mod export;
+pub mod failure_report;
 pub mod graphics;
 pub mod identity;
 pub mod lock;
@@ -13,6 +15,7 @@ pub mod updater;
 pub mod wa;
 pub mod wa_chat;
 pub mod wa_drafts;
+pub mod wa_new_chat;
 pub mod wa_quick_replies;
 pub mod whatsapp;
 

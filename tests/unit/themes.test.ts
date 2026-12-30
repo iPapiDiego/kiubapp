@@ -16,11 +16,13 @@ import {
   type ThemeId,
   type ThemeScheme,
 } from '../../src/scripts/themes';
+import { expandedGlobalCss } from '../fixtures/expanded-global-css';
 
 const root = join(import.meta.dir, '../..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
 const initCode = read('public/theme-init.js');
-const globalCss = read('src/styles/global.css');
+const globalImports = read('src/styles/global.css');
+const globalCss = expandedGlobalCss();
 
 /** Tokens que todo tema debe declarar en html[data-theme="<id>"]. */
 const CONTRACT_TOKENS = [
@@ -260,16 +262,16 @@ describe('contrato de tokens y CSS de temas', () => {
   });
 
   test('global.css importa los temas, usa data-scheme y conserva el cristal fuera de los temas', () => {
-    expect(globalCss).toContain('@import "./themes/light.css"');
-    expect(globalCss).toContain('@import "./themes/dark.css"');
+    expect(globalImports).toContain('@import "./themes/light.css"');
+    expect(globalImports).toContain('@import "./themes/dark.css"');
     expect(globalCss).toMatch(
       /@custom-variant\s+dark\s*\(&:where\(\[data-scheme="dark"\],\s*\[data-scheme="dark"\]\s*\*\)\);/,
     );
     expect(globalCss).not.toMatch(/@custom-variant\s+dark[^;]*data-theme/);
     expect(globalCss).toMatch(/html\[data-scheme="light"\]\s*\{[^}]*color-scheme:\s*light/);
     expect(globalCss).toMatch(/html\[data-scheme="dark"\]\s*\{[^}]*color-scheme:\s*dark/);
-    expect(globalCss).not.toContain(':root[data-theme=');
-    expect(globalCss).not.toContain('html[data-theme=');
+    expect(globalImports).not.toContain(':root[data-theme=');
+    expect(globalImports).not.toContain('html[data-theme=');
     expect(globalCss).toContain('--glass-window-o:');
     expect(globalCss).toContain('--glass-blur-window:');
     expect(globalCss).toContain("html[data-glass='satin']");

@@ -133,7 +133,7 @@ describe('ventana virtual', () => {
       overscan: 2,
     });
     expect(bottom.end).toBe(10);
-    expect(bottom.start).toBe(10);
+    expect(bottom.start).toBe(0);
     expect(bottom.totalHeight).toBe(780);
     expect(
       computeVirtualWindow({ scrollTop: 0, viewportHeight: 800, count: 0 }),

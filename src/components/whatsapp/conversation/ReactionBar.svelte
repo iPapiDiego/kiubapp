@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import type { Reaction } from '../../../types/wa';
   import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
   import { setMotionOriginFromRect } from '../../../scripts/message-motion';
@@ -65,6 +66,7 @@
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
       setMotionOriginFromRect(node, rect, pos, align === 'right' ? 'end' : 'start');
+      placeMenuHole(node);
     }
     place();
     const observer = new ResizeObserver(place);
@@ -80,6 +82,7 @@
         observer.disconnect();
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
+        removeMenuHole(node);
         node.remove();
       },
     };
@@ -131,6 +134,7 @@
       <button
         type="button"
         data-private
+        data-message-part
         aria-pressed={reaction.from_me}
         aria-label={`${reaction.from_me ? 'Quitar mi reacción' : 'Reaccionar con'} ${reaction.emoji} (${reaction.count})`}
         title={reaction.from_me ? 'Quitar mi reacción' : `Reaccionar con ${reaction.emoji}`}
@@ -145,6 +149,7 @@
     {:else}
       <span
         data-private
+        data-message-part
         onanimationend={onpopped}
         class="{PILL} {reaction.from_me ? 'ring-1 ring-primary/60' : ''}"
         class:reaction-pop={popped.includes(reaction.emoji)}
@@ -159,6 +164,7 @@
       type="button"
       tabindex="-1"
       aria-label="Cerrar selector de reacciones"
+      oncontextmenu={(event) => { event.preventDefault(); onclose(); }}
       use:teleport
       class="fixed inset-0 z-30 cursor-default"
       onclick={onclose}

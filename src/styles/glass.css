@@ -1,0 +1,277 @@
+:root {
+  /* Opacidades y desenfoques base. Un tema puede aportar valores propios
+     declarando --theme-glass-* en su CSS (ver docs/THEMES.md); si no lo hace,
+     se usan estos valores. data-glass y prefers-reduced-transparency siguen
+     mandando porque sus reglas tienen mayor especificidad o van después. */
+  --glass-window-o: var(--theme-glass-window-o, 30%);
+  --glass-rail-o: var(--theme-glass-rail-o, 25%);
+  --glass-panel-o: var(--theme-glass-panel-o, 30%);
+  --glass-main-o: var(--theme-glass-main-o, 15%);
+  --glass-float-o: var(--theme-glass-float-o, 65%);
+  --glass-field-o: var(--theme-glass-field-o, 55%);
+  --glass-field-focus-o: var(--theme-glass-field-focus-o, 85%);
+  --glass-row-o: var(--theme-glass-row-o, 72%);
+  --glass-card-o: var(--theme-glass-card-o, 55%);
+  --glass-bubble-in-o: var(--theme-glass-bubble-in-o, 68%);
+  --glass-bubble-out-o: var(--theme-glass-bubble-out-o, 75%);
+  --glass-border-o: 90%;
+  --glass-divider-o: 60%;
+  --glass-ring-o: 50%;
+  --glass-blur-window: var(--theme-glass-blur-window, 40px);
+  --glass-blur-float: var(--theme-glass-blur-float, 24px);
+  --glass-blur-menu: var(--theme-glass-blur-menu, 32px);
+  --glass-blur-bar: 24px;
+  --glass-border: color-mix(in srgb, var(--color-glass-specular) var(--glass-border-o), transparent);
+  --glass-divider: color-mix(in srgb, var(--color-glass-specular) var(--glass-divider-o), transparent);
+  --glass-ring-color: color-mix(in srgb, var(--color-glass-specular) var(--glass-ring-o), transparent);
+  --glass-ring: 0 0 0 1px var(--glass-ring-color);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, var(--color-glass-specular) 55%, transparent);
+  --glass-shadow-soft: 0 1px 2px color-mix(in srgb, var(--color-shadow) 8%, transparent), 0 8px 24px color-mix(in srgb, var(--color-shadow) 7%, transparent);
+  --glass-shadow-float: 0 2px 6px color-mix(in srgb, var(--color-shadow) 10%, transparent), 0 16px 40px color-mix(in srgb, var(--color-shadow) 12%, transparent);
+}
+
+.prism-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--prism-base);
+  background-image: var(--prism-image);
+}
+.prism-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  mix-blend-mode: soft-light;
+  background-size: 180px 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+html.platform-macos .prism-backdrop {
+  opacity: 0.85;
+}
+
+/* Temas con --window-backdrop: desktop: no pintan fondo propio; el escritorio
+   (o el material nativo de macOS) se ve a través de los paneles de cristal.
+   Sin transparencia nativa (Linux, navegador) se usa el respaldo sólido del
+   tema. En macOS el cristal oscurece el escritorio tras la ventana para
+   garantizar contraste AA tanto sobre escritorios claros como oscuros. */
+html[data-window-backdrop='desktop'] .prism-backdrop {
+  display: none;
+}
+html[data-window-backdrop='desktop'] {
+  background-color: transparent;
+}
+html[data-window-backdrop='desktop']:not(.platform-macos) {
+  background-color: var(--window-fallback, #0f1510);
+}
+/* Solo el cristal nativo usa esta intensidad; el respaldo sólido no cambia. */
+html[data-window-backdrop='desktop'].platform-macos {
+  --glass-intensity-factor: calc(0.85 + 0.3 * var(--glass-intensity, 0.5));
+  --glass-window-o: var(--theme-glass-window-o, 30%);
+  --glass-rail-o: clamp(0%, calc(var(--theme-glass-rail-o, 25%) * var(--glass-intensity-factor)), 100%);
+  --glass-panel-o: clamp(0%, calc(var(--theme-glass-panel-o, 30%) * var(--glass-intensity-factor)), 100%);
+  --glass-main-o: clamp(0%, calc(var(--theme-glass-main-o, 15%) * var(--glass-intensity-factor)), 100%);
+  --glass-float-o: clamp(0%, calc(var(--theme-glass-float-o, 65%) * var(--glass-intensity-factor)), 100%);
+  --glass-field-o: clamp(0%, calc(var(--theme-glass-field-o, 55%) * var(--glass-intensity-factor)), 100%);
+  --glass-field-focus-o: clamp(0%, calc(var(--theme-glass-field-focus-o, 85%) * var(--glass-intensity-factor)), 100%);
+  --glass-row-o: clamp(0%, calc(var(--theme-glass-row-o, 72%) * var(--glass-intensity-factor)), 100%);
+  --glass-card-o: clamp(0%, calc(var(--theme-glass-card-o, 55%) * var(--glass-intensity-factor)), 100%);
+  --glass-bubble-in-o: clamp(0%, calc(var(--theme-glass-bubble-in-o, 68%) * var(--glass-intensity-factor)), 100%);
+  --glass-bubble-out-o: clamp(0%, calc(var(--theme-glass-bubble-out-o, 75%) * var(--glass-intensity-factor)), 100%);
+}
+html[data-window-backdrop='desktop'].platform-macos .glass-window {
+  --adjusted-window-tint: rgb(var(--window-tint-rgb) / calc(var(--window-tint-o) * var(--glass-intensity-factor)));
+  background-image: linear-gradient(var(--adjusted-window-tint), var(--adjusted-window-tint));
+  -webkit-backdrop-filter: blur(min(var(--glass-blur-window), 20px)) saturate(var(--theme-glass-saturation)) brightness(var(--theme-glass-dim, 1));
+  backdrop-filter: blur(min(var(--glass-blur-window), 20px)) saturate(var(--theme-glass-saturation)) brightness(var(--theme-glass-dim, 1));
+}
+
+.glass-window {
+  background-color: color-mix(in srgb, var(--theme-glass-window-c, var(--glass-base)) var(--glass-window-o), transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur-window));
+  backdrop-filter: blur(var(--glass-blur-window));
+}
+.glass-rail {
+  background-color: color-mix(in srgb, var(--theme-glass-rail-c, var(--glass-base)) var(--glass-rail-o), transparent);
+  border-color: var(--glass-divider);
+}
+.glass-panel {
+  background-color: color-mix(in srgb, var(--theme-glass-panel-c, var(--glass-base)) var(--glass-panel-o), transparent);
+  border-color: var(--glass-divider);
+}
+.glass-main {
+  background-color: color-mix(in srgb, var(--theme-glass-main-c, var(--glass-base)) var(--glass-main-o), transparent);
+}
+.glass-float {
+  background-color: color-mix(in srgb, var(--theme-glass-float-c, var(--glass-base)) var(--glass-float-o), transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-float), var(--glass-ring), var(--glass-highlight);
+  -webkit-backdrop-filter: blur(var(--glass-blur-float));
+  backdrop-filter: blur(var(--glass-blur-float));
+}
+.glass-field {
+  background-color: color-mix(in srgb, var(--theme-glass-field-c, var(--glass-base)) var(--glass-field-o), transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-soft);
+}
+.glass-field:focus-within {
+  background-color: color-mix(in srgb, var(--theme-glass-field-c, var(--glass-base)) var(--glass-field-focus-o), transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+.glass-card {
+  background-color: color-mix(in srgb, var(--theme-glass-card-c, var(--glass-base)) var(--glass-card-o), transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-highlight);
+}
+/* Cabeceras y barras de sección: mismo material que las tarjetas, con su borde
+   inferior/top propio en los componentes. En temas de escritorio sigue el velo. */
+@layer components {
+.glass-bar {
+  background-color: color-mix(in srgb, var(--theme-glass-bar-c, var(--glass-base)) var(--theme-glass-bar-o, var(--glass-card-o)), transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur-bar));
+  backdrop-filter: blur(var(--glass-blur-bar));
+}
+/* Superficie translúcida sin borde ni sombra propios (insignias, controles,
+   pies de tarjeta): conserva su color y alfa en claro/oscuro y sigue el velo
+   del escritorio. Admite --glass-tint-color y --glass-tint-o. */
+.glass-tint {
+  background-color: color-mix(in srgb, var(--glass-tint-color, var(--glass-base)) var(--glass-tint-o, 100%), transparent);
+}
+}
+.glass-button {
+  background-color: color-mix(in srgb, var(--theme-glass-button-c, var(--glass-base)) var(--theme-glass-button-o, 45%), transparent);
+  border: 1px solid color-mix(in srgb, var(--color-glass-specular) 75%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+.glass-button:hover {
+  background-color: color-mix(in srgb, var(--theme-glass-button-c, var(--glass-base)) var(--theme-glass-button-hover-o, 80%), transparent);
+}
+.glass-chip {
+  background-color: color-mix(in srgb, var(--theme-glass-chip-c, var(--glass-base)) var(--theme-glass-chip-o, 50%), transparent);
+  border: 1px solid color-mix(in srgb, var(--color-glass-specular) 75%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+.glass-chip[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--theme-glass-chip-active-c, var(--color-secondary-container)) var(--theme-glass-chip-active-o, 90%), transparent);
+  color: var(--theme-glass-chip-active-text, var(--color-on-secondary-container));
+}
+.glass-row-active {
+  background-color: color-mix(in srgb, var(--theme-glass-row-c, var(--glass-base)) var(--glass-row-o), transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
+}
+.glass-bubble-in {
+  background-color: color-mix(in srgb, var(--theme-glass-bubble-in-c, var(--glass-base)) var(--glass-bubble-in-o), transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
+}
+.glass-bubble-out {
+  background-color: color-mix(in srgb, var(--theme-glass-bubble-out-c, var(--color-secondary-container)) var(--glass-bubble-out-o), transparent);
+  border: 1px solid color-mix(in srgb, var(--color-glass-specular) 85%, transparent);
+  box-shadow: var(--glass-shadow-soft), var(--glass-ring), var(--glass-highlight);
+}
+
+/* Cristal de escritorio: dos capas interiores y un bisel especular de 1 px. */
+html[data-window-backdrop='desktop'] :is(.glass-rail, .glass-panel, .glass-main, .glass-float, .glass-menu) {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.32);
+  font-weight: 500;
+}
+html[data-window-backdrop='desktop'] .glass-float {
+  -webkit-backdrop-filter: blur(min(var(--glass-blur-float), 16px)) saturate(var(--theme-glass-saturation));
+  backdrop-filter: blur(min(var(--glass-blur-float), 16px)) saturate(var(--theme-glass-saturation));
+}
+html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+  border-color: var(--theme-glass-specular-bottom);
+  background-image: linear-gradient(135deg, var(--theme-glass-reflection), transparent 48%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.12), 0 12px 28px rgb(0 0 0 / 0.14);
+}
+html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out):not(.fixed):not(.absolute):not(.relative) {
+  position: relative;
+}
+html[data-window-backdrop='desktop']:not([data-specular='off']) :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--theme-glass-specular-top), var(--theme-glass-specular-bottom)) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+html[data-window-backdrop='desktop'] :is(.glass-row-active, .glass-bubble-in, .glass-bubble-out) {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* Transparencia extrema (opcional, solo temas de escritorio): al acercar el
+   deslizador a 100 reduce borde, brillo y sombras de los bloques al mínimo.
+   El halo del texto se conserva en las reglas de text-shadow anteriores. */
+html[data-window-backdrop='desktop'][data-glass-extreme='on'] {
+  --desktop-extreme: clamp(0, calc((var(--glass-transparency, 0.6) - 0.6) / 0.4), 1);
+  --glass-divider: color-mix(in srgb, var(--color-glass-specular) calc(60% - 55% * var(--desktop-extreme)), transparent);
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on'] :is(
+  .glass-field,
+  .glass-button,
+  .glass-bar,
+  .glass-row-active
+) {
+  border-color: rgb(255 255 255 / calc(0.22 - 0.19 * var(--desktop-extreme)));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on'] :is(.glass-field, .glass-button) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / calc(0.12 - 0.10 * var(--desktop-extreme))),
+    0 2px 6px rgb(0 0 0 / calc(0.12 - 0.11 * var(--desktop-extreme)));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on'] .glass-tint {
+  border-color: rgb(255 255 255 / calc(0.12 - 0.11 * var(--desktop-extreme)));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on']:not([data-specular='off']) :is(
+  .glass-float,
+  .glass-card,
+  .glass-chip,
+  .glass-row-active,
+  .glass-bubble-in,
+  .glass-bubble-out
+) {
+  border-color: rgb(255 255 255 / calc(0.06 - 0.04 * var(--desktop-extreme)));
+  background-image: linear-gradient(135deg, rgb(255 255 255 / calc(0.09 - 0.085 * var(--desktop-extreme))), transparent 48%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / calc(0.12 - 0.10 * var(--desktop-extreme))),
+    0 2px 6px rgb(0 0 0 / calc(0.12 - 0.11 * var(--desktop-extreme))),
+    0 12px 28px rgb(0 0 0 / calc(0.14 - 0.13 * var(--desktop-extreme)));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on']:not([data-specular='off']) :is(
+  .glass-float,
+  .glass-card,
+  .glass-chip,
+  .glass-row-active,
+  .glass-bubble-in,
+  .glass-bubble-out
+)::before {
+  opacity: calc(1 - var(--desktop-extreme));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on'][data-specular='off'] :is(
+  .glass-float,
+  .glass-card,
+  .glass-chip,
+  .glass-row-active,
+  .glass-bubble-in,
+  .glass-bubble-out
+) {
+  border-color: rgb(255 255 255 / calc(0.22 - 0.18 * var(--desktop-extreme)));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on'] #settings-panel .settings-option[aria-pressed='true'] {
+  border-color: rgb(255 255 255 / calc(0.35 - 0.31 * var(--desktop-extreme)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(0.077 - 0.07 * var(--desktop-extreme)));
+}
+html[data-window-backdrop='desktop'][data-glass-extreme='on'] :is(
+  button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']),
+  button.bg-secondary-container,
+  button.bg-surface-container-lowest
+) {
+  border-color: rgb(255 255 255 / calc(0.22 - 0.19 * var(--desktop-extreme)));
+}

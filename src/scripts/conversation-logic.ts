@@ -37,7 +37,7 @@ const KIND_LABEL: Record<Message['kind'], string> = {
   newsletter_invite: 'Invitación a canal',
   event: 'Evento',
   deleted: 'Mensaje eliminado',
-  unsupported: 'Mensaje no compatible',
+  unsupported: 'Ábrelo en tu teléfono para verlo',
   waiting: WAITING_PREVIEW_TEXT,
   system: SYSTEM_FALLBACK_LABEL,
 };
@@ -230,7 +230,7 @@ export function messagePreview(message: Message): string {
   if (rich) return rich;
   const body = (message.text ?? message.caption ?? '').trim();
   if (body) return Array.from(body).slice(0, 120).join('');
-  return KIND_LABEL[message.kind] ?? 'Mensaje no compatible';
+  return KIND_LABEL[message.kind] ?? 'Ábrelo en tu teléfono para verlo';
 }
 
 export interface PendingInput {

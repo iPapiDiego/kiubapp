@@ -48,7 +48,7 @@ html[data-window-backdrop='desktop']:root :is(.glass-rail, .glass-panel, .glass-
 html[data-window-backdrop='desktop'] #lock-screen {
   background-color: var(--window-fallback, #0f1510);
 }
-html[data-window-backdrop='desktop']:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu) {
+html[data-window-backdrop='desktop']:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out) {
   --desktop-veil-color: var(--glass-base);
   --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + var(--desktop-block-o, 12%) * var(--desktop-fade)), 90%);
   background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
@@ -61,14 +61,6 @@ html[data-window-backdrop='desktop']:root:root :is(.glass-float, .glass-card, .g
 html[data-window-backdrop='desktop']:root .glass-chip[aria-pressed='true'] { color: var(--color-on-surface); }
 html[data-window-backdrop='desktop']:root :is(.glass-field, .glass-button, .glass-chip) { --desktop-block-o: 10%; }
 html[data-window-backdrop='desktop']:root :is(.glass-row-active, .glass-chip[aria-pressed='true']) { --desktop-block-o: 15%; border-color: var(--color-outline-variant); }
-/* Solo las capas flotantes escasas reciben un filtro local para aislar contenido. */
-html[data-window-backdrop='desktop']:root :is(.glass-menu, dialog.glass-float) {
-  background-color: color-mix(in srgb, var(--theme-glass-menu-c, var(--window-fallback, #0f1510)) 92%, transparent);
-  border: 1px solid var(--color-outline-variant);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 8px 28px rgb(0 0 0 / 0.32);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-}
 html[data-window-backdrop='desktop']:not([data-glass-extreme='on']):root :is(.glass-bubble-in, .glass-bubble-out) {
   --desktop-veil-o: max(7%, calc(75% * var(--desktop-dense) + 12% * var(--desktop-fade)));
 }
@@ -109,13 +101,12 @@ html[data-window-backdrop='desktop']:root :is(
   border: 1px solid var(--color-outline-variant);
   color: var(--color-on-surface);
 }
-/* La opción de menú enfocada solo cambia el resaltado: sin borde que mueva la fila
-   ni el texto. El aro de teclado es un outline y no ocupa espacio. */
+/* La opción enfocada usa el resaltado sólido del menú (con aro interior); así
+   se distingue a simple vista y el texto y el icono conservan su contraste. */
 html[data-window-backdrop='desktop']:root .glass-menu [role='menuitem']:focus {
-  --desktop-veil-color: color-mix(in srgb, var(--glass-base) clamp(0%, calc(500% * var(--desktop-dense)), 100%), var(--color-surface-container-highest));
-  --desktop-veil-o: clamp(0%, calc(75% * var(--desktop-dense) + 12% * var(--desktop-fade)), 90%);
-  background-color: color-mix(in srgb, var(--desktop-veil-color) var(--desktop-veil-o), transparent);
-  color: var(--color-on-surface);
+  background-color: var(--glass-menu-focus-bg, var(--color-active-container, var(--color-secondary-container))) !important;
+  color: var(--glass-menu-text, var(--color-on-surface)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-menu-primary, var(--color-primary)) 60%, transparent) !important;
 }
 /* Eliminar sigue en rojo también al enfocarlo en escritorio. */
 html[data-window-backdrop='desktop']:root .glass-menu [role='menuitem'].text-error:focus {
@@ -160,13 +151,12 @@ html[data-window-backdrop='desktop']:root .status-avatar.bg-primary-container {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, dialog.glass-float, .glass-bar, .glass-tint, #glass-badge, #hd-toggle-soon, #settings-panel .settings-switch, .bg-primary-container, .bg-secondary-container),
+  html[data-window-backdrop='desktop']:root :is(.glass-window, .glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-bar, .glass-tint, #glass-badge, #hd-toggle-soon, #settings-panel .settings-switch, .bg-primary-container, .bg-secondary-container),
   html[data-window-backdrop='desktop']:root #settings-panel :is(.settings-option[aria-pressed='true'], .settings-category[aria-current], .settings-category-icon),
   html[data-window-backdrop='desktop']:root :is(button.bg-primary:not([aria-label='Enviar mensaje']):not([aria-label='Enviar respuesta']):not([aria-label='Reproducir audio']):not([aria-label='Pausar audio']):not([role='switch']), button.bg-secondary-container, button.bg-surface-container-lowest, .glass-menu [role='menuitem']:focus) {
     background-color: var(--window-fallback, #0f1510);
     background-image: none;
   }
-  html[data-window-backdrop='desktop']:root :is(.glass-menu, dialog.glass-float) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   html[data-window-backdrop='desktop']:root:root :is(.glass-float, .glass-card, .glass-chip, .glass-row-active, .glass-bubble-in, .glass-bubble-out),
   html[data-window-backdrop='desktop'].platform-macos:root .glass-window { background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

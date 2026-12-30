@@ -4,9 +4,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { MENU_ITEM_ICON, MENU_ITEM_ICON_DANGER, MENU_ITEM_STATE } from '../../src/scripts/menu-navigation';
+import { expandedGlobalCss } from '../fixtures/expanded-global-css';
+import { DESKTOP_THEMES, LEVELS, STYLES, WHERES, clamp01, directBackdrop, menuInfo, mix, renderMenu, renderMenuOnBackdrop, contrast as menuContrast } from '../fixtures/menu-glass-model';
 
 const read = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const stripComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const expandedGlobal = expandedGlobalCss();
 
 const STYLE_FILES = [
   'src/styles/desktop-glass.css',
@@ -34,7 +37,7 @@ describe('C1 · los menús no cambian de caja con el foco', () => {
   test('ninguna regla con estado de menuitem altera borde, relleno, tamaño ni transform', () => {
     const offenders: string[] = [];
     for (const file of STYLE_FILES) {
-      for (const rule of rules(read(file))) {
+      for (const rule of rules(file === 'src/styles/global.css' ? expandedGlobal : read(file))) {
         if (!rule.selector.includes('menuitem')) continue;
         if (!/:(?:focus|hover|active)\b/.test(rule.selector)) continue;
         if (GEOMETRY_PROPERTY.test(rule.body)) offenders.push(`${file}: ${rule.selector}`);
@@ -101,7 +104,7 @@ describe('C2 · iconos del menú como conjunto', () => {
     for (const source of [message, context]) {
       expect(source).not.toContain('h-[18px] w-[18px] text-primary');
     }
-    const global = stripComments(read('src/styles/global.css'));
+    const global = stripComments(expandedGlobal);
     expect(global).toContain(".glass-menu [role='menuitem'] span[aria-hidden='true']");
     expect(global).toMatch(/\.glass-menu \[role='menuitem'\]:focus span\[aria-hidden='true'\]\s*\{\s*color: var\(--color-primary\);/);
     expect(global).toMatch(/\.glass-menu \[role='menuitem'\]\.text-error[^{]*\{\s*color: var\(--color-error\);/);
@@ -130,38 +133,56 @@ describe('C2 · iconos del menú como conjunto', () => {
     }
   });
 
-  test('contraste AA en los 7 temas para texto, icono neutro, acento y Eliminar', () => {
-    const themes = ['light', 'dark', 'grafito-oscuro', 'oled', 'cristal-oscuro', 'cristal-puro', 'macos'];
-    const channel = (value: number): number => {
-      const x = value / 255;
-      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-    };
-    const luminance = (rgb: number[]): number =>
-      channel(rgb[0]!) * 0.2126 + channel(rgb[1]!) * 0.7152 + channel(rgb[2]!) * 0.0722;
-    const ratio = (a: number[], b: number[]): number => {
-      const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
-      return (values[0]! + 0.05) / (values[1]! + 0.05);
-    };
-    const mix = (front: number[], back: number[], alpha: number): number[] =>
-      front.map((value, index) => value * alpha + back[index]! * (1 - alpha));
-    const parse = (hex: string): number[] => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const color = (css: string, name: string): number[] => {
-      const value = css.match(new RegExp(`--color-${name}:\\s*#([0-9a-f]{6})`, 'i'))?.[1];
-      if (!value) throw new Error(`falta --color-${name}`);
-      return parse(value);
-    };
-    const glass = (css: string, name: string): number[] | null => {
-      const value = css.match(new RegExp(`--${name}:\\s*#([0-9a-f]{6})`, 'i'))?.[1];
-      return value ? parse(value) : null;
-    };
+  test('contraste AA en los 7 temas para texto, icono neutro, acento, Eliminar y resaltado', () => {
+    const themes = ['light', 'dark', 'grafito-oscuro', 'oled', 'cristal-oscuro', 'cristal-puro', 'macos'] as const;
     for (const id of themes) {
-      const css = read(`src/styles/themes/${id}.css`);
-      const base = glass(css, 'theme-glass-menu-c') ?? glass(css, 'glass-base')
-        ?? color(css, 'surface-container-lowest');
-      // Lo más desfavorable: 92 % del color del menú sobre blanco (desktop) o 96 % (prisma).
-      const background = mix(base, [255, 255, 255], 0.92);
-      for (const token of ['on-surface', 'on-surface-variant', 'primary', 'error']) {
-        expect(ratio(color(css, token), background), `${id}: ${token} sobre menú`).toBeGreaterThanOrEqual(4.5);
+      const info = menuInfo(id, 'theme', 'neutral');
+      expect(info.danger[0], `${id}: Eliminar resaltado rojizo`).toBeGreaterThan(info.danger[1] * 1.15);
+      expect(info.danger[0], `${id}: Eliminar resaltado rojizo`).toBeGreaterThan(info.danger[2] * 1.15);
+      expect(menuContrast(info.error, info.danger), `${id}: texto Eliminar en su resaltado`).toBeGreaterThanOrEqual(4.5);
+      expect(menuContrast(info.errorIcon, info.danger), `${id}: icono Eliminar en su resaltado`).toBeGreaterThanOrEqual(3);
+      const desktop = (DESKTOP_THEMES as readonly string[]).includes(id);
+      const wheres = desktop ? WHERES : (['webWhite', 'webBlack'] as const);
+      for (const level of LEVELS) {
+        for (const style of STYLES) {
+          if ((level === 0 || level === 1) && style.name !== 'translucent') continue;
+          for (const where of wheres) {
+            // El escritorio directo por encima de 60 % se rige por la regla de
+            // «igual o más contraste que la lista de chats» (glass-menu-theme).
+            if (desktop && (where === 'deskWhite' || where === 'deskBlack') && level > 0.6) continue;
+            let result = renderMenu(id, 'theme', 'neutral', level, style.offset, where);
+            if (desktop && (where === 'deskWhite' || where === 'deskBlack')) {
+              // El escritorio pasa por el backdrop-filter (Chromium); con el velo
+              // de la ventana y el filtro real se comprueba el AA pintado.
+              const base = menuInfo(id, 'theme', 'neutral');
+              const effective = clamp01(level + style.offset * clamp01((1 - level) / 0.4));
+              const dense = clamp01((0.6 - effective) / 0.6);
+              const fade = clamp01((1 - effective) / 0.4);
+              const windowAlpha = base.windowVeil * fade + (1 - base.windowVeil) * dense;
+              const backdrop = mix(base.veilColor, where === 'deskWhite' ? [255, 255, 255] : [0, 0, 0], windowAlpha);
+              const painted = renderMenuOnBackdrop(id, 'theme', 'neutral', level, style.offset, style.name, backdrop, true);
+              result = { info: painted.info, normal: painted.menu, focus: painted.focus, danger: painted.info.danger, alpha: painted.alpha, dialog: painted.menu };
+            }
+            expect(result, `${id}/${where}`).not.toBeNull();
+            const { normal: background, focus } = result!;
+            const colors = result!.info;
+            const label = `${id}/${level}/${style.name}/${where}`;
+            for (const key of ['text', 'muted', 'error'] as const) {
+              expect(menuContrast(colors[key], background), `${label}: ${key}`).toBeGreaterThanOrEqual(4.5);
+              expect(menuContrast(colors[key], focus), `${label}: ${key} en resaltado`).toBeGreaterThanOrEqual(4.5);
+            }
+            expect(menuContrast(colors.primaryIcon, background), `${label}: icono`).toBeGreaterThanOrEqual(3);
+            expect(menuContrast(colors.primaryIcon, focus), `${label}: icono en resaltado`).toBeGreaterThanOrEqual(3);
+            expect(menuContrast(colors.errorIcon, background), `${label}: icono Eliminar`).toBeGreaterThanOrEqual(3);
+            expect(menuContrast(colors.errorIcon, focus), `${label}: icono Eliminar en resaltado`).toBeGreaterThanOrEqual(3);
+          }
+        }
+      }
+      for (const backdrop of [[255, 255, 255], [0, 0, 0]] as [number, number, number][]) {
+        const direct = directBackdrop(id, 'theme', 'neutral', backdrop);
+        const label = `${id} sobre ${backdrop[0] ? 'blanco' : 'negro'}`;
+        expect(menuContrast(direct.focus, direct.normal), `${label}: resaltado visible`).toBeGreaterThanOrEqual(1.3);
+        expect(menuContrast(direct.info.danger, direct.normal), `${label}: resaltado de Eliminar visible`).toBeGreaterThanOrEqual(1.3);
       }
     }
   });

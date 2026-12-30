@@ -170,6 +170,38 @@ import SettingsCard from './SettingsCard.astro';
     </div>
   </SettingsCard>
 
+  <SettingsCard
+    title="Copia de seguridad"
+    description="Copia de tus chats para recuperarlos si algo falla"
+  >
+    <div id="chat-backup-settings" class="flex flex-col gap-gutter-sm">
+      <p id="chat-backup-summary" class="text-body-md text-on-surface-variant">
+        Comprobando…
+      </p>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button
+          id="chat-backup-restore"
+          type="button"
+          disabled
+          aria-describedby="chat-backup-summary chat-backup-restore-help"
+          class="glass-button min-h-11 rounded-full px-gutter-lg py-gutter-sm font-label
+            text-label-lg text-on-surface focus-visible:outline-primary disabled:opacity-50"
+        >Restaurar copia</button>
+        <span
+          id="chat-backup-message"
+          role="status"
+          aria-live="polite"
+          class="text-body-sm text-error"
+        ></span>
+      </div>
+      <p id="chat-backup-restore-help" class="text-body-sm text-on-surface-variant">
+        Solo se puede restaurar cuando hay una copia válida de esta cuenta. Al restaurar se pierde
+        de este equipo lo recibido después de la copia y pueden volver chats vaciados o mensajes
+        borrados.
+      </p>
+    </div>
+  </SettingsCard>
+
   <SettingsCard title="Sesión y datos locales" description="Datos guardados en este equipo">
     <div class="settings-rows">
       <ListRow
@@ -216,6 +248,10 @@ import SettingsCard from './SettingsCard.astro';
     </div>
   </dialog>
 </section>
+
+<script>
+  import '../../../scripts/chat-backup-settings';
+</script>
 
 <style>
   #settings-section-storage [data-storage-kind='photos'] .storage-swatch,

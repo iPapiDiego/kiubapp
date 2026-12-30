@@ -17,6 +17,7 @@ const NO_PERSONAL_DATA = new Set([
   'src/components/whatsapp/SyncBanner.svelte',
   'src/components/whatsapp/StorageGate.svelte',
   'src/components/whatsapp/StorageGateCard.svelte',
+  'src/components/whatsapp/StorageGateBackup.svelte',
   'src/components/whatsapp/presentation/PresentationIndicator.svelte',
   'src/components/whatsapp/settings/NotificationDetails.svelte',
   'src/components/whatsapp/settings/NotificationDnd.svelte',
@@ -69,6 +70,12 @@ const NO_PERSONAL_DATA = new Set([
  */
 const PERSONAL_PATTERNS: Record<string, RegExp[]> = {
   'src/components/whatsapp/ChatRow.svelte': [/chat\.name|initials|avatar|previewText|typingBy|formatUnread|\btime\b/],
+  'src/components/whatsapp/NewChatContactRow.svelte': [
+    /contact\.name/, /contact\.phone/, /\bphoto\b/, /initialsFor\(contact\.name\)/,
+  ],
+  'src/components/whatsapp/NewChatPane.svelte': [
+    /value=\{input\}/, /Buscar \{result\.phone\}/, /result\.name/, /result\.phone/, /result\.avatar/, /result\.own/,
+  ],
   'src/components/whatsapp/ContactResults.svelte': [/contact\.name|initialsFor/],
   'src/components/whatsapp/ArchivedPane.svelte': [/chats\.length/],
   'src/components/whatsapp/ChatListPane.svelte': [/formatUnread|lists\.archived\.length/],
@@ -210,6 +217,7 @@ const ASTRO_NON_PERSONAL = new Set([
   'src/components/whatsapp/settings/SettingsAppearance.astro',
   'src/components/whatsapp/settings/SettingsCard.astro',
   'src/components/whatsapp/settings/SettingsCategoryList.astro',
+  'src/components/whatsapp/settings/SettingsFailureReport.astro',
   'src/components/whatsapp/settings/SettingsChats.astro',
   'src/components/whatsapp/settings/SettingsGraphics.astro',
   'src/components/whatsapp/settings/SettingsGraphicsReport.astro',
@@ -361,6 +369,38 @@ describe('P6: los componentes marcan los datos personales con data-private', () 
       const violations = checkSvelte(source, patterns);
       expect(violations, `${file}: ${JSON.stringify(violations)}`).toEqual([]);
     }
+  });
+
+  test('NewChatContactRow oculta nombre, teléfono, foto e iniciales', () => {
+    const file = 'src/components/whatsapp/NewChatContactRow.svelte';
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    const patterns = PERSONAL_PATTERNS[file]!;
+    expect(source).toMatch(/<button[^>]*\bdata-private\b/);
+    for (const sample of ['contact.name', 'contact.phone', 'photo', 'initialsFor(contact.name)']) {
+      expect(
+        patterns.some((pattern) => pattern.test(sample)),
+        `${file}: falta cubrir ${sample}`,
+      ).toBe(true);
+    }
+    expect(checkSvelte(source, patterns)).toEqual([]);
+    expect(checkSvelte('<span>{photo}</span>', patterns)).toHaveLength(1);
+    expect(checkSvelte('<span>{initialsFor(contact.name)}</span>', patterns).length).toBeGreaterThan(0);
+  });
+
+  test('NewChatPane oculta el texto del buscador y el resultado de número', () => {
+    const file = 'src/components/whatsapp/NewChatPane.svelte';
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    const patterns = PERSONAL_PATTERNS[file]!;
+    for (const sample of ['value={input}', 'Buscar {result.phone}', 'result.name', 'result.phone', 'result.avatar', 'result.own']) {
+      expect(
+        patterns.some((pattern) => pattern.test(sample)),
+        `${file}: falta cubrir ${sample}`,
+      ).toBe(true);
+    }
+    expect(source).toMatch(/<input[^>]*data-private[^>]*value=\{input\}/);
+    expect(source).toMatch(/<div data-private[\s\S]*result\.name[\s\S]*result\.avatar[\s\S]*result\.phone/);
+    expect(checkSvelte(source, patterns)).toEqual([]);
+    expect(checkSvelte('<span>{result.name}</span><img src={result.avatar} alt="" />', patterns).length).toBeGreaterThan(0);
   });
 
   test('ninguna foto o vídeo con src dinámico queda sin marcar', () => {

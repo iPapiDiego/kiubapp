@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import { onMount } from 'svelte';
   import type { Message } from '../../../types/wa';
   import type { Sticker } from '../../../types/rich';
@@ -249,6 +250,7 @@
       const bottom = Math.min(window.innerHeight - rect.top + 8, Math.max(margin, window.innerHeight - node.offsetHeight - margin));
       node.style.left = `${left}px`;
       node.style.bottom = `${bottom}px`;
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place();
@@ -258,6 +260,7 @@
       destroy() {
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
+        removeMenuHole(node);
         node.remove();
       },
     };
@@ -299,6 +302,7 @@
   type="button"
   tabindex="-1"
   aria-label="Cerrar stickers"
+  oncontextmenu={(event) => { event.preventDefault(); close(); }}
   use:teleport
   class="fixed inset-0 z-[65] cursor-default"
   onclick={close}

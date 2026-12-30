@@ -6,6 +6,7 @@ import { compileComponent, settle } from '../svelte-script-harness';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const CLIENT = pathToFileURL(resolve(ROOT, 'node_modules/svelte/src/internal/client/index.js')).href;
+const CHATS_LOGIC = pathToFileURL(resolve(ROOT, 'src/scripts/chats-logic.ts')).href;
 const dataUrl = (source: string): string =>
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
 
@@ -16,6 +17,9 @@ const documentTarget = Object.assign(new EventTarget(), {
   querySelector: () => null,
 });
 Object.assign(globalThis, { window: windowTarget, document: documentTarget, HTMLElement: class {} });
+Object.assign(globalThis, {
+  requestAnimationFrame: (callback: (time: number) => void) => { callback(0); return 0; },
+});
 
 const storeJs = compileModule(new Bun.Transpiler({ loader: 'ts' }).transformSync(`
   let state = $state({ channelChats: [], channelsLoaded: true, channelsUnreadTotal: 0 });
@@ -55,6 +59,7 @@ describe('3e-2 · punto 8: Canales en demo con un panel mantiene su comportamien
         '../../../scripts/background-saver': dataUrl('export function startVisibleClock() { return () => {}; }'),
         '../../../lib/platform': dataUrl('export const isTauriRuntime = () => false;'),
         '../../../scripts/chats-logic': dataUrl(`
+          export { observeVirtualViewport } from '${CHATS_LOGIC}';
           export const CHAT_OVERSCAN = 5;
           export const computeVirtualWindow = ({ count, rowHeight }) => ({ start: 0, end: count, totalHeight: count * rowHeight, offsetTop: 0 });
           export const formatUnread = (n) => String(n);

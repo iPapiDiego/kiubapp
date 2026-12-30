@@ -1,0 +1,33 @@
+/* Iconos de cualquier opción de menú (mensaje, contextual, adjuntar y lista):
+   neutro en reposo, acento con el foco y rojo en acciones destructivas. */
+.glass-menu [role='menuitem'] span[aria-hidden='true'] {
+  color: var(--color-on-surface-variant);
+  transition: color 120ms ease-out;
+}
+.glass-menu [role='menuitem']:focus span[aria-hidden='true'] {
+  color: var(--color-primary);
+}
+.glass-menu [role='menuitem'].text-error span[aria-hidden='true'],
+.glass-menu [role='menuitem'].text-error:focus span[aria-hidden='true'] {
+  color: var(--color-error);
+}
+
+/* Estados activos directos (reacciones, pestañas de emoji) en temas azules o
+   neutros: mantienen el verde de acento con las variables del tema. */
+[data-theme='macos'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container,
+[data-theme='cristal-puro'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container,
+[data-theme='oled'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container,
+[data-theme='grafito-oscuro'] :is([aria-pressed='true'], [aria-selected='true']).bg-secondary-container {
+  background-color: var(--color-active-container) !important;
+  color: var(--color-on-active-container) !important;
+}
+
+/* Estado vacío de conversación: el icono usa el acento secundario del tema,
+   no un círculo verde en temas azules o neutros. */
+[data-theme='macos'] #empty-conversation .bg-primary,
+[data-theme='cristal-puro'] #empty-conversation .bg-primary,
+[data-theme='oled'] #empty-conversation .bg-primary,
+[data-theme='grafito-oscuro'] #empty-conversation .bg-primary {
+  background-color: var(--color-secondary-container) !important;
+  color: var(--color-on-secondary-container) !important;
+}

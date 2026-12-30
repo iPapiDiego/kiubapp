@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { expandedGlobalCss } from '../fixtures/expanded-global-css';
 
 const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -54,7 +55,7 @@ function contrast(a: string, b: string): number {
 
 describe('diálogos y emergentes opacos en los 7 temas', () => {
   test('todos los diálogos usan una superficie cubierta por la regla opaca', () => {
-    const global = read('src/styles/global.css');
+    const global = expandedGlobalCss();
     for (const selector of [
       '.glass-menu',
       'dialog.glass-float',
@@ -66,7 +67,7 @@ describe('diálogos y emergentes opacos en los 7 temas', () => {
       expect(global).toContain(selector);
     }
     expect(global).toMatch(
-      /var\(--theme-glass-menu-c,\s*var\(--glass-base\)\)\s*96%,\s*transparent\s*\)\s*!important/,
+      /background-color:\s*color-mix\(\s*in srgb,\s*var\(--glass-menu-surface\)\s+var\(--glass-menu-alpha,\s*var\(--glass-menu-opacity,\s*96%\)\),\s*transparent\s*\)\s*!important/,
     );
     for (const path of [
       'src/components/whatsapp/settings/SettingsStorage.astro',
@@ -82,15 +83,22 @@ describe('diálogos y emergentes opacos en los 7 temas', () => {
     }
   });
 
-  test('los 7 temas declaran menú ≥92 % y los azules/neutros no heredan el verde', () => {
+  test('los temas de escritorio fijan su opacidad base opcional y los azules/neutros no heredan el verde', () => {
+    const expected: Record<(typeof ALL_THEMES)[number], number> = {
+      light: 96,
+      dark: 96,
+      macos: 50,
+      'grafito-oscuro': 90,
+      oled: 90,
+      'cristal-oscuro': 50,
+      'cristal-puro': 28,
+    };
     for (const theme of ALL_THEMES) {
       const css = read(`src/styles/themes/${theme}.css`);
       const opacity = css.match(/--theme-glass-menu-o:\s*(\d+)%/);
       expect(opacity, theme).not.toBeNull();
-      expect(Number(opacity?.[1])).toBeGreaterThanOrEqual(92);
-    }
-    for (const theme of ['macos', 'cristal-puro', 'oled', 'grafito-oscuro', 'cristal-oscuro'] as const) {
-      expect(read(`src/styles/themes/${theme}.css`), theme).toContain('--theme-glass-menu-c: #');
+      expect(Number(opacity?.[1]), theme).toBe(expected[theme]);
+      expect(css, theme).not.toContain('--theme-glass-menu-c');
     }
     for (const theme of BLUE_OR_NEUTRAL) {
       const css = read(`src/styles/themes/${theme}.css`);
@@ -157,7 +165,7 @@ describe('PinPad con superficies y contraste propios', () => {
   test('los estados activos conservan el verde de acento en temas azules/neutros', () => {
     const desktop = read('src/styles/desktop-glass.css');
     expect(desktop).toContain('var(--color-active-container, var(--color-secondary-container))');
-    const global = read('src/styles/global.css');
+    const global = expandedGlobalCss();
     for (const theme of BLUE_OR_NEUTRAL) {
       expect(global).toContain(`[data-theme='${theme}']`);
     }

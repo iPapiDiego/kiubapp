@@ -348,7 +348,16 @@ impl WaBridge {
                 let code = message.data.get("code").and_then(Value::as_str);
                 match (phase, code) {
                     (Some(phase @ ("ready" | "migrating")), None) => {
-                        self.storage.publish(host, phase, None);
+                        let restore = message
+                            .data
+                            .get("restore")
+                            .and_then(Value::as_str)
+                            .filter(|value| matches!(*value, "done" | "failed"));
+                        self.storage.publish_restore(
+                            host,
+                            phase,
+                            if phase == "ready" { restore } else { None },
+                        );
                         if phase == "ready" {
                             settled = true;
                         }
@@ -356,7 +365,8 @@ impl WaBridge {
                     (
                         Some("error"),
                         Some(
-                            code @ ("key" | "no_space" | "corrupt" | "conflict" | "busy" | "other"),
+                            code @ ("key" | "no_space" | "backup_failed" | "corrupt" | "conflict"
+                            | "busy" | "other"),
                         ),
                     ) => {
                         self.storage.publish(host, "error", Some(code));
@@ -418,3 +428,7 @@ impl WaBridge {
 #[cfg(test)]
 #[path = "wa_bridge_process_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_restart_backup_tests.rs"]
+mod restart_backup_tests;

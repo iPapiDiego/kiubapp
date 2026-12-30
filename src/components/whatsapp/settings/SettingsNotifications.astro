@@ -5,7 +5,7 @@ import NotificationDetails from './NotificationDetails.svelte';
 import SettingsCard from './SettingsCard.astro';
 
 const BUTTON =
-  'min-h-11 rounded-lg border border-outline-variant px-4 py-2 text-label-lg text-on-surface hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
+  'glass-field settings-control text-label-lg text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50';
 ---
 
 <section
@@ -54,9 +54,11 @@ const BUTTON =
           <button id="notifications-system-settings" type="button" class={BUTTON} hidden>
             Abrir Ajustes del Sistema
           </button>
-          <select id="notifications-test-kind" aria-label="Tipo de aviso de prueba" class={`${BUTTON} bg-surface-container`}>
-            {KINDS.map((kind) => <option value={kind.id}>{kind.label}</option>)}
-          </select>
+          <span class="glass-select-wrap min-w-0 max-w-full">
+            <select id="notifications-test-kind" aria-label="Tipo de aviso de prueba" class="glass-field settings-control settings-select text-label-lg text-on-surface focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+              {KINDS.map((kind) => <option value={kind.id}>{kind.label}</option>)}
+            </select>
+          </span>
           <button id="notifications-test" type="button" class={BUTTON} disabled>
             Enviar aviso de prueba
           </button>

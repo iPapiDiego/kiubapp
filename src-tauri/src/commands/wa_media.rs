@@ -425,7 +425,7 @@ pub async fn wa_document_preview(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (&window, &app, &chat_jid, &message_id, generate);
-        return Err(AppError::Unsupported);
+        Err(AppError::Unsupported)
     }
     #[cfg(target_os = "macos")]
     {

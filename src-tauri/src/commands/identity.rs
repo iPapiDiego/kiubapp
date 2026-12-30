@@ -42,7 +42,11 @@ pub async fn identity_set_icon(
     icon: String,
 ) -> AppResult<IdentityView> {
     super::wa::authorize(&window, &app)?;
-    service.set_builtin_icon(&icon)?;
+    if icon == "custom" {
+        service.use_custom_icon()?;
+    } else {
+        service.set_builtin_icon(&icon)?;
+    }
     Ok(applied(&app, &service))
 }
 

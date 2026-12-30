@@ -36,6 +36,7 @@ struct Connection {
     reconnecting: bool,
     connected_since: Option<Instant>,
     failures: u32,
+    last_state: &'static str,
 }
 
 /// Correlación de solicitudes y estado de conexión compartidos por el supervisor.
@@ -74,6 +75,16 @@ impl BridgeState {
         if let Ok(mut pending) = self.pending.lock() {
             pending.remove(id);
         }
+    }
+    /// Último estado sanitizado de la conexión, para el informe de fallos.
+    pub fn connection_state(&self) -> &'static str {
+        self.connection.lock().map_or("other", |connection| {
+            if connection.last_state.is_empty() {
+                "starting"
+            } else {
+                connection.last_state
+            }
+        })
     }
     /// Hay una llamada entrante sonando.
     pub fn ringing(&self) -> bool {
@@ -170,6 +181,16 @@ impl BridgeState {
             "state" => {
                 let incoming = data.get("state")?.as_str()?;
                 let mut connection = self.connection.lock().ok()?;
+                connection.last_state = match incoming {
+                    "starting" => "starting",
+                    "unpaired" => "unpaired",
+                    "pairing" => "pairing",
+                    "connecting" => "connecting",
+                    "connected" => "connected",
+                    "disconnected" => "disconnected",
+                    "logged_out" => "logged_out",
+                    _ => "other",
+                };
                 match incoming {
                     "connected" => {
                         if connection.connected_since.is_none() {

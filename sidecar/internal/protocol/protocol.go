@@ -24,6 +24,7 @@ type Command struct {
 	PreviewRequestID string                `json:"-"`
 	URL              string                `json:"-"`
 	Phone            string                `json:"-"`
+	NewChat          NewChatArgs           `json:"-"`
 	List             store.Query           `json:"-"`
 	JID              string                `json:"-"`
 	Conversation     Conversation          `json:"-"`
@@ -93,6 +94,12 @@ func Parse(line []byte) (Command, *Error) {
 		}
 	case "pair_phone":
 		if len(args) != 1 || json.Unmarshal(args["phone"], &c.Phone) != nil || !phonePattern.MatchString(c.Phone) {
+			return c, fault("invalid_args", "Invalid command arguments")
+		}
+	case "new_chat":
+		var ok bool
+		c.NewChat, ok = parseNewChat(c.Args)
+		if !ok {
 			return c, fault("invalid_args", "Invalid command arguments")
 		}
 	case "chats_list":

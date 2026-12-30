@@ -20,7 +20,7 @@ describe('marcador de ver una sola vez', () => {
 
   test('la vista previa dice lo mismo que el sidecar', () => {
     expect(messagePreview(marker)).toBe('Visualización única');
-    expect(messagePreview({ ...marker, view_once: false })).toBe('Mensaje no compatible');
+    expect(messagePreview({ ...marker, view_once: false })).toBe('Ábrelo en tu teléfono para verlo');
   });
 
   test('la burbuja explica que se abre en el teléfono', () => {

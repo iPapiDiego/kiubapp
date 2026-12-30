@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import type { QuickReply } from '../../../types/quick-replies';
   import { mentionListPlacement } from '../../../scripts/mentions-compose';
   import { quickReplySlash } from '../../../scripts/quick-replies';
@@ -29,6 +30,7 @@
       if (node.style.left !== left) node.style.left = left;
       if (node.style.bottom !== bottom) node.style.bottom = bottom;
       if (node.style.maxHeight !== maxHeight) node.style.maxHeight = maxHeight;
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place();
@@ -45,6 +47,7 @@
         mutations?.disconnect();
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
+        removeMenuHole(node);
         node.remove();
       },
     };

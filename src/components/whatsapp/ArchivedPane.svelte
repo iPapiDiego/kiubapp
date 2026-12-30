@@ -1,10 +1,10 @@
 <script lang="ts">
   import { smoothWheel } from '../../scripts/smooth-wheel';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Chat, TypingPerson } from '../../types/wa';
   import { statusPresence } from '../../scripts/status-presence.svelte';
   import {
-    CHAT_OVERSCAN, computeVirtualWindow, paintedIndex, supportsOnlinePresence,
+    CHAT_OVERSCAN, computeVirtualWindow, observeVirtualViewport, paintedIndex, supportsOnlinePresence,
   } from '../../scripts/chats-logic';
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../scripts/text-scale';
   import ChatRow from './ChatRow.svelte';
@@ -37,6 +37,8 @@
   let scrollTop = $state(0);
   let viewportHeight = $state(600);
   let scroller = $state<HTMLDivElement | null>(null);
+  let sectionActive = true;
+  let restoringScroll = false;
   let textScale = $state<TextScale>(currentTextScale());
 
   const rowHeight = $derived(chatRowHeight(textScale));
@@ -91,10 +93,8 @@
   $effect(() => {
     const element = scroller;
     if (!element) return;
-    viewportHeight = element.clientHeight;
-    const observer = new ResizeObserver(() => { viewportHeight = element.clientHeight; });
-    observer.observe(element);
-    return () => observer.disconnect();
+    return untrack(() => observeVirtualViewport(element, () => scrollTop,
+      (value) => { scrollTop = value; }, (value) => { viewportHeight = value; }));
   });
 
   $effect(() => {
@@ -104,6 +104,20 @@
 
   onMount(() => {
     statusPresence.start();
+    const onView = (event: Event): void => {
+      const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
+      sectionActive = detail?.section === 'chats' && detail?.panel === 'whatsapp';
+      if (!sectionActive) restoringScroll = true;
+      if (sectionActive) requestAnimationFrame(() => {
+        if (!sectionActive) return;
+        if (!scroller?.clientHeight) { restoringScroll = false; return; }
+        scroller.scrollTop = scrollTop;
+        scrollTop = scroller.scrollTop;
+        restoringScroll = false;
+      });
+    };
+    window.addEventListener('shell-view-changed', onView);
+    return () => { sectionActive = false; window.removeEventListener('shell-view-changed', onView); };
   });
 </script>
 
@@ -143,7 +157,7 @@
     aria-label="Chats archivados"
     tabindex="0"
     aria-activedescendant={paintedFocused !== null ? `archived-option-${paintedFocused}` : undefined}
-    onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
+    onscroll={() => { if (sectionActive && !restoringScroll && scroller?.clientHeight) scrollTop = scroller.scrollTop; }}
     onkeydown={handleKey}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 outline-none"
   >

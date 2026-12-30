@@ -89,13 +89,24 @@ html[data-theme="macos"] {
   --theme-glass-field-c: #303745;
   --theme-glass-field-o: 10%;
   --theme-glass-field-focus-o: 15%;
-  --theme-glass-menu-c: #1b2230;
-  --theme-glass-menu-o: 96%;
+  --theme-glass-menu-o: 50%;
+  --theme-glass-menu-dense-o: 90%;
+  --theme-glass-menu-end-o: 35%;
+  --theme-glass-menu-base: var(--color-surface-container-high);
+  --theme-glass-dialog-o: 84%;
+  --theme-glass-menu-text: #f8fafc;
+  --theme-glass-menu-muted: #f6f8fa;
+  --theme-glass-menu-primary: color-mix(in srgb, var(--color-primary) 50%, #ffffff);
+  --theme-glass-menu-error: #fff3f4;
+  --theme-glass-menu-error-icon: #ffbeb6;
+  --theme-glass-menu-danger-focus-bg: #68262c;
   --theme-glass-row-c: #21463d;
   --theme-glass-row-o: 30%;
   --theme-glass-card-c: #252c3a;
   --theme-glass-card-o: 25%;
   --theme-glass-bubble-in-c: #222c3b;
+  --theme-glass-bubble-in-border: var(--color-outline-variant);
+  --theme-glass-bubble-in-shadow: var(--cp-shadow-lg);
   --theme-glass-bubble-out-c: #21463d;
   --theme-glass-bubble-out-o: 45%;
   --theme-glass-chip-c: #303745;
@@ -225,8 +236,8 @@ html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-row-ac
 html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-in {
   --mac-block-c: var(--color-surface-container-high);
   --desktop-block-o: 30%;
-  --cp-border: var(--color-outline-variant);
-  --cp-shadow: var(--cp-shadow-lg);
+  --cp-border: var(--theme-glass-bubble-in-border);
+  --cp-shadow: var(--theme-glass-bubble-in-shadow);
 }
 html[data-window-backdrop='desktop'][data-theme='macos']:root:root .glass-bubble-out {
   --mac-block-c: var(--color-surface-container-high);
@@ -568,7 +579,7 @@ html[data-window-backdrop='desktop'][data-theme='macos']:root #settings-panel .s
 /* prefers-reduced-transparency: superficies opacas derivadas del respaldo,
    sin filtros (el mockup se reproduce solo en el valor por defecto normal). */
 @media (prefers-reduced-transparency: reduce) {
-  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-menu, .glass-bar, .glass-tint) {
+  html[data-window-backdrop='desktop'][data-theme='macos']:root:root:root :is(.glass-float, .glass-field, .glass-card, .glass-chip, .glass-button, .glass-row-active, .glass-bubble-in, .glass-bubble-out, .glass-bar, .glass-tint) {
     background-color: color-mix(in srgb, var(--window-fallback) 94%, var(--color-surface-container-high)) !important;
     background-image: none !important;
     -webkit-backdrop-filter: none !important;

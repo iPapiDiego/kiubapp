@@ -41,11 +41,11 @@
 </script>
 
 <a href={link.url} onclick={open} data-private class="link-card flex w-full min-w-0 max-w-[340px] gap-gutter-sm overflow-hidden {large ? 'flex-col items-stretch' : 'items-center'}
-  rounded-lg border border-outline-variant bg-surface-container-high p-gutter-sm text-left no-underline
+  rounded-lg border p-gutter-sm text-left no-underline
   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
   {#if link.has_thumb}
     <!-- La caja está reservada: la imagen no cambia el alto al llegar. -->
-    <span class="shrink-0 overflow-hidden rounded-md bg-surface-container-highest {large ? 'h-40 w-full' : 'h-16 w-16'}">
+    <span class="link-thumb shrink-0 overflow-hidden rounded-md {large ? 'h-40 w-full' : 'h-16 w-16'}">
       {#if thumb}<img src={thumb} alt="" class="h-full w-full object-cover" />{/if}
     </span>
   {/if}
@@ -60,6 +60,16 @@
 </a>
 
 <style>
+  /* Misma superficie teñida que la cita de un mensaje: sigue el tema y el acento. */
+  .link-card {
+    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
+  }
+
+  .link-thumb {
+    background-color: color-mix(in srgb, var(--color-on-surface) 10%, transparent);
+  }
+
   .title {
     font-size: calc(13px * var(--app-text-scale, 1));
     line-height: calc(18px * var(--app-text-scale, 1));

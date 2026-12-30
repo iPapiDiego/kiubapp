@@ -1,0 +1,367 @@
+/*
+ * Menús, diálogos y avisos flotantes: una sola fórmula de superficie.
+ *
+ * El color sale de la misma receta que las burbujas y tarjetas del tema:
+ * --theme-glass-menu-base (o --window-fallback / --glass-base) se tiñe con
+ * --window-tint-rgb/--window-tint-o, recibe el tono del cristal (--glass-tone
+ * al 12 %) y se acerca al acento del tema (--theme-glass-bubble-out-c al 8 %).
+ * En los temas de escritorio se añade encima el mismo velo claro de sus
+ * bloques (--theme-glass-menu-veil; en Cristal puro, blanco 14 % que se mezcla
+ * con negro hacia Transparencia 0).
+ *
+ * La opacidad sigue en vivo a la ventana: en escritorio decrece siempre al
+ * subir la Transparencia con --desktop-dense y --desktop-fade, entre la
+ * opacidad a 0, la de 60 y la de 100 (sin suelos que la hagan subir; solo
+ * Ártico puede recuperar relleno en --theme-glass-menu-lift-o para leer). El
+ * filtro aviva primero el color de detrás con el desenfoque y la saturación de
+ * la ventana (--desktop-blur, --desktop-saturation) subida al 220 % y luego
+ * baja la luz con brightness(0.42) (contrast opcional, 1 por defecto; Grafito
+ * y OLED usan 0.38 para seguir legibles sobre contenido claro). Claro, Oscuro
+ * y los diálogos con mucho texto usan la misma fórmula de color con su propia
+ * opacidad; Linux, sin transparencia reducida y alto contraste la llevan al
+ * 100 % y apagan el filtro.
+ *
+ * Los menús de escritorio usan además su propia superficie (ver más abajo).
+ *
+ * Los tokens --theme-glass-menu-* son ajustes opcionales: un tema nuevo
+ * funciona sin declararlos. El resaltado sale del color activo o del acento
+ * en translúcido (nunca un gris fijo) y «Eliminar» conserva su rojo.
+ */
+:root {
+  --glass-menu-tone-mix: var(--theme-glass-menu-tone-mix, 12%);
+  --glass-menu-accent-mix: var(--theme-glass-menu-accent-mix, 0%);
+  --glass-menu-theme: var(--theme-glass-menu-base, var(--window-fallback, var(--glass-base)));
+  --glass-menu-tint-o: var(--window-tint-o, 0%);
+  --glass-menu-tint-color: var(--desktop-tint-color, rgb(var(--window-tint-rgb, 0 0 0)));
+  --glass-menu-tinted: color-mix(
+    in srgb,
+    var(--glass-menu-theme),
+    var(--glass-menu-tint-color) var(--glass-menu-tint-o)
+  );
+  --glass-menu-toned: color-mix(
+    in srgb,
+    var(--glass-menu-tinted),
+    var(--glass-tone, var(--glass-menu-tinted)) var(--glass-menu-tone-mix)
+  );
+  --glass-menu-accent: var(--theme-glass-bubble-out-c, var(--color-secondary-container));
+  --glass-menu-surface: color-mix(
+    in srgb,
+    var(--glass-menu-toned),
+    var(--glass-menu-accent) var(--glass-menu-accent-mix)
+  );
+  --glass-menu-text: var(--theme-glass-menu-text, var(--color-on-surface));
+  --glass-menu-muted: var(--theme-glass-menu-muted, var(--color-on-surface-variant));
+  --glass-menu-primary: var(--theme-glass-menu-primary, var(--color-primary));
+  --glass-menu-error: var(--theme-glass-menu-error, var(--color-error));
+  --glass-menu-error-icon: var(--theme-glass-menu-error-icon, var(--glass-menu-error));
+  --glass-menu-active: var(
+    --theme-glass-menu-active,
+    var(--color-active-container, var(--color-secondary-container))
+  );
+  --glass-menu-focus-mix: var(--theme-glass-menu-focus-mix, 15%);
+  --glass-menu-focus-o: var(--theme-glass-menu-focus-o, 85%);
+  --glass-menu-focus-color: color-mix(
+    in srgb,
+    var(--color-primary) var(--glass-menu-focus-mix),
+    var(--glass-menu-active)
+  );
+  --glass-menu-focus-bg: var(
+    --theme-glass-menu-focus-bg,
+    color-mix(in srgb, var(--glass-menu-focus-color) var(--glass-menu-focus-o), transparent)
+  );
+  --glass-menu-danger-focus-bg: var(--theme-glass-menu-danger-focus-bg, #68262c);
+  --glass-menu-border-base: var(--theme-glass-menu-border, var(--glass-border));
+  --glass-menu-border: var(--glass-menu-border-base);
+  --glass-menu-shadow: var(--theme-glass-menu-shadow, var(--glass-shadow-float));
+  --glass-menu-reflection: var(--theme-glass-reflection, rgb(255 255 255 / 0.06));
+  --glass-menu-blur: var(--desktop-blur, min(var(--glass-blur-menu, 32px), 20px));
+  --glass-menu-saturation: var(--desktop-saturation, var(--theme-glass-saturation, 100%));
+  --glass-menu-filter: blur(var(--glass-menu-blur)) saturate(var(--glass-menu-saturation))
+    brightness(var(--theme-glass-menu-brightness, 0.42)) contrast(var(--theme-glass-menu-contrast, 1));
+  --glass-menu-opacity: var(--theme-glass-menu-static-o, var(--theme-glass-menu-o, 96%));
+  --glass-menu-layers: none;
+}
+
+/* Claro: el acento oscurece el resaltado y «Eliminar» usa el rojo de texto AA. */
+html[data-scheme='light'] {
+  --glass-menu-error: var(--theme-glass-menu-error, #8c0d0d);
+  --glass-menu-error-icon: var(--theme-glass-menu-error-icon, var(--glass-menu-error));
+  --glass-menu-focus-color: color-mix(in srgb, var(--color-primary) 32%, var(--color-secondary-container));
+  --glass-menu-danger-focus-bg: var(--theme-glass-menu-danger-focus-bg, #e9a3a6);
+}
+
+/* Escritorio: opacidad viva (0 → dense-o, 60 → o del tema, 100 → end-o) y velo. */
+html[data-window-backdrop='desktop']:root {
+  --glass-menu-fade-o: var(--theme-glass-menu-o, 35%);
+  --glass-menu-dense-o: var(--theme-glass-menu-dense-o, min(100%, calc(var(--glass-menu-fade-o) + 60%)));
+  --glass-menu-end-o: var(--theme-glass-menu-end-o, 25%);
+  --glass-menu-lift-o: 0%;
+  --glass-menu-saturation: calc(var(--desktop-saturation, var(--theme-glass-saturation, 100%)) * 2.2);
+  --glass-menu-panel-o: clamp(
+    0%,
+    calc(var(--glass-menu-end-o) + var(--desktop-fade) * (var(--glass-menu-fade-o) - var(--glass-menu-end-o)) + var(--desktop-dense) * (var(--glass-menu-dense-o) - var(--glass-menu-fade-o)) + var(--desktop-fade) * (1 - var(--desktop-dense)) * var(--glass-menu-lift-o)),
+    100%
+  );
+  --glass-menu-opacity: var(--glass-menu-panel-o);
+  --glass-menu-veil: var(--theme-glass-menu-veil, var(--cp-10, transparent));
+  --glass-menu-layers: linear-gradient(var(--glass-menu-veil), var(--glass-menu-veil)),
+    linear-gradient(135deg, var(--glass-menu-reflection), transparent 48%);
+}
+
+/* En Ártico la ventana deja pasar más escritorio; su menú recupera el relleno
+   justo para seguir legible sobre blanco (el resto de estilos no lo usa). */
+html[data-window-backdrop='desktop'][data-glass='arctic']:root {
+  --glass-menu-lift-o: var(--theme-glass-menu-lift-o, 0%);
+}
+
+/* Sin tokens de menú, un tema de escritorio oscuro aclara su texto secundario y
+   su rojo para que sigan siendo AA sobre el cristal. */
+html[data-window-backdrop='desktop'][data-scheme='dark']:root {
+  --glass-menu-muted: var(--theme-glass-menu-muted, color-mix(in srgb, var(--color-on-surface-variant) 40%, #ffffff));
+  --glass-menu-primary: var(--theme-glass-menu-primary, color-mix(in srgb, var(--color-primary) 50%, #ffffff));
+  --glass-menu-error: var(--theme-glass-menu-error, color-mix(in srgb, var(--color-error) 15%, #ffffff));
+  --glass-menu-error-icon: var(--theme-glass-menu-error-icon, color-mix(in srgb, var(--color-error) 45%, #ffffff));
+}
+
+/* «Brillo en los bordes»: sin reflejo especular, sin sombra y con borde atenuado. */
+html[data-window-backdrop='desktop'][data-specular='off']:root {
+  --glass-menu-layers: linear-gradient(var(--glass-menu-veil), var(--glass-menu-veil));
+  --glass-menu-shadow: none;
+  --glass-menu-border: color-mix(in srgb, var(--glass-menu-border-base) 45%, transparent);
+}
+
+/* Transparencia extrema: bordes, reflejo y sombra se atenúan como en los bloques. */
+html[data-window-backdrop='desktop'][data-glass-extreme='on']:root {
+  --glass-menu-reflection: rgb(255 255 255 / calc(0.09 - 0.085 * var(--desktop-extreme, 0)));
+  --glass-menu-border: color-mix(
+    in srgb,
+    var(--glass-menu-border-base) calc(100% - 65% * var(--desktop-extreme, 0)),
+    transparent
+  );
+  --glass-menu-shadow: 0 2px 6px rgb(0 0 0 / calc(0.12 - 0.11 * var(--desktop-extreme, 0)));
+}
+
+/* La especificidad alta garantiza un solo estilo frente a los .glass-float
+   propios de cada tema (también con !important en su modo sin transparencia). */
+html:root:root:root:root:root:root :is(
+  .glass-menu,
+  dialog.glass-float,
+  dialog.glass-menu,
+  [role='dialog'].glass-menu,
+  [role='alertdialog'].glass-menu,
+  .glass-float.fixed
+),
+html:root:root:root:root:root:root #lock-screen > .glass-float {
+  background-color: color-mix(
+    in srgb,
+    var(--glass-menu-surface) var(--glass-menu-alpha, var(--glass-menu-opacity, 96%)),
+    transparent
+  ) !important;
+  background-image: var(--glass-menu-layers, none) !important;
+  border: 1px solid var(--glass-menu-border) !important;
+  box-shadow: var(--glass-menu-shadow) !important;
+  -webkit-backdrop-filter: var(--glass-menu-filter) !important;
+  backdrop-filter: var(--glass-menu-filter) !important;
+}
+
+/* Los menús flotantes usan los colores del menú; los diálogos nativos con mucho
+   texto conservan los del tema y su opacidad propia. */
+html:root:root:root:root:root:root :is(
+  .glass-menu:not(dialog):not([role='alertdialog']),
+  .glass-float.fixed
+) {
+  --color-on-surface: var(--glass-menu-text);
+  --color-on-surface-variant: var(--glass-menu-muted);
+  --color-primary: var(--glass-menu-primary);
+  --color-error: var(--glass-menu-error);
+}
+
+/* Diálogos: pueden ser más opacos que los menús (especificidad cero para que
+   Linux, sin transparencia y alto contraste sigan fijando el 100 %). */
+:where(
+  dialog.glass-float,
+  dialog.glass-menu,
+  [role='dialog'].glass-menu:not(.fixed),
+  [role='alertdialog'].glass-menu
+) {
+  --glass-menu-alpha: max(var(--glass-menu-opacity, 96%), var(--theme-glass-dialog-o, 92%));
+}
+
+/* Opción resaltada: color activo o acento en translúcido, texto del menú y aro interior. */
+html:root:root:root:root:root:root :is(
+  .glass-menu:not(dialog),
+  .glass-float.fixed
+) [role='menuitem']:focus {
+  background-color: var(--glass-menu-focus-bg) !important;
+  color: var(--glass-menu-text) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-menu-primary) 60%, transparent) !important;
+}
+html:root:root:root:root:root:root :is(
+  .glass-menu:not(dialog),
+  .glass-float.fixed
+) [role='menuitem'].text-error span[aria-hidden='true'] {
+  color: var(--glass-menu-error-icon) !important;
+}
+html:root:root:root:root:root:root :is(
+  .glass-menu:not(dialog),
+  .glass-float.fixed
+) [role='menuitem'].text-error:focus {
+  background-color: var(--glass-menu-danger-focus-bg) !important;
+  color: var(--glass-menu-error) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-menu-error-icon) 65%, transparent) !important;
+}
+
+/* La tarjeta de la pantalla de bloqueo conserva su opacidad actual (96 %). */
+#lock-screen > .glass-float {
+  --glass-menu-alpha: 96%;
+}
+
+/* Linux (WebKitGTK): sin desenfoque por rendimiento; el fondo es opaco pero
+   conserva exactamente la misma fórmula de color viva. */
+html.platform-linux :is(
+  .glass-menu,
+  dialog.glass-float,
+  dialog.glass-menu,
+  [role='dialog'].glass-menu,
+  [role='alertdialog'].glass-menu,
+  .glass-float.fixed,
+  #lock-screen > .glass-float
+) {
+  --glass-menu-alpha: 100%;
+  --glass-menu-filter: none;
+}
+
+/* Sin transparencia: superficie opaca del tema y sin filtros. */
+@media (prefers-reduced-transparency: reduce) {
+  :is(
+    .glass-menu,
+    dialog.glass-float,
+    dialog.glass-menu,
+    [role='dialog'].glass-menu,
+    [role='alertdialog'].glass-menu,
+    .glass-float.fixed,
+    #lock-screen > .glass-float
+  ) {
+    --glass-menu-alpha: 100%;
+    --glass-menu-filter: none;
+  }
+}
+
+/* Alto contraste: sin transparencia y con borde sólido del tema. */
+@media (prefers-contrast: more) {
+  :is(
+    .glass-menu,
+    dialog.glass-float,
+    dialog.glass-menu,
+    [role='dialog'].glass-menu,
+    [role='alertdialog'].glass-menu,
+    .glass-float.fixed,
+    #lock-screen > .glass-float
+  ) {
+    --glass-menu-alpha: 100%;
+    --glass-menu-filter: none;
+    --glass-menu-border: var(--color-on-surface);
+    --glass-menu-shadow: none;
+  }
+}
+
+/* Menús en escritorio sin hueco: la superficie es la de la burbuja recibida del tema
+   (mismo color, borde y brillo) sobre un relleno oscuro que solo da lectura y
+   baja siempre con la Transparencia (95 % a 0, 25 % a 60, 12 % a 100). El filtro
+   es solo desenfoque: en WKWebView, brightness, saturate y contrast ensucian de
+   gris el fondo transparente de la ventana. Diálogos, bloqueo, Linux, sin
+   transparencia y alto contraste siguen con la fórmula de arriba. */
+html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root :is(
+  .glass-menu:not(dialog):not([role='alertdialog']):not([role='dialog']:not(.fixed)),
+  .glass-float.fixed:not(dialog)
+) {
+  --glass-menu-fill-o: clamp(0%, calc(12% + var(--desktop-fade) * 13% + var(--desktop-dense) * 70%), 100%);
+  --glass-menu-bubble: var(--theme-glass-bubble-in-c, var(--glass-base));
+  --glass-menu-bubble-border: var(--theme-glass-bubble-in-border, var(--color-outline-variant));
+  --glass-menu-surface: var(--window-veil-color, #000000);
+  --glass-menu-alpha: var(--glass-menu-fill-o);
+  --glass-menu-layers: linear-gradient(var(--glass-menu-bubble), var(--glass-menu-bubble));
+  --glass-menu-border: var(--glass-menu-bubble-border);
+  --glass-menu-shadow: var(
+    --theme-glass-bubble-in-shadow,
+    inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.12)
+  );
+  --glass-menu-filter: blur(max(24px, var(--desktop-blur, 24px)));
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root[data-specular='off'] :is(
+  .glass-menu:not(dialog):not([role='alertdialog']):not([role='dialog']:not(.fixed)),
+  .glass-float.fixed:not(dialog)
+) {
+  --glass-menu-shadow: none;
+}
+html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root[data-glass-extreme='on'] :is(
+  .glass-menu:not(dialog):not([role='alertdialog']):not([role='dialog']:not(.fixed)),
+  .glass-float.fixed:not(dialog)
+) {
+  --glass-menu-border: color-mix(
+    in srgb,
+    var(--glass-menu-bubble-border) calc(100% - 65% * var(--desktop-extreme, 0)),
+    transparent
+  );
+  --glass-menu-shadow: 0 2px 6px rgb(0 0 0 / calc(0.12 - 0.11 * var(--desktop-extreme, 0)));
+}
+
+/* Sin transparencia o con alto contraste, el menú vuelve a la superficie opaca
+   de arriba. Se hace por afirmación: WebKit da por falsa una consulta negada de
+   prefers-reduced-transparency, que no conoce. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root :is(
+    .glass-menu:not(dialog):not([role='alertdialog']):not([role='dialog']:not(.fixed)),
+    .glass-float.fixed:not(dialog)
+  ) {
+    --glass-menu-surface: inherit;
+    --glass-menu-layers: inherit;
+    --glass-menu-alpha: 100%;
+    --glass-menu-filter: none;
+    --glass-menu-border: inherit;
+    --glass-menu-shadow: inherit;
+    text-shadow: inherit;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root :is(
+    .glass-menu:not(dialog):not([role='alertdialog']):not([role='dialog']:not(.fixed)),
+    .glass-float.fixed:not(dialog)
+  ) {
+    --glass-menu-border: var(--color-on-surface);
+    --glass-menu-shadow: none;
+  }
+}
+
+/* Menús con hueco (`scripts/menu-holes.ts`): el contenido no se pinta debajo,
+   así que la superficie es literalmente la de la burbuja recibida (la copia el
+   módulo), sin relleno oscuro ni filtro. Sin escala al entrar, para que el hueco no asome. */
+[data-hole].motion-popup {
+  animation-name: menu-hole-in;
+}
+@keyframes menu-hole-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-hole].motion-popup {
+    animation: none;
+  }
+}
+
+/* Opción resaltada con hueco: el estado seleccionado del tema (fila de chat
+   activa) y, con color de acento, teñida con él. Eliminar conserva su rojo. */
+html[data-window-backdrop='desktop'] {
+  --glass-menu-row-bg: var(--color-active-container, var(--color-secondary-container));
+}
+html[data-window-backdrop='desktop'][data-theme='cristal-puro'] {
+  --glass-menu-row-bg: var(--cp-15);
+}
+html[data-window-backdrop='desktop'][data-accent][data-theme]:root:root {
+  --glass-menu-row-bg: color-mix(in srgb, var(--accent-deep) 85%, transparent);
+}
+html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root [data-hole].glass-menu [role='menuitem']:focus:not(.text-error) {
+  background-color: var(--glass-menu-row-bg) !important;
+  box-shadow: inset 0 0 0 1px var(--theme-glass-bubble-in-border, var(--color-outline-variant)) !important;
+}

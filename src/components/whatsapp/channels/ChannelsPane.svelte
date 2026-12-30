@@ -1,12 +1,12 @@
 <script lang="ts">
   import { smoothWheel } from '../../../scripts/smooth-wheel';
   import { publishRailTotal } from '../../../scripts/rail-totals';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { startVisibleClock } from '../../../scripts/background-saver';
   import { isTauriRuntime } from '../../../lib/platform';
   import type { Chat } from '../../../types/wa';
   import {
-    CHAT_OVERSCAN, computeVirtualWindow, formatUnread, matchesSearch, sortChats,
+    CHAT_OVERSCAN, computeVirtualWindow, formatUnread, matchesSearch, observeVirtualViewport, sortChats,
   } from '../../../scripts/chats-logic';
   import { chatRowHeight, currentTextScale, subscribeTextScale, type TextScale } from '../../../scripts/text-scale';
   import { getChatsStore } from '../../../scripts/chats-store.svelte';
@@ -39,6 +39,7 @@
   let searchInput = $state<HTMLInputElement | null>(null);
   let textScale = $state<TextScale>(currentTextScale());
   let sectionActive = $state(false);
+  let restoringScroll = false;
   let pendingDemoOpen = $state(false);
 
   const visible = $derived(
@@ -66,7 +67,7 @@
     activeJid = chat.jid;
     focusedJid = chat.jid;
     pendingDemoOpen = false;
-    selectConversation({ jid: chat.jid, name: chat.name, kind: 'channel' });
+    selectConversation({ jid: chat.jid, name: chat.name, kind: 'channel' }, { origin: 'channels' });
     scroller?.focus({ preventScroll: true });
   }
 
@@ -74,7 +75,7 @@
     if (!sectionActive) return;
     if (activeChat) {
       pendingDemoOpen = false;
-      selectConversation({ jid: activeChat.jid, name: activeChat.name, kind: 'channel' });
+      selectConversation({ jid: activeChat.jid, name: activeChat.name, kind: 'channel' }, { origin: 'channels' });
       return;
     }
     if (!native) {
@@ -84,7 +85,7 @@
       pendingDemoOpen = true;
       return;
     }
-    selectConversation(null);
+    selectConversation(null, { origin: 'channels' });
   }
 
   function focusRow(index: number): void {
@@ -161,10 +162,8 @@
   $effect(() => {
     const element = scroller;
     if (!element) return;
-    viewportHeight = element.clientHeight;
-    const observer = new ResizeObserver(() => { viewportHeight = element.clientHeight; });
-    observer.observe(element);
-    return () => observer.disconnect();
+    return untrack(() => observeVirtualViewport(element, () => scrollTop,
+      (value) => { scrollTop = value; }, (value) => { viewportHeight = value; }));
   });
 
   $effect(() => {
@@ -184,8 +183,17 @@
     });
     const onView = (event: Event): void => {
       const detail = (event as CustomEvent<{ section?: string; panel?: string }>).detail;
+        const wasActive = sectionActive;
       sectionActive = detail?.section === 'channels' && detail?.panel === 'whatsapp';
+      if (!sectionActive) restoringScroll = true;
       pendingDemoOpen = sectionActive && !native && singlePanelOpen();
+        if (sectionActive && !wasActive) requestAnimationFrame(() => {
+          if (!sectionActive) return;
+          if (!scroller?.clientHeight) { restoringScroll = false; return; }
+          scroller.scrollTop = scrollTop;
+          scrollTop = scroller.scrollTop;
+        restoringScroll = false;
+        });
       void tick().then(syncSectionConversation);
     };
     const onLock = (event: Event): void => {
@@ -262,7 +270,7 @@
 
   <div use:smoothWheel bind:this={scroller} role="listbox" aria-label="Canales" tabindex="0"
     aria-activedescendant={focusedIndex >= 0 ? `channel-option-${focusedIndex}` : undefined}
-    onscroll={() => { if (scroller) scrollTop = scroller.scrollTop; }}
+    onscroll={() => { if (sectionActive && !restoringScroll && scroller?.clientHeight) scrollTop = scroller.scrollTop; }}
     onkeydown={handleListKey}
     class="scrollbar-overlay min-h-0 flex-1 overflow-y-auto pr-0.5 focus-visible:outline-primary">
     {#if !store.channelsLoaded && store.channelChats.length === 0}

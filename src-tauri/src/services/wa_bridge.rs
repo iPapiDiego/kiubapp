@@ -217,6 +217,11 @@ impl WaBridge {
         self.sending.load(Ordering::Acquire) > 0
     }
 
+    /// Último estado sanitizado de la conexión, para el informe de fallos.
+    pub fn connection_state(&self) -> &'static str {
+        self.state.connection_state()
+    }
+
     /// Hay una llamada entrante sonando.
     pub fn ringing(&self) -> bool {
         self.state.ringing()
@@ -248,6 +253,24 @@ impl WaBridge {
     }
 
     fn request_bounded(
+        &self,
+        cmd: &str,
+        args: Value,
+        limit: Option<Duration>,
+        gate: Option<&dyn WriteGate>,
+    ) -> Result<Value, BridgeError> {
+        let result = self.request_bounded_inner(cmd, args, limit, gate);
+        if let Err(error) = &result {
+            if !(matches!(error, BridgeError::Unavailable)
+                && self.storage_status().get("phase").and_then(Value::as_str) != Some("ready"))
+            {
+                crate::services::failure_report::record_bridge_error(cmd, error);
+            }
+        }
+        result
+    }
+
+    fn request_bounded_inner(
         &self,
         cmd: &str,
         args: Value,
@@ -456,3 +479,7 @@ mod extra_tests;
 #[cfg(test)]
 #[path = "wa_bridge_attachment_key_tests.rs"]
 mod attachment_key_tests;
+
+#[cfg(test)]
+#[path = "wa_bridge_backup_tests.rs"]
+mod backup_tests;

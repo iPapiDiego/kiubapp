@@ -51,11 +51,7 @@ html.platform-linux[data-window-backdrop='prism'] {
   --glass-shadow-float: 0 2px 8px color-mix(in srgb, var(--color-shadow) 16%, transparent);
 }
 
-/* Menús y diálogos: fondo opaco. */
-html.platform-linux[data-theme]:root:root:root:root :is(.glass-menu, dialog.glass-float) {
-  background-color: var(--theme-glass-menu-c, var(--color-surface-container)) !important;
-  background-image: none !important;
-}
+/* Los menús y diálogos toman el fondo opaco teñido en styles/glass-menu.css. */
 
 /* Las esquinas y el borde los pone el gestor de ventanas, no el tema. */
 html.platform-linux[data-theme]:root:root:root:root .glass-window {
@@ -233,6 +229,9 @@ html.platform-linux.linux-titlebar:root main:has(aside.chat-info) .conversation-
 html.platform-linux.linux-titlebar:root aside.chat-info [data-chat-info-scroll],
 html.platform-linux.linux-titlebar:root .viewer-overlay {
   padding-top: calc(var(--linux-controls-y) + 22px);
+}
+html.platform-linux.linux-titlebar:root .viewer-close {
+  top: calc(var(--linux-controls-y) + 22px + 8px);
 }
 html.platform-linux.linux-titlebar:root aside.chat-info > .chat-info-close {
   top: calc(var(--linux-controls-y) + 22px + 8px);

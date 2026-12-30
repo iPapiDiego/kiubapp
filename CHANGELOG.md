@@ -1,5 +1,36 @@
 # Cambios
 
+## 2.0.0 — 2026-12-30
+
+### Novedades
+
+- **Copia automática de los chats:** antes de abrir la base, la app guarda y comprueba una copia cifrada de `chats.db` en `wa/copia` (nunca copia `session.db`). Si la copia falla o no cabe, los chats siguen guardados en este equipo y puedes reintentar o elegir **Abrir sin copia**; en ese caso no se hace la copia de esta actualización.
+- **Restaurar copia:** en **Ajustes > Almacenamiento**, o desde el aviso si la base parece dañada, puedes recuperar la última copia válida de la cuenta actual. Restaurar cambia el historial actual por el de la copia (el anterior se aparta en `antes-de-restaurar-*`), así que pueden perderse los mensajes recibidos después de la copia y volver chats vaciados o mensajes borrados.
+- **Informe de fallos:** en **Ajustes > Acerca de > Crear informe de fallos** ves el texto completo antes de guardarlo o copiarlo. Incluye la versión, el sistema, el tema, el estado del almacén y de la conexión y los últimos 50 fallos agrupados por código (veces y primera y última hora). Si una orden fue rechazada se muestra su nombre de una lista cerrada, sin argumentos ni identificadores. Nunca nombres, números, mensajes ni rutas; se genera en tu equipo, no usa la red y no se envía solo.
+- **Nuevo chat:** «Nuevo chat» en Chats abre una lista con tus contactos guardados y tú. Al escribir un nombre o número filtra sin conexión; con un número o un enlace `wa.me` o `api.whatsapp.com`, pulsa **Buscar** o Intro para comprobarlo. Las comprobaciones se limitan a 10 por minuto y se recuerdan 10 minutos en memoria sin guardar los fallos. Si ya existe conversación se abre la existente. No hay búsqueda por nombre de usuario porque la librería de WhatsApp no la ofrece.
+- **Mensajes de bots y empresas:** los botones, listas, plantillas, mensajes interactivos, productos y pedidos se ven como texto, igual que las respuestas y opciones elegidas; no son pulsables. Lo que no se reconoce muestra «Ábrelo en tu teléfono para verlo». Los mensajes antiguos no se recuperan porque no se guardó su contenido original.
+- **Menús y diálogos:** siguen el tema, la transparencia y el acento de **Apariencia**. En macOS, los menús se ven como una burbuja de mensaje recibida, también sobre fotos: mientras están abiertos no se pinta lo que queda debajo. Diálogos, avisos y el resto de temas mantienen la superficie del tema, con texto, iconos y **Eliminar** en rojo legibles sobre fondos claros y oscuros; en Linux el fondo es opaco y sin desenfoque.
+- **Controles de Ajustes y tarjeta de enlace:** los desplegables, horas, botones y casillas de Ajustes comparten tamaño, superficie y foco del tema. La tarjeta de enlace usa el color del tema y la burbuja se ajusta a su ancho sin huecos.
+- **Visor de fotos:** la foto se amplía dentro de un recuadro fijo con una transición de 200 ms que se puede interrumpir; se ve sin fondo y pulsar la zona vacía cierra solo a tamaño normal.
+- **Listas de Chats, Archivados y Canales:** conservan su posición al ocultarse y nunca pintan una ventana vacía. Chats y Archivados recuerdan su último chat o contacto y lo reabren al volver, salvo que la app se bloquee o que el chat se archive o se borre. Entrar en Canales o Comunidades no borra la selección de Chats.
+- **Pantalla del icono:** en **Ajustes > Apariencia > Nombre e icono**, **Elegir imagen** guarda una imagen propia como opción «Tu imagen»; queda guardada aunque elijas otro icono, y **Restaurar** vuelve al nombre y al icono originales.
+- **Tarjeta del enlace al enviar rápido:** si envías un texto con un enlace mientras su vista previa aún se está preparando, el mensaje espera como máximo 2 segundos para incluir la tarjeta; si no llega a tiempo, sale como texto normal sin perderse ni duplicarse.
+
+### Corregido
+
+- **Menús oscuros o grises:** en macOS los menús se ven exactamente como una burbuja recibida, también sobre fotos: en vez de oscurecerse, el contenido de debajo deja de pintarse mientras están abiertos. La opción resaltada sigue el tema y el acento.
+- **Clic derecho en la nada:** el menú del mensaje solo se abre sobre la burbuja, sus medios o sus reacciones; en el hueco vacío no aparece nada y, si había un menú abierto, se cierra.
+- **Espera al almacén listo:** la pantalla de vinculación y la carga de chats esperan a que el almacén cifrado esté listo antes de consultar el puente; mientras falta el llavero no se repite la consulta del estado una y otra vez.
+
+### Antes de actualizar
+
+- La 2.0.0 guarda sola una copia cifrada de tus chats (`wa/copia/chats.db`, nunca `session.db`) antes de abrir la base. Si la copia falla o no cabe, puedes reintentar o abrir sin copia.
+- La base de chats no cambia de formato en esta versión, así que volver a la 1.8.0 no debería impedir abrir tus chats; no se ha probado esa vuelta. La 1.8.0 no conoce la copia nueva y la deja como está.
+
+### Probado
+
+- Pruebas automáticas; usada en un Mac con una cuenta real. Sin probar en un escritorio Linux real. «Restaurar copia» sin probar con datos reales. Firma ad hoc: macOS puede volver a pedir la contraseña del llavero.
+
 ## 1.8.0 — 2026-12-29
 
 ### Novedades

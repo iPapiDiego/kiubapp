@@ -1,8 +1,6 @@
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { Chat, ChatPresenceState, ChatsListResult, PresenceEvent, SyncProgressEvent } from '../types/wa';
+import type { Chat, ChatPresenceState, PresenceEvent, SyncProgressEvent } from '../types/wa';
 import { isTauriRuntime } from '../lib/platform';
 import {
-  appendChatPage,
   answeredTyping,
   emptyChatBuckets,
   isDirectPresenceJid,
@@ -14,11 +12,6 @@ import {
   unreadTotalOfSection,
   type ChatBuckets,
 } from './chats-logic';
-import {
-  fetchChannelsPage,
-  fetchChatsPage,
-  fetchCommunityChatsPage,
-} from './chats-data';
 import { waChatsList, waLogout, waStatus } from '../lib/tauri/wa';
 import { findContacts } from './contact-search';
 import {
@@ -31,11 +24,10 @@ import { recordChatMerge, resetConversationPanels } from './conversation-bus';
 import { canShowData, showsConnectingNotice } from './data-state';
 import { DEMO_PRESENCE } from './demo-chats';
 import { readDemoHistory } from './demo-history';
-import { retryUntil } from './retry';
+import { createChatPages, type BucketKind } from './chats-store-pages';
+import { attachChatStoreEvents } from './chats-store-events';
 
 type PresenceMap = Record<string, ChatPresenceState>;
-type BucketKind = keyof ChatBuckets;
-const MAX_CHAT_PAGES = 50;
 
 /** Estado reactivo y eventos de la lista; separado de la vista para mantenerla corta. */
 export function createChatsStore(native: boolean) {
@@ -73,21 +65,16 @@ export function createChatsStore(native: boolean) {
   const unreadTotal = $derived(unreadTotalFor(buckets.chats));
   const channelsUnreadTotal = $derived(unreadTotalOfSection(buckets.channels));
   const communitiesUnreadTotal = $derived(unreadTotalOfSection(buckets.communities));
-  const effectiveSyncPercent = $derived(
-    syncPhase === 'stalled' && syncStallDismissed ? null : syncPercent,
-  );
-  const historyNoticeVisible = $derived(
-    shouldShowHistoryNotice({
-      history, connected, loaded, syncPercent: effectiveSyncPercent, dismissed: historyDismissed,
-      offer: historyOffer,
-    }),
-  );
+  const effectiveSyncPercent = $derived(syncPhase === 'stalled' && syncStallDismissed ? null : syncPercent);
+  const historyNoticeVisible = $derived(shouldShowHistoryNotice({
+    history, connected, loaded, syncPercent: effectiveSyncPercent, dismissed: historyDismissed,
+    offer: historyOffer,
+  }));
   const syncStalled = $derived(syncPhase === 'stalled' && !syncStallDismissed && syncPercent !== null && syncPercent < 100);
 
   function markReady(): void {
     const resolve = resolveReady;
-    resolveReady = null;
-    resolve?.();
+    resolveReady = null; resolve?.();
   }
 
   function loadHistoryStatus(): void {
@@ -108,8 +95,7 @@ export function createChatsStore(native: boolean) {
   }
 
   function dismissHistory(): void {
-    historyDismissed = true;
-    writeHistoryDismissed(true);
+    historyDismissed = true; writeHistoryDismissed(true);
   }
 
   async function relink(): Promise<boolean> {
@@ -117,10 +103,8 @@ export function createChatsStore(native: boolean) {
     try {
       const confirmed = await waLogout();
       if (!confirmed) return false;
-      historyDismissed = false;
-      writeHistoryDismissed(false);
-      history = null;
-      historyOffer = false;
+      historyDismissed = false; writeHistoryDismissed(false);
+      history = null; historyOffer = false;
       return true;
     } catch {
       return false;
@@ -154,30 +138,12 @@ export function createChatsStore(native: boolean) {
     resetConversationPanels(false);
     contactResults = [];
     presence = {};
-    syncPercent = null;
-    syncPhase = null;
-    syncChats = 0;
-    syncStallDismissed = false;
-    loaded = false;
-    channelsLoaded = false;
-    communitiesLoaded = false;
-    archivedLoaded = false;
+    syncPercent = null; syncPhase = null; syncChats = 0; syncStallDismissed = false;
+    loaded = false; channelsLoaded = false; communitiesLoaded = false; archivedLoaded = false;
     markReady();
   }
 
-  function canLoad(current: number): boolean {
-    return current === revision && !locked && (!native || canShowData(waState));
-  }
-
-  function fetcher(kind: BucketKind) {
-    if (kind === 'chats') return (cursor: string | null) => fetchChatsPage(false, cursor);
-    if (kind === 'archived') return (cursor: string | null) => fetchChatsPage(true, cursor);
-    if (kind === 'channels') return (cursor: string | null) => fetchChannelsPage(cursor);
-    return (cursor: string | null) => fetchCommunityChatsPage(cursor);
-  }
-
-  function applyLoaded(kind: BucketKind, list: Chat[]): void {
-    buckets = journal.replay({ ...buckets, [kind]: list });
+  function onBucketLoaded(kind: BucketKind): void {
     if (kind === 'chats') {
       if (!loaded) {
         setInboxIncomplete(false);
@@ -193,69 +159,16 @@ export function createChatsStore(native: boolean) {
     }
   }
 
-  /** Primera carga: pinta cada página al llegar sin reordenar lo ya visible. */
-  function applyPartialPage(kind: BucketKind, page: Chat[]): void {
-    const list = kind === 'chats' ? appendChatPage(buckets.chats, page) : buckets[kind];
-    buckets = journal.replay({ ...buckets, [kind]: list });
-  }
-
-  async function loadBucket(kind: BucketKind, current: number): Promise<void> {
-    // Si la primera carga se reinicia con una página ya pintada, se conserva tal cual
-    // hasta que la lista completa la sustituya (no se mezclan páginas nuevas).
-    const incremental = kind === 'chats' && !loaded && buckets.chats.length === 0;
-    const collected: Chat[] = [];
-    const seen = new Set<string>();
-    let cursor: string | null = null;
-    const fetchPage = fetcher(kind);
-    for (let page = 0; page < MAX_CHAT_PAGES; page += 1) {
-      let result: ChatsListResult;
-      try {
-        result = await retryUntil(() => fetchPage(cursor), {
-          isCancelled: () => !canLoad(current),
-        });
-      } catch {
-        return;
-      }
-      if (!canLoad(current)) return;
-      const fresh: Chat[] = [];
-      for (const chat of result.chats) {
-        if (!chat || typeof chat.jid !== 'string' || seen.has(chat.jid)) continue;
-        seen.add(chat.jid);
-        collected.push(chat);
-        fresh.push(chat);
-      }
-      if (incremental && fresh.length > 0) applyPartialPage(kind, fresh);
-      const hasNext = Boolean(result.next_cursor && result.next_cursor !== cursor);
-      if (!hasNext) break;
-      cursor = result.next_cursor;
-    }
-    if (!canLoad(current)) return;
-    applyLoaded(kind, collected);
-  }
+  const pages = createChatPages({
+    native, getWaState: () => waState, isLocked: () => locked,
+    getRevision: () => revision, nextRevision: () => ++revision,
+    isLoaded: () => loaded, getBuckets: () => buckets, setBuckets: (value) => { buckets = value; },
+    replay: (value) => journal.replay(value), beginJournal: () => journal.begin(),
+    onLoaded: onBucketLoaded, markReady,
+  });
 
   async function refresh(): Promise<void> {
-    if (locked || (native && !canShowData(waState))) {
-      markReady();
-      return;
-    }
-    const current = ++revision;
-    const end = journal.begin();
-    if (!loaded) {
-      // Una primera carga que se reinicia mantiene lo ya pintado y oculta los
-      // contadores parciales hasta que llegue la lista completa.
-      setInboxIncomplete(true);
-    }
-    try {
-      await Promise.allSettled([
-        loadBucket('chats', current),
-        loadBucket('channels', current),
-        loadBucket('communities', current),
-        loadBucket('archived', current),
-      ]);
-    } finally {
-      end();
-      if (current === revision) markReady();
-    }
+    return pages.refresh();
   }
 
   function applyUpsert(chat: Chat): void {
@@ -388,35 +301,10 @@ export function createChatsStore(native: boolean) {
     };
     window.addEventListener('wa-state-change', onState);
     window.addEventListener('shell-lock-changed', onLock);
-    let disposed = false;
-    const listeners: UnlistenFn[] = [];
-    const addListener = (fn: UnlistenFn): void => {
-      if (disposed) fn();
-      else listeners.push(fn);
-    };
-    if (native) {
-      const blocked = (): boolean => locked || !canShowData(waState);
-      void Promise.all([
-        listen<{ chat?: Chat }>('wa://chat-upsert', ({ payload }) => {
-          if (blocked() || !payload?.chat || typeof payload.chat.jid !== 'string') return;
-          applyUpsert(payload.chat);
-        }),
-        listen<{ jid?: string; merged_into?: string }>('wa://chat-remove', ({ payload }) => {
-          if (blocked() || typeof payload?.jid !== 'string') return;
-          removeJid(payload.jid, typeof payload.merged_into === 'string' ? payload.merged_into : undefined);
-        }),
-        listen<PresenceEvent>('wa://presence', ({ payload }) => {
-          if (blocked() || !payload || typeof payload.jid !== 'string') return;
-          updatePresence(payload);
-        }),
-        listen<SyncProgressEvent>('wa://sync-progress', ({ payload }) => {
-          if (blocked() || !payload) return;
-          updateSync(payload);
-        }),
-      ])
-        .then((fns) => fns.forEach(addListener))
-        .catch(() => {});
-    }
+    const stopNative = attachChatStoreEvents(native, {
+      blocked: () => locked || !canShowData(waState),
+      applyUpsert, removeJid, updatePresence, updateSync,
+    });
     if (native) {
       if (!locked && canShowData(waState)) {
         loadHistoryStatus();
@@ -428,12 +316,11 @@ export function createChatsStore(native: boolean) {
       void refresh();
     }
     return () => {
-      disposed = true;
       revision += 1;
       setInboxIncomplete(false);
       window.removeEventListener('wa-state-change', onState);
       window.removeEventListener('shell-lock-changed', onLock);
-      listeners.forEach((unlisten) => unlisten());
+      stopNative();
     };
   }
 

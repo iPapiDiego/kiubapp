@@ -50,10 +50,13 @@ pub fn app_name() -> String {
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 struct Preferences {
     name: Option<String>,
-    /// `None` es el icono original; un incluido por su id o `custom:<archivo>`.
+    /// Icono en uso: `None` es el original; un incluido por su id o `custom`.
     icon: Option<String>,
+    /// Archivo del PNG propio guardado, aunque ahora se use otro icono.
+    custom: Option<String>,
 }
 
 /// Lo que ve la interfaz; nunca incluye rutas.
@@ -85,6 +88,7 @@ impl IdentityService {
                 let prefs = Preferences {
                     name: used.then(|| LEGACY_NAME.to_string()),
                     icon: None,
+                    custom: None,
                 };
                 if store(&path, &prefs).is_err() {
                     eprintln!("No se pudo guardar la identidad de la aplicación");
@@ -108,12 +112,12 @@ impl IdentityService {
 
     pub fn view(&self) -> IdentityView {
         let prefs = self.lock().clone();
-        let custom = custom_file(&prefs);
-        let custom_icon = custom.and_then(|file| fs::read(self.icons_dir().join(file)).ok());
-        let icon = match (&custom, &prefs.icon) {
-            (Some(_), _) => "custom".to_string(),
-            (None, Some(id)) => id.clone(),
-            (None, None) => DEFAULT_ICON.to_string(),
+        let custom_icon =
+            custom_file(&prefs).and_then(|file| fs::read(self.icons_dir().join(file)).ok());
+        let icon = match prefs.icon.as_deref() {
+            Some("custom") if custom_icon.is_some() => "custom".to_string(),
+            Some(id) if BUILTIN_ICONS.iter().any(|(known, _)| *known == id) => id.to_string(),
+            _ => DEFAULT_ICON.to_string(),
         };
         IdentityView {
             customized: prefs.name.is_some() || prefs.icon.is_some(),
@@ -129,6 +133,7 @@ impl IdentityService {
         self.update(|prefs| prefs.name = (name != DEFAULT_NAME).then_some(name))
     }
 
+    /// Cambia a un icono incluido sin borrar la imagen propia guardada.
     pub fn set_builtin_icon(&self, id: &str) -> AppResult<()> {
         if !BUILTIN_ICONS.iter().any(|(known, _)| *known == id) {
             return Err(AppError::IdentityIcon);
@@ -136,12 +141,27 @@ impl IdentityService {
         self.update(|prefs| prefs.icon = (id != DEFAULT_ICON).then(|| id.to_string()))
     }
 
+    /// Vuelve a la imagen propia guardada, sin abrir el diálogo.
+    pub fn use_custom_icon(&self) -> AppResult<()> {
+        let available = {
+            let prefs = self.lock();
+            custom_file(&prefs).is_some_and(|file| self.icons_dir().join(file).is_file())
+        };
+        if !available {
+            return Err(AppError::IdentityIcon);
+        }
+        self.update(|prefs| prefs.icon = Some("custom".to_string()))
+    }
+
     /// Copia un PNG ya leído al directorio de la app con un nombre propio.
     pub fn set_custom_icon(&self, bytes: &[u8]) -> AppResult<()> {
         validate_png(bytes)?;
         let file = format!("custom-{}.png", uuid::Uuid::new_v4().simple());
         self.write_icon(&file, bytes)?;
-        self.update(|prefs| prefs.icon = Some(format!("custom:{file}")))
+        self.update(|prefs| {
+            prefs.custom = Some(file);
+            prefs.icon = Some("custom".to_string());
+        })
     }
 
     /// Vuelve al nombre y al icono originales.
@@ -152,7 +172,10 @@ impl IdentityService {
     /// Archivo del icono elegido; `None` si se usa el original del paquete.
     pub fn icon_file(&self) -> AppResult<Option<PathBuf>> {
         let prefs = self.lock().clone();
-        if let Some(file) = custom_file(&prefs) {
+        if prefs.icon.as_deref() == Some("custom") {
+            let Some(file) = custom_file(&prefs) else {
+                return Ok(None);
+            };
             let path = self.icons_dir().join(file);
             return Ok(path.is_file().then_some(path));
         }
@@ -180,11 +203,11 @@ impl IdentityService {
 
     fn update(&self, change: impl FnOnce(&mut Preferences)) -> AppResult<()> {
         let mut prefs = self.lock();
-        let previous = custom_file(&prefs).map(str::to_owned);
+        let previous = prefs.custom.clone();
         let mut next = prefs.clone();
         change(&mut next);
         store(&self.dir.join("identity.json"), &next)?;
-        if let Some(old) = previous.filter(|old| custom_file(&next) != Some(old)) {
+        if let Some(old) = previous.filter(|old| next.custom.as_deref() != Some(old)) {
             let _ = fs::remove_file(self.icons_dir().join(old));
         }
         *prefs = next;
@@ -200,19 +223,39 @@ impl IdentityService {
 
 /// Nombre de archivo del icono propio, solo si tiene la forma que genera la app.
 fn custom_file(prefs: &Preferences) -> Option<&str> {
-    let file = prefs.icon.as_deref()?.strip_prefix("custom:")?;
-    let stem = file.strip_prefix("custom-")?.strip_suffix(".png")?;
-    (!stem.is_empty() && stem.bytes().all(|b| b.is_ascii_hexdigit())).then_some(file)
+    prefs.custom.as_deref().filter(|file| is_custom_name(file))
+}
+
+fn is_custom_name(file: &str) -> bool {
+    file.strip_prefix("custom-")
+        .and_then(|stem| stem.strip_suffix(".png"))
+        .is_some_and(|stem| !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// El archivo de preferencias se trata como entrada no fiable.
 fn sanitized(mut prefs: Preferences) -> Preferences {
-    prefs.name = prefs.name.and_then(|name| validate_name(&name).ok());
-    if custom_file(&prefs).is_none() {
-        prefs.icon = prefs
-            .icon
-            .filter(|id| BUILTIN_ICONS.iter().any(|(known, _)| known == id));
+    // Formato anterior: el icono propio se guardaba como `custom:<archivo>`.
+    if let Some(file) = prefs
+        .icon
+        .as_deref()
+        .and_then(|icon| icon.strip_prefix("custom:"))
+    {
+        if is_custom_name(file) {
+            prefs.custom = Some(file.to_string());
+            prefs.icon = Some("custom".to_string());
+        } else {
+            prefs.icon = None;
+        }
     }
+    prefs.name = prefs.name.and_then(|name| validate_name(&name).ok());
+    prefs.custom = prefs.custom.filter(|file| is_custom_name(file));
+    prefs.icon = match prefs.icon.as_deref() {
+        Some("custom") if prefs.custom.is_some() => Some("custom".to_string()),
+        Some(id) if BUILTIN_ICONS.iter().any(|(known, _)| *known == id) => {
+            (id != DEFAULT_ICON).then(|| id.to_string())
+        }
+        _ => None,
+    };
     prefs
 }
 
@@ -258,3 +301,7 @@ pub(crate) fn validate_png(bytes: &[u8]) -> AppResult<()> {
 #[cfg(test)]
 #[path = "identity_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "identity_custom_tests.rs"]
+mod custom_tests;

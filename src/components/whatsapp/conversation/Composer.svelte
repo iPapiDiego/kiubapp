@@ -20,7 +20,9 @@
   import { createComposerEditing, watchDraftRestore } from '../../../scripts/composer-editing.svelte';
   import { createComposerPresence } from '../../../scripts/composer-presence.svelte';
   import { createComposerInput, autosizeTextarea } from '../../../scripts/composer-input';
-  import { createComposerMenus, shouldClearReply } from '../../../scripts/composer-menus.svelte';
+  import {
+    createComposerMenus, createComposerRichLayers, disposeComposerLayers, watchComposerChatJid,
+  } from '../../../scripts/composer-menus.svelte';
   import { watchVoiceFocus } from '../../../scripts/composer-focus.svelte';
   import { createComposerSend } from '../../../scripts/composer-send';
   import Icon from '../../ui/Icon.svelte';
@@ -30,27 +32,10 @@
   import ComposerLayers from './ComposerLayers.svelte';
 
   let {
-    chatJid = '',
-    chatKind,
-    getRoot,
-    initialDraft = '',
-    reply = null,
-    editing = null,
-    onsaveedit,
-    oncanceledit,
-    droppedFiles = [],
-    getDraft = () => '',
-    voice,
-    onchange,
-    onsend,
-    onsendmedia,
-    onsenddropped,
-    ondismissdropped,
-    onremoveattachment,
-    ontyping,
-    oncancelreply,
-    onundo,
-    quickReplies,
+    chatJid = '', chatKind, getRoot, initialDraft = '', reply = null, editing = null,
+    onsaveedit, oncanceledit, droppedFiles = [], getDraft = () => '', voice, onchange, onsend,
+    onsendmedia, onsenddropped, ondismissdropped, onremoveattachment, ontyping, oncancelreply,
+    onundo, quickReplies,
   }: ComposerProps = $props();
 
   const SAVE_LABELS = { 'aria-label': 'Guardar cambios', title: 'Guardar cambios' };
@@ -77,36 +62,33 @@
     });
   }
 
-  let focusComposerAfterSend = false;
-
   function closeAllLayers(): void {
-    menus.closeAll();
-    mention.close();
-    quick.close();
+    menus.closeAll(); mention.close(); quick.close();
   }
 
   const menus = createComposerMenus({
-    getArea: () => textarea,
-    onpick: (kind) => onsendmedia(kind),
-    getChatJid: () => chatJid ?? '',
-    getReplyId: () => reply?.id ?? null,
-    canOpen: () => !editing && !voice.active,
+    getArea: () => textarea, onpick: (kind) => onsendmedia(kind), getChatJid: () => chatJid ?? '',
+    getReplyId: () => reply?.id ?? null, canOpen: () => !editing && !voice.active,
     onOpen: () => { mention.close(); quick.close(); },
-    onReset: () => closeAllLayers(),
-    onRichOpen: () => { focusComposerAfterSend = false; },
+    onReset: () => closeAllLayers(), onRichOpen: () => richLayers.resetFocusAfterSend(),
   });
+  const richLayers = createComposerRichLayers({
+    menus, replyId: () => reply?.id ?? null, attachButton: () => attachButton,
+    stickerButton: () => stickerButton, textarea: () => textarea,
+    cancelReply: () => oncancelreply(), afterUpdate: () => tick(),
+  });
+  const closeRichLayer = richLayers.closeRichLayer;
+  const handleRichSent = richLayers.handleRichSent;
 
   const mention = createMentionComposer({
     getText: () => text, editing: () => !!editing, getArea: () => textarea,
-    chatJid: chatJid || undefined, chatKind,
-    setText: (value, caret) => replaceText(value, caret),
+    chatJid: chatJid || undefined, chatKind, setText: (value, caret) => replaceText(value, caret),
   });
 
   const quick = createQuickReplyComposer({
     getText: () => text, editing: () => !!editing, getArea: () => textarea,
     repository: quickReplies, onOpen: () => { mention.close(); menus.closeAll(); },
-    chatJid: chatJid || undefined,
-    setText: (value, caret) => replaceText(value, caret, true),
+    chatJid: chatJid || undefined, setText: (value, caret) => replaceText(value, caret, true),
   });
 
   $effect(() => { mention.observe(text); quick.observe(text); });
@@ -118,9 +100,8 @@
   const autosize = (): void => autosizeTextarea(textarea);
 
   const editingState = createComposerEditing({
-    editing: () => editing, getText: () => text,
+    editing: () => editing, getText: () => text, getDraft: () => getDraft(),
     setText: (value) => { text = value; if (!editing) mention.reload?.(value); },
-    getDraft: () => getDraft(),
     getArea: () => textarea, autosize, stopTyping: () => typing.stop(),
     closeMenus: () => closeAllLayers(), save: (value) => onsaveedit?.(value),
   });
@@ -140,59 +121,29 @@
     menus.setWatching(active);
   });
 
-  let lastChatJid = '';
-  let chatJidSeen = false;
-  $effect(() => {
-    const jid = chatJid ?? '';
-    if (!chatJidSeen) {
-      chatJidSeen = true;
-      lastChatJid = jid;
-      return;
-    }
-    if (jid === lastChatJid) return;
-    lastChatJid = jid;
-    untrack(closeAllLayers);
-  });
+  watchComposerChatJid(() => chatJid ?? '', () => untrack(closeAllLayers));
 
   $effect(() => {
     if (voice.active) untrack(closeAllLayers);
   });
 
-  const presence = createComposerPresence({
-    reply: () => reply, droppedFiles: () => droppedFiles,
-  });
+  const presence = createComposerPresence({ reply: () => reply, droppedFiles: () => droppedFiles });
   const { appear, vanish, pop } = presence;
 
   const send = createComposerSend({
-    editing: () => !!editing,
-    hasAttachments: () => hasAttachments,
-    getText: () => text,
-    setText: (value) => { text = value; },
-    getArea: () => textarea,
-    getDraft: () => getDraft(),
-    outgoing: () => mention.outgoing(),
-    saveEdit: () => editingState.saveEdit(),
-    stopTyping: () => typing.stop(),
-    autosize,
-    closeEmoji: () => menus.closeEmoji(),
-    closeMedia: () => menus.closeMedia(),
-    markSent: () => presence.markSent(),
-    get onchange() { return onchange; },
-    get onsend() { return onsend; },
+    editing: () => !!editing, hasAttachments: () => hasAttachments, getText: () => text,
+    setText: (value) => { text = value; }, getArea: () => textarea, getDraft: () => getDraft(),
+    outgoing: () => mention.outgoing(), saveEdit: () => editingState.saveEdit(),
+    stopTyping: () => typing.stop(), autosize, closeEmoji: () => menus.closeEmoji(),
+    closeMedia: () => menus.closeMedia(), markSent: () => presence.markSent(),
+    get onchange() { return onchange; }, get onsend() { return onsend; },
     get onsenddropped() { return onsenddropped; },
   });
 
   const { handleInput, handleKey, insertTextAtCaret } = createComposerInput({
-    getText: () => text,
-    setText: (value) => { text = value; },
-    getArea: () => textarea,
-    editing: () => !!editing,
-    onchange: (value) => onchange(value),
-    mention, quick,
-    typing,
-    closeEmoji: () => menus.closeEmoji(),
-    autosize,
-    submit: () => send.submit(),
+    getText: () => text, setText: (value) => { text = value; }, getArea: () => textarea,
+    editing: () => !!editing, onchange: (value) => onchange(value), mention, quick, typing,
+    closeEmoji: () => menus.closeEmoji(), autosize, submit: () => send.submit(),
     undo: (event) => onundo?.(event) ?? false,
   });
 
@@ -207,19 +158,15 @@
       if (!area || voice.active) return;
       area.focus();
       const end = area.value.length;
-      area.setSelectionRange(end, end);
-      area.scrollTop = area.scrollHeight;
+      area.setSelectionRange(end, end); area.scrollTop = area.scrollHeight;
     });
   });
 
   onMount(() => watchComposerFocus(() => textarea, () => voice.active, {
-    root: getRoot,
-    chatJid: chatJid || undefined,
+    root: getRoot, chatJid: chatJid || undefined,
   }));
 
-  watchVoiceFocus({
-    getArea: () => textarea, voiceActive: () => voice.active, closeMenus: () => menus.closeAll(),
-  });
+  watchVoiceFocus({ getArea: () => textarea, voiceActive: () => voice.active, closeMenus: () => menus.closeAll() });
 
   function cancelReply(): void {
     oncancelreply();
@@ -235,62 +182,19 @@
     });
   }
 
-  /** Cierra la ventana nueva activa; al salir con Esc o Cancelar devuelve el foco. */
-  function closeRichLayer(restoreFocus = false): void {
-    const opener = menus.richOpener;
-    const wasOpen = menus.richOpen !== null;
-    const toComposer = focusComposerAfterSend;
-    focusComposerAfterSend = false;
-    menus.closeRich();
-    if (!restoreFocus || !wasOpen) return;
-    void tick().then(() => {
-      if (menus.richOpen !== null) return;
-      if (toComposer) {
-        textarea?.focus({ preventScroll: true });
-        return;
-      }
-      const button = opener === 'sticker' ? stickerButton
-        : opener === 'attach' ? attachButton : null;
-      if (button && button.isConnected !== false && !button.disabled) {
-        button.focus({ preventScroll: true });
-      } else {
-        textarea?.focus({ preventScroll: true });
-      }
-    });
-  }
-
-  /** La ventana confirma el envío: solo quita la cita si sigue siendo la misma. */
-  function handleRichSent(
-    _message?: Message,
-    openedReplyId: string | null = menus.richReplyId,
-    openedToken?: number,
-  ): void {
-    const current = reply?.id ?? null;
-    if (shouldClearReply(current, openedReplyId)) oncancelreply();
-    const sameWindow = openedToken === undefined || openedToken === menus.richToken;
-    if (sameWindow && menus.richOpen !== null && menus.richOpen !== 'sticker') {
-      focusComposerAfterSend = true;
-    }
-  }
-
   function handleEscapeKey(event: KeyboardEvent): void {
     closeOneLayer(event, [
-      [menus.richOpen !== null, () => closeRichLayer(true)],
-      [quick.open, () => quick.close()],
+      [menus.richOpen !== null, () => closeRichLayer(true)], [quick.open, () => quick.close()],
       [menus.emojiOpen || menus.mediaOpen, () => menus.closeAll()],
-      [!!editing, () => { oncanceledit?.(); textarea?.focus(); }],
-      [!!reply, cancelReply],
+      [!!editing, () => { oncanceledit?.(); textarea?.focus(); }], [!!reply, cancelReply],
       [hasAttachments, () => { ondismissdropped?.(); textarea?.focus(); }],
     ]);
   }
 
   function handlePaste(event: ClipboardEvent): void {
     handleComposerPaste(event, {
-      chatJid: chatJid || undefined,
-      editing: !!editing,
-      voiceActive: voice.active,
-      setError: (message) => { pasteError = message; },
-      insertText: insertTextAtCaret,
+      chatJid: chatJid || undefined, editing: !!editing, voiceActive: voice.active,
+      setError: (message) => { pasteError = message; }, insertText: insertTextAtCaret,
     });
   }
 
@@ -301,20 +205,11 @@
 
   // Al descartar un adjunto fallido su texto vuelve al cuadro, si está vacío.
   watchDraftRestore({
-    jid: chatJid || undefined,
-    getText: () => text,
-    isEditing: () => !!editing,
-    getDraft: () => getDraft(),
-    setText: (value) => { text = value; },
-    autosize,
+    jid: chatJid || undefined, getText: () => text, isEditing: () => !!editing,
+    getDraft: () => getDraft(), setText: (value) => { text = value; }, autosize,
   });
 
-  onDestroy(() => {
-    menus.dispose();
-    typing.stop();
-    mention.destroy();
-    quick.destroy();
-  });
+  onDestroy(() => disposeComposerLayers({ menus, typing, mention, quick }));
 </script>
 
 {#snippet quoteCard(reply: Message)}

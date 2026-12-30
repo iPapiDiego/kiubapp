@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeMenuHole, removeMenuHole } from '../../../scripts/menu-holes';
   import { placeNearAnchor, resolveLayerBounds } from '../../../scripts/floating-placement';
   import { setMotionOriginFromRect } from '../../../scripts/message-motion';
   import Icon from '../../ui/Icon.svelte';
@@ -76,6 +77,7 @@
       node.style.left = `${pos.left}px`;
       node.style.top = `${pos.top}px`;
       setMotionOriginFromRect(node, rect ?? fallback, pos);
+      placeMenuHole(node);
     }
     document.body.appendChild(node);
     place();
@@ -95,6 +97,7 @@
         observer.disconnect();
         window.removeEventListener('resize', place);
         window.removeEventListener('scroll', place, true);
+        removeMenuHole(node);
         node.remove();
         queueMicrotask(() => {
           if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
@@ -117,6 +120,7 @@
   type="button"
   tabindex="-1"
   aria-label="Cerrar selector de emojis"
+  oncontextmenu={(event) => { event.preventDefault(); onclose(); }}
   use:teleport
   class="fixed inset-0 z-[65] cursor-default"
   onclick={onclose}

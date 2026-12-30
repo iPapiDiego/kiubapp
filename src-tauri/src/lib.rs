@@ -94,6 +94,7 @@ pub fn run() {
                     if let Ok(cache_dir) = lock_app.path().app_cache_dir() {
                         commands::wa_share::purge_shared(&cache_dir);
                     }
+                    services::failure_report_store::forget_last_report();
                 }
             });
             let data_dir = app.path().app_data_dir()?;
@@ -151,6 +152,9 @@ pub fn run() {
             commands::wa_storage::wa_storage_status,
             commands::wa_storage::wa_storage_retry,
             commands::wa_storage::wa_storage_start_over,
+            commands::chat_backup::wa_backup_status,
+            commands::chat_backup::wa_backup_restore,
+            commands::chat_backup::wa_backup_skip,
             commands::wa_drafts::wa_draft_generation,
             commands::wa_drafts::wa_draft_update,
             commands::wa_drafts::wa_draft_get,
@@ -163,6 +167,7 @@ pub fn run() {
             commands::wa::wa_pair_phone,
             commands::wa::wa_logout,
             commands::wa::wa_chats_list,
+            commands::wa_new_chat::wa_new_chat,
             commands::wa::wa_chat_avatar,
             commands::wa_chat::wa_chat_action,
             commands::wa_chat::wa_chat_info,
@@ -275,6 +280,10 @@ pub fn run() {
             commands::app::get_app_info,
             commands::app::clear_app_cache,
             commands::app::logout_and_clear_data,
+            commands::failure_report::failure_report,
+            commands::failure_report::record_failure,
+            commands::failure_report::save_failure_report,
+            commands::failure_report::forget_failure_report,
             commands::storage::storage_usage,
             commands::storage::wa_free_memory,
             commands::updater::updater_status,

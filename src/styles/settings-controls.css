@@ -1,0 +1,144 @@
+/*
+ * Controles de Ajustes: desplegables nativos, botones de escucha, horas y
+ * casillas comparten una sola receta. Usan .glass-field para heredar la
+ * superficie del tema (cristal en escritorio, campo teñido en Claro/Oscuro),
+ * con la misma altura y radio que los botones contiguos.
+ */
+html #settings-panel :is(select, button, input[type='time']).settings-control {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-lg);
+  padding: 0 16px;
+  color: var(--color-on-surface);
+  font: inherit;
+  font-size: var(--text-label-lg, 14px);
+  line-height: var(--text-label-lg--line-height, 18px);
+  font-weight: 500;
+  transition:
+    border-color var(--transition-duration-state-change, 120ms) var(--ease-state-change, ease-out),
+    box-shadow var(--transition-duration-state-change, 120ms) var(--ease-state-change, ease-out),
+    background-color var(--transition-duration-state-change, 120ms) var(--ease-state-change, ease-out);
+}
+
+html #settings-panel :is(select, button, input[type='time']).settings-control:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-outline-variant));
+}
+
+html #settings-panel :is(select, button, input[type='time']).settings-control:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+html #settings-panel :is(select, button, input[type='time']).settings-control:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+html #settings-panel select.settings-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  max-width: 100%;
+  padding-right: 2.25rem;
+  cursor: pointer;
+}
+
+html #settings-panel select.settings-select::-ms-expand {
+  display: none;
+}
+
+/* Casillas: la caja sigue el tema y la marca usa el color de texto del relleno. */
+html #settings-panel .settings-check {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  border: 1.5px solid var(--color-outline);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-duration-state-change, 120ms) var(--ease-state-change, ease-out),
+    border-color var(--transition-duration-state-change, 120ms) var(--ease-state-change, ease-out);
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+html #settings-panel .settings-check-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  color: var(--color-on-primary);
+  transition: opacity var(--transition-duration-state-change, 120ms) var(--ease-state-change, ease-out);
+}
+
+html #settings-panel .settings-check-mark::after {
+  content: '';
+  width: 5px;
+  height: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox:checked + .settings-check-mark {
+  opacity: 1;
+}
+
+html #settings-panel input[type='checkbox'].settings-checkbox:disabled + .settings-check-mark {
+  opacity: 0.4;
+}
+
+/* Filas de Ajustes: los controles se alinean a la derecha aunque hagan pliegue. */
+html #settings-panel .settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--spacing-gutter-md, 12px);
+  row-gap: var(--spacing-gutter-sm, 8px);
+}
+
+html #settings-panel .settings-row-controls {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html #settings-panel :is(.settings-control, .settings-checkbox, .settings-check-mark) {
+    transition: none;
+  }
+}

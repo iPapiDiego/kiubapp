@@ -326,12 +326,12 @@ export function computeVirtualWindow(input: VirtualWindowInput): VirtualWindow {
   const rowHeight = input.rowHeight ?? DEFAULT_VIRTUAL_ROW_HEIGHT;
   const overscan = input.overscan ?? CHAT_OVERSCAN;
   const count = Math.max(0, input.count);
-  const scrollTop = Math.max(0, input.scrollTop);
   const viewportHeight = Math.max(0, input.viewportHeight);
   const totalHeight = count * rowHeight;
   if (count === 0 || rowHeight <= 0) {
     return { start: 0, end: 0, offsetTop: 0, totalHeight };
   }
+  const scrollTop = Math.min(Math.max(0, input.scrollTop), Math.max(0, totalHeight - viewportHeight));
   const start = Math.min(
     count,
     Math.max(0, Math.floor(scrollTop / rowHeight) - overscan),
@@ -339,6 +339,30 @@ export function computeVirtualWindow(input: VirtualWindowInput): VirtualWindow {
   const visibleEnd = Math.ceil((scrollTop + viewportHeight) / rowHeight);
   const end = Math.min(count, Math.max(start, visibleEnd + overscan));
   return { start, end, offsetTop: start * rowHeight, totalHeight };
+}
+
+/** Conserva el desplazamiento al ocultar o recrear una lista virtual. */
+export function observeVirtualViewport(
+  element: HTMLElement,
+  readScroll: () => number,
+  writeScroll: (value: number) => void,
+  writeHeight: (value: number) => void,
+): () => void {
+  let needsRestore = true;
+  const update = (): void => {
+    const height = element.clientHeight;
+    if (!height) { needsRestore = true; return; }
+    writeHeight(height);
+    if (needsRestore) {
+      element.scrollTop = readScroll();
+      writeScroll(element.scrollTop);
+      needsRestore = false;
+    }
+  };
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(element);
+  return () => observer.disconnect();
 }
 
 /** Índice absoluto pintado en la ventana virtual, o null si queda fuera. */

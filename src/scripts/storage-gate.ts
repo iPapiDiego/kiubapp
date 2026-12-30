@@ -34,6 +34,7 @@ export const STORAGE_CODES: readonly WaStorageCode[] = [
   'key',
   'key_invalid',
   'no_space',
+  'backup_failed',
   'corrupt',
   'conflict',
   'busy',
@@ -87,15 +88,23 @@ export const STORAGE_GATE_COPY: Record<WaStorageCode, StorageGateCopy> = {
   no_space: {
     title: 'No hay espacio suficiente',
     explanation:
-      'No hay espacio libre en el disco para preparar la copia cifrada de tus chats, así que no se ha cambiado nada.',
-    action: 'Libera espacio en el disco y pulsa Reintentar. Los chats originales siguen intactos.',
+      'No hay espacio libre en el disco para preparar tus chats o su copia de seguridad, así que no se ha cambiado nada.',
+    action:
+      'Libera espacio en el disco y pulsa Reintentar. Los chats originales siguen intactos. Si solo falta sitio para la copia de seguridad, puedes abrir sin copia.',
+  },
+  backup_failed: {
+    title: 'No se pudo completar la copia de seguridad',
+    explanation:
+      'No se pudo completar la copia de seguridad. Tus chats siguen guardados en este equipo.',
+    action:
+      'Pulsa Reintentar para volver a intentarlo. También puedes abrir sin copia de seguridad: los chats se abren igual, pero no habrá copia de seguridad de esta actualización.',
   },
   corrupt: {
     title: 'Tus chats guardados parecen dañados',
     explanation:
       'La aplicación no puede abrir los datos guardados sin riesgo de perder información. No se ha borrado nada.',
     action:
-      'Pulsa Reintentar para volver a comprobarlo. Si el aviso continúa, no borres nada y pide ayuda indicando el código de abajo.',
+      'Pulsa Reintentar para volver a comprobarlo. Si hay una copia de seguridad disponible, pulsa Restaurar copia. Si el aviso continúa, no borres nada y pide ayuda indicando el código de abajo.',
   },
   conflict: {
     title: 'Hay dos copias de tus chats',
@@ -119,6 +128,22 @@ export const STORAGE_GATE_COPY: Record<WaStorageCode, StorageGateCopy> = {
   },
 };
 
+/** Estado de bloqueo leído del shell y de la pantalla de bloqueo (regla única). */
+export interface StorageLockState {
+  locked: boolean;
+  lockKeyringAlert: boolean;
+}
+
+/** Lee el bloqueo y el aviso de llavero ya pintados por el shell y la pantalla de bloqueo. */
+export function readStorageLockState(root: Document = document): StorageLockState {
+  const explicitUnlocked = root.documentElement?.dataset?.locked === 'false';
+  const lockScreen = root.getElementById('lock-screen');
+  const keyring = root.getElementById('lock-keyring-error');
+  const lockKeyringAlert = Boolean(keyring && !keyring.hidden);
+  const lockVisible = lockScreen ? !lockScreen.hidden : !explicitUnlocked;
+  return { locked: !explicitUnlocked || lockVisible || lockKeyringAlert, lockKeyringAlert };
+}
+
 export const STORAGE_START_OVER_LABEL = 'Vincular de nuevo';
 export const STORAGE_RETRY_ERROR = 'No se pudo reintentar. Inténtalo de nuevo.';
 export const STORAGE_START_OVER_ERROR = 'No se pudo iniciar la vinculación. Inténtalo de nuevo.';
@@ -140,8 +165,12 @@ export function normalizeStorageCode(code: unknown): WaStorageCode {
 /** Valida el estado recibido por IPC antes de guardarlo o pintarlo. */
 export function normalizeStorageState(raw: unknown): WaStorageState {
   if (!raw || typeof raw !== 'object') return { phase: 'starting' };
-  const { phase, code } = raw as { phase?: unknown; code?: unknown };
-  if (phase === 'ready' || phase === 'starting') return { phase };
+  const { phase, code, restore } = raw as { phase?: unknown; code?: unknown; restore?: unknown };
+  if (phase === 'ready') {
+    if (restore === 'done' || restore === 'failed') return { phase: 'ready', restore };
+    return { phase: 'ready' };
+  }
+  if (phase === 'starting') return { phase };
   if (phase === 'migrating') return { phase: 'migrating' };
   if (phase === 'error' || phase === 'key_error') {
     return { phase, code: normalizeStorageCode(code) };

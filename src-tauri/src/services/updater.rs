@@ -171,10 +171,18 @@ pub fn valid_token(token: &str) -> bool {
 }
 
 fn error_info(error: &AppError) -> UpdaterErrorInfo {
+    let code = error.to_string();
+    // Los avisos neutros (sin configurar / sin permiso) no son fallos del informe.
+    if !matches!(
+        error,
+        AppError::UpdaterUnconfigured | AppError::UpdaterNoToken
+    ) {
+        crate::services::failure_report::record(&code);
+    }
     let message = match error {
         AppError::UpdaterRateLimited(secs) => {
             return UpdaterErrorInfo {
-                code: error.to_string(),
+                code: code.clone(),
                 message: format!(
                     "GitHub ha limitado las consultas desde tu red. No es un problema de permiso; vuelve a intentarlo en {} min.",
                     secs.div_ceil(60)
@@ -218,7 +226,7 @@ fn error_info(error: &AppError) -> UpdaterErrorInfo {
         _ => "No se pudo completar la actualización.",
     };
     UpdaterErrorInfo {
-        code: error.to_string(),
+        code,
         message: message.to_string(),
     }
 }

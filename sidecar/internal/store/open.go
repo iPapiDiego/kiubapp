@@ -6,6 +6,9 @@ import (
 	"whatsapp-app/sidecar/internal/securedb"
 )
 
+// AppMetadataDDL crea la tabla de metadatos de la cuenta si no existe.
+const AppMetadataDDL = `CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL)`
+
 func Open(dir string) (*Store, error) { return OpenWithKey(dir, TestKey()) }
 
 // OpenWithKey migrates and opens chats.db using a key derived from master.
@@ -33,7 +36,7 @@ func OpenWithKeyHooks(dir string, master securedb.Key, hooks securedb.Hooks) (*S
 		return nil, e
 	}
 
-	_, e = db.Exec(draftSchema + `CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL);`)
+	_, e = db.Exec(draftSchema + AppMetadataDDL + `; CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS last_message (jid TEXT PRIMARY KEY REFERENCES chats(jid) ON DELETE CASCADE, id TEXT NOT NULL);`)
 	if e != nil {
 		db.Close()
 		return nil, e

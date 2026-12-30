@@ -6,7 +6,7 @@ use std::{fs, io, path::Path};
 impl WaBridge {
     /// Aparta las bases sin borrar nada y prepara una clave nueva si hace falta; después despierta al supervisor.
     pub(crate) fn storage_start_over(&self) -> Result<(), StartOverError> {
-        self.start_over_using(&mut |from, to| std::fs::rename(from, to))
+        self.start_over_using(&mut storage_reset::rename_no_replace)
     }
 
     /// Igual que [`Self::storage_start_over`], con renombrado inyectable para las pruebas.
@@ -100,14 +100,20 @@ impl WaBridge {
                 }
                 storage_reset::PendingContent::Other => continue,
             }
-            let moved = storage_reset::move_databases(data_dir, &folder, &mut |from, to| {
-                fs::rename(from, to)
-            })?;
+            let moved = storage_reset::move_databases(
+                data_dir,
+                &folder,
+                &mut storage_reset::rename_no_replace,
+            )?;
             if let Err(error) = self.set_aside_failed_attachments(&folder, data_dir) {
-                storage_reset::undo_moves(&moved, &mut |from, to| fs::rename(from, to));
+                storage_reset::undo_moves(&moved, &mut storage_reset::rename_no_replace);
                 return Err(error);
             }
-            storage_reset::finish_pending(data_dir, &folder, &mut |from, to| fs::rename(from, to))?;
+            storage_reset::finish_pending(
+                data_dir,
+                &folder,
+                &mut storage_reset::rename_no_replace,
+            )?;
         }
         Ok(())
     }
@@ -129,6 +135,6 @@ impl WaBridge {
                 "destino ocupado",
             ));
         }
-        fs::rename(&root, &target)
+        storage_reset::rename_no_replace(&root, &target)
     }
 }

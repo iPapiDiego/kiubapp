@@ -97,6 +97,15 @@ fn failure(error: BridgeError) -> AppError {
     }
 }
 
+/// Ejecuta la limpieza de la cuenta aunque fallara el borrado previo de copias.
+fn finish_local_cleanup(
+    purged: Result<(), crate::services::chat_backup::BackupError>,
+    cleanup: impl FnOnce(),
+) -> AppResult<()> {
+    cleanup();
+    purged.map_err(|_| AppError::LogoutLocalDelete)
+}
+
 /// Flujo común de Ajustes, bandeja y aviso de historial. `false` si no se cerró
 /// porque se canceló o ya había otro cierre en curso.
 pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
@@ -134,28 +143,48 @@ pub async fn confirm_and_logout(app: AppHandle) -> AppResult<bool> {
         .state::<Arc<crate::services::drafts::DraftService>>()
         .inner()
         .clone();
-    let data = tauri::async_runtime::spawn_blocking(move || drafts.logout(bridge))
-        .await
-        .map_err(|_| AppError::LogoutUnconfirmed)?
-        .map_err(failure)?;
-    epochs.purge_account(failed);
-    if let Some(notifications) =
-        app.try_state::<crate::services::notifications::NotificationService>()
-    {
-        notifications.retract();
-    }
+    let wa_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::LogoutLocalDelete)?
+        .join("wa");
+    let (purged, result) = tauri::async_runtime::spawn_blocking(move || {
+        crate::services::chat_backup::purge_then(&wa_dir, || drafts.logout(bridge))
+    })
+    .await
+    .map_err(|_| AppError::LogoutUnconfirmed)?;
+    let data = result.map_err(|error| {
+        if purged.is_err() {
+            AppError::LogoutLocalDelete
+        } else {
+            failure(error)
+        }
+    })?;
+    let cleanup_result = finish_local_cleanup(purged, || {
+        epochs.purge_account(failed);
+        if let Some(notifications) =
+            app.try_state::<crate::services::notifications::NotificationService>()
+        {
+            notifications.retract();
+        }
+    });
     // La sesión ya está cerrada: un fallo del almacén antiguo no la deshace.
-    if crate::services::session::clear_legacy_session(&app)
+    let legacy_failed = crate::services::session::clear_legacy_session(&app)
         .await
-        .is_err()
-    {
+        .is_err();
+    if legacy_failed {
         eprintln!("No se pudo borrar el almacén antiguo de la WebView");
     }
     if local_only(&data) {
         notice(&app, LOCAL_ONLY, MessageDialogKind::Info);
     }
+    cleanup_result?;
     Ok(true)
 }
+
+#[cfg(test)]
+#[path = "logout_backup_tests.rs"]
+mod backup_tests;
 
 #[cfg(test)]
 mod tests {

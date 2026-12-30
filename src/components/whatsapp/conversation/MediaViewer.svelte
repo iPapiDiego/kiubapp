@@ -6,10 +6,11 @@
     VIEWER_MAX_HEIGHT_RATIO, VIEWER_MAX_WIDTH_RATIO, viewerImageSize,
   } from '../../../scripts/conversation-viewer';
   import { cycleFocusIndex } from '../../../scripts/menu-navigation';
+  import { reducedMotion } from '../../../scripts/message-motion';
   import {
     cancelViewerMotion, leaveViewer, trackViewerOrigin, viewerImage, viewerOverlay,
   } from '../../../scripts/viewer-motion';
-  import { ZOOM_STEP, zoomStageSize } from '../../../scripts/viewer-zoom';
+  import { ZOOM_STEP } from '../../../scripts/viewer-zoom';
   import { createViewerZoom } from '../../../scripts/viewer-zoom-state.svelte';
   import { viewerZoomInput } from '../../../scripts/viewer-zoom-input';
   import ViewerNav from '../info/ViewerNav.svelte';
@@ -31,7 +32,7 @@
   let opener: HTMLElement | null = null;
   let open = false;
   let overlayEl: HTMLDivElement | null = null;
-  const zoom = createViewerZoom();
+  const zoom = createViewerZoom({ reducedMotion });
 
   trackViewerOrigin();
 
@@ -76,8 +77,12 @@
     width: Math.max(1, viewport.width * VIEWER_MAX_WIDTH_RATIO),
     height: Math.max(1, viewport.height * VIEWER_MAX_HEIGHT_RATIO),
   });
-  const stageSize = $derived(fit ? zoomStageSize(fit, zoom.scale, maxSize) : null);
-  const frameStyle = $derived(fit ? `width: ${fit.width}px; height: ${fit.height}px;` : undefined);
+  // El escenario es fijo (80vw×70vh) y no cambia con el zoom: la foto se
+  // amplía dentro con una transformación, sin mover el pie ni los controles.
+  const stageSize = $derived(fit ? maxSize : null);
+  const frameStyle = $derived(
+    stageSize ? `width: ${stageSize.width}px; height: ${stageSize.height}px;` : undefined,
+  );
   const stageStyle = $derived(
     stageSize ? `width: ${stageSize.width}px; height: ${stageSize.height}px;` : undefined,
   );
@@ -86,8 +91,7 @@
     return fit ? `width: ${fit.width}px; height: ${fit.height}px; ${transform}` : transform;
   });
   const stageClass = $derived(
-    'flex items-center justify-center overflow-hidden rounded-xl touch-none select-none '
-    + (fit ? 'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ' : 'relative ')
+    'relative flex h-full w-full items-center justify-center overflow-hidden touch-none select-none '
     + (zoom.zoomed ? (zoom.dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'),
   );
   const viewerZoomArgs = $derived({ zoom, source: mediaUi.viewer });
@@ -155,7 +159,7 @@
 
   function stepZoom(direction: 1 | -1): void {
     if (!canZoom) return;
-    zoom.zoomBy(direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, null);
+    zoom.zoomBy(direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, null, true);
   }
 
   function onKey(event: KeyboardEvent): void {
@@ -179,7 +183,7 @@
       }
       if (event.key === '0') {
         event.preventDefault();
-        zoom.reset();
+        zoom.reset(true);
         return;
       }
     }
@@ -201,8 +205,48 @@
     natural = { width: imageEl.naturalWidth, height: imageEl.naturalHeight };
   }
 
-  function imageFailed(): void {
-    failed = true;
+  function imageFailed(): void { failed = true; }
+
+  // Pulsar la zona vacía solo cierra a 1x y si no hubo arrastre.
+  let press: { id: number; x: number; y: number } | null = null;
+  let dragged = false;
+
+  function onOverlayPointerDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    dragged = false;
+  }
+
+  function onOverlayPointerMove(event: PointerEvent): void {
+    if (!press || event.pointerId !== press.id || dragged) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4) dragged = true;
+  }
+
+  function onOverlayPointerEnd(event: PointerEvent): void {
+    if (press && event.pointerId === press.id) press = null;
+  }
+
+  function consumeDrag(): boolean {
+    const wasDragged = dragged;
+    dragged = false;
+    return wasDragged;
+  }
+
+  function onBackdropClick(): void {
+    const moved = consumeDrag();
+    if (isVideo) {
+      closeViewer();
+      return;
+    }
+    if (moved || zoom.zoomed) return;
+    closeViewer();
+  }
+
+  function onStageClick(event: MouseEvent): void {
+    const moved = consumeDrag();
+    if (event.target !== event.currentTarget) return;
+    if (moved || zoom.zoomed) return;
+    closeViewer();
   }
 </script>
 
@@ -212,13 +256,17 @@
 <div bind:this={anchor} class="contents">
   {#if mediaUi.viewer}
     <div bind:this={overlayEl} use:portalToShell use:viewerOverlay
-      class="viewer-overlay fixed inset-0 z-50 flex items-center justify-center p-page-margin">
+      class="viewer-overlay fixed inset-0 z-50 flex items-center justify-center p-page-margin"
+      onpointerdown={onOverlayPointerDown}
+      onpointermove={onOverlayPointerMove}
+      onpointerup={onOverlayPointerEnd}
+      onpointercancel={onOverlayPointerEnd}>
       <button
         type="button"
         tabindex="-1"
         aria-label="Cerrar visor"
         class="absolute inset-0 cursor-default bg-scrim/70 backdrop-blur-md"
-        onclick={closeViewer}
+        onclick={onBackdropClick}
       ></button>
       <div
         bind:this={dialogEl}
@@ -226,8 +274,9 @@
         aria-modal="true"
         aria-label={mediaUi.viewer.alt || 'Visor de imagen'}
         tabindex="-1"
-        class="glass-menu relative flex max-h-full max-w-full flex-col items-center gap-gutter-sm
-          rounded-2xl p-gutter-md"
+        onclick={onStageClick}
+        class="viewer-dialog flex max-h-full max-w-full flex-col items-center gap-gutter-sm
+          {isVideo ? 'glass-menu relative rounded-2xl px-gutter-md pb-gutter-md pt-7' : ''}"
       >
         <button
           bind:this={closeButton}
@@ -235,9 +284,10 @@
           aria-label="Cerrar visor"
           title="Cerrar visor"
           onclick={closeViewer}
-          class="absolute -right-3 -top-3 z-20 inline-flex h-9 w-9 items-center justify-center
-            rounded-full border border-glass-specular/90 glass-tint text-on-surface
-            shadow-md hover:bg-surface-container-high"
+          class="viewer-close z-20 inline-flex h-9 w-9 items-center justify-center rounded-full
+            border border-glass-specular/90 glass-tint text-on-surface shadow-md
+            hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2
+            focus-visible:outline-primary {isVideo ? 'absolute -right-3 -top-3' : 'absolute right-5 top-7'}"
         >
           <Icon name="close" class="h-5 w-5" />
         </button>
@@ -255,14 +305,15 @@
           <video data-private src={mediaUi.viewer.url} controls autoplay playsinline aria-label={mediaUi.viewer.alt}
             onerror={imageFailed} class="max-h-[75vh] max-w-full rounded-xl bg-scrim"></video>
         {:else}
-          <!-- El marco reserva el tamaño de la foto ajustada y recorta el escenario
-               ampliado: la foto nunca pisa el pie, los botones ni la ×. -->
-          <div class="relative block overflow-hidden rounded-xl" style={frameStyle}>
+          <!-- El marco fijo (espacio disponible del visor) recorta la foto ampliada:
+               nunca pisa el pie, los botones ni la ×. La foto flota sin placa. -->
+          <div class="relative block overflow-hidden" style={frameStyle}>
             <div
               use:viewerZoomInput={viewerZoomArgs}
               data-viewer-stage="true"
               class={stageClass}
               style={stageStyle}
+              onclick={onStageClick}
             >
               <img
                 bind:this={imageEl}
@@ -282,52 +333,67 @@
             </div>
           </div>
         {/if}
-        <p data-private class="relative z-10 max-w-md truncate font-body text-body-sm text-on-surface-variant">
-          {#if zoom.zoomed}
-            <span
-              aria-hidden="true"
-              class="absolute inset-0 -z-10 rounded-md glass-tint [--glass-tint-o:85%]"
-            ></span>
-          {/if}
-          {mediaUi.viewer.alt}
-        </p>
-        <div class="relative z-10 flex flex-wrap items-center justify-center gap-gutter-sm">
-          {#if canZoom}
-            <div role="group" aria-label="Zoom de la imagen" class="flex items-center gap-gutter-xs">
-              <button
-                type="button"
-                aria-label="Alejar"
-                title="Alejar"
-                disabled={!zoom.canZoomOut}
-                onclick={() => stepZoom(-1)}
-                class={CONTROL}
-              >
-                <span aria-hidden="true" class="block h-0.5 w-4 rounded-full bg-current"></span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Restablecer zoom: ${zoom.percent}%`}
-                title="Restablecer zoom"
-                onclick={() => zoom.reset()}
-                class={CONTROL}
-              >
-                <span class="min-w-12 text-center font-label text-label-md tabular-nums">{zoom.percent}%</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Acercar"
-                title="Acercar"
-                disabled={!zoom.canZoomIn}
-                onclick={() => stepZoom(1)}
-                class={CONTROL}
-              >
-                <Icon name="add" class="h-5 w-5" />
-              </button>
-            </div>
-          {/if}
-          <ViewerNav />
-        </div>
+        {#if isVideo}
+          {@render caption(false, mediaUi.viewer.alt)}
+          {@render controls()}
+        {:else}
+          <div class="viewer-bar glass-float flex max-w-full flex-wrap items-center justify-center gap-x-gutter-md gap-y-gutter-xs rounded-full px-gutter-md py-1 text-on-surface">
+            {@render caption(true, mediaUi.viewer.alt)}
+            {@render controls()}
+          </div>
+        {/if}
       </div>
     </div>
   {/if}
 </div>
+
+{#snippet caption(plain: boolean, alt: string)}
+  <p data-private class="relative z-10 max-w-md truncate font-body text-body-sm text-on-surface-variant">
+    {#if !plain && zoom.zoomed}
+      <span
+        aria-hidden="true"
+        class="absolute inset-0 -z-10 rounded-md glass-tint [--glass-tint-o:85%]"
+      ></span>
+    {/if}
+    {alt}
+  </p>
+{/snippet}
+
+{#snippet controls()}
+  <div class="relative z-10 flex flex-wrap items-center justify-center gap-gutter-sm">
+    {#if canZoom}
+      <div role="group" aria-label="Zoom de la imagen" class="flex items-center gap-gutter-xs">
+        <button
+          type="button"
+          aria-label="Alejar"
+          title="Alejar"
+          disabled={!zoom.canZoomOut}
+          onclick={() => stepZoom(-1)}
+          class={CONTROL}
+        >
+          <span aria-hidden="true" class="block h-0.5 w-4 rounded-full bg-current"></span>
+        </button>
+        <button
+          type="button"
+          aria-label={`Restablecer zoom: ${zoom.percent}%`}
+          title="Restablecer zoom"
+          onclick={() => zoom.reset(true)}
+          class={CONTROL}
+        >
+          <span class="min-w-12 text-center font-label text-label-md tabular-nums">{zoom.percent}%</span>
+        </button>
+        <button
+          type="button"
+          aria-label="Acercar"
+          title="Acercar"
+          disabled={!zoom.canZoomIn}
+          onclick={() => stepZoom(1)}
+          class={CONTROL}
+        >
+          <Icon name="add" class="h-5 w-5" />
+        </button>
+      </div>
+    {/if}
+    <ViewerNav />
+  </div>
+{/snippet}
