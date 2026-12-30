@@ -69,41 +69,69 @@ jobs:
         run: bun run build
 
       - name: Frontend tests
+        if: ${{ !cancelled() }}
         run: bun test
 
       - name: Linux update helper tests
+        if: ${{ !cancelled() }}
         run: |
           bash scripts/linux/test-update-helper.sh
           bash scripts/linux/test-update-helper-regressions.sh
 
       - name: TypeScript type check
+        if: ${{ !cancelled() }}
         run: bunx tsc --noEmit
 
       - name: Svelte type check
+        if: ${{ !cancelled() }}
         run: bun run check
 
       - name: Go vet and tests
+        if: ${{ !cancelled() }}
         working-directory: sidecar
         run: |
           go vet ./...
-          go test -race ./...
+          go test -race $(go list ./... | grep -v '/internal/backup$')
+          go test -race -short -timeout 20m ./internal/backup
           # El límite de tiempo del historial solo se exige sin -race.
           go test ./internal/sync -run '^TestHistoryFiftyThousandSyntheticMessages$' -count=1
 
       - name: Build sidecar
+        if: ${{ !cancelled() }}
         run: scripts/build-sidecar.sh
 
       - name: Rust format
+        if: ${{ !cancelled() }}
         working-directory: src-tauri
         run: cargo fmt --check
 
       - name: Rust lint
+        if: ${{ !cancelled() }}
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Rust tests
+        if: ${{ !cancelled() }}
         working-directory: src-tauri
         run: cargo test
+
+  backup-long:
+    name: backup-long
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: sidecar/go.mod
+          cache-dependency-path: sidecar/go.sum
+
+      # El barrido largo de la copia; se ejecuta también en local antes de publicar.
+      - name: Backup long sweep
+        working-directory: sidecar
+        run: go test -timeout 120m -run '^TestD2SIGKILLDuranteLaRecuperacion$' ./internal/backup
 
   linux-bundle:
     name: linux-bundle (.deb + AppImage)
