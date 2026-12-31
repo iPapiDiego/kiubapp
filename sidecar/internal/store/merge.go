@@ -34,6 +34,15 @@ func (s *Store) MergeChat(lid, pn string, removed ...func(string, string)) (move
 		if e = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM cleared_chats WHERE chat_jid=? UNION ALL SELECT 1 FROM pending_controls WHERE chat_jid=?)`, lid, lid).Scan(&needsCleanup); e != nil {
 			return false, e
 		}
+		srcCursor, e := readCursorFrom(tx, lid)
+		if e != nil {
+			return false, e
+		}
+		dstCursor, e := readCursorFrom(tx, pn)
+		if e != nil {
+			return false, e
+		}
+		needsReadCap := !sameReadCursor(dstCursor, mergeReadCursor(dstCursor, srcCursor))
 		if e = rekeyControlTx(tx, lid, pn); e != nil {
 			return false, e
 		}
@@ -46,8 +55,10 @@ func (s *Store) MergeChat(lid, pn string, removed ...func(string, string)) (move
 				return false, e
 			}
 		}
-		if e = capMergedUnreadTx(tx, pn); e != nil {
-			return false, e
+		if needsReadCap {
+			if e = capMergedUnreadTx(tx, pn); e != nil {
+				return false, e
+			}
 		}
 		return false, tx.Commit()
 	}

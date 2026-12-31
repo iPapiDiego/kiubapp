@@ -8,10 +8,12 @@ import (
 	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
+	"whatsapp-app/sidecar/internal/readingdiag"
 	"whatsapp-app/sidecar/internal/store"
 )
 
 type Engine struct {
+	Diagnostic       func(readingdiag.Event)
 	Store            *store.Store
 	Emit             func(string, any)
 	Name             func(types.JID) string
@@ -127,6 +129,9 @@ func (e *Engine) Handle(event any) {
 			e.update(v.JID, func(c *store.Chat) { c.SetMute(v.Action.GetMuted(), end/1000) })
 		}
 	case *events.MarkChatAsRead:
+		if e.Diagnostic != nil {
+			defer e.diagnosticAppState(v)()
+		}
 		if v.Action != nil {
 			if v.Action.GetRead() {
 				jid := e.Canonical(v.JID)

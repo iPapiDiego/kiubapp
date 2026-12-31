@@ -266,6 +266,9 @@ func (e *Engine) persistWithOriginal(info types.MessageInfo, m *waE2E.Message, l
 		return true
 	}
 	out = stored
+	if err = e.Store.ResolveEarlyReads(chat); err != nil {
+		return false
+	}
 	if out.Kind == "deleted" {
 		if oldErr == nil && old.Kind == "waiting" {
 			e.removeDeletedWaiting(info.Chat, out.ID)

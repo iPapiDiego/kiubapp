@@ -7,6 +7,9 @@ import (
 )
 
 func (e *Engine) receipt(v *events.Receipt) {
+	if e.Diagnostic != nil && (v.IsFromMe || v.Type == types.ReceiptTypeReadSelf || v.Type == types.ReceiptTypePlayedSelf || v.Type == types.ReceiptTypeSender) {
+		defer e.diagnosticReceipt(v)()
+	}
 	ownRead := v.Type == types.ReceiptTypeReadSelf || (v.Type == types.ReceiptTypeRead && v.IsFromMe)
 	if v.Chat == types.StatusBroadcastJID {
 		// Los estados no se guardan como chats.
@@ -74,6 +77,7 @@ func (e *Engine) readSelf(jid types.JID, ids []types.MessageID) {
 	for _, id := range ids {
 		values = append(values, string(id))
 	}
+	_ = e.Store.RememberEarlyReads(jid.String(), values)
 	if chat, changed, err := e.Store.AdvanceReadIDs(jid.String(), values); err == nil && changed {
 		e.Emit("chat_upsert", map[string]any{"chat": chat})
 	}

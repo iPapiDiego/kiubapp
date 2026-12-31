@@ -249,6 +249,9 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 			e.emitMessage(updated, false)
 		}
 	}
+	if err := e.Store.ResolveEarlyReads(chatStr); err != nil {
+		return false
+	}
 	if updateChat {
 		cleared, clearErr := e.Store.ClearedBefore(chatStr)
 		if clearErr != nil {
