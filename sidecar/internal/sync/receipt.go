@@ -7,11 +7,19 @@ import (
 )
 
 func (e *Engine) receipt(v *events.Receipt) {
+	if e.Diagnostic != nil && (v.IsFromMe || v.Type == types.ReceiptTypeReadSelf || v.Type == types.ReceiptTypePlayedSelf || v.Type == types.ReceiptTypeSender) {
+		defer e.diagnosticReceipt(v)()
+	}
+	ownRead := v.Type == types.ReceiptTypeReadSelf || (v.Type == types.ReceiptTypeRead && v.IsFromMe)
 	if v.Chat == types.StatusBroadcastJID {
 		// Los estados no se guardan como chats.
-		if v.Type == types.ReceiptTypeReadSelf {
+		if ownRead {
+			sender := v.Sender
+			if v.IsFromMe && !v.MessageSender.IsEmpty() {
+				sender = v.MessageSender
+			}
 			for _, id := range v.MessageIDs {
-				_ = e.Store.MarkStatusSeen(e.Canonical(v.Sender).String(), id)
+				_ = e.Store.MarkStatusSeen(e.Canonical(sender).String(), id)
 			}
 			e.Emit("status_update", map[string]any{})
 		}
@@ -20,6 +28,9 @@ func (e *Engine) receipt(v *events.Receipt) {
 	jid := e.Canonical(v.Chat)
 	e.recordReceipts(jid, v)
 	state := e.receiptState(jid, v.Type)
+	if ownRead && (e.OwnJID == nil || e.OwnJID().IsEmpty() || e.Canonical(e.OwnJID()) != jid) {
+		state = ""
+	}
 	if state != "" {
 		ids := []string{}
 		for _, id := range v.MessageIDs {
@@ -34,7 +45,7 @@ func (e *Engine) receipt(v *events.Receipt) {
 			e.Store.SyncLast(jid.String(), id, state, e.emitRow)
 		}
 	}
-	if v.Type == types.ReceiptTypeReadSelf {
+	if ownRead {
 		e.readSelf(jid, v.MessageIDs)
 	}
 }
@@ -66,6 +77,7 @@ func (e *Engine) readSelf(jid types.JID, ids []types.MessageID) {
 	for _, id := range ids {
 		values = append(values, string(id))
 	}
+	_ = e.Store.RememberEarlyReads(jid.String(), values)
 	if chat, changed, err := e.Store.AdvanceReadIDs(jid.String(), values); err == nil && changed {
 		e.Emit("chat_upsert", map[string]any{"chat": chat})
 	}

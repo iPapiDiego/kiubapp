@@ -59,6 +59,10 @@ func (s *Store) ClearChat(jid string, before int64) (Chat, []string, error) {
 		return Chat{}, nil, err
 	}
 	rows.Close()
+	// Sin hora del mensaje pendiente no se puede distinguir qué recibo sobreviviría al vaciado.
+	if _, err = tx.Exec(`DELETE FROM early_reads WHERE chat_jid=?`, jid); err != nil {
+		return Chat{}, nil, err
+	}
 	// Las tablas auxiliares se limpian por conjunto antes de borrar los mensajes.
 	for _, q := range []string{
 		`DELETE FROM pending_receipts WHERE chat_jid=? AND id IN (SELECT id FROM messages WHERE chat_jid=? AND timestamp<=?)`,

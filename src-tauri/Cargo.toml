@@ -1,6 +1,6 @@
 [package]
 name = "whatsapp-app"
-version = "2.0.0"
+version = "2.0.1"
 description = "Cliente de escritorio no oficial para WhatsApp (KiubApp), para Linux y macOS"
 authors = ["KiubApp contributors"]
 edition = "2021"

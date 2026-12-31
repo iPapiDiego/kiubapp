@@ -38,13 +38,14 @@ func TestV2C10Base161SeAbreYConservaSusDatos(t *testing.T) {
 	dir := base161(t)
 	chat := "123@s.whatsapp.net"
 	// Dos aperturas: la primera puede migrar y la segunda no debe cambiar nada.
+	// La reparación única deja en 0 los no leídos anteriores al último mensaje propio.
 	for round := 1; round <= 2; round++ {
 		s, err := Open(dir)
 		if err != nil {
 			t.Fatalf("apertura %d: %v", round, err)
 		}
 		c, err := s.Get(chat)
-		if err != nil || c.Name != "Persona Inventada" || c.Unread != 2 || !c.Pinned || c.Last == nil || c.Last.ID != "m2" || c.Last.Preview != "respuesta inventada" {
+		if err != nil || c.Name != "Persona Inventada" || c.Unread != 0 || !c.Pinned || c.Last == nil || c.Last.ID != "m2" || c.Last.Preview != "respuesta inventada" {
 			t.Fatalf("apertura %d: chat = %+v %v", round, c, err)
 		}
 		m, err := s.GetMessage(chat, "m1")

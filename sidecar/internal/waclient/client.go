@@ -18,6 +18,7 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"whatsapp-app/sidecar/internal/linkpreview"
 	"whatsapp-app/sidecar/internal/media"
+	"whatsapp-app/sidecar/internal/readingdiag"
 	"whatsapp-app/sidecar/internal/securedb"
 	"whatsapp-app/sidecar/internal/store"
 	chatsync "whatsapp-app/sidecar/internal/sync"
@@ -25,6 +26,7 @@ import (
 
 type Emit func(string, any)
 type Client struct {
+	readingDiag          *readingdiag.Logger
 	newChats             newChatCache
 	fetchLinkPreview     func(context.Context, string) (*linkpreview.Preview, error)
 	previewRequests      previewRequests
@@ -225,6 +227,10 @@ func OpenWithKey(dir, cacheDir string, master securedb.Key, emit Emit) (*Client,
 		}
 		return c.contactName(ctx, current, jid)
 	}}
+	c.readingDiag = readingdiag.Open(dir)
+	if c.readingDiag != nil {
+		c.syncer.Diagnostic = c.readingDiag.Log
+	}
 	c.syncer.VerifyGroupAdmin = c.verifyGroupAdmin
 	c.syncer.DecryptVote = c.decryptPollVote
 	c.syncer.DecryptEdit = c.decryptEdit
@@ -299,6 +305,9 @@ func (c *Client) Close() {
 	c.wg.Wait()
 	c.stopUnreadLoop()
 	c.client.disconnect()
+	if c.readingDiag != nil {
+		c.readingDiag.Close()
+	}
 	if c.syncer != nil {
 		c.syncer.ClearPresence()
 	}

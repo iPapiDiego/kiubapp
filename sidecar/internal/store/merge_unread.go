@@ -41,3 +41,28 @@ func capMergedUnreadTx(tx *sql.Tx, jid string) error {
 	_, err = tx.Exec(`UPDATE chats SET data=? WHERE jid=?`, raw, jid)
 	return err
 }
+
+// sameReadCursor compara marcas sin depender del orden de sus identificadores.
+func sameReadCursor(a, b ReadCursor) bool {
+	if a.Valid != b.Valid {
+		return false
+	}
+	if !a.Valid {
+		return true
+	}
+	if a.Timestamp != b.Timestamp || a.Whole != b.Whole {
+		return false
+	}
+	if a.Whole {
+		return true
+	}
+	if len(a.IDs) != len(b.IDs) {
+		return false
+	}
+	for id := range a.IDs {
+		if !b.IDs[id] {
+			return false
+		}
+	}
+	return true
+}

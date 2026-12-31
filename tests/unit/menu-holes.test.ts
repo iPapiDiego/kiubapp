@@ -172,7 +172,7 @@ describe('huecos bajo los menús', () => {
     expect(source).toMatch(/<div class="contents">\s*<div bind:this=\{menuEl\} use:listMenu[\s\S]*?<\/div>\s*<\/div>\s*\{\/if\}/);
   });
 
-  test('sin escritorio, en Linux, con la app bloqueada o con alto contraste no hay hueco', () => {
+  test('sin escritorio, bloqueada o con alto contraste no hay hueco; en Linux de escritorio sí', () => {
     const node = menu({ left: 172, top: 100, width: 200, height: 150 });
     const off = () => { placeMenuHole(node); expect(content.style.clipPath).toBe(''); };
     root.dataset = {};
@@ -184,7 +184,10 @@ describe('huecos bajo los menús', () => {
     off();
     calm = false;
     root.classList.contains = () => true;
-    off();
+    placeMenuHole(node);
+    expect(content.style.clipPath).toContain('M');
+    expect(node.attributes.has('data-hole')).toBe(true);
+    listeners.get('resize')!();
     root.classList.contains = () => false;
   });
 });

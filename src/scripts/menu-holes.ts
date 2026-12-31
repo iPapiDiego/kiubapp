@@ -1,8 +1,8 @@
 /**
- * Huecos bajo los menús de escritorio (macOS): el contenido de la app no se
- * pinta bajo cada menú abierto (`clip-path`), así su superficie (la de la
- * burbuja recibida) queda sobre el mismo velo de ventana que un mensaje, sin
- * filtro ni relleno oscuro. El velo vive en `#app-shell` y no se recorta.
+ * Huecos bajo los menús de escritorio (macOS y Linux): el contenido de la app
+ * no se pinta bajo cada menú abierto (`clip-path`), así su superficie (la de
+ * la burbuja recibida) queda sobre el mismo velo de ventana que un mensaje,
+ * sin filtro ni relleno oscuro. El velo vive en `#app-shell` y no se recorta.
  */
 export interface Hole {
   left: number;
@@ -90,7 +90,6 @@ function eligible(): boolean {
   const root = document.documentElement;
   return root.dataset.windowBackdrop === 'desktop'
     && root.dataset.locked !== 'true'
-    && !root.classList.contains('platform-linux')
     && !matchMedia(CALM).matches;
 }
 
@@ -119,7 +118,8 @@ const NO_FILTER = ['backdrop-filter', '-webkit-backdrop-filter', 'text-shadow'];
  */
 function paint(menu: HTMLElement): void {
   const sample = document.createElement('div');
-  sample.className = 'glass-bubble-in';
+  // La marca conserva en Linux el brillo de la muestra; la burbuja del chat sigue plana.
+  sample.className = 'glass-bubble-in menu-hole-sample';
   sample.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none';
   document.body.appendChild(sample);
   const computed = getComputedStyle(sample);

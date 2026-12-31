@@ -18,6 +18,7 @@ func (s *Store) migrateControls() error {
       CREATE TABLE IF NOT EXISTS read_cursors(chat_jid TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, message_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS read_cursor_ids(chat_jid TEXT NOT NULL, message_id TEXT NOT NULL, PRIMARY KEY(chat_jid,message_id));
       CREATE TABLE IF NOT EXISTS pending_receipts(chat_jid TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(chat_jid,id));
+      CREATE TABLE IF NOT EXISTS early_reads(chat_jid TEXT NOT NULL,id TEXT NOT NULL,received_at INTEGER NOT NULL,PRIMARY KEY(chat_jid,id));
       CREATE TABLE IF NOT EXISTS control_session(id INTEGER PRIMARY KEY CHECK(id=1), epoch INTEGER NOT NULL);
       INSERT OR IGNORE INTO control_session(id,epoch) VALUES(1,0);
       CREATE TABLE IF NOT EXISTS control_epochs(chat_jid TEXT PRIMARY KEY, epoch INTEGER NOT NULL);

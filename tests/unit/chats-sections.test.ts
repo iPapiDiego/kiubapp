@@ -100,13 +100,13 @@ describe('chat_upsert mueve cada chat a su lista sin duplicarlo', () => {
 });
 
 describe('contadores por sección y orden', () => {
-  test('los silenciados no suman al contador de su sección', () => {
+  test('los silenciados no cuentan en los chats sin leer de su sección', () => {
     const list = [
       chat({ jid: 'a', unread: 2 }),
       chat({ jid: 'b', unread: 5, muted: true }),
       chat({ jid: 'c', unread: 1 }),
     ];
-    expect(unreadTotalFor(list)).toBe(3);
+    expect(unreadTotalFor(list)).toBe(2);
   });
 
   test('los grupos normales sin mensajes quedan al final aunque estén fijados', () => {

@@ -18,8 +18,9 @@
  * baja la luz con brightness(0.42) (contrast opcional, 1 por defecto; Grafito
  * y OLED usan 0.38 para seguir legibles sobre contenido claro). Claro, Oscuro
  * y los diálogos con mucho texto usan la misma fórmula de color con su propia
- * opacidad; Linux, sin transparencia reducida y alto contraste la llevan al
- * 100 % y apagan el filtro.
+ * opacidad; Linux la lleva al 100 % y apaga el filtro en diálogos y menús sin
+ * hueco, mientras que sus menús de escritorio con hueco copian la superficie
+ * de la burbuja recibida igual que en macOS.
  *
  * Los menús de escritorio usan además su propia superficie (ver más abajo).
  *
@@ -217,7 +218,9 @@ html:root:root:root:root:root:root :is(
 }
 
 /* Linux (WebKitGTK): sin desenfoque por rendimiento; el fondo es opaco pero
-   conserva exactamente la misma fórmula de color viva. */
+   conserva exactamente la misma fórmula de color viva (también si un menú de
+   escritorio no tiene hueco: prisma, bloqueo, transparencia reducida o alto
+   contraste). El hueco pinta su superficie con estilos en línea. */
 html.platform-linux :is(
   .glass-menu,
   dialog.glass-float,
@@ -265,12 +268,13 @@ html.platform-linux :is(
   }
 }
 
-/* Menús en escritorio sin hueco: la superficie es la de la burbuja recibida del tema
-   (mismo color, borde y brillo) sobre un relleno oscuro que solo da lectura y
-   baja siempre con la Transparencia (95 % a 0, 25 % a 60, 12 % a 100). El filtro
-   es solo desenfoque: en WKWebView, brightness, saturate y contrast ensucian de
-   gris el fondo transparente de la ventana. Diálogos, bloqueo, Linux, sin
-   transparencia y alto contraste siguen con la fórmula de arriba. */
+/* Menús en escritorio sin hueco (macOS): la superficie es la de la burbuja recibida
+   del tema (mismo color, borde y brillo) sobre un relleno oscuro que solo da
+   lectura y baja siempre con la Transparencia (95 % a 0, 25 % a 60, 12 % a 100).
+   El filtro es solo desenfoque: en WKWebView, brightness, saturate y contrast
+   ensucian de gris el fondo transparente de la ventana. Diálogos, bloqueo,
+   Linux sin hueco, sin transparencia y alto contraste siguen con la fórmula de
+   arriba. */
 html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root :is(
   .glass-menu:not(dialog):not([role='alertdialog']):not([role='dialog']:not(.fixed)),
   .glass-float.fixed:not(dialog)
@@ -350,8 +354,9 @@ html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:ro
   }
 }
 
-/* Opción resaltada con hueco: el estado seleccionado del tema (fila de chat
-   activa) y, con color de acento, teñida con él. Eliminar conserva su rojo. */
+/* Opción resaltada con hueco (macOS y Linux): el estado seleccionado del tema
+   (fila de chat activa) y, con color de acento, teñida con él. Eliminar conserva
+   su rojo. */
 html[data-window-backdrop='desktop'] {
   --glass-menu-row-bg: var(--color-active-container, var(--color-secondary-container));
 }
@@ -361,7 +366,7 @@ html[data-window-backdrop='desktop'][data-theme='cristal-puro'] {
 html[data-window-backdrop='desktop'][data-accent][data-theme]:root:root {
   --glass-menu-row-bg: color-mix(in srgb, var(--accent-deep) 85%, transparent);
 }
-html[data-window-backdrop='desktop']:not(.platform-linux):root:root:root:root:root:root [data-hole].glass-menu [role='menuitem']:focus:not(.text-error) {
+html[data-window-backdrop='desktop']:root:root:root:root:root:root [data-hole].glass-menu [role='menuitem']:focus:not(.text-error) {
   background-color: var(--glass-menu-row-bg) !important;
   box-shadow: inset 0 0 0 1px var(--theme-glass-bubble-in-border, var(--color-outline-variant)) !important;
 }

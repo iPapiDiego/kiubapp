@@ -51,7 +51,20 @@ html.platform-linux[data-window-backdrop='prism'] {
   --glass-shadow-float: 0 2px 8px color-mix(in srgb, var(--color-shadow) 16%, transparent);
 }
 
-/* Los menús y diálogos toman el fondo opaco teñido en styles/glass-menu.css. */
+/* Los menús y diálogos toman el fondo opaco teñido en styles/glass-menu.css.
+   Con ventana de escritorio, los menús copian la superficie de la burbuja igual
+   que en macOS (ver scripts/menu-holes.ts); ahí no hay desenfoque. */
+
+/* Foco de menús: el aro global de :focus-visible (3 px) salta con el foco
+   programático en WebKitGTK; con puntero no se dibuja y con teclado se marca
+   la opción con el primario del menú. */
+html.platform-linux :is(.glass-menu, .glass-float.fixed) [role='menuitem']:focus {
+  outline: none;
+}
+html.platform-linux :is(.glass-menu, .glass-float.fixed)[data-input='keyboard'] [role='menuitem']:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
 
 /* Las esquinas y el borde los pone el gestor de ventanas, no el tema. */
 html.platform-linux[data-theme]:root:root:root:root .glass-window {
@@ -142,7 +155,12 @@ html.platform-linux:root:root:root:root #nav-rail .mac-title-space {
 }
 
 /* Filas y burbujas planas: sin sombras ni degradados que repintar al desplazar. */
-html.platform-linux[data-theme]:root:root:root:root:root :is(.chat-row:not(.glass-row-active), .glass-bubble-in, .glass-bubble-out) {
+html.platform-linux[data-theme]:root:root:root:root:root :is(.chat-row:not(.glass-row-active), .glass-bubble-out) {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+/* Aparte para no anidar dos :not() en el mismo :is(); la muestra del menú conserva su brillo. */
+html.platform-linux[data-theme]:root:root:root:root:root .glass-bubble-in:not(.menu-hole-sample) {
   box-shadow: none !important;
   background-image: none !important;
 }

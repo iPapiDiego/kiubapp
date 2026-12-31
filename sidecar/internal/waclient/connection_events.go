@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow/types/events"
+	"whatsapp-app/sidecar/internal/readingdiag"
 )
 
 // Start publica el estado inicial y reconecta una sesión existente.
@@ -74,6 +75,9 @@ func (c *Client) onConnectionEvent(epoch uint64, event any) {
 	}
 	switch event.(type) {
 	case *events.Connected:
+		if c.readingDiag != nil {
+			c.readingDiag.Log(readingdiag.Event{Source: "conexion", Kind: "v1"})
+		}
 		c.setState("connected")
 		c.refreshMutes()
 		c.resetNameLookup()

@@ -1,5 +1,24 @@
 # Cambios
 
+## 2.0.1 — 2026-12-31
+
+### Corregido
+
+- **Lo leído en otro dispositivo:** lo que lees en el teléfono u otro equipo baja el número aquí al momento, también con las confirmaciones de lectura activadas, en grupos y estados, y aunque el aviso llegue antes que el mensaje.
+- **Respuestas desde otro equipo:** si respondiste desde otro equipo, lo anterior cuenta como leído; los contadores viejos así se corrigen una sola vez al abrir.
+- **Número general:** cuenta chats sin leer, no mensajes; cada chat sigue contando sus mensajes.
+- **Marcar como no leído:** ya no se borra solo al unir dos identificadores del mismo contacto.
+- **Menús en Linux:** usan el color, el borde y el resaltado del tema, sin el aro verde al usar el ratón. Claro y Oscuro siguen opacos.
+
+### Antes de actualizar
+
+- Los chats leídos en el teléfono **antes** de esta versión pueden conservar su número hasta que los abras una vez; WhatsApp no reenvía ese aviso.
+- La base de chats solo gana tablas nuevas. Volver a la 2.0.0 no se ha probado.
+
+### Probado
+
+- Pruebas automáticas; la lectura en vivo desde el teléfono, comprobada en un Mac con una cuenta real; los menús, vistos en un CachyOS con KDE y Wayland. Sin comprobar: que las lecturas hechas con la app cerrada lleguen al volver a abrirla.
+
 ## 2.0.0 — 2026-12-30
 
 ### Novedades

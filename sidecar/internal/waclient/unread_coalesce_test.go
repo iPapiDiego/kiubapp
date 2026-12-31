@@ -39,7 +39,7 @@ func TestUnreadCoalescesManyEvents(t *testing.T) {
 	for i := 0; i < 5000; i++ {
 		c.emit("chat_upsert", map[string]any{})
 	}
-	waitFor(t, func() bool { return lastCount.Load() == 7 })
+	waitFor(t, func() bool { return lastCount.Load() == 1 })
 	if recalcs := c.unreadRecalcs.Load(); recalcs < 1 || recalcs > 2 {
 		t.Fatalf("recálculos inesperados: %d", recalcs)
 	}
@@ -50,7 +50,7 @@ func TestUnreadCoalescesManyEvents(t *testing.T) {
 	if recalcs := c.unreadRecalcs.Load(); recalcs > 2 {
 		t.Fatalf("recálculos extra tras agrupar: %d", recalcs)
 	}
-	if lastCount.Load() != 7 {
+	if lastCount.Load() != 1 {
 		t.Fatalf("total final inesperado: %d", lastCount.Load())
 	}
 }

@@ -329,6 +329,7 @@ func rekeyControlTx(tx *sql.Tx, lid, pn string) error {
 	for _, q := range []string{
 		`UPDATE pending_controls SET chat_jid=? WHERE chat_jid=?`,
 		`INSERT OR IGNORE INTO pending_receipts(chat_jid,id) SELECT ?,id FROM pending_receipts WHERE chat_jid=?`,
+		`INSERT OR IGNORE INTO early_reads(chat_jid,id,received_at) SELECT ?,id,received_at FROM early_reads WHERE chat_jid=?`,
 		`INSERT INTO cleared_chats(chat_jid,before_ts) SELECT ?,before_ts FROM cleared_chats WHERE chat_jid=? ON CONFLICT(chat_jid) DO UPDATE SET before_ts=MAX(before_ts,excluded.before_ts)`,
 		`INSERT INTO edit_versions(chat_jid,message_id,event_time) SELECT ?,message_id,event_time FROM edit_versions WHERE chat_jid=? ON CONFLICT(chat_jid,message_id) DO UPDATE SET event_time=MAX(event_time,excluded.event_time)`,
 	} {
@@ -336,7 +337,7 @@ func rekeyControlTx(tx *sql.Tx, lid, pn string) error {
 			return err
 		}
 	}
-	for _, q := range []string{`DELETE FROM pending_receipts WHERE chat_jid=?`, `DELETE FROM cleared_chats WHERE chat_jid=?`, `DELETE FROM edit_versions WHERE chat_jid=?`} {
+	for _, q := range []string{`DELETE FROM pending_receipts WHERE chat_jid=?`, `DELETE FROM early_reads WHERE chat_jid=?`, `DELETE FROM cleared_chats WHERE chat_jid=?`, `DELETE FROM edit_versions WHERE chat_jid=?`} {
 		if _, err := tx.Exec(q, lid); err != nil {
 			return err
 		}

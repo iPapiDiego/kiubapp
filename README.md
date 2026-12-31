@@ -8,7 +8,7 @@
 
 **Tus chats en una app ligera y bonita para Mac y Linux, con los datos en tu equipo.**
 
-<img src="docs/capturas/insignia-version.svg" alt="Versión 2.0.0"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
+<img src="docs/capturas/insignia-version.svg" alt="Versión 2.0.1"> <img src="docs/capturas/insignia-macos.svg" alt="macOS Apple Silicon"> <img src="docs/capturas/insignia-linux.svg" alt="Linux x86_64">
 
 [Funciones](#funciones) · [Seguridad](#seguridad-y-privacidad) · [Instalar](#instalar) · [Preguntas](#preguntas-frecuentes) · [Desarrollo](#desarrollo)
 
@@ -37,13 +37,20 @@ En **Ajustes > Apariencia > Nombre e icono** puedes poner otro nombre (hasta 30 
 - **Bonito y a tu gusto.** Siete temas, color de acento, tono del cristal, tamaño del texto y animaciones que respetan «reducir movimiento».
 - **Honesto.** Lo que no hace o no se ha probado está [escrito aquí](#lo-que-no-hace-y-lo-que-no-se-ha-probado).
 
+## Novedades de la 2.0.1
+
+- **No leídos como en el celular:** lo que lees en el teléfono u otro equipo baja el número aquí al momento, también en grupos y estados; si respondiste desde otro equipo, lo anterior cuenta como leído. El número general cuenta chats sin leer, y «Marcar como no leído» ya no se borra solo.
+- **Menús en Linux:** usan el color, el borde y el resaltado del tema, sin el aro verde al usar el ratón (Claro y Oscuro siguen opacos).
+- **Antes de actualizar:** los chats leídos en el teléfono antes de esta versión pueden conservar su número hasta que los abras una vez.
+- **Probado:** pruebas automáticas; lectura en vivo desde el teléfono en un Mac con una cuenta real y menús en un CachyOS con KDE y Wayland. Sin comprobar: que las lecturas hechas con la app cerrada lleguen al volver a abrirla.
+
 ## Novedades de la 2.0.0
 
 - **Copia automática y restaurar copia:** la app guarda y comprueba una copia cifrada de tus chats antes de abrir la base (nunca de la sesión). En **Ajustes > Almacenamiento**, o desde un aviso de base dañada, puedes restaurar la última copia válida de la cuenta actual; restaurar cambia el historial actual por el de la copia y puede perder lo recibido después. Si la copia falla o no cabe, puedes reintentar o elegir **Abrir sin copia**.
 - **Informe de fallos:** en **Ajustes > Acerca de > Crear informe de fallos** ves el texto completo antes de guardarlo o copiarlo. Incluye versión, sistema, tema, estado del almacén y de la conexión y los últimos fallos agrupados por código, sin nombres, números, mensajes ni rutas. Se genera en tu equipo, no usa la red y no se envía solo.
 - **Nuevo chat:** «Nuevo chat» en Chats abre tus contactos guardados y tú; al escribir un nombre o número filtra sin conexión. Con un número o un enlace `wa.me` o `api.whatsapp.com`, pulsa **Buscar** o Intro para comprobarlo: hasta 10 comprobaciones por minuto, con una caché en memoria de 10 minutos que no guarda los fallos. Si ya existe conversación se abre la existente; no se busca por nombre de usuario porque la librería de WhatsApp no lo ofrece.
 - **Mensajes de bots y empresas:** los botones, listas, plantillas, mensajes interactivos, productos y pedidos se ven como texto, igual que las respuestas y opciones elegidas; no son pulsables. Lo que no se reconoce muestra «Ábrelo en tu teléfono para verlo»; los mensajes antiguos no se recuperan porque no se guardó su contenido original.
-- **Menús y diálogos:** siguen el tema, la transparencia y el acento de **Apariencia**. En macOS los menús se ven como una burbuja de mensaje recibida, también sobre fotos: mientras están abiertos no se pinta lo que queda debajo. Diálogos, avisos y el resto de temas mantienen la superficie del tema, con texto, iconos y **Eliminar** en rojo legibles sobre fondos claros y oscuros; en Linux el fondo es opaco y sin desenfoque.
+- **Menús y diálogos:** siguen el tema, la transparencia y el acento de **Apariencia**. En macOS los menús se ven como una burbuja de mensaje recibida, también sobre fotos: mientras están abiertos no se pinta lo que queda debajo. Diálogos, avisos y el resto de temas mantienen la superficie del tema, con texto, iconos y **Eliminar** en rojo legibles sobre fondos claros y oscuros; en la 2.0.0, en Linux el fondo es opaco y sin desenfoque (cambia en la 2.0.1; ver el [`CHANGELOG.md`](./CHANGELOG.md)).
 - **Ajustes, enlaces, visor de fotos y listas:** los controles de Ajustes comparten tamaño, superficie y foco del tema; la tarjeta de enlace usa su color y la burbuja se ajusta sin huecos. El visor amplía la foto dentro de un recuadro fijo con una transición de 200 ms que se puede interrumpir, sin fondo, y pulsar la zona vacía cierra solo a tamaño normal. Chats y Archivados recuerdan su último chat o contacto y conservan su posición al volver; Canales y Comunidades no borran la selección de Chats.
 - **Icono propio y enlaces al enviar rápido:** **Elegir imagen** guarda tu imagen como opción «Tu imagen», que se conserva al probar otro icono, y **Restaurar** vuelve al nombre y al icono originales. Si envías un texto con un enlace mientras se prepara su vista previa, el mensaje espera como máximo 2 segundos para incluir la tarjeta; si no llega a tiempo, sale como texto normal sin perderse ni duplicarse.
 - **Clic derecho y espera del almacén:** el menú del mensaje solo se abre sobre la burbuja, sus medios o sus reacciones; en el hueco vacío no aparece nada. La vinculación y la carga de chats esperan a que el almacén cifrado esté listo antes de consultar el puente.
@@ -79,7 +86,7 @@ El detalle, incluido lo que aún no se ha probado, está en [`CHANGELOG.md`](./C
 
   Los avisos del sistema salen sin nombre, texto ni foto; al encenderlo se retiran y borran sus fotos (en Linux, el historial del escritorio queda fuera). No es una medida de seguridad: los datos quedan guardados y se ven al apagarlo.
 - **Exportar a PDF:** selecciona mensajes con Cmd/Ctrl+Shift+S y pulsa «Exportar a PDF» (hasta 100). El diálogo del sistema permite guardarlo como PDF donde elijas; incluye chat, fecha, autor, hora, texto, cita, reacciones, enlaces y fotos ya descargadas (lo no descargado sale como línea). No descarga, marca leído ni avisa, excluye «ver una vez» y no funciona bloqueada o con presentación. La app no guarda copias y borra lo preparado; el PDF queda donde lo guardes.
-- **Menús y diálogos:** siguen el tema, la transparencia y el acento de **Apariencia**. En macOS los menús se ven con el mismo cristal que los mensajes recibidos, también sobre fotos; mientras están abiertos no se pinta lo que queda debajo y la opción resaltada sigue el tema y el acento. Diálogos, avisos y el resto de temas mantienen la superficie del tema, con texto, iconos y **Eliminar** en rojo legibles sobre fondos claros y oscuros; en Linux el fondo es opaco y sin desenfoque.
+- **Menús y diálogos:** siguen el tema, la transparencia y el acento de **Apariencia**. En macOS y en Linux de escritorio los menús se ven con la misma superficie que los mensajes recibidos, también sobre fotos; mientras están abiertos no se pinta lo que queda debajo y la opción resaltada sigue el tema y el acento. Diálogos, avisos y el resto de temas mantienen la superficie del tema, con texto, iconos y **Eliminar** en rojo legibles sobre fondos claros y oscuros; en Linux los diálogos y los menús sin ese recorte siguen opacos y sin desenfoque.
 - **Ajustes y tarjeta de enlace:** los desplegables, horas, botones y casillas de Ajustes comparten tamaño y superficie del tema. La tarjeta de enlace usa el color del tema y la burbuja se ajusta a su ancho sin huecos.
 - **Informe de fallos:** en **Ajustes > Acerca de > Crear informe de fallos** se abre un diálogo con el texto completo antes de guardarlo o copiarlo. Incluye versión, sistema y arquitectura, tema, escritorio, estado del almacén y de la conexión por código y los últimos 50 fallos en memoria agrupados por código (veces y primer y último fallo): nunca nombres, números, jid, mensajes, rutas ni usuario. Si una orden del puente fue rechazada se muestra su nombre de una lista cerrada, sin argumentos ni identificadores. Se genera solo en este equipo, no usa la red ni se envía solo; **Guardar** abre el diálogo nativo del sistema y escribe exactamente el texto enseñado (con un identificador opaco que caduca al cerrar el diálogo o bloquear la app) en un archivo `0600`, y **Copiar** lo pone en el portapapeles. Solo funciona con la app desbloqueada y desde la ventana principal.
 - **Stickers:** el botón de stickers junto al emoji abre **Recientes** y **Guardados**; un clic envía. «Añadir sticker» acepta `.webp` de hasta 512 px y 1 MB (500 KB si es fijo) y no convierte fotos JPEG o PNG. Los recibidos se guardan o quitan de guardados; la biblioteca vive cifrada en `chats.db`, muestra hasta 100 guardados y 40 recientes, y los recientes no guardados se van borrando. Solo se aceptan `.webp` propios o stickers recibidos.
@@ -194,7 +201,7 @@ Necesitas un Mac con **Apple Silicon** (M1 o posterior) y **macOS 13** o posteri
 > Quien ya tenía la app (1.0.1 o anterior) y actualiza desde ella conserva su archivo `WhatsApp.app` y el nombre «WhatsApp», que puede cambiar en **Ajustes > Apariencia**. Una instalación nueva es `KiubApp.app` y convive con la app oficial.
 > Crea una carpeta **Apps** en tu carpeta de inicio (en el Finder, **Ir > Inicio**) y arrástrala ahí.
 
-1. Descarga `KiubApp_2.0.0_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
+1. Descarga `KiubApp_2.0.1_aarch64.dmg` desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest), ábrelo y arrastra **KiubApp** a **Aplicaciones**.
 2. La primera vez macOS la bloqueará. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 3. Vincula tu cuenta con el QR o con tu número de teléfono.
 
@@ -205,7 +212,7 @@ Sin un certificado propio («WhatsApp Dev»), la firma es ad hoc: macOS puede vo
 > [!IMPORTANT]
 > **Linux usa solo Wayland.** La app necesita una sesión Wayland real: comprueba que exista el socket de `WAYLAND_DISPLAY` (ruta absoluta o dentro de `XDG_RUNTIME_DIR`; si falta, prueba `wayland-0`) o que esté `WAYLAND_SOCKET`; no basta `XDG_SESSION_TYPE=wayland`. En X11 o XWayland muestra un aviso claro y se cierra sin abrir ventana. El AppImage también arranca en Wayland sin variables tuyas.
 >
-> Sigue sin probarse en un escritorio Linux: las pruebas de Linux se hacen en contenedores.
+> En un escritorio Linux real solo se han visto los menús y el uso básico, en KDE Plasma (CachyOS, NVIDIA); el resto de pruebas de Linux se hacen en contenedores.
 
 Solo x86_64. Descarga con el navegador desde la [página de la última versión](https://github.com/iPapiDiego/kiubapp/releases/latest). Si la página da **error 404**, el repositorio no es público: inicia sesión en GitHub con una cuenta que tenga acceso.
 
@@ -223,7 +230,7 @@ Solo x86_64. Descarga con el navegador desde la [página de la última versión]
 | Manjaro, EndeavourOS | `.pkg.tar.zst` | La misma línea | No: se apoya en la de Arch |
 | Cualquier otra con glibc 2.35 o posterior | `.AppImage` | Ver abajo | Ubuntu 22.04 |
 
-> Archivos de la 2.0.0: `KiubApp_2.0.0_amd64.deb`, `KiubApp-2.0.0-1.x86_64.rpm`, `kiubapp-2.0.0-1-x86_64.pkg.tar.zst` y `KiubApp_2.0.0_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
+> Archivos de la 2.0.1: `KiubApp_2.0.1_amd64.deb`, `KiubApp-2.0.1-1.x86_64.rpm`, `kiubapp-2.0.1-1-x86_64.pkg.tar.zst` y `KiubApp_2.0.1_amd64.AppImage`. En los paquetes, la columna «Prueba automática» indica dónde el workflow instala, revisa bibliotecas y archivos de menú, prueba el ayudante de actualización con el gestor real, abre 20 segundos sin vincular cuenta en weston sin pantalla (Wayland) y desinstala, dentro de un contenedor; el AppImage se prueba aparte en Ubuntu 22.04. El workflow la repite en cada versión antes de crear el borrador. Un contenedor no es un equipo real, y Linux Mint, Pop!_OS, Zorin OS, Manjaro y EndeavourOS no se probaron por separado.
 
 Los paquetes no llevan firma de la distribución (el `.rpm` no está firmado como paquete; comprueba la descarga con `SHA256SUMS`). El actualizador comprueba además la firma del manifiesto y del paquete antes de instalarlo. En Fedora y openSUSE, para ver vídeos hace falta el complemento libav de GStreamer (`gstreamer1-plugin-libav` o `gstreamer-plugins-libav`), que se instala como recomendado. En Arch, actualiza antes el sistema (`sudo pacman -Syu`).
 
@@ -239,11 +246,11 @@ En Linux los botones de la ventana van integrados en la esquina de la app, sin b
 
 **Fluidez alta (experimental, apagada):** con NVIDIA en Wayland la app se desplaza a 60 Hz. En **Ajustes > Apariencia** se puede encender para ir hasta 120 Hz; gasta más GPU y se aplica al reiniciar.
 
-**Aspecto según el escritorio.** Sigue sin probarse en un escritorio Linux real, así que los efectos de esta tabla en un equipo real están pendientes de revisión. La columna «Probado» dice lo que se ha comprobado aparte.
+**Aspecto según el escritorio.** En un equipo Linux real solo se han visto los menús y el uso básico en KDE Plasma (CachyOS, NVIDIA), así que los efectos de esta tabla están pendientes de revisión. La columna «Probado» dice lo que se ha comprobado aparte.
 
 | Escritorio | Transparencia | Desenfoque detrás | Probado |
 |---|---|---|---|
-| KDE Plasma (Wayland) | Sí | Sí, lo pide la app a KWin | No |
+| KDE Plasma (Wayland) | Sí | Sí, lo pide la app a KWin | Solo menús y uso básico (CachyOS, NVIDIA) |
 | Hyprland, SwayFX | Sí | Solo si tu escritorio desenfoca; activa **Mi escritorio ya desenfoca el fondo** | No |
 | GNOME, Cinnamon, Xfce, MATE, LXQt, Sway, COSMIC, niri, i3 | Sí, si hay compositor | Solo si el compositor lo anuncia (`ext-background-effect-v1`) | No |
 | Sin compositor o sin aceleración por GPU | No, fondo sólido | No | No |
@@ -391,7 +398,7 @@ No. Las comunidades existentes solo se muestran.
 
 ## Lo que no hace y lo que no se ha probado
 
-- **Cuenta real y Linux:** en macOS la app ya se usa con una cuenta real de WhatsApp, donde aparecieron los fallos corregidos en la 1.6.1; sigue sin probarse en un escritorio Linux. Los cambios nuevos de la 2.0.0 se han probado con pruebas automáticas y demo; sin probar en un escritorio Linux real. «Restaurar copia» sin probar con datos reales. Firma ad hoc: macOS puede volver a pedir la contraseña del llavero. Lo que sigue se ha probado sobre todo con datos simulados: reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, audios y documentos nuevos (también textos que mencionan HTML), menciones (también en pies de foto, vídeo y documento), acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas.
+- **Cuenta real y Linux:** en macOS la app ya se usa con una cuenta real de WhatsApp, donde aparecieron los fallos corregidos en la 1.6.1; en Linux real solo se han visto los menús y el uso básico, en KDE Plasma (CachyOS, NVIDIA). Los cambios de la 2.0.0 se han probado con pruebas automáticas y demo. «Restaurar copia» sin probar con datos reales. Firma ad hoc: macOS puede volver a pedir la contraseña del llavero. Lo que sigue se ha probado sobre todo con datos simulados: reenviar, editar, eliminar, fijar, confirmaciones por persona, fichas, avisos y sonidos, adjuntos, audios y documentos nuevos (también textos que mencionan HTML), menciones (también en pies de foto, vídeo y documento), acciones de chat, historial completo, recuperación de fotos caducadas, comunidades y confirmaciones de lectura apagadas.
 - **Linux:** las pruebas de Linux se hacen en contenedores. El código de Linux ya compila en GitHub; el ayudante se probó con `apt`, `dnf`, `zypper` y `pacman` reales en contenedores (Ubuntu 22.04 y 24.04, Debian 12 y 13, Fedora, openSUSE Tumbleweed y Arch), incluida una actualización real desde un paquete anterior de prueba, y la app abre en Wayland sin pantalla. Sigue sin probar el botón **Actualizar** completo (descarga y contraseña) en un equipo real.
 - **Pegar imágenes:** las pruebas usan archivos y portapapeles simulados; no se ha usado el portapapeles real en la app abierta. En Linux ya compila en GitHub; sigue sin probarse pegar imágenes en un escritorio Linux real.
 - **Adjuntos fallidos:** no se ha comprobado el reintento de adjuntos fallidos en la app abierta; las pruebas usan datos simulados y falta comprobar que WhatsApp no duplica el mensaje al reintentar con el mismo identificador. Las copias cifradas y su conversión desde la 1.3.0 se han probado con archivos y un sidecar simulados; las vistas previas pendientes y la caché multimedia siguen sin cifrar. Las notas de voz no se conservan.

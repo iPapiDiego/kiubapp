@@ -216,7 +216,7 @@ func (s *Store) Delete(jid string) error {
 	if err = bumpControlEpochTx(tx, jid); err != nil {
 		return err
 	}
-	for _, q := range []string{"DELETE FROM pending_receipts WHERE chat_jid=?", "DELETE FROM read_cursor_ids WHERE chat_jid=?", "DELETE FROM read_cursors WHERE chat_jid=?", "DELETE FROM pending_controls WHERE chat_jid=?", "DELETE FROM cleared_chats WHERE chat_jid=?", "DELETE FROM edit_versions WHERE chat_jid=?", "DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM poll_votes WHERE chat_jid=?", "DELETE FROM sticker_pending WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
+	for _, q := range []string{"DELETE FROM pending_receipts WHERE chat_jid=?", "DELETE FROM early_reads WHERE chat_jid=?", "DELETE FROM read_cursor_ids WHERE chat_jid=?", "DELETE FROM read_cursors WHERE chat_jid=?", "DELETE FROM pending_controls WHERE chat_jid=?", "DELETE FROM cleared_chats WHERE chat_jid=?", "DELETE FROM edit_versions WHERE chat_jid=?", "DELETE FROM pinned_messages WHERE chat_jid=?", "DELETE FROM media_sources WHERE chat_jid=?", "DELETE FROM reactions WHERE chat_jid=?", "DELETE FROM poll_votes WHERE chat_jid=?", "DELETE FROM sticker_pending WHERE chat_jid=?", "DELETE FROM messages WHERE chat_jid=?", "DELETE FROM chats WHERE jid=?"} {
 		if _, err = tx.Exec(q, jid); err != nil {
 			return err
 		}
@@ -245,7 +245,7 @@ func (s *Store) ClearContext(ctx context.Context) error {
 	if _, e = tx.Exec(`DELETE FROM control_epochs`); e != nil {
 		return e
 	}
-	if _, e = tx.Exec("DELETE FROM pending_receipts; DELETE FROM read_cursor_ids; DELETE FROM read_cursors; DELETE FROM pending_controls; DELETE FROM cleared_chats; DELETE FROM edit_versions; DELETE FROM sticker_pending; DELETE FROM quick_replies; DELETE FROM poll_votes; DELETE FROM sticker_library; DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats"); e != nil {
+	if _, e = tx.Exec("DELETE FROM pending_receipts; DELETE FROM early_reads; DELETE FROM read_cursor_ids; DELETE FROM read_cursors; DELETE FROM pending_controls; DELETE FROM cleared_chats; DELETE FROM edit_versions; DELETE FROM sticker_pending; DELETE FROM quick_replies; DELETE FROM poll_votes; DELETE FROM sticker_library; DELETE FROM drafts; DELETE FROM pending_history; DELETE FROM deleted_for_me; DELETE FROM message_receipts; DELETE FROM app_metadata; DELETE FROM statuses; DELETE FROM calls; DELETE FROM pinned_messages; DELETE FROM media_sources; DELETE FROM reactions; DELETE FROM messages; DELETE FROM chat_aliases; DELETE FROM chats"); e != nil {
 		return e
 	}
 	if e = tx.Commit(); e != nil {
