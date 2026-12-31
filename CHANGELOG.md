@@ -1,5 +1,12 @@
 # Cambios
 
+## Sin publicar
+
+### Corregido
+
+- **No leídos como en el celular:** lo que lees en el teléfono u otro equipo se refleja mejor aquí; el número general cuenta chats sin leer y cada chat sigue contando sus mensajes.
+- **Menús en Linux:** en el escritorio siguen el tema como en macOS.
+
 ## 2.0.0 — 2026-12-30
 
 ### Novedades

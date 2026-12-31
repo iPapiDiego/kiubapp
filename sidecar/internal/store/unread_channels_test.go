@@ -25,7 +25,7 @@ func TestUnreadTotalExcludesChannelsButCountsCommunities(t *testing.T) {
 		}
 	}
 	total, err := s.UnreadTotal()
-	if err != nil || total != 9 {
+	if err != nil || total != 3 {
 		t.Fatalf("total = %d, err = %v (canal excluido, comunidades y directos incluidos)", total, err)
 	}
 }

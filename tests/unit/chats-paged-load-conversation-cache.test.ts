@@ -39,18 +39,18 @@ describe('E3-B · lista de chats por páginas', () => {
     expect(appendChatPage([chat('a')], [chat('a'), chat('c')], seen).map((item) => item.jid)).toEqual(['a', 'c']);
   });
 
-  test('la suma de no leídos se oculta mientras la carga está incompleta', () => {
+  test('el número de chats sin leer se oculta mientras la carga está incompleta', () => {
     const list = [chat('a', { unread: 2 }), chat('b', { unread: 3 }), chat('c', { unread: 4, muted: true })];
-    expect(unreadTotalOfSection(list)).toBe(5);
-    expect(unreadTotalFor(list)).toBe(5);
+    expect(unreadTotalOfSection(list)).toBe(2);
+    expect(unreadTotalFor(list)).toBe(2);
     setInboxIncomplete(true);
     try {
       expect(unreadTotalFor(list)).toBe(0);
-      expect(unreadTotalOfSection(list)).toBe(5);
+      expect(unreadTotalOfSection(list)).toBe(2);
     } finally {
       setInboxIncomplete(false);
     }
-    expect(unreadTotalFor(list)).toBe(5);
+    expect(unreadTotalFor(list)).toBe(2);
   });
 });
 

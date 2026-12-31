@@ -32,14 +32,14 @@ func TestUnreadTotalExcludesMutedAndArchived(t *testing.T) {
 		}
 	}
 	total, err := s.UnreadTotal()
-	if err != nil || total != 5 {
+	if err != nil || total != 2 {
 		t.Fatalf("total = %d, err = %v", total, err)
 	}
 	if _, err = s.Update("1@s.whatsapp.net", func(c *Chat) { c.Unread = 0 }); err != nil {
 		t.Fatal(err)
 	}
 	total, err = s.UnreadTotal()
-	if err != nil || total != 3 {
+	if err != nil || total != 1 {
 		t.Fatalf("total tras leer = %d, err = %v", total, err)
 	}
 }

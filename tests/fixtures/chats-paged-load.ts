@@ -165,10 +165,10 @@ await (async () => {
   await flush();
   assert.deepEqual(store.activeChats.map((item) => item.jid), ['c1', 'c2']);
   assert.equal(store.loaded, false, 'la lista sigue incompleta');
-  // Mientras está incompleta no se enseña una suma parcial como cifra real.
+  // Mientras está incompleta no se enseña una cifra parcial como si fuera real.
   assert.equal(unreadTotalFor(store.activeChats), 0);
   assert.equal(unreadTotalFor([c1, c2]), 0);
-  assert.equal(unreadTotalOfSection([c1, c2]), 5, 'la suma real sigue disponible para uso interno');
+  assert.equal(unreadTotalOfSection([c1, c2]), 2, 'la cifra real sigue disponible para uso interno');
   assert.equal(store.unreadTotal, 0);
 
   // La primera fila visible conserva su posición; la segunda página no la mueve.
@@ -181,8 +181,8 @@ await (async () => {
   assert.equal(store.activeChats[0]?.jid, firstId);
   assert.equal(store.activeChats[1]?.jid, secondId);
   assert.deepEqual(store.activeChats.slice(0, 2).map((item) => item.jid), ['c1', 'c2']);
-  assert.equal(unreadTotalFor(store.activeChats), 10);
-  assert.equal(store.unreadTotal, 10);
+  assert.equal(unreadTotalFor(store.activeChats), 3);
+  assert.equal(store.unreadTotal, 3);
   stop();
 })();
 
@@ -232,7 +232,7 @@ await (async () => {
   const reloadPage2 = deferred<ChatsListResult>();
   pageScripts.chats = (cursor) => {
     if (phase === 'first') {
-      if (cursor === null) return { chats: [chat('c1', { last: last(300), unread: 1 }), chat('c2', { last: last(200), unread: 2 })], next_cursor: null };
+      if (cursor === null) return { chats: [chat('c1', { last: last(300), unread: 1 }), chat('c2', { last: last(200) })], next_cursor: null };
     } else {
       if (cursor === null) return reloadPage1.promise;
       if (cursor === 'r2') return reloadPage2.promise;
@@ -254,12 +254,12 @@ await (async () => {
   // Aún no se ha pintado la página suelta de la recarga: sigue la lista anterior completa.
   assert.equal(store.activeChats, before);
   assert.deepEqual(store.activeChats.map((item) => item.jid), ['c1', 'c2']);
-  assert.equal(store.unreadTotal, 3);
+  assert.equal(store.unreadTotal, 1);
   reloadPage2.resolve({ chats: [chat('c4', { last: last(100), unread: 6 })], next_cursor: null });
   await refreshing;
   await flush();
   assert.deepEqual(store.activeChats.map((item) => item.jid), ['c3', 'c4']);
-  assert.equal(store.unreadTotal, 10);
+  assert.equal(store.unreadTotal, 2);
   assert.equal(CHATS_PAGE_LIMIT, 500, 'el límite de página es 500 y está en una sola constante');
   stop();
 })();

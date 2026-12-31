@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"path/filepath"
+	"time"
 	"whatsapp-app/sidecar/internal/securedb"
 )
 
@@ -86,6 +87,9 @@ func OpenWithKeyHooks(dir string, master securedb.Key, hooks securedb.Hooks) (*S
 		db.Close()
 		return nil, e
 	}
+	repairCtx, cancelRepair := context.WithTimeout(context.Background(), 2*time.Second)
+	_ = s.repairOldUnread(repairCtx)
+	cancelRepair()
 	readDB, e := securedb.Open(p, key, securedb.Options{ReadOnly: true, MaxConns: 4})
 	if e != nil {
 		db.Close()

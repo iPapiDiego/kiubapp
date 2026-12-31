@@ -266,6 +266,15 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 			return false
 		}
 		current, _ := e.Store.Get(chatStr)
+		var ownCount int
+		var hasOwn bool
+		if h.GetUnreadCount() > 0 {
+			var ownErr error
+			ownCount, hasOwn, ownErr = e.Store.UnreadAfterOwnMessage(chatStr)
+			if ownErr != nil {
+				return false
+			}
+		}
 		candidate := historyLast(h, current.Last, func(id string) bool {
 			m, err := e.Store.GetMessage(chatStr, id)
 			return err != nil || removedWaiting[id] || m.Kind == "system" || m.Kind == "waiting" || (cleared != 0 && m.Timestamp <= cleared) || e.Store.DeletedForMe(chatStr, id)
@@ -295,6 +304,9 @@ func (e *Engine) processHistoryConversation(h *waHistorySync.Conversation, rawCh
 					}
 					if hasRead {
 						c.Unread = min(c.Unread, readCount)
+					}
+					if hasOwn {
+						c.Unread = min(c.Unread, ownCount)
 					}
 				}
 				if h.Archived != nil {

@@ -51,7 +51,7 @@ func TestUnreadEventCountsOnlyActiveChats(t *testing.T) {
 	})
 	mu.Lock()
 	defer mu.Unlock()
-	if len(unread) != 1 || unread[0] != 2 {
+	if len(unread) != 1 || unread[0] != 1 {
 		t.Fatalf("eventos unread inesperados: %v", unread)
 	}
 }

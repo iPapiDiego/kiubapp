@@ -26,7 +26,7 @@ func TestMuteFromPreviousSchemaAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if total, err := s.UnreadTotal(); err != nil || total != 2 {
+	if total, err := s.UnreadTotal(); err != nil || total != 1 {
 		t.Fatalf("unread = %d %v", total, err)
 	}
 	page, err := s.List(Query{Filter: "all", Limit: 10})

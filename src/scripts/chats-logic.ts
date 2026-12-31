@@ -67,7 +67,7 @@ export function setInboxIncomplete(value: boolean): void {
 }
 
 function sumUnread(chats: readonly Chat[]): number {
-  return chats.reduce((sum, chat) => (chat.muted ? sum : sum + (chat.unread || 0)), 0);
+  return chats.reduce((sum, chat) => (chat.muted ? sum : sum + (chat.unread > 0 ? 1 : 0)), 0);
 }
 
 /** No leídos de una sección: los silenciados no suman; 0 mientras la lista está incompleta. */
@@ -75,7 +75,7 @@ export function unreadTotalFor(chats: readonly Chat[]): number {
   return inboxIncomplete ? 0 : sumUnread(chats);
 }
 
-/** Suma real de una sección ajena a la carga por páginas de la lista de chats. */
+/** Chats con no leídos de una sección ajena a la carga por páginas de la lista de chats. */
 export function unreadTotalOfSection(chats: readonly Chat[]): number {
   return sumUnread(chats);
 }
